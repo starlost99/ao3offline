@@ -20395,7 +20395,7 @@
   // pink porch hood and a rose-coloured arched door, a bay-window wing on the left, a chimney wing on the right, shingle roofs with
   // scalloped trim, heart shutters, lace curtains, flower boxes, climbing roses, fairy lights, bows), flower beds, a stone path, a white
   // picket fence with a gate (lamps on the gate posts), bottom-corner flowers, falling petals and blossom branches from the top corners.
-  // Drawn in its own units (the house 360 wide, the picture 480 x 640 with 60 spare on each side, viewBox -60 0 480 640, so x runs from -60 to 420); the picture is fitted to the phone, so keep anything that matters inside x 0 to 360 and y 30 to 610.
+  // Drawn in its own units (the house 360 wide, the view 420 x 640 with 30 spare on each side, viewBox -30 0 420 640, so x runs from -30 to 390; the scenery itself still runs out to -60 and 420); the picture is fitted to the phone, so keep anything that matters inside x 0 to 360 and y 30 to 610.
   function openHome() {
     const sh = hkShell("ao3-home", "\u{1F3E1} Home");
     const { sv, rnd } = sh.kit;
@@ -20405,7 +20405,7 @@
     caption.textContent = CAPTION;
     box.style.background = "#2b2038";
 
-    const VW = 360, VH = 640, X0 = -60, XW = 480;                           // the house is drawn 360 wide; the picture is 60 wider each side (viewBox -60 to 420) so it fits a phone shape without cropping the top and bottom
+    const VW = 360, VH = 640, X0 = -30, XW = 420;                           // the house is drawn 360 wide; the view is 30 wider each side (viewBox -30 to 390): closer in than before, so the house is bigger on a phone (a little sky and lawn at the top and bottom edges are cropped, roughly y 33 to 607)
     const svg = sv("svg", { viewBox: `${X0} 0 ${XW} ${VH}`, preserveAspectRatio: "xMidYMid slice" });
     svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
     const defs = sv("defs", {}, svg);
