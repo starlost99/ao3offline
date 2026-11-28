@@ -20339,13 +20339,63 @@
   const world = ctx.world;
   const openWoods = (...args) => world.openWoods(...args);
 
+  // ── background sound: a YouTube link you paste once (hold the sound pill to set or change it) plays quietly, hidden and looping, while Home is open ──
+  // The same box as the woods, with Home's own saved link (ao3-hm-bgurl) and its own sound switch (ao3-hm-mute). Tapping the pill turns it on or off; leaving Home stops it.
+  const BG_KEY = "ao3-hm-bgurl", MUTE_KEY = "ao3-hm-mute", BG_VOL = 55;
+  const bgUrl = () => { try { return localStorage.getItem(BG_KEY) || ""; } catch (e) { return ""; } };
+  const hmMuted = () => { try { return localStorage.getItem(MUTE_KEY) === "1"; } catch (e) { return false; } };
+  const hmSetMuted = m => { try { m ? localStorage.setItem(MUTE_KEY, "1") : localStorage.removeItem(MUTE_KEY); } catch (e) {} };
+  const bgParse = u => {
+    try {
+      const x = new URL(String(u).trim()), list = x.searchParams.get("list"); let id = null;
+      if (x.hostname.indexOf("youtu.be") >= 0) id = x.pathname.slice(1).split("/")[0];
+      else if (x.pathname.indexOf("/watch") === 0) id = x.searchParams.get("v");
+      else { const m = x.pathname.match(/^\/(shorts|embed|live|v)\/([\w-]{6,})/); if (m) id = m[2]; }
+      if (id || list) return { id, list };
+    } catch (e) {}
+    return null;
+  };
+  let bgHost = null, bgP = null, bgReady = false, bgState = -1;
+  function bgStop() {
+    try { if (bgP) bgP.destroy(); } catch (e) {}
+    bgP = null; bgReady = false; bgState = -1;
+    if (bgHost) { bgHost.remove(); bgHost = null; }
+  }
+  function bgPlay() { try { if (bgP && bgReady && !hmMuted()) bgP.playVideo(); } catch (e) {} }
+  function bgStart() {
+    if (hmMuted()) return;
+    if (bgP && bgHost && bgHost.isConnected) { bgPlay(); return; }
+    const p = bgParse(bgUrl()); if (!p) return;
+    bgStop();
+    bgHost = document.createElement("div");
+    bgHost.style.cssText = "position:fixed;left:-400px;top:0;width:200px;height:200px;opacity:0;pointer-events:none;overflow:hidden;";
+    const mount = document.createElement("div"); bgHost.appendChild(mount);
+    document.body.appendChild(bgHost);
+    const make = () => {
+      if (!bgHost || !bgHost.isConnected) return;
+      const vars = { playsinline: 1, controls: 0, rel: 0, loop: 1, autoplay: 1 };
+      const cfg = { width: "200", height: "200", playerVars: vars, events: {
+        onReady: () => { bgReady = true; try { bgP.setVolume(BG_VOL); } catch (e) {} bgPlay(); },
+        onStateChange: e => { bgState = e.data; }
+      } };
+      if (p.id) { cfg.videoId = p.id; if (p.list) vars.list = p.list; else vars.playlist = p.id; } else { vars.listType = "playlist"; vars.list = p.list; }
+      try { bgP = new window.YT.Player(mount, cfg); } catch (e) {}
+    };
+    if (window.YT && window.YT.Player) make();
+    else {
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { try { if (prev) prev(); } catch (e) {} make(); };
+      if (!document.getElementById("ao3-yt-api")) { const sc = document.createElement("script"); sc.id = "ao3-yt-api"; sc.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(sc); }
+    }
+  }
+
   // ── HOME: THE LOOK ONLY ──
   // A coquette-style cottage at dusk, seen from the front garden. Outside only: no taps, nobody there, no sound, no live time or weather.
   // Back to front: a dusky pink sky with a moon, far hills and a tree line, two blossom trees, the lawn, the house (a gabled middle with a
   // pink porch hood and a rose-coloured arched door, a bay-window wing on the left, a chimney wing on the right, shingle roofs with
   // scalloped trim, heart shutters, lace curtains, flower boxes, climbing roses, fairy lights, bows), flower beds, a stone path, a white
   // picket fence with a gate (lamps on the gate posts), bottom-corner flowers, falling petals and blossom branches from the top corners.
-  // Drawn in its own units (360 x 640); a phone shows roughly y 30 to 610, so keep anything that matters inside that.
+  // Drawn in its own units (the house 360 wide, the picture 480 x 640 with 60 spare on each side, viewBox -60 0 480 640, so x runs from -60 to 420); the picture is fitted to the phone, so keep anything that matters inside x 0 to 360 and y 30 to 610.
   function openHome() {
     const sh = hkShell("ao3-home", "\u{1F3E1} Home");
     const { sv, rnd } = sh.kit;
@@ -20355,8 +20405,8 @@
     caption.textContent = CAPTION;
     box.style.background = "#2b2038";
 
-    const VW = 360, VH = 640;
-    const svg = sv("svg", { viewBox: `0 0 ${VW} ${VH}`, preserveAspectRatio: "xMidYMid slice" });
+    const VW = 360, VH = 640, X0 = -60, XW = 480;                           // the house is drawn 360 wide; the picture is 60 wider each side (viewBox -60 to 420) so it fits a phone shape without cropping the top and bottom
+    const svg = sv("svg", { viewBox: `${X0} 0 ${XW} ${VH}`, preserveAspectRatio: "xMidYMid slice" });
     svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
     const defs = sv("defs", {}, svg);
     const A = (tag, attrs, parent) => sv(tag, attrs, parent || svg);
@@ -20509,26 +20559,26 @@
     };
 
     // ── sky ──
-    A("rect", { x: 0, y: 0, width: VW, height: 340, fill: "url(#hm-sky)" });
-    for (let i = 0; i < 40; i++) A("circle", { cx: (r("sx" + i) * VW).toFixed(1), cy: (r("sy" + i) * 170).toFixed(1), r: (0.4 + r("sr" + i) * 0.7).toFixed(2), fill: "#fff", opacity: (0.2 + r("so" + i) * 0.5).toFixed(2) });
+    A("rect", { x: X0, y: 0, width: XW, height: 340, fill: "url(#hm-sky)" });
+    for (let i = 0; i < 40; i++) A("circle", { cx: (X0 + r("sx" + i) * XW).toFixed(1), cy: (r("sy" + i) * 170).toFixed(1), r: (0.4 + r("sr" + i) * 0.7).toFixed(2), fill: "#fff", opacity: (0.2 + r("so" + i) * 0.5).toFixed(2) });
     A("circle", { cx: 214, cy: 92, r: 56, fill: "url(#hm-moon)", style: "mix-blend-mode:screen" });
     A("circle", { cx: 214, cy: 92, r: 13, fill: "#fff1dc" });
     [[250, 130, 96, 9], [92, 176, 74, 8], [304, 206, 64, 7], [44, 120, 56, 6]].forEach(([x, y, w, h]) => { A("ellipse", { cx: x, cy: y, rx: w / 2, ry: h / 2, fill: "#f2bccb", opacity: 0.38 }); A("ellipse", { cx: x + w * 0.14, cy: y - h * 0.5, rx: w * 0.28, ry: h * 0.6, fill: "#f2bccb", opacity: 0.32 }); });
-    A("path", { d: "M0 330 Q60 296 130 320 T260 314 T360 306 V350 H0 Z", fill: "#6b5a82", opacity: 0.85 });
-    for (let x = -10; x < 372; x += 18) {
+    A("path", { d: "M-60 326 Q-30 316 0 330 Q60 296 130 320 T260 314 T360 306 Q390 300 420 304 V350 H-60 Z", fill: "#6b5a82", opacity: 0.85 });
+    for (let x = -70; x < 432; x += 18) {
       const rr = 14 + r("tl" + x) * 10;
       A("circle", { cx: x + r("tx" + x) * 8, cy: 330 + r("ty" + x) * 8, r: rr, fill: r("tc" + x) > 0.5 ? "#4a5d62" : "#3d5258" });
     }
 
     // ── the lawn ──
-    A("rect", { x: 0, y: 334, width: VW, height: VH - 334, fill: "url(#hm-lawn)" });
+    A("rect", { x: X0, y: 334, width: XW, height: VH - 334, fill: "url(#hm-lawn)" });
     A("ellipse", { cx: 180, cy: 452, rx: 190, ry: 14, fill: "#ffd49a", opacity: 0.16 });
     for (let i = 0; i < 90; i++) {
-      const x = r("gx" + i) * VW, y = 450 + r("gy" + i) * 190;
+      const x = X0 + r("gx" + i) * XW, y = 450 + r("gy" + i) * 190;
       A("path", { d: `M${x.toFixed(1)} ${y.toFixed(1)} q${((r("gl" + i) - 0.5) * 3).toFixed(1)} -4 ${((r("gm" + i) - 0.5) * 6).toFixed(1)} -${(5 + r("gh" + i) * 4).toFixed(1)}`, stroke: "#9ab684", "stroke-width": 0.9, fill: "none", opacity: 0.55, "stroke-linecap": "round" });
     }
     for (let i = 0; i < 46; i++) {
-      const x = r("dx" + i) * VW, y = 456 + r("dy" + i) * 180;
+      const x = X0 + r("dx" + i) * XW, y = 456 + r("dy" + i) * 180;
       if (x > 138 && x < 224 && y < 640) continue;                           // keep the path clear
       A("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 1.5, fill: i % 4 ? "#fff" : "#f1dede", opacity: 0.8 });
     }
@@ -20691,7 +20741,7 @@
       A("rect", { x: xa, y: FY - 1, width: xb - xa, height: 5, fill: "#1f3328", opacity: 0.25 }, g);
       for (let x = xa + 8; x < xb - 14; x += 26) roseAt(g, x + r("fr" + x) * 6, FY - 38 - r("fs" + x) * 4, 3.2 + r("ft" + x) * 1.4, "fu" + x);
     };
-    fence(-6, 140); fence(220, 366);
+    fence(-66, 140); fence(220, 426);
     [144, 216].forEach((x, i) => {                                                                       // gate posts with lamps and bows
       const g = A("g", {});
       A("rect", { x: x - 4, y: FY - 56, width: 8, height: 58, fill: "#fbf0ea", stroke: "#e2cdc2", "stroke-width": 0.6 }, g);
@@ -20703,13 +20753,13 @@
       bow(g, x, FY - 46, 0.85, PINK, PINK_D);
     });
 
-    // ── a silver retriever puppy sitting on the lawn, right of the path (drawn in its own units around its feet; `puppyG` is moved into place with one translate) ──
-    // Cute proportions: a big round head on a small chubby body, wide-set sparkly eyes, a small muzzle, blushing cheeks, big floppy ears, a head tuft, a fluffy tail.
+    // ── a fluffy white puppy sitting on the lawn, right of the path (drawn in its own units around its feet; `puppyPos` is moved into place with one translate and a 1.12 scale) ──
+    // Cute proportions: a big round cloud-fluffy head on a small chubby fluffy body, wide-set sparkly eyes, a small muzzle, blushing cheeks, cheek ruffs, soft drop ears, a fluffy topknot and a plume of a tail (all built from rings of puffs by `fluff`).
     // **Its mood follows today's reading goal** (`puppyMood`, same numbers as the dashboard's "words left today"): ecstatic (today's target hit, or the month's goal reached:
     // eyes shut in a grin, a hopping body, a fast wag, hearts and sparkles), happy (on pace: tongue out, a wag and a heart), okay (a little behind: a quiet smile, a slow sway),
     // worried (well behind for the hour: raised brows, wavy mouth, ears back, tail low) and sad (the day is nearly gone and little is read: big wet eyes, a frown, ears down,
     // head tilted and lowered, tail on the ground, a tear). Redrawn once a minute while the scene is open, only when the mood changes.
-    const puppyPos = A("g", { transform: "translate(268 570)" }), puppyG = A("g", {}, puppyPos), petFx = A("g", {}, puppyPos);   // petFx holds the hearts from a pat
+    const puppyPos = A("g", { transform: "translate(268 570) scale(1.12)" }), puppyG = A("g", {}, puppyPos), petFx = A("g", {}, puppyPos);   // petFx holds the hearts from a pat
     const PUPPY_MOODS = {
       ecstatic: { eyes: "joy",   mouth: "grin",   wag: "hmWag .36s ease-in-out infinite",   tail: 0,  ear: 0, earDy: 0,   tilt: 0,  dy: 0,   hop: true, hearts: 3, sparkle: true, blush: 0.95 },
       happy:    { eyes: "open",  mouth: "tongue", wag: "hmWag .9s ease-in-out infinite",    tail: 0,  ear: 0, earDy: 0,   tilt: 0,  dy: 0,   hearts: 1, blush: 0.6 },
@@ -20720,62 +20770,72 @@
     function drawPuppy(mood) {
       const M = PUPPY_MOODS[mood] || PUPPY_MOODS.happy, g = puppyG;
       g.textContent = "";
-      const FUR = "#d6d2cd", FUR_L = "#efece8", FUR_D = "#b9b3ad";
-      A("ellipse", { cx: 0, cy: 1, rx: 18, ry: 4.2, fill: "#1f3328", opacity: 0.4 }, g);
+      const WHITE = "#fdfbf9", SHADE = "#e6dfec", EAR = "#f4eff6", EAR_D = "#d9cfdf", TOE = "#cfc6d3";
+      // a fluffy cloud: a ring of overlapping puffs round an ellipse, drawn twice (lilac shade underneath, white on top a hair higher) so the underside reads as soft shadow
+      const fluff = (p, cx, cy, rx, ry, n, br, ph) => [[SHADE, 1.3], [WHITE, 0]].forEach(([c, dy]) => {
+        A("ellipse", { cx, cy: cy + dy, rx: rx - 0.5, ry: ry - 0.5, fill: c }, p);
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + (ph || 0); A("circle", { cx: (cx + Math.cos(a) * rx).toFixed(2), cy: (cy + dy + Math.sin(a) * ry).toFixed(2), r: br, fill: c }, p); }
+      });
+      A("ellipse", { cx: 0, cy: 1, rx: 19, ry: 4.4, fill: "#1f3328", opacity: 0.4 }, g);
       const b = A("g", {}, g);                                                                              // everything that hops
       if (M.hop) an(b, "animation:hmHop .72s ease-in-out infinite;");
-      const tailO = A("g", M.tail ? { transform: `rotate(${M.tail} 8 -4)` } : {}, b), tail = A("g", {}, tailO);   // a fluffy tail: tipped down by mood, wagging from its base
-      A("path", { d: "M8 -4 Q19.5 -6 18 -17", stroke: FUR, "stroke-width": 5.6, fill: "none", "stroke-linecap": "round" }, tail);
-      A("path", { d: "M8.6 -4.6 Q18.6 -6.6 17.6 -16.4", stroke: FUR_L, "stroke-width": 1.8, fill: "none", "stroke-linecap": "round", opacity: 0.8 }, tail);
+      const tailO = A("g", M.tail ? { transform: `rotate(${M.tail} 8 -4)` } : {}, b), tail = A("g", {}, tailO);   // a fluffy plume of a tail: tipped down by mood, wagging from its base
+      const puffs = [[9.5, -5, 4.2], [14.2, -7.8, 4.6], [17.6, -12.2, 4.6], [17.6, -17, 4.2], [14.6, -19, 3.2]];
+      puffs.forEach(([x, y, rr]) => A("circle", { cx: x, cy: y + 1.2, r: rr, fill: SHADE }, tail));
+      puffs.forEach(([x, y, rr]) => A("circle", { cx: x, cy: y, r: rr, fill: WHITE }, tail));
       if (M.wag) an(tail, `transform-box:fill-box;transform-origin:0% 100%;animation:${M.wag};`);
-      A("ellipse", { cx: -8, cy: -4.5, rx: 6, ry: 5.5, fill: "#cdc8c3" }, b);
-      A("ellipse", { cx: 8, cy: -4.5, rx: 6, ry: 5.5, fill: "#cdc8c3" }, b);
-      A("ellipse", { cx: 0, cy: -9, rx: 10, ry: 10, fill: FUR }, b);
-      A("ellipse", { cx: 0, cy: -8, rx: 6, ry: 8, fill: FUR_L }, b);
-      [-6, 1.4].forEach(x => A("rect", { x, y: -10, width: 4.6, height: 10, rx: 2.3, fill: "#e4e0db" }, b));      // short stubby front legs
-      [-3.7, 3.7].forEach(x => { A("ellipse", { cx: x, cy: -0.8, rx: 3, ry: 2, fill: FUR_L }, b); A("path", { d: `M${x - 0.8} -1.7 v1.4 M${x + 0.8} -1.7 v1.4`, stroke: FUR_D, "stroke-width": 0.4, fill: "none" }, b); });
-      A("path", { d: "M-7 -17 Q0 -8 7 -17", stroke: PINK, "stroke-width": 2.3, fill: "none", "stroke-linecap": "round" }, b);   // pink collar with a gold heart tag
-      heart(b, 0, -10.6, 1.5, GOLD);
+      fluff(b, -8, -5, 4.6, 3.8, 8, 2.5); fluff(b, 8, -5, 4.6, 3.8, 8, 2.5);                              // chubby haunches
+      fluff(b, 0, -9.5, 8.6, 8, 12, 3.5);                                                                   // a round fluffy body
+      fluff(b, 0, -14.5, 5, 3.2, 8, 2.6);                                                                   // chest ruff
+      [-3.9, 3.9].forEach(x => {                                                                            // short fluffy front legs and little paws
+        fluff(b, x, -5, 2.3, 3.4, 7, 1.9);
+        A("ellipse", { cx: x, cy: -1, rx: 3.3, ry: 2.1, fill: WHITE }, b);
+        A("path", { d: `M${x - 0.9} -1.9 v1.5 M${x + 0.9} -1.9 v1.5`, stroke: TOE, "stroke-width": 0.45, fill: "none", "stroke-linecap": "round" }, b);
+      });
+      A("path", { d: "M-7.2 -16.5 Q0 -9.5 7.2 -16.5", stroke: PINK, "stroke-width": 2.4, fill: "none", "stroke-linecap": "round" }, b);   // pink collar with a gold heart tag
+      heart(b, 0, -10.8, 1.5, GOLD);
       const h = A("g", { transform: `translate(0 ${M.dy}) rotate(${M.tilt} 0 -14)` }, b);                   // the head (tilts and lowers when sad)
-      A("ellipse", { cx: 0, cy: -27, rx: 13.5, ry: 12, fill: "#dcd8d3" }, h);                               // big round head
-      A("ellipse", { cx: 0, cy: -34, rx: 7, ry: 3, fill: FUR_L, opacity: 0.5 }, h);
-      A("path", { d: "M-1 -38.6 Q-3.2 -44 1.6 -43 Q-0.6 -41.4 1.6 -39.2 Z", fill: "#e9e5e0" }, h);          // a little tuft
-      A("path", { d: "M-9 -35 Q-19 -34 -18 -21 Q-17 -15 -12.5 -20 Q-9.5 -26 -8 -31 Z", fill: FUR_D, transform: `translate(0 ${M.earDy}) rotate(${M.ear} -9 -35)` }, h);   // big floppy ears (pulled back and down when worried or sad)
-      A("path", { d: "M9 -35 Q19 -34 18 -21 Q17 -15 12.5 -20 Q9.5 -26 8 -31 Z", fill: FUR_D, transform: `translate(0 ${M.earDy}) rotate(${-M.ear} 9 -35)` }, h);
-      A("ellipse", { cx: 0, cy: -22, rx: 5.5, ry: 4.2, fill: "#f4f1ed" }, h);                              // small muzzle
-      [-9.5, 9.5].forEach(x => A("ellipse", { cx: x, cy: -23.5, rx: 2.6, ry: 1.6, fill: "#f3a8bc", opacity: M.blush }, h));
-      const line = (d, w) => A("path", { d, stroke: "#6a5560", "stroke-width": w || 0.6, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, h);
+      [[-1, -9, "M-9 -35 Q-19.5 -34 -18.5 -21 Q-17.5 -14.5 -12.5 -19.5 Q-9.5 -25 -8 -31 Z", -14.2], [1, 9, "M9 -35 Q19.5 -34 18.5 -21 Q17.5 -14.5 12.5 -19.5 Q9.5 -25 8 -31 Z", 14.2]].forEach(([s, rx, d, ix]) => {   // soft drop ears (pulled back and down when worried or sad)
+        const e = A("g", { transform: `translate(${s * 3} ${M.earDy}) rotate(${-s * M.ear} ${rx} -35)` }, h);   // drawn behind the head so they hang from its sides and never cross the face
+        A("path", { d, fill: EAR, stroke: EAR_D, "stroke-width": 0.6, "stroke-linejoin": "round" }, e);
+        A("ellipse", { cx: ix, cy: -25, rx: 2.2, ry: 4.2, fill: "#f6c9d4", opacity: 0.55, transform: `rotate(${s * 10} ${ix} -25)` }, e);
+        A("circle", { cx: ix * 0.95, cy: -18.6, r: 2.6, fill: EAR }, e);
+      });
+      fluff(h, 0, -27, 11.5, 10, 14, 3.8);                                                                  // big round fluffy head
+      fluff(h, -11, -22.5, 3, 2.6, 6, 2.3); fluff(h, 11, -22.5, 3, 2.6, 6, 2.3);                            // cheek ruffs
+      [[0, -39.5, 3.1], [-3.4, -38.2, 2.7], [3.4, -38.2, 2.7], [0.4, -42, 2.2]].forEach(([x, y, rr]) => A("circle", { cx: x, cy: y, r: rr, fill: WHITE }, h));   // a fluffy topknot
+      A("ellipse", { cx: 0, cy: -22, rx: 5.4, ry: 4.1, fill: "#fffefc" }, h);                              // small muzzle
+      [-9.5, 9.5].forEach(x => A("ellipse", { cx: x, cy: -23.5, rx: 2.8, ry: 1.7, fill: "#f4a3b8", opacity: M.blush }, h));
+      const line = (d, w) => A("path", { d, stroke: "#7d6a78", "stroke-width": w || 0.6, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, h);
       if (M.mouth === "grin") {                                                                              // open mouth with a tongue
-        A("path", { d: "M-4.6 -21.2 Q0 -19.6 4.6 -21.2 Q3.6 -14.4 0 -14.2 Q-3.6 -14.4 -4.6 -21.2 Z", fill: "#8a3a4c", stroke: "#6a5560", "stroke-width": 0.5 }, h);
+        A("path", { d: "M-4.6 -21.2 Q0 -19.6 4.6 -21.2 Q3.6 -14.4 0 -14.2 Q-3.6 -14.4 -4.6 -21.2 Z", fill: "#8a3a4c", stroke: "#7d6a78", "stroke-width": 0.5 }, h);
         A("ellipse", { cx: 0, cy: -16.3, rx: 2.6, ry: 1.7, fill: "#ee93a8" }, h);
         line("M0 -22.6 V-20.6");
       } else if (M.mouth === "tongue") {
-        A("ellipse", { cx: 0.2, cy: -18.8, rx: 1.6, ry: 2.1, fill: "#e8899f" }, h);
+        A("ellipse", { cx: 0.2, cy: -18.8, rx: 1.6, ry: 2.1, fill: "#ee8fa6" }, h);
         line("M0 -22.6 V-21 M0 -21 Q-2 -19.4 -3.6 -20.8 M0 -21 Q2 -19.4 3.6 -20.8");
       } else if (M.mouth === "smile") line("M0 -22.6 V-21 M0 -21 Q-2 -19.6 -3.6 -20.8 M0 -21 Q2 -19.6 3.6 -20.8");
       else if (M.mouth === "wavy") line("M0 -22.6 V-21.4 M-3.4 -20.2 Q-1.7 -21.5 0 -20.5 Q1.7 -21.5 3.4 -20.2");
       else line("M0 -22.6 V-21.6 M-3.7 -19.4 Q0 -23 3.7 -19.4");                                            // frown
-      A("ellipse", { cx: 0, cy: -24, rx: 2, ry: 1.5, fill: "#4a4048" }, h);
-      A("circle", { cx: -0.6, cy: -24.4, r: 0.45, fill: "#fff", opacity: 0.7 }, h);
+      A("ellipse", { cx: 0, cy: -24, rx: 2.1, ry: 1.6, fill: "#3a3038" }, h);
+      A("circle", { cx: -0.6, cy: -24.5, r: 0.5, fill: "#fff", opacity: 0.75 }, h);
       [-6, 6].forEach(x => {
         const s = x < 0 ? -1 : 1;                                                                            // -1 left eye, +1 right eye
         if (M.eyes === "joy") {                                                                              // eyes shut in a happy arch
-          A("path", { d: `M${x - 3.3} -27 Q${x} -31.8 ${x + 3.3} -27`, stroke: "#2f2530", "stroke-width": 1.5, fill: "none", "stroke-linecap": "round" }, h);
-          A("ellipse", { cx: x, cy: -32.4, rx: 1.4, ry: 0.6, fill: "#b3a597" }, h);
+          A("path", { d: `M${x - 3.3} -27 Q${x} -31.8 ${x + 3.3} -27`, stroke: "#2a2128", "stroke-width": 1.5, fill: "none", "stroke-linecap": "round" }, h);
           return;
         }
         const big = M.eyes === "sad", worry = M.eyes !== "open";
-        A("circle", { cx: x, cy: -28, r: big ? 3.1 : 2.6, fill: "#2f2530" }, h);
-        A("circle", { cx: x + 0.8, cy: -29, r: big ? 1.25 : 0.95, fill: "#fff" }, h);
-        A("circle", { cx: x - 0.8, cy: -27, r: big ? 0.65 : 0.45, fill: "#fff", opacity: 0.8 }, h);
-        if (big) A("path", { d: `M${x - 2.3} -25.9 Q${x} -24.6 ${x + 2.3} -25.9`, stroke: "#cfe6f5", "stroke-width": 0.7, fill: "none", opacity: 0.85, "stroke-linecap": "round" }, h);   // wet lower lids
-        if (worry) A("ellipse", { cx: x, cy: big ? -33.2 : -32.8, rx: 2.2, ry: 0.9, fill: "#9a8c7c", transform: `rotate(${s * (big ? 26 : 18)} ${x} ${big ? -33.2 : -32.8})` }, h);   // brows lifted at the inner ends
-        else A("ellipse", { cx: x, cy: -32.4, rx: 1.4, ry: 0.6, fill: "#b3a597" }, h);
+        A("circle", { cx: x, cy: -28, r: big ? 3.2 : 2.8, fill: "#2a2128" }, h);
+        A("circle", { cx: x + 0.8, cy: -29, r: big ? 1.3 : 1, fill: "#fff" }, h);
+        A("circle", { cx: x - 0.8, cy: -27, r: big ? 0.65 : 0.5, fill: "#fff", opacity: 0.8 }, h);
+        if (big) A("path", { d: `M${x - 2.3} -25.8 Q${x} -24.5 ${x + 2.3} -25.8`, stroke: "#bfe0f2", "stroke-width": 0.8, fill: "none", opacity: 0.95, "stroke-linecap": "round" }, h);   // wet lower lids
+        if (worry) A("ellipse", { cx: x, cy: big ? -33.2 : -32.8, rx: 2.3, ry: 0.9, fill: "#a99aa9", transform: `rotate(${s * (big ? 26 : 18)} ${x} ${big ? -33.2 : -32.8})` }, h);   // brows lifted at the inner ends
       });
-      if (M.tear) an(A("ellipse", { cx: -8.6, cy: -24.6, rx: 0.9, ry: 1.4, fill: "#bfe3f7", opacity: 0.9 }, h), "animation:hmTear 2.8s ease-in infinite;");
-      [[13, -40, 0, 1.8], [-14, -38, 1.1, 1.5], [2, -48, 2.2, 1.6]].slice(0, M.hearts).forEach(([x, y, dl, sz]) =>      // little hearts drifting up
-        an(heart(b, x, y, sz, "#f3a8bc"), `animation:hmFloat ${M.hop ? 2.4 : 3.4}s ease-out ${dl}s infinite;transform-box:fill-box;transform-origin:center;`));
-      if (M.sparkle) [[-21, -46, 0], [21, -30, 0.6]].forEach(([x, y, dl]) =>
+      if (M.tear) an(A("ellipse", { cx: -8.6, cy: -24.6, rx: 0.9, ry: 1.4, fill: "#bfe3f7", opacity: 0.95 }, h), "animation:hmTear 2.8s ease-in infinite;");
+      [[13, -43, 0, 1.8], [-14, -41, 1.1, 1.5], [2, -50, 2.2, 1.6]].slice(0, M.hearts).forEach(([x, y, dl, sz]) =>      // little hearts drifting up
+        an(heart(b, x, y, sz, "#f3a0b6"), `animation:hmFloat ${M.hop ? 2.4 : 3.4}s ease-out ${dl}s infinite;transform-box:fill-box;transform-origin:center;`));
+      if (M.sparkle) [[-22, -48, 0], [22, -32, 0.6]].forEach(([x, y, dl]) =>
         an(A("path", { d: `M${x} ${y - 3} L${x + 0.8} ${y - 0.8} L${x + 3} ${y} L${x + 0.8} ${y + 0.8} L${x} ${y + 3} L${x - 0.8} ${y + 0.8} L${x - 3} ${y} L${x - 0.8} ${y - 0.8} Z`, fill: GOLD }, b), `animation:hmTwinkle 1.2s ease-in-out ${dl}s infinite;`));
     }
 
@@ -20847,7 +20907,7 @@
     }
 
     // ── bottom-corner flowers ──
-    [[-4, 1], [364, -1]].forEach(([x, d], k) => {
+    [[-64, 1], [424, -1]].forEach(([x, d], k) => {
       const g = A("g", {});
       A("ellipse", { cx: x, cy: 640, rx: 70, ry: 30, fill: GREEN_D }, g);
       for (let i = 0; i < 12; i++) leaf(g, x + d * (r("ba" + k + i) * 60), 628 + r("bb" + k + i) * 10, -Math.PI / 2 + (r("bc" + k + i) - 0.5) * 2.2, 22 + r("bd" + k + i) * 14, i % 2 ? GREEN : "#74956a");
@@ -20860,13 +20920,13 @@
 
     // ── falling petals ──
     for (let i = 0; i < 14; i++) {
-      const p = A("ellipse", { cx: (r("pe" + i) * VW).toFixed(1), cy: 0, rx: 3.2, ry: 1.9, fill: i % 3 ? "#f3bccb" : "#fbe0e6" });
+      const p = A("ellipse", { cx: (X0 + r("pe" + i) * XW).toFixed(1), cy: 0, rx: 3.2, ry: 1.9, fill: i % 3 ? "#f3bccb" : "#fbe0e6" });
       an(p, `animation:hmPetal ${11 + r("pd" + i) * 9}s linear ${-r("pl" + i) * 18}s infinite;`);
     }
 
     // ── blossom branches reaching in from the top corners ──
-    [[-1, 1], [361, -1]].forEach(([x0, d], k) => {
-      const g = A("g", {});
+    [[-22, 1], [382, -1]].forEach(([x0, d], k) => {
+      const g = A("g", { transform: "translate(0 45)" });
       const tipX = x0 + d * (k ? 100 : 118), tipY = k ? 74 : 60;
       A("path", { d: `M${x0} 18 Q${x0 + d * 50} 22 ${tipX} ${tipY}`, stroke: "#5a4350", "stroke-width": 5, fill: "none", "stroke-linecap": "round" }, g);
       A("path", { d: `M${x0 + d * 46} 28 q${d * 14} -16 ${d * 34} -22 M${x0 + d * 70} 42 q${d * 6} 20 ${d * 2} 38`, stroke: "#5a4350", "stroke-width": 2.4, fill: "none", "stroke-linecap": "round" }, g);
@@ -20877,12 +20937,42 @@
       }
     });
 
-    { const hit = A("rect", { x: 246, y: 522, width: 46, height: 56, fill: "transparent" }); hit.style.cursor = "pointer"; hit.addEventListener("click", petPuppy); }   // the invisible tap area over the puppy (on top of the petals)
-    A("rect", { x: 0, y: 0, width: VW, height: VH, fill: "url(#hm-vig)", "pointer-events": "none" });
+    { const hit = A("rect", { x: 240, y: 512, width: 56, height: 66, fill: "transparent" }); hit.style.cursor = "pointer"; hit.addEventListener("click", petPuppy); }   // the invisible tap area over the puppy (on top of the petals)
+    A("rect", { x: X0, y: 0, width: XW, height: VH, fill: "url(#hm-vig)", "pointer-events": "none" });
 
     field.appendChild(svg);
     pill("\u{1F332} woods", "Back to the woods", () => { close(); openWoods(); });
+    // the sound pill, like the woods': tap = sound on or off, hold = paste a YouTube link (a video or a playlist; empty removes it)
+    const soundBtn = pill("", "Tap: sound on or off. Hold: set the background sound link (YouTube)", null);
+    const syncSound = () => { soundBtn.textContent = hmMuted() ? "\u{1F515} sound off" : "\u{1F509} sound on"; };
+    syncSound();
+    {
+      let lp = null, longDone = false;
+      const setLink = () => {
+        const v = window.prompt("Paste a YouTube link for Home's background sound (a video or a playlist). Leave empty to remove it:", bgUrl());
+        if (v === null) return;
+        if (!v.trim()) { try { localStorage.removeItem(BG_KEY); } catch (e) {} bgStop(); caption.textContent = "Home goes back to being quiet."; return; }
+        if (!bgParse(v)) { caption.textContent = "That doesn\u2019t look like a YouTube link, so nothing changed."; return; }
+        try { localStorage.setItem(BG_KEY, v.trim()); } catch (e) {}
+        bgStop();
+        if (hmMuted()) { hmSetMuted(false); syncSound(); }
+        bgStart(); caption.textContent = "A new sound drifts in from the garden. If it stays silent, tap anywhere.";
+      };
+      const stopLp = () => { if (lp) { clearTimeout(lp); lp = null; } };
+      soundBtn.addEventListener("pointerdown", () => { longDone = false; stopLp(); lp = setTimeout(() => { lp = null; longDone = true; try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} setLink(); }, 550); });
+      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => soundBtn.addEventListener(ev, stopLp));
+      soundBtn.addEventListener("contextmenu", e => e.preventDefault());
+      soundBtn.addEventListener("click", () => {
+        if (longDone) { longDone = false; return; }
+        const m = !hmMuted(); hmSetMuted(m); syncSound();
+        if (m) { try { if (bgP && bgReady) bgP.pauseVideo(); } catch (e) {} } else if (bgP) bgPlay(); else bgStart();
+      });
+      // phones may block a sound that starts by itself: the first tap anywhere in Home starts it if it is not playing yet
+      sh.back.addEventListener("pointerdown", () => { if (bgP && bgReady && bgState !== 1 && !hmMuted()) bgPlay(); }, true);
+    }
+    sh.onClose = bgStop;
     document.body.appendChild(sh.back);
+    bgStart();
   }
 
   return { openHome };
