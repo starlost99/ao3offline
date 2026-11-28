@@ -10043,6 +10043,7 @@
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openHollowbrook = (...args) => world.openHollowbrook(...args);
+  const openHome = (...args) => world.openHome(...args);
   const openGraveyardGrounds = (...args) => world.openGraveyardGrounds(...args);
 
   // ── 🌲 THE WOODS ──
@@ -10689,7 +10690,7 @@
       lits.push(l => anim(sv("circle", { cx: x, cy: y - 30, r: 28, fill: "url(#wd-pool)", opacity: 0.55 }, l), "animation:wdFlicker 4.2s ease-in-out infinite;"));
     });
 
-    // ── the way in: a gap in the hedge, a signpost and a lantern, top left ──
+    // ── the way in: a gap in the hedge, top left; the Hollowbrook signpost and its lantern now stand at the bottom of the woods, beside the trail's end ──
     const HEDGE = ["#1f3a34", "#27473e", "#1a312c"];
     for (let yy = 60; yy <= 190; yy += 9) {
       if (yy >= 96 && yy <= 140) continue;
@@ -10699,16 +10700,16 @@
         sv("circle", { cx: (hx + 9).toFixed(1), cy: yy + 3, r: 8, fill: pick(HEDGE, "hd" + yy) }, g);
       });
     }
-    thing(160, g => {
-      const x = 74, base = 160, top = base - 44, y0 = top + 2, h = 13, w = 58;
+    thing(1408, g => {
+      const x = 238, base = 1408, top = base - 44, y0 = top + 2, h = 13, w = 58;
       sv("ellipse", { cx: x, cy: base, rx: 6, ry: 1.8, fill: "#0a0714", opacity: 0.5 }, g);
       sv("rect", { x: x - 1.6, y: top, width: 3.2, height: 44, fill: "#3b2a22" }, g);
       sv("path", { d: `M${x + 3} ${y0} H${x - w + 9} L${x - w} ${y0 + h / 2} L${x - w + 9} ${y0 + h} H${x + 3} Z`, fill: "#6b4a35", stroke: "#3a281c", "stroke-width": 1 }, g);
       const t = sv("text", { x: x - w / 2 + 3, y: y0 + 9.2, "text-anchor": "middle", "font-family": "Georgia,serif", "font-size": 6.4, fill: "#f3e7c8" }, g);
       t.textContent = "Hollowbrook";
     });
-    thing(150, g => {
-      const x = 52, y = 150;
+    thing(1398, g => {
+      const x = 216, y = 1398;
       sv("rect", { x: x - 1.2, y: y - 30, width: 2.4, height: 30, fill: "#2c2438" }, g);
       sv("rect", { x: x - 3.5, y: y - 38, width: 7, height: 9, rx: 1.6, fill: "#ffd98a" }, g);
       lits.push(l => anim(sv("circle", { cx: x, cy: y - 34, r: 26, fill: "url(#wd-glow)" }, l), "animation:wdFlicker 2.8s ease-in-out infinite;"));
@@ -11350,6 +11351,11 @@
       const ph = sv("ellipse", { cx: POND[0], cy: POND[1], rx: POND[2] + 4, ry: POND[3] + 4, fill: "transparent" }, hits);
       ph.style.cursor = "pointer"; ph.setAttribute("role", "button"); ph.setAttribute("aria-label", "The pond");
       ph.addEventListener("click", e => { e.stopPropagation(); restoreScroll = field.scrollTop; bgKeep = true; close(); world.openAquarium({ pond: true, onClose: () => openWoods() }); });
+    }
+    {                                                                    // the top of the woods, where the trail comes in through the hedge: a tap here goes home
+      const hh = sv("rect", { x: 0, y: 64, width: 140, height: 128, fill: "transparent" }, hits);
+      hh.style.cursor = "pointer"; hh.setAttribute("role", "button"); hh.setAttribute("aria-label", "Home");
+      hh.addEventListener("click", e => { e.stopPropagation(); close(); openHome(); });
     }
     targets.forEach(t => {
       const h = sv("circle", { cx: t.x.toFixed(1), cy: (t.y + (t.hitDy || 0)).toFixed(1), r: t.hit, fill: "transparent" }, hits);
@@ -20321,6 +20327,565 @@
   }
 
   return { openHawkinsHigh };
+};
+
+// ════════ home.js ════════
+// home.js — 🏡 Home, your cottage seen from the garden (openHome).
+// Part of the keepsake world: see world.js for how the files fit together.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["home"] = function (ctx) {
+  'use strict';
+  const { hkShell } = ctx.lib["hawkins-kit"];
+  // Other scenes are reached through the router, at call time.
+  const world = ctx.world;
+  const openWoods = (...args) => world.openWoods(...args);
+
+  // ── HOME: THE LOOK ONLY ──
+  // A coquette-style cottage at dusk, seen from the front garden. Outside only: no taps, nobody there, no sound, no live time or weather.
+  // Back to front: a dusky pink sky with a moon, far hills and a tree line, two blossom trees, the lawn, the house (a gabled middle with a
+  // pink porch hood and a rose-coloured arched door, a bay-window wing on the left, a chimney wing on the right, shingle roofs with
+  // scalloped trim, heart shutters, lace curtains, flower boxes, climbing roses, fairy lights, bows), flower beds, a stone path, a white
+  // picket fence with a gate (lamps on the gate posts), bottom-corner flowers, falling petals and blossom branches from the top corners.
+  // Drawn in its own units (360 x 640); a phone shows roughly y 30 to 610, so keep anything that matters inside that.
+  function openHome() {
+    const sh = hkShell("ao3-home", "\u{1F3E1} Home");
+    const { sv, rnd } = sh.kit;
+    const { box, sub, field, caption, pill, close } = sh;
+    sub.textContent = "the cottage · dusk";
+    const CAPTION = "Home. Pink roses at the windows, lace in the glass, and a lamp left on for you.";
+    caption.textContent = CAPTION;
+    box.style.background = "#2b2038";
+
+    const VW = 360, VH = 640;
+    const svg = sv("svg", { viewBox: `0 0 ${VW} ${VH}`, preserveAspectRatio: "xMidYMid slice" });
+    svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+    const defs = sv("defs", {}, svg);
+    const A = (tag, attrs, parent) => sv(tag, attrs, parent || svg);
+    const r = k => rnd("hm-" + k);
+    const grad = (id, stops, x2, y2) => {
+      const g = sv("linearGradient", { id, x1: 0, y1: 0, x2: x2 || 0, y2: y2 == null ? 1 : y2 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op == null ? 1 : op }, g));
+    };
+    const rad = (id, stops) => {
+      const g = sv("radialGradient", { id, cx: 0.5, cy: 0.5, r: 0.5 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op }, g));
+    };
+
+    // ── palette ──
+    const CREAM = "#f6ede3", CREAM_D = "#e6d6c8", PINK = "#dba2b0", PINK_S = "#f0d3da", PINK_D = "#b8788a", DOOR = "#cf8f9e";
+    const ROOF = "#76667e", ROOF_L = "#8a7a92", STONE = "#b5a698", GREEN = "#5f7f5a", GREEN_D = "#3f5c4a", GOLD = "#e6c27a";
+
+    // ── animation (a few petals, smoke, twinkling lights; all still under reduced motion) ──
+    sv("style", {}, svg).textContent =
+      "@keyframes hmPetal{0%{transform:translate(0,-30px) rotate(0deg);opacity:0}8%{opacity:.9}100%{transform:translate(46px,680px) rotate(380deg);opacity:.7}}" +
+      "@keyframes hmSmoke{0%{transform:translate(0,0) scale(.6);opacity:0}20%{opacity:.5}100%{transform:translate(14px,-46px) scale(1.5);opacity:0}}" +
+      "@keyframes hmTwinkle{0%,100%{opacity:.55}50%{opacity:1}}" +
+      "@keyframes hmWag{0%,100%{transform:rotate(-16deg)}50%{transform:rotate(14deg)}}" +
+      "@keyframes hmWagSm{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}" +
+      "@keyframes hmHop{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}" +
+      "@keyframes hmTear{0%{transform:translateY(0);opacity:0}15%{opacity:.95}100%{transform:translateY(7px);opacity:0}}" +
+      "@keyframes hmPetUp{0%{transform:translate(0,6px) scale(.4);opacity:0}20%{opacity:1}100%{transform:translate(var(--dx,0px),-34px) scale(1.15);opacity:0}}" +
+      "@keyframes hmNuzzle{0%,100%{transform:rotate(0deg) scale(1,1)}20%{transform:rotate(-4deg) scale(1.03,.96)}50%{transform:rotate(3.5deg) scale(1.03,.96)}80%{transform:rotate(-2deg) scale(1,1)}}" +
+      "@keyframes hmFloat{0%{transform:translate(0,4px) scale(.6);opacity:0}30%{opacity:.95}100%{transform:translate(2px,-12px) scale(1);opacity:0}}" +
+      "@keyframes hmGlow{0%,100%{opacity:.8}50%{opacity:1}}" +
+      "@media (prefers-reduced-motion: reduce){.hm-an{animation:none !important}}";
+    const an = (el, css) => { el.setAttribute("class", "hm-an"); el.style.cssText = css; return el; };
+
+    // ── gradients and patterns ──
+    grad("hm-sky", [[0, "#46406a"], [0.45, "#a07498"], [0.8, "#e8aaa6"], [1, "#f3cdae"]]);
+    grad("hm-lawn", [[0, "#86a072"], [0.3, "#648358"], [1, "#2f4a3d"]]);
+    grad("hm-vig", [[0, "#000", 0.1], [0.18, "#000", 0], [0.8, "#000", 0], [1, "#000", 0.4]]);
+    grad("hm-glass", [[0, "#ffe0a0"], [1, "#fff0cc"]]);
+    rad("hm-glow", [[0, "#ffd98a", 0.75], [0.5, "#ffb860", 0.25], [1, "#ff9a50", 0]]);
+    rad("hm-moon", [[0, "#fff4de", 0.85], [0.4, "#f8dcc0", 0.3], [1, "#f8dcc0", 0]]);
+    [["hm-shingle", "#76667e", "rgba(255,255,255,0.14)"], ["hm-shingle-p", "#d79fb0", "rgba(255,255,255,0.26)"]].forEach(([id, base, line]) => {
+      const p = sv("pattern", { id, width: 12, height: 16, patternUnits: "userSpaceOnUse" }, defs);
+      sv("rect", { width: 12, height: 16, fill: base }, p);
+      sv("path", { d: "M0 8 Q6 0 12 8 M-6 16 Q0 8 6 16 M6 16 Q12 8 18 16", fill: "none", stroke: line, "stroke-width": 1 }, p);
+    });
+
+    // ── small drawing helpers ──
+    const bow = (g, x, y, s, col, dark) => {                                  // a ribbon bow: two loops, a knot and two tails (the fence and gate posts only)
+      const loop = d => A("path", { d: `M${x} ${y} C${x + d * 9 * s} ${y - 8 * s} ${x + d * 16 * s} ${y - 2 * s} ${x + d * 14 * s} ${y + 4 * s} C${x + d * 12 * s} ${y + 9 * s} ${x + d * 5 * s} ${y + 4 * s} ${x} ${y} Z`, fill: col, stroke: dark, "stroke-width": 0.6 * s }, g);
+      const tail = d => A("path", { d: `M${x + d * 1.5 * s} ${y + 1 * s} L${x + d * 7 * s} ${y + 14 * s} L${x + d * 3 * s} ${y + 11 * s} L${x + d * 0.5 * s} ${y + 15 * s} L${x - d * 0.5 * s} ${y + 2 * s} Z`, fill: col, stroke: dark, "stroke-width": 0.5 * s }, g);
+      tail(-1); tail(1); loop(-1); loop(1);
+      A("ellipse", { cx: x, cy: y + 0.5 * s, rx: 2.8 * s, ry: 3.2 * s, fill: dark }, g);
+    };
+    const heart = (g, x, y, sz, fill, op) => A("path", { d: `M${x} ${y + sz * 0.9} C${x - sz * 1.7} ${y - sz * 0.1} ${x - sz * 0.9} ${y - sz * 1.3} ${x} ${y - sz * 0.4} C${x + sz * 0.9} ${y - sz * 1.3} ${x + sz * 1.7} ${y - sz * 0.1} ${x} ${y + sz * 0.9} Z`, fill, opacity: op == null ? 1 : op }, g);   // a small heart centred on x, y
+    const rose = (g, x, y, rr, c1, c2) => {
+      A("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: rr.toFixed(1), fill: c1 }, g);
+      A("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: (rr * 0.62).toFixed(1), fill: c2 }, g);
+      A("path", { d: `M${(x - rr * 0.3).toFixed(1)} ${y.toFixed(1)} A${(rr * 0.3).toFixed(1)} ${(rr * 0.3).toFixed(1)} 0 1 1 ${x.toFixed(1)} ${(y - rr * 0.3).toFixed(1)}`, fill: "none", stroke: PINK_D, "stroke-width": 0.7, opacity: 0.8 }, g);
+    };
+    const ROSES = [["#f0b0c2", "#e18ba5"], ["#f8d0da", "#ecaabc"], ["#e99ab2", "#d6788f"], ["#fbe2e8", "#f3bfcc"]];
+    const roseAt = (g, x, y, rr, k) => { const c = ROSES[Math.floor(r(k) * ROSES.length)]; rose(g, x, y, rr, c[0], c[1]); };
+    const leaf = (g, x, y, a, len, col) => A("path", { d: `M${x} ${y} q${(Math.cos(a - 0.5) * len * 0.6).toFixed(1)} ${(Math.sin(a - 0.5) * len * 0.6).toFixed(1)} ${(Math.cos(a) * len).toFixed(1)} ${(Math.sin(a) * len).toFixed(1)} q${(-Math.cos(a + 0.5) * len * 0.1).toFixed(1)} ${(Math.sin(a + 0.5) * len * 0.1).toFixed(1)} ${(-Math.cos(a) * len * 0.1).toFixed(1)} ${(-Math.sin(a) * len * 0.1).toFixed(1)} Z`, fill: col || GREEN, opacity: 0.95 }, g);
+    const scallops = (g, x1, y1, x2, y2, rr, fill, stroke) => {              // a row of small half-rounds along a line (the lace edge of a roof or awning)
+      const n = Math.max(2, Math.round(Math.hypot(x2 - x1, y2 - y1) / (rr * 1.7)));
+      for (let i = 0; i <= n; i++) { const t = i / n; A("circle", { cx: (x1 + (x2 - x1) * t).toFixed(1), cy: (y1 + (y2 - y1) * t + rr * 0.4).toFixed(1), r: rr, fill, stroke, "stroke-width": 0.7 }, g); }
+    };
+    const gableRoof = (g, x1, x2, eaveY, apexY, thick, pattern, edge, scFill, scStroke) => {   // a gable wall is drawn by the caller; this draws the shingled roof band and its scalloped trim
+      const cx = (x1 + x2) / 2, ey = eaveY + 6, ty = apexY - 12, m = (ey - ty) / (cx - x1 + 10), dx = thick / m;
+      const T = [cx, ty], L = [x1 - 10, ey], R = [x2 + 10, ey];
+      const pts = [L, T, R, [R[0] - dx, ey], [cx, ty + thick], [L[0] + dx, ey]].map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+      A("polygon", { points: pts, fill: `url(#${pattern})`, stroke: edge, "stroke-width": 1, "stroke-linejoin": "round" }, g);
+      A("polyline", { points: [[L[0] + dx, ey], [cx, ty + thick], [R[0] - dx, ey]].map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" "), fill: "none", stroke: scFill, "stroke-width": 2.4, "stroke-linejoin": "round", "stroke-linecap": "round" }, g);   // a plain cream bargeboard
+    };
+    const wall = (g, x, y, w, h) => {
+      A("rect", { x, y, width: w, height: h, fill: CREAM }, g);
+      for (let yy = y + 9; yy < y + h; yy += 9) A("line", { x1: x, y1: yy, x2: x + w, y2: yy, stroke: CREAM_D, "stroke-width": 0.8, opacity: 0.7 }, g);
+      A("rect", { x, y: y + h - 16, width: w, height: 16, fill: STONE }, g);                               // the stone foundation
+      for (let i = 0; i < w / 9; i++) A("line", { x1: x + i * 9 + (i % 2) * 4, y1: y + h - 16, x2: x + i * 9 + (i % 2) * 4, y2: y + h - 8, stroke: "#9a8a7e", "stroke-width": 0.7, opacity: 0.7 }, g);
+      A("line", { x1: x, y1: y + h - 8, x2: x + w, y2: y + h - 8, stroke: "#9a8a7e", "stroke-width": 0.7, opacity: 0.7 }, g);
+      A("rect", { x, y: y + h - 16, width: w, height: 2, fill: "#000", opacity: 0.08 }, g);
+    };
+    const glowOn = (g, cx, cy, rr) => A("circle", { cx, cy, r: rr, fill: "url(#hm-glow)", style: "mix-blend-mode:screen", opacity: 0.55 }, g);
+    const lace = (g, x1, x2, top, bot, cid) => {                             // lace curtains cut to the glass (clip cid): a light sheer over the whole pane and a tied-back panel at each side, so they follow an arched top and stay inside the frame
+      const pw = (x2 - x1) * 0.34, ty = top + (bot - top) * 0.56, cg = A("g", { "clip-path": `url(#${cid})` }, g);
+      A("rect", { x: x1, y: top, width: x2 - x1, height: bot - top, fill: "#fff8f4", opacity: 0.2 }, cg);   // the sheer
+      [[x1, 1], [x2, -1]].forEach(([x, d]) => {
+        const tx = x + d * pw * 0.4;
+        A("path", { d: `M${x} ${top - 2} H${x + d * pw} Q${x + d * pw * 0.9} ${top + (ty - top) * 0.6} ${tx} ${ty} Q${x + d * pw * 0.5} ${ty + (bot - ty) * 0.5} ${x + d * pw * 1.15} ${bot + 1} H${x} Z`, fill: "#fff8f4", stroke: "#e3cbc1", "stroke-width": 0.6, opacity: 0.93 }, cg);
+        A("path", { d: `M${x + d * pw * 0.32} ${top} L${x + d * pw * 0.24} ${ty} L${x + d * pw * 0.42} ${bot} M${x + d * pw * 0.64} ${top + 4} L${x + d * pw * 0.52} ${ty - 2}`, fill: "none", stroke: "#ecd6cc", "stroke-width": 0.5 }, cg);
+        A("rect", { x: Math.min(x, x + d * (pw * 0.4 + 1.5)), y: ty - 1.2, width: pw * 0.4 + 1.5, height: 2.4, rx: 1, fill: PINK, stroke: PINK_D, "stroke-width": 0.4 }, cg);
+      });
+    };
+    const flowerBox = (g, cx, y, w, k) => {                                  // a pink-and-cream box under a window, roses spilling over
+      A("rect", { x: cx - w / 2, y, width: w, height: 9, rx: 1.5, fill: "#f3dcd8", stroke: "#d9b7b6", "stroke-width": 0.7 }, g);
+      A("path", { d: `M${cx - w / 2 + 3} ${y + 3} h${w - 6} M${cx - w / 2 + 3} ${y + 6.5} h${w - 6}`, stroke: "#e3c3c3", "stroke-width": 0.6, fill: "none" }, g);
+      for (let i = 0; i < 6; i++) leaf(g, cx - w / 2 + 3 + (i / 5) * (w - 6), y + 1, -Math.PI / 2 + (r(k + "l" + i) - 0.5) * 1.6, 7 + r(k + "m" + i) * 4);
+      const n = Math.max(3, Math.round(w / 9));
+      for (let i = 0; i < n; i++) roseAt(g, cx - w / 2 + 4 + (i / (n - 1)) * (w - 8), y - 1 - r(k + "y" + i) * 3, 3 + r(k + "r" + i) * 1.4, k + "c" + i);
+    };
+    const archWindow = (g, cx, top, w, h, k, opt) => {                       // an arched window: cream frame, warm glass, mullions, lace, a sill and a flower box
+      opt = opt || {};
+      const x1 = cx - w / 2, x2 = cx + w / 2, rr = w / 2, bot = top + h;
+      const shape = (pad) => `M${x1 - pad} ${bot + pad} V${top + rr} A${rr + pad} ${rr + pad} 0 0 1 ${x2 + pad} ${top + rr} V${bot + pad} Z`;
+      A("path", { d: shape(3), fill: "#fffaf5", stroke: "#e2cfc4", "stroke-width": 0.8 }, g);
+      A("path", { d: shape(0), fill: "url(#hm-glass)" }, g);
+      glowOn(g, cx, top + h * 0.5, w * 1.3);
+      sv("path", { d: shape(0) }, sv("clipPath", { id: "hm-c-" + k }, defs));
+      lace(g, x1, x2, top, bot, "hm-c-" + k);                                // behind the window bars; the rod sits at the spring of the arch, so the panels stay inside the straight sides
+      A("path", { d: `M${cx} ${top} V${bot} M${x1} ${top + rr + (bot - top - rr) * 0.5} H${x2}`, stroke: "#fffaf5", "stroke-width": 1.6, fill: "none" }, g);
+      A("rect", { x: x1 - 5, y: bot + 3, width: w + 10, height: 3.2, rx: 1, fill: "#fffaf5", stroke: "#e2cfc4", "stroke-width": 0.6 }, g);
+      if (opt.shutters !== false) [[x1 - 12, -1], [x2 + 5, 1]].forEach(([sx], i) => {   // pink shutters
+        A("rect", { x: sx, y: top + 2, width: 7.5, height: h + 2, rx: 1.2, fill: PINK, stroke: PINK_D, "stroke-width": 0.7 }, g);
+        heart(g, sx + 3.75, top + 7.5, 1.6, PINK_D);
+        for (let yy = top + 13; yy < top + h; yy += 4) A("line", { x1: sx + 1.2, y1: yy, x2: sx + 6.3, y2: yy, stroke: PINK_D, "stroke-width": 0.5, opacity: 0.5 }, g);
+      });
+      flowerBox(g, cx, bot + 6, w + 6, k);
+    };
+    const roofEdge = (x1, x2, eaveY, apexY, thick) => {                      // the lower edge of a gableRoof band: [left eave, peak, right eave] (same numbers as gableRoof)
+      const cx = (x1 + x2) / 2, ey = eaveY + 6, ty = apexY - 12, m = (ey - ty) / (cx - x1 + 10), dx = thick / m;
+      return [[x1 - 10 + dx, ey], [cx, ty + thick], [x2 + 10 - dx, ey]];
+    };
+    const fairySwag = (g, x1, x2, y, sag, n, k) => {                         // one string of little warm and pink bulbs across the gable, pinned at both eave corners and drooping between them
+      A("path", { d: `M${x1} ${y} Q${(x1 + x2) / 2} ${y + sag * 2} ${x2} ${y}`, fill: "none", stroke: "#6a5560", "stroke-width": 0.9 }, g);
+      [x1, x2].forEach(x => A("circle", { cx: x, cy: y, r: 1.2, fill: "#8a7080" }, g));
+      for (let i = 1; i < n; i++) {
+        const t = i / n, x = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * ((x1 + x2) / 2) + t * t * x2, yy = (1 - t) * (1 - t) * y + 2 * (1 - t) * t * (y + sag * 2) + t * t * y;
+        const col = i % 3 === 1 ? "#ffc4d4" : i % 3 === 2 ? "#fff0b8" : "#ffd88a";
+        A("circle", { cx: x.toFixed(1), cy: (yy + 3).toFixed(1), r: 5, fill: col, opacity: 0.28 }, g);
+        an(A("circle", { cx: x.toFixed(1), cy: (yy + 3).toFixed(1), r: 1.9, fill: col }, g), `animation:hmTwinkle ${2.2 + r(k + "d" + i) * 2}s ease-in-out ${-r(k + "e" + i) * 3}s infinite;`);
+      }
+    };
+    const fairyLights = (g, edge, n, sag, k) => {                         // fairy lights pinned to the roof edge: n loops down each slope, each hung from a pin, bulbs dangling from the wire
+      let c = 0;
+      [[edge[0], edge[1]], [edge[2], edge[1]]].forEach(([p, q], s) => {
+        for (let i = 0; i < n; i++) {
+          const x1 = p[0] + (q[0] - p[0]) * i / n, y1 = p[1] + (q[1] - p[1]) * i / n, x2 = p[0] + (q[0] - p[0]) * (i + 1) / n, y2 = p[1] + (q[1] - p[1]) * (i + 1) / n;
+          const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2 + sag * 2;
+          A("path", { d: `M${x1.toFixed(1)} ${y1.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`, fill: "none", stroke: "#6a5560", "stroke-width": 0.8 }, g);
+          A("circle", { cx: x1.toFixed(1), cy: y1.toFixed(1), r: 1.1, fill: "#8a7080" }, g);                  // the pin on the roof edge
+          [0.25, 0.5, 0.75].forEach(t => {
+            const bx = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * cx + t * t * x2, by = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * cy + t * t * y2;
+            const col = c % 3 === 1 ? "#ffc4d4" : c % 3 === 2 ? "#fff0b8" : "#ffd88a", id = k + s + i + t;
+            A("line", { x1: bx.toFixed(1), y1: by.toFixed(1), x2: bx.toFixed(1), y2: (by + 2).toFixed(1), stroke: "#6a5560", "stroke-width": 0.6 }, g);
+            A("circle", { cx: bx.toFixed(1), cy: (by + 3.6).toFixed(1), r: 4.6, fill: col, opacity: 0.28 }, g);
+            an(A("circle", { cx: bx.toFixed(1), cy: (by + 3.6).toFixed(1), r: 1.7, fill: col }, g), `animation:hmTwinkle ${2.2 + r(id + "d") * 2}s ease-in-out ${-r(id + "e") * 3}s infinite;`);
+            c++;
+          });
+        }
+      });
+    };
+
+    // ── sky ──
+    A("rect", { x: 0, y: 0, width: VW, height: 340, fill: "url(#hm-sky)" });
+    for (let i = 0; i < 40; i++) A("circle", { cx: (r("sx" + i) * VW).toFixed(1), cy: (r("sy" + i) * 170).toFixed(1), r: (0.4 + r("sr" + i) * 0.7).toFixed(2), fill: "#fff", opacity: (0.2 + r("so" + i) * 0.5).toFixed(2) });
+    A("circle", { cx: 214, cy: 92, r: 56, fill: "url(#hm-moon)", style: "mix-blend-mode:screen" });
+    A("circle", { cx: 214, cy: 92, r: 13, fill: "#fff1dc" });
+    [[250, 130, 96, 9], [92, 176, 74, 8], [304, 206, 64, 7], [44, 120, 56, 6]].forEach(([x, y, w, h]) => { A("ellipse", { cx: x, cy: y, rx: w / 2, ry: h / 2, fill: "#f2bccb", opacity: 0.38 }); A("ellipse", { cx: x + w * 0.14, cy: y - h * 0.5, rx: w * 0.28, ry: h * 0.6, fill: "#f2bccb", opacity: 0.32 }); });
+    A("path", { d: "M0 330 Q60 296 130 320 T260 314 T360 306 V350 H0 Z", fill: "#6b5a82", opacity: 0.85 });
+    for (let x = -10; x < 372; x += 18) {
+      const rr = 14 + r("tl" + x) * 10;
+      A("circle", { cx: x + r("tx" + x) * 8, cy: 330 + r("ty" + x) * 8, r: rr, fill: r("tc" + x) > 0.5 ? "#4a5d62" : "#3d5258" });
+    }
+
+    // ── the lawn ──
+    A("rect", { x: 0, y: 334, width: VW, height: VH - 334, fill: "url(#hm-lawn)" });
+    A("ellipse", { cx: 180, cy: 452, rx: 190, ry: 14, fill: "#ffd49a", opacity: 0.16 });
+    for (let i = 0; i < 90; i++) {
+      const x = r("gx" + i) * VW, y = 450 + r("gy" + i) * 190;
+      A("path", { d: `M${x.toFixed(1)} ${y.toFixed(1)} q${((r("gl" + i) - 0.5) * 3).toFixed(1)} -4 ${((r("gm" + i) - 0.5) * 6).toFixed(1)} -${(5 + r("gh" + i) * 4).toFixed(1)}`, stroke: "#9ab684", "stroke-width": 0.9, fill: "none", opacity: 0.55, "stroke-linecap": "round" });
+    }
+    for (let i = 0; i < 46; i++) {
+      const x = r("dx" + i) * VW, y = 456 + r("dy" + i) * 180;
+      if (x > 138 && x < 224 && y < 640) continue;                           // keep the path clear
+      A("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 1.5, fill: i % 4 ? "#fff" : "#f1dede", opacity: 0.8 });
+    }
+
+    // ── blossom trees behind the house ──
+    const blossomTree = (x, base, s, k) => {
+      A("path", { d: `M${x - 5 * s} ${base} Q${x - 3 * s} ${base - 70 * s} ${x - 1 * s} ${base - 118 * s} L${x + 4 * s} ${base - 118 * s} Q${x + 5 * s} ${base - 60 * s} ${x + 6 * s} ${base} Z`, fill: "#5a4350" });
+      A("path", { d: `M${x} ${base - 80 * s} q${-24 * s} ${-14 * s} ${-40 * s} ${-34 * s} M${x + 2 * s} ${base - 90 * s} q${24 * s} ${-12 * s} ${38 * s} ${-36 * s}`, stroke: "#5a4350", "stroke-width": 3 * s, fill: "none", "stroke-linecap": "round" });
+      const g = A("g", {});
+      const cols = ["#eaaebd", "#f3d0d8", "#e29ab0", "#f7e2e6", "#e8a6b9"];
+      for (let i = 0; i < 20; i++) {
+        const a = r(k + "a" + i) * Math.PI * 2, d = Math.sqrt(r(k + "d" + i)) * 46 * s;
+        A("circle", { cx: (x + Math.cos(a) * d * 1.1).toFixed(1), cy: (base - 126 * s + Math.sin(a) * d * 0.8).toFixed(1), r: ((10 + r(k + "r" + i) * 8) * s).toFixed(1), fill: cols[Math.floor(r(k + "c" + i) * cols.length)], opacity: 0.95 }, g);
+      }
+    };
+    blossomTree(14, 440, 1.05, "bl");
+    blossomTree(348, 434, 1.0, "br");
+
+    // ── THE HOUSE ──
+    const H = A("g", {});
+    // right wing (behind the middle): a small gable with the chimney
+    {
+      const g = A("g", {}, H), x1 = 250, x2 = 314, eave = 348, apex = 316;
+      A("rect", { x: 296, y: 252, width: 16, height: 92, fill: "#a89488" }, g);                          // chimney
+      for (let yy = 258; yy < 340; yy += 7) A("line", { x1: 296, y1: yy, x2: 312, y2: yy, stroke: "#8a766a", "stroke-width": 0.7 }, g);
+      A("rect", { x: 293, y: 247, width: 22, height: 7, rx: 1, fill: "#bda99c", stroke: "#8a766a", "stroke-width": 0.6 }, g);
+      wall(g, x1, eave, x2 - x1, 440 - eave);
+      A("polygon", { points: `${x1 - 4},${eave + 6} ${(x1 + x2) / 2},${apex - 12 + 12} ${x2 + 4},${eave + 6}`, fill: CREAM }, g);
+      heart(g, 282, 338, 4.2, "#d98ba0");                                                                // a small heart in the gable
+      gableRoof(g, x1, x2, eave, apex, 13, "hm-shingle", "#5f4e6a", CREAM, CREAM_D);
+      fairyLights(g, roofEdge(x1, x2, eave, apex, 13), 3, 4, "fr");
+      archWindow(g, 282, 368, 26, 44, "rw");
+      for (let i = 0; i < 3; i++) an(A("circle", { cx: 304 + i * 3, cy: 238 - i * 10, r: 5 + i * 2, fill: "#f6e8f0", opacity: 0 }, g), `animation:hmSmoke ${6 + i}s ease-out ${-i * 2.2}s infinite;`);
+    }
+    // left wing: a gable with a bay window
+    {
+      const g = A("g", {}, H), x1 = 44, x2 = 108, eave = 352, apex = 320;
+      wall(g, x1, eave, x2 - x1, 440 - eave);
+      A("polygon", { points: `${x1 - 4},${eave + 6} ${(x1 + x2) / 2},${apex - 12 + 12} ${x2 + 4},${eave + 6}`, fill: CREAM }, g);
+      heart(g, 76, 342, 4.2, "#d98ba0");
+      gableRoof(g, x1, x2, eave, apex, 13, "hm-shingle", "#5f4e6a", CREAM, CREAM_D);
+      fairyLights(g, roofEdge(x1, x2, eave, apex, 13), 3, 4, "fw");
+      A("rect", { x: 55, y: 372, width: 42, height: 46, rx: 2, fill: "#fffaf5", stroke: "#e2cfc4", "stroke-width": 0.8 });       // bay window
+      A("rect", { x: 58, y: 376, width: 36, height: 38, fill: "url(#hm-glass)" });
+      glowOn(A("g", {}), 76, 395, 40);
+      sv("rect", { x: 58, y: 376, width: 36, height: 38 }, sv("clipPath", { id: "hm-c-bay" }, defs));
+      lace(A("g", {}), 58, 94, 376, 414, "hm-c-bay");                                    // behind the window bars
+      A("path", { d: "M70 376 V414 M82 376 V414 M58 395 H94", stroke: "#fffaf5", "stroke-width": 1.5, fill: "none" });
+      A("polygon", { points: "50,372 102,372 98,364 54,364", fill: "url(#hm-shingle-p)", stroke: PINK_D, "stroke-width": 0.7 });     // a little awning over the bay
+      A("rect", { x: 52, y: 417, width: 48, height: 3.4, rx: 1, fill: "#fffaf5", stroke: "#e2cfc4", "stroke-width": 0.6 });
+      flowerBox(A("g", {}), 76, 421, 50, "lw");
+    }
+    // the middle block with the porch
+    {
+      const g = A("g", {}, H), x1 = 108, x2 = 252, eave = 300, apex = 204;
+      wall(g, x1, eave, x2 - x1, 440 - eave);
+      A("polygon", { points: `${x1 - 4},${eave + 6} 180,${apex + 3} ${x2 + 4},${eave + 6}`, fill: CREAM }, g);
+      for (let yy = apex + 14; yy < eave; yy += 9) { const hw = 72 * (yy - apex) / 96; A("line", { x1: 180 - hw, y1: yy, x2: 180 + hw, y2: yy, stroke: CREAM_D, "stroke-width": 0.8, opacity: 0.7 }, g); }
+      // round attic window with a heart
+      A("circle", { cx: 180, cy: 258, r: 18.5, fill: "#fffaf5", stroke: "#e2cfc4", "stroke-width": 0.8 }, g);
+      A("circle", { cx: 180, cy: 258, r: 15, fill: "url(#hm-glass)" }, g);
+      A("path", { d: "M180 243 V273 M165 258 H195 M169 247 L191 269 M191 247 L169 269", stroke: "#fffaf5", "stroke-width": 1.4 }, g);
+      heart(g, 180, 258, 3.6, "#e29ab0");
+      glowOn(g, 180, 258, 34);
+      flowerBox(g, 180, 279, 34, "at");
+      gableRoof(g, x1, x2, eave, apex, 15, "hm-shingle", "#5f4e6a", CREAM, CREAM_D);
+      { const e = roofEdge(x1, x2, eave, apex, 15); scallops(g, e[0][0], e[0][1], e[1][0], e[1][1], 4.2, "#f0bccb", "#c98a9c"); scallops(g, e[2][0], e[2][1], e[1][0], e[1][1], 4.2, "#f0bccb", "#c98a9c"); fairySwag(g, e[0][0], e[2][0], e[0][1], 20, 16, "fl"); }   // the main string, across the middle part from eave corner to eave corner
+      bow(g, 180, 190, 1.15, PINK, PINK_D);                                                 // the bow on the roof peak
+      // the two arched windows
+      archWindow(g, 132, 346, 28, 54, "wl");
+      archWindow(g, 228, 346, 28, 54, "wr");
+      // the door
+      A("path", { d: "M163 440 V398 A17 17 0 0 1 197 398 V440 Z", fill: "#fffaf5", stroke: "#e2cfc4", "stroke-width": 0.8 }, g);
+      A("path", { d: "M166 440 V399 A14 14 0 0 1 194 399 V440 Z", fill: DOOR, stroke: PINK_D, "stroke-width": 0.8 }, g);
+      A("path", { d: "M170 436 V410 Q170 406 174 406 H186 Q190 406 190 410 V436 Z", fill: "none", stroke: "#f0c4cc", "stroke-width": 1, opacity: 0.8 }, g);
+      A("circle", { cx: 189, cy: 422, r: 1.8, fill: GOLD, stroke: "#b8923f", "stroke-width": 0.5 }, g);
+      [[163, 440], [197, 440]].forEach(([x]) => A("rect", { x: x - 3, y: 438, width: 6, height: 3, fill: CREAM_D }, g));
+      A("rect", { x: 156, y: 440, width: 48, height: 4, fill: "#cbbcb0", stroke: "#a99a8e", "stroke-width": 0.6 }, g);    // steps
+      A("rect", { x: 152, y: 444, width: 56, height: 4, fill: "#d6c8bc", stroke: "#a99a8e", "stroke-width": 0.6 }, g);
+      // a wreath of roses and a bow on the door
+      A("circle", { cx: 180, cy: 396, r: 8.5, fill: "none", stroke: GREEN, "stroke-width": 3 }, g);
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; roseAt(g, 180 + Math.cos(a) * 8.5, 396 + Math.sin(a) * 8.5, 2.5, "wr" + i); }
+      // the porch hood on two slim posts, with a scalloped valance
+      A("rect", { x: 159, y: 372, width: 3, height: 68, fill: "#fffaf5", stroke: "#e2cfc4", "stroke-width": 0.5 }, g);
+      A("rect", { x: 198, y: 372, width: 3, height: 68, fill: "#fffaf5", stroke: "#e2cfc4", "stroke-width": 0.5 }, g);
+      A("polygon", { points: "156,370 180,342 204,370", fill: CREAM }, g);
+      gableRoof(g, 160, 200, 366, 350, 8, "hm-shingle-p", PINK_D, CREAM, CREAM_D);
+      heart(g, 180, 362, 2.4, PINK_D);
+      A("rect", { x: 157, y: 372, width: 46, height: 2.6, rx: 1, fill: CREAM, stroke: CREAM_D, "stroke-width": 0.5 }, g);
+      // a hanging lantern under the hood
+      A("line", { x1: 180, y1: 374, x2: 180, y2: 377, stroke: "#5a4350", "stroke-width": 0.8 }, g);
+      A("circle", { cx: 180, cy: 382, r: 8, fill: "url(#hm-glow)", style: "mix-blend-mode:screen", opacity: 0.8 }, g);
+      A("path", { d: "M177.5 378 H182.5 L183.2 384.5 H176.8 Z", fill: "#fff0c8", stroke: "#8a7080", "stroke-width": 0.6 }, g);
+      A("path", { d: "M176.6 378 L180 375.4 L183.4 378 Z", fill: "#8a7080" }, g);
+      an(A("ellipse", { cx: 180, cy: 381.4, rx: 1, ry: 1.7, fill: "#ffd070" }, g), "animation:hmGlow 3.4s ease-in-out infinite;");
+    }
+    // climbing roses on a trellis, both outer corners
+    [[44, 1], [314, -1]].forEach(([x, d], k) => {
+      const g = A("g", {});
+      A("path", { d: `M${x} 330 V438 M${x + d * 7} 336 V438 M${x - d * 1} 354 H${x + d * 8} M${x - d * 1} 378 H${x + d * 8} M${x - d * 1} 402 H${x + d * 8}`, stroke: "#e8dad0", "stroke-width": 1.4, fill: "none" }, g);
+      for (let i = 0; i < 16; i++) leaf(g, x + d * (r("cr" + k + i) * 8), 336 + r("cs" + k + i) * 100, r("ct" + k + i) * 6.28, 8 + r("cu" + k + i) * 5);
+      for (let i = 0; i < 8; i++) roseAt(g, x + d * (r("cv" + k + i) * 9) - d * 2, 346 + (i / 8) * 92 + r("cw" + k + i) * 6, 3.2 + r("cx" + k + i) * 1.4, "cz" + k + i);
+    });
+
+    // ── planting along the foundation ──
+    const bush = (x, y, rx, ry, k, kind) => {
+      const g = A("g", {});
+      A("ellipse", { cx: x, cy: y, rx, ry, fill: GREEN_D }, g);
+      A("ellipse", { cx: x - rx * 0.2, cy: y - ry * 0.25, rx: rx * 0.8, ry: ry * 0.7, fill: GREEN }, g);
+      for (let i = 0; i < 6; i++) leaf(g, x + (r(k + "q" + i) - 0.5) * rx * 1.6, y - ry * 0.2 + (r(k + "w" + i) - 0.5) * ry, -Math.PI / 2 + (r(k + "e" + i) - 0.5) * 2, 8 + r(k + "t" + i) * 5, "#74956a");
+      const n = 4 + Math.floor(rx / 6);
+      for (let i = 0; i < n; i++) {
+        const px = x + (r(k + "x" + i) - 0.5) * rx * 1.7, py = y - ry * 0.5 + (r(k + "y" + i) - 0.5) * ry * 1.1;
+        if (kind === "hydrangea") { for (let j = 0; j < 4; j++) A("circle", { cx: (px + (r(k + "j" + i + j) - 0.5) * 6).toFixed(1), cy: (py + (r(k + "k" + i + j) - 0.5) * 6).toFixed(1), r: 2.6, fill: j % 2 ? "#f6d6e2" : "#e8c4dc", opacity: 0.95 }, g); }
+        else roseAt(g, px, py, 3.4 + r(k + "z" + i) * 2, k + "c" + i);
+      }
+      return g;
+    };
+    bush(86, 440, 30, 11, "b1", "rose"); bush(32, 442, 20, 10, "b2", "hydrangea"); bush(126, 441, 18, 8, "b3", "hydrangea");
+    bush(234, 441, 18, 8, "b4", "hydrangea"); bush(272, 440, 30, 11, "b5", "rose"); bush(330, 442, 22, 10, "b6", "hydrangea");
+    [[142, 438], [218, 438], [104, 440], [258, 440]].forEach(([x, y], i) => {                            // lavender and foxglove spikes
+      const g = A("g", {});
+      for (let k = 0; k < 4; k++) {
+        const sx = x + (k - 1.5) * 4, h = 22 + r("sp" + i + k) * 14;
+        A("path", { d: `M${sx} ${y} q${((r("sq" + i + k) - 0.5) * 4).toFixed(1)} ${-h / 2} ${((r("sr" + i + k) - 0.5) * 5).toFixed(1)} ${-h}`, stroke: GREEN, "stroke-width": 1, fill: "none" }, g);
+        for (let j = 0; j < 5; j++) A("ellipse", { cx: (sx + (r("ss" + i + k + j) - 0.5) * 3).toFixed(1), cy: (y - h * (0.55 + j * 0.09)).toFixed(1), rx: 1.7, ry: 2.4, fill: i % 2 ? "#b9b4dc" : "#c9b0e0" }, g);
+      }
+    });
+
+    // ── the stone path ──
+    A("polygon", { points: "165,448 195,448 224,640 136,640", fill: "#cdbfb2", opacity: 0.55 });
+    A("ellipse", { cx: 180, cy: 454, rx: 40, ry: 7, fill: "#ffd49a", opacity: 0.22 });
+    for (let i = 0; i < 13; i++) {
+      const t = i / 12, y = 456 + t * 176, w = 24 + t * 36, x = 180 + (r("pj" + i) - 0.5) * 8;
+      A("ellipse", { cx: (x - w * 0.22).toFixed(1), cy: y.toFixed(1), rx: (w * 0.22).toFixed(1), ry: (4 + t * 5).toFixed(1), fill: i % 2 ? "#d9ccc0" : "#c9bbae", stroke: "#a99a8e", "stroke-width": 0.5 });
+      A("ellipse", { cx: (x + w * 0.22).toFixed(1), cy: (y + 3 + t * 3).toFixed(1), rx: (w * 0.22).toFixed(1), ry: (4 + t * 5).toFixed(1), fill: i % 2 ? "#c9bbae" : "#d9ccc0", stroke: "#a99a8e", "stroke-width": 0.5 });
+    }
+
+    // ── two small flower beds in the front garden ──
+    [[88, 482], [272, 482]].forEach(([x, y], i) => {
+      const g = A("g", {});
+      A("ellipse", { cx: x, cy: y + 3, rx: 42, ry: 11, fill: "#2a3a30", opacity: 0.35 }, g);
+      A("ellipse", { cx: x, cy: y, rx: 42, ry: 11, fill: "#5a4638" }, g);
+      A("ellipse", { cx: x, cy: y - 1, rx: 42, ry: 10, fill: "none", stroke: "#e8dad0", "stroke-width": 2, "stroke-dasharray": "5 3" }, g);   // a scalloped stone edge
+      for (let k = 0; k < 9; k++) {
+        const px = x + (k - 4) * 8.4 + (r("fb" + i + k) - 0.5) * 3, py = y - 2 + (r("fc" + i + k) - 0.5) * 5;
+        A("path", { d: `M${px.toFixed(1)} ${py.toFixed(1)} v${-6 - r("fd" + i + k) * 5}`, stroke: GREEN, "stroke-width": 1, fill: "none" }, g);
+        leaf(g, px, py - 2, -Math.PI / 2 - 0.9, 7); leaf(g, px, py - 2, -Math.PI / 2 + 0.9, 7);
+        roseAt(g, px, py - 8 - r("fe" + i + k) * 5, 3.4 + r("ff" + i + k) * 1.4, "fg" + i + k);
+      }
+    });
+
+    // ── the picket fence and the gate with its lamps ──
+    const FY = 524;
+    const fence = (xa, xb) => {
+      const g = A("g", {});
+      A("rect", { x: xa, y: FY - 36, width: xb - xa, height: 3.5, fill: "#f1e1d8", stroke: "#d9bfb4", "stroke-width": 0.5 }, g);
+      A("rect", { x: xa, y: FY - 16, width: xb - xa, height: 3.5, fill: "#f1e1d8", stroke: "#d9bfb4", "stroke-width": 0.5 }, g);
+      for (let x = xa; x < xb - 6; x += 10) A("polygon", { points: `${x},${FY} ${x},${FY - 40} ${x + 3.5},${FY - 46} ${x + 7},${FY - 40} ${x + 7},${FY}`, fill: "#fbf0ea", stroke: "#e2cdc2", "stroke-width": 0.6 }, g);
+      A("rect", { x: xa, y: FY - 1, width: xb - xa, height: 5, fill: "#1f3328", opacity: 0.25 }, g);
+      for (let x = xa + 8; x < xb - 14; x += 26) roseAt(g, x + r("fr" + x) * 6, FY - 38 - r("fs" + x) * 4, 3.2 + r("ft" + x) * 1.4, "fu" + x);
+    };
+    fence(-6, 140); fence(220, 366);
+    [144, 216].forEach((x, i) => {                                                                       // gate posts with lamps and bows
+      const g = A("g", {});
+      A("rect", { x: x - 4, y: FY - 56, width: 8, height: 58, fill: "#fbf0ea", stroke: "#e2cdc2", "stroke-width": 0.6 }, g);
+      A("rect", { x: x - 6, y: FY - 60, width: 12, height: 5, rx: 1, fill: "#f1e1d8", stroke: "#d9bfb4", "stroke-width": 0.6 }, g);
+      A("circle", { cx: x, cy: FY - 76, r: 20, fill: "url(#hm-glow)", style: "mix-blend-mode:screen" }, g);
+      A("path", { d: `M${x - 6} ${FY - 60} L${x - 5} ${FY - 76} H${x + 5} L${x + 6} ${FY - 60} Z`, fill: "#fff0c8", stroke: "#8a7080", "stroke-width": 0.9 }, g);
+      A("path", { d: `M${x - 7} ${FY - 76} L${x} ${FY - 84} L${x + 7} ${FY - 76} Z`, fill: "#8a7080" }, g);
+      an(A("ellipse", { cx: x, cy: FY - 68, rx: 2.2, ry: 3.4, fill: "#ffd070" }, g), "animation:hmGlow 3.4s ease-in-out infinite;");
+      bow(g, x, FY - 46, 0.85, PINK, PINK_D);
+    });
+
+    // ── a silver retriever puppy sitting on the lawn, right of the path (drawn in its own units around its feet; `puppyG` is moved into place with one translate) ──
+    // Cute proportions: a big round head on a small chubby body, wide-set sparkly eyes, a small muzzle, blushing cheeks, big floppy ears, a head tuft, a fluffy tail.
+    // **Its mood follows today's reading goal** (`puppyMood`, same numbers as the dashboard's "words left today"): ecstatic (today's target hit, or the month's goal reached:
+    // eyes shut in a grin, a hopping body, a fast wag, hearts and sparkles), happy (on pace: tongue out, a wag and a heart), okay (a little behind: a quiet smile, a slow sway),
+    // worried (well behind for the hour: raised brows, wavy mouth, ears back, tail low) and sad (the day is nearly gone and little is read: big wet eyes, a frown, ears down,
+    // head tilted and lowered, tail on the ground, a tear). Redrawn once a minute while the scene is open, only when the mood changes.
+    const puppyPos = A("g", { transform: "translate(268 570)" }), puppyG = A("g", {}, puppyPos), petFx = A("g", {}, puppyPos);   // petFx holds the hearts from a pat
+    const PUPPY_MOODS = {
+      ecstatic: { eyes: "joy",   mouth: "grin",   wag: "hmWag .36s ease-in-out infinite",   tail: 0,  ear: 0, earDy: 0,   tilt: 0,  dy: 0,   hop: true, hearts: 3, sparkle: true, blush: 0.95 },
+      happy:    { eyes: "open",  mouth: "tongue", wag: "hmWag .9s ease-in-out infinite",    tail: 0,  ear: 0, earDy: 0,   tilt: 0,  dy: 0,   hearts: 1, blush: 0.6 },
+      okay:     { eyes: "open",  mouth: "smile",  wag: "hmWagSm 2.2s ease-in-out infinite", tail: 6,  ear: 0, earDy: 0,   tilt: 0,  dy: 0,   hearts: 0, blush: 0.5 },
+      worried:  { eyes: "worry", mouth: "wavy",   wag: "hmWagSm 3.6s ease-in-out infinite", tail: 24, ear: 5, earDy: 1.5, tilt: -4, dy: 0.6, hearts: 0, blush: 0.35 },
+      sad:      { eyes: "sad",   mouth: "frown",  wag: null,                                tail: 52, ear: 9, earDy: 3.5, tilt: -6, dy: 2,   hearts: 0, blush: 0.2, tear: true },
+    };
+    function drawPuppy(mood) {
+      const M = PUPPY_MOODS[mood] || PUPPY_MOODS.happy, g = puppyG;
+      g.textContent = "";
+      const FUR = "#d6d2cd", FUR_L = "#efece8", FUR_D = "#b9b3ad";
+      A("ellipse", { cx: 0, cy: 1, rx: 18, ry: 4.2, fill: "#1f3328", opacity: 0.4 }, g);
+      const b = A("g", {}, g);                                                                              // everything that hops
+      if (M.hop) an(b, "animation:hmHop .72s ease-in-out infinite;");
+      const tailO = A("g", M.tail ? { transform: `rotate(${M.tail} 8 -4)` } : {}, b), tail = A("g", {}, tailO);   // a fluffy tail: tipped down by mood, wagging from its base
+      A("path", { d: "M8 -4 Q19.5 -6 18 -17", stroke: FUR, "stroke-width": 5.6, fill: "none", "stroke-linecap": "round" }, tail);
+      A("path", { d: "M8.6 -4.6 Q18.6 -6.6 17.6 -16.4", stroke: FUR_L, "stroke-width": 1.8, fill: "none", "stroke-linecap": "round", opacity: 0.8 }, tail);
+      if (M.wag) an(tail, `transform-box:fill-box;transform-origin:0% 100%;animation:${M.wag};`);
+      A("ellipse", { cx: -8, cy: -4.5, rx: 6, ry: 5.5, fill: "#cdc8c3" }, b);
+      A("ellipse", { cx: 8, cy: -4.5, rx: 6, ry: 5.5, fill: "#cdc8c3" }, b);
+      A("ellipse", { cx: 0, cy: -9, rx: 10, ry: 10, fill: FUR }, b);
+      A("ellipse", { cx: 0, cy: -8, rx: 6, ry: 8, fill: FUR_L }, b);
+      [-6, 1.4].forEach(x => A("rect", { x, y: -10, width: 4.6, height: 10, rx: 2.3, fill: "#e4e0db" }, b));      // short stubby front legs
+      [-3.7, 3.7].forEach(x => { A("ellipse", { cx: x, cy: -0.8, rx: 3, ry: 2, fill: FUR_L }, b); A("path", { d: `M${x - 0.8} -1.7 v1.4 M${x + 0.8} -1.7 v1.4`, stroke: FUR_D, "stroke-width": 0.4, fill: "none" }, b); });
+      A("path", { d: "M-7 -17 Q0 -8 7 -17", stroke: PINK, "stroke-width": 2.3, fill: "none", "stroke-linecap": "round" }, b);   // pink collar with a gold heart tag
+      heart(b, 0, -10.6, 1.5, GOLD);
+      const h = A("g", { transform: `translate(0 ${M.dy}) rotate(${M.tilt} 0 -14)` }, b);                   // the head (tilts and lowers when sad)
+      A("ellipse", { cx: 0, cy: -27, rx: 13.5, ry: 12, fill: "#dcd8d3" }, h);                               // big round head
+      A("ellipse", { cx: 0, cy: -34, rx: 7, ry: 3, fill: FUR_L, opacity: 0.5 }, h);
+      A("path", { d: "M-1 -38.6 Q-3.2 -44 1.6 -43 Q-0.6 -41.4 1.6 -39.2 Z", fill: "#e9e5e0" }, h);          // a little tuft
+      A("path", { d: "M-9 -35 Q-19 -34 -18 -21 Q-17 -15 -12.5 -20 Q-9.5 -26 -8 -31 Z", fill: FUR_D, transform: `translate(0 ${M.earDy}) rotate(${M.ear} -9 -35)` }, h);   // big floppy ears (pulled back and down when worried or sad)
+      A("path", { d: "M9 -35 Q19 -34 18 -21 Q17 -15 12.5 -20 Q9.5 -26 8 -31 Z", fill: FUR_D, transform: `translate(0 ${M.earDy}) rotate(${-M.ear} 9 -35)` }, h);
+      A("ellipse", { cx: 0, cy: -22, rx: 5.5, ry: 4.2, fill: "#f4f1ed" }, h);                              // small muzzle
+      [-9.5, 9.5].forEach(x => A("ellipse", { cx: x, cy: -23.5, rx: 2.6, ry: 1.6, fill: "#f3a8bc", opacity: M.blush }, h));
+      const line = (d, w) => A("path", { d, stroke: "#6a5560", "stroke-width": w || 0.6, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, h);
+      if (M.mouth === "grin") {                                                                              // open mouth with a tongue
+        A("path", { d: "M-4.6 -21.2 Q0 -19.6 4.6 -21.2 Q3.6 -14.4 0 -14.2 Q-3.6 -14.4 -4.6 -21.2 Z", fill: "#8a3a4c", stroke: "#6a5560", "stroke-width": 0.5 }, h);
+        A("ellipse", { cx: 0, cy: -16.3, rx: 2.6, ry: 1.7, fill: "#ee93a8" }, h);
+        line("M0 -22.6 V-20.6");
+      } else if (M.mouth === "tongue") {
+        A("ellipse", { cx: 0.2, cy: -18.8, rx: 1.6, ry: 2.1, fill: "#e8899f" }, h);
+        line("M0 -22.6 V-21 M0 -21 Q-2 -19.4 -3.6 -20.8 M0 -21 Q2 -19.4 3.6 -20.8");
+      } else if (M.mouth === "smile") line("M0 -22.6 V-21 M0 -21 Q-2 -19.6 -3.6 -20.8 M0 -21 Q2 -19.6 3.6 -20.8");
+      else if (M.mouth === "wavy") line("M0 -22.6 V-21.4 M-3.4 -20.2 Q-1.7 -21.5 0 -20.5 Q1.7 -21.5 3.4 -20.2");
+      else line("M0 -22.6 V-21.6 M-3.7 -19.4 Q0 -23 3.7 -19.4");                                            // frown
+      A("ellipse", { cx: 0, cy: -24, rx: 2, ry: 1.5, fill: "#4a4048" }, h);
+      A("circle", { cx: -0.6, cy: -24.4, r: 0.45, fill: "#fff", opacity: 0.7 }, h);
+      [-6, 6].forEach(x => {
+        const s = x < 0 ? -1 : 1;                                                                            // -1 left eye, +1 right eye
+        if (M.eyes === "joy") {                                                                              // eyes shut in a happy arch
+          A("path", { d: `M${x - 3.3} -27 Q${x} -31.8 ${x + 3.3} -27`, stroke: "#2f2530", "stroke-width": 1.5, fill: "none", "stroke-linecap": "round" }, h);
+          A("ellipse", { cx: x, cy: -32.4, rx: 1.4, ry: 0.6, fill: "#b3a597" }, h);
+          return;
+        }
+        const big = M.eyes === "sad", worry = M.eyes !== "open";
+        A("circle", { cx: x, cy: -28, r: big ? 3.1 : 2.6, fill: "#2f2530" }, h);
+        A("circle", { cx: x + 0.8, cy: -29, r: big ? 1.25 : 0.95, fill: "#fff" }, h);
+        A("circle", { cx: x - 0.8, cy: -27, r: big ? 0.65 : 0.45, fill: "#fff", opacity: 0.8 }, h);
+        if (big) A("path", { d: `M${x - 2.3} -25.9 Q${x} -24.6 ${x + 2.3} -25.9`, stroke: "#cfe6f5", "stroke-width": 0.7, fill: "none", opacity: 0.85, "stroke-linecap": "round" }, h);   // wet lower lids
+        if (worry) A("ellipse", { cx: x, cy: big ? -33.2 : -32.8, rx: 2.2, ry: 0.9, fill: "#9a8c7c", transform: `rotate(${s * (big ? 26 : 18)} ${x} ${big ? -33.2 : -32.8})` }, h);   // brows lifted at the inner ends
+        else A("ellipse", { cx: x, cy: -32.4, rx: 1.4, ry: 0.6, fill: "#b3a597" }, h);
+      });
+      if (M.tear) an(A("ellipse", { cx: -8.6, cy: -24.6, rx: 0.9, ry: 1.4, fill: "#bfe3f7", opacity: 0.9 }, h), "animation:hmTear 2.8s ease-in infinite;");
+      [[13, -40, 0, 1.8], [-14, -38, 1.1, 1.5], [2, -48, 2.2, 1.6]].slice(0, M.hearts).forEach(([x, y, dl, sz]) =>      // little hearts drifting up
+        an(heart(b, x, y, sz, "#f3a8bc"), `animation:hmFloat ${M.hop ? 2.4 : 3.4}s ease-out ${dl}s infinite;transform-box:fill-box;transform-origin:center;`));
+      if (M.sparkle) [[-21, -46, 0], [21, -30, 0.6]].forEach(([x, y, dl]) =>
+        an(A("path", { d: `M${x} ${y - 3} L${x + 0.8} ${y - 0.8} L${x + 3} ${y} L${x + 0.8} ${y + 0.8} L${x} ${y + 3} L${x - 0.8} ${y + 0.8} L${x - 3} ${y} L${x - 0.8} ${y - 0.8} Z`, fill: GOLD }, b), `animation:hmTwinkle 1.2s ease-in-out ${dl}s infinite;`));
+    }
+
+    // how today's reading goal is going, worked out like the dashboard's "words left today" (and the night card's monthly goal): the month's target (your best completed
+    // month + 1 word if it beat 700,000, else 700,000), today's share of what was left at the start of today, and what is logged today. Compared with how much of the
+    // day (9:00 to 1:00, Prague; the day turns at 2 am) has gone, so a quiet morning is fine and a quiet night is not.
+    function puppyMood() {
+      const D = ctx.lib["day-stats"], now = D.getPragueNow(), num = e => Number(e && e.words) || 0, f = x => Math.round(x).toLocaleString("en-US");
+      const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+      const log = D.getLog() || [];
+      const monthWords = log.filter(e => { const d = new Date(e.date); return D.isSameMonth(d, now) && d <= end; }).reduce((a, e) => a + num(e), 0);
+      const todayW = log.filter(e => D.isSameDay(new Date(e.date), now)).reduce((a, e) => a + num(e), 0);
+      const best = D.getBestCompletedMonthWords(now), target = best > D.MONTHLY_GOAL ? best + 1 : D.MONTHLY_GOAL;
+      if (target - monthWords <= 0) return { mood: "ecstatic", line: "The month’s goal is reached, and the puppy is over the moon." };
+      const perDay = Math.ceil(Math.max(0, target - (monthWords - todayW)) / (last - now.getDate() + 1)), left = Math.max(0, perDay - todayW);
+      if (left <= 0) return { mood: "ecstatic", line: "Today’s reading goal is done. The puppy can’t stop wagging." };
+      let hr = now.getHours() + now.getMinutes() / 60; if (hr < 2) hr += 24;
+      const ratio = todayW / perDay, expect = Math.max(0, Math.min(1, (hr - 9) / 16)), gap = expect - ratio, togo = f(left) + " words to go today. ";
+      if (ratio >= expect || ratio >= 0.6) return { mood: "happy", line: togo + (todayW ? "You’re on pace, and the puppy is happy." : "A fresh day, and the puppy is ready.") };
+      if (gap <= 0.25) return { mood: "okay", line: togo + "The puppy is waiting, tail swaying." };
+      if (gap <= 0.6) return { mood: "worried", line: togo + "The day is getting on, and the puppy looks a little worried." };
+      return { mood: "sad", line: togo + "The puppy is a little sad, but it will wait for you." };
+    }
+    let shownMood = null;
+    const refreshPuppy = () => {
+      let s; try { s = puppyMood(); } catch { s = { mood: "happy", line: "" }; }
+      if (s.mood !== shownMood) { shownMood = s.mood; drawPuppy(s.mood); }
+      caption.textContent = CAPTION + (s.line ? " " + s.line : "");
+    };
+    refreshPuppy();
+    const puppyTick = setInterval(() => { if (!sh.back.isConnected) clearInterval(puppyTick); else refreshPuppy(); }, 60000);
+
+    // ── petting the puppy: tap it (an invisible area over it) and it nuzzles your hand: a little wiggle, a burst of hearts, a cute yip (a soft whimper first when it is sad or
+    // worried, then a relieved yip) and, for a couple of seconds, a happy face whatever its mood. Sound is made live with Web Audio and obeys the bell tower's sound setting. ──
+    let petTimer = 0, petBusy = 0;
+    function puppySound(mood) {
+      const { bellUnlock, bellMuted } = ctx.lib["bell-audio"], ac = bellUnlock();
+      if (!ac || bellMuted()) return;
+      if (ac.state !== "running") { ac.resume().then(() => { if (ac.state === "running") puppyTones(ac, mood); }).catch(() => {}); return; }   // the phone may still be waking the audio on the very first tap
+      puppyTones(ac, mood);
+    }
+    function puppyTones(ac, mood) {
+      try {
+        const t0 = ac.currentTime + 0.01, lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600; lp.connect(ac.destination);
+        const tone = (t, f1, f2, len, vol) => {                                                              // one squeaky note: a gliding triangle with a little wobble
+          const o = ac.createOscillator(), g = ac.createGain(), v = ac.createOscillator(), vg = ac.createGain();
+          o.type = "triangle"; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + len);
+          v.frequency.value = 9; vg.gain.value = f1 * 0.03; v.connect(vg); vg.connect(o.frequency);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+          o.connect(g); g.connect(lp); o.start(t); v.start(t); o.stop(t + len + 0.03); v.stop(t + len + 0.03);
+        };
+        if (mood === "sad" || mood === "worried") { tone(t0, 820, 520, 0.38, 0.1); tone(t0 + 0.52, 700, 1000, 0.1, 0.11); tone(t0 + 0.68, 800, 1160, 0.12, 0.11); }
+        else { tone(t0, 650, 1050, 0.1, 0.12); tone(t0 + 0.15, 760, 1250, 0.12, 0.12); if (mood === "ecstatic") tone(t0 + 0.32, 880, 1400, 0.13, 0.12); }
+      } catch {}
+    }
+    function petPuppy() {
+      const now = Date.now(); if (now - petBusy < 350) return; petBusy = now;
+      puppySound(shownMood);
+      puppyG.style.cssText = "transform-box:fill-box;transform-origin:50% 100%;animation:none;"; void puppyG.getBoundingClientRect();
+      puppyG.style.cssText = "transform-box:fill-box;transform-origin:50% 100%;animation:hmNuzzle .6s ease-in-out;";
+      drawPuppy("ecstatic");                                                                                 // a happy face for a moment, whatever the mood
+      petFx.textContent = "";
+      for (let i = 0; i < 6; i++) {
+        const dx = (r("pt" + i + now) - 0.5) * 22;
+        an(heart(petFx, -12 + i * 5 + (r("pu" + i + now) - 0.5) * 4, -42 - (i % 2) * 5, 2 + r("pv" + i + now) * 1.4, i % 3 ? "#f3a8bc" : "#e8798f"), `animation:hmPetUp 1.4s ease-out ${(i * 0.12).toFixed(2)}s both;--dx:${dx.toFixed(1)}px;transform-box:fill-box;transform-origin:center;`);
+      }
+      clearTimeout(petTimer);
+      petTimer = setTimeout(() => { petFx.textContent = ""; if (sh.back.isConnected) drawPuppy(shownMood); }, 2400);
+    }
+
+    // ── bottom-corner flowers ──
+    [[-4, 1], [364, -1]].forEach(([x, d], k) => {
+      const g = A("g", {});
+      A("ellipse", { cx: x, cy: 640, rx: 70, ry: 30, fill: GREEN_D }, g);
+      for (let i = 0; i < 12; i++) leaf(g, x + d * (r("ba" + k + i) * 60), 628 + r("bb" + k + i) * 10, -Math.PI / 2 + (r("bc" + k + i) - 0.5) * 2.2, 22 + r("bd" + k + i) * 14, i % 2 ? GREEN : "#74956a");
+      for (let i = 0; i < 6; i++) {
+        const px = x + d * (6 + r("be" + k + i) * 50), py = 596 + r("bf" + k + i) * 30, rr = 6.5 + r("bg" + k + i) * 3.5;
+        A("path", { d: `M${px.toFixed(1)} ${(py + rr).toFixed(1)} V640`, stroke: GREEN, "stroke-width": 1.6, fill: "none" }, g);
+        roseAt(g, px, py, rr, "bh" + k + i);
+      }
+    });
+
+    // ── falling petals ──
+    for (let i = 0; i < 14; i++) {
+      const p = A("ellipse", { cx: (r("pe" + i) * VW).toFixed(1), cy: 0, rx: 3.2, ry: 1.9, fill: i % 3 ? "#f3bccb" : "#fbe0e6" });
+      an(p, `animation:hmPetal ${11 + r("pd" + i) * 9}s linear ${-r("pl" + i) * 18}s infinite;`);
+    }
+
+    // ── blossom branches reaching in from the top corners ──
+    [[-1, 1], [361, -1]].forEach(([x0, d], k) => {
+      const g = A("g", {});
+      const tipX = x0 + d * (k ? 100 : 118), tipY = k ? 74 : 60;
+      A("path", { d: `M${x0} 18 Q${x0 + d * 50} 22 ${tipX} ${tipY}`, stroke: "#5a4350", "stroke-width": 5, fill: "none", "stroke-linecap": "round" }, g);
+      A("path", { d: `M${x0 + d * 46} 28 q${d * 14} -16 ${d * 34} -22 M${x0 + d * 70} 42 q${d * 6} 20 ${d * 2} 38`, stroke: "#5a4350", "stroke-width": 2.4, fill: "none", "stroke-linecap": "round" }, g);
+      const cols = ["#eaaebd", "#f3d0d8", "#e29ab0", "#f7e2e6"];
+      for (let i = 0; i < 28; i++) {
+        const t = r("kt" + k + i), bx = x0 + d * (t * (k ? 100 : 118)) + (r("kx" + k + i) - 0.5) * 24, by = 18 + t * (tipY - 18) + (r("ky" + k + i) - 0.5) * 30 + (i % 5 === 0 ? 20 : 0);
+        A("circle", { cx: bx.toFixed(1), cy: by.toFixed(1), r: (4.5 + r("kr" + k + i) * 5).toFixed(1), fill: cols[Math.floor(r("kc" + k + i) * cols.length)], opacity: 0.95 }, g);
+      }
+    });
+
+    { const hit = A("rect", { x: 246, y: 522, width: 46, height: 56, fill: "transparent" }); hit.style.cursor = "pointer"; hit.addEventListener("click", petPuppy); }   // the invisible tap area over the puppy (on top of the petals)
+    A("rect", { x: 0, y: 0, width: VW, height: VH, fill: "url(#hm-vig)", "pointer-events": "none" });
+
+    field.appendChild(svg);
+    pill("\u{1F332} woods", "Back to the woods", () => { close(); openWoods(); });
+    document.body.appendChild(sh.back);
+  }
+
+  return { openHome };
 };
 
 // ════════ softlanding.js ════════
