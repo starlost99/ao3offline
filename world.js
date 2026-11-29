@@ -828,22 +828,30 @@
   // scene is empty until you find them or call them over (the "call them here" pills). They move on by themselves every 12 to 40 minutes, never to the place
   // they just left (saved under "ao3-hk-where"). Asleep, they are in whichever bedroom they went to bed in (hkSleep.at()). A scene asks once, when it opens: hkWhere.here("basement").
   const WHERE_KEY = "ao3-hk-where", HK_PLACES = ["room", "basement", "fort", "kitchen", "mom", "byers", "byerskitchen", "wills", "dining"];
-  const HK_CALL_ONLY = ["lr"];                                                                  // places they only ever go to when you call them (never at random): "lr" = the living room in your cottage
-  const HK_HINTS = { room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", lr: "Over in a pink cottage, a velvet sofa is being sat on, and somebody is saying \u201cit\u2019s unfairly soft.\u201d" };
+  const HK_HINTS = { room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china." };
   const hkWhere = {
     set(p, lo, hi) { try { const a = lo || 12, b = hi || 40; localStorage.setItem(WHERE_KEY, JSON.stringify({ p, until: Date.now() + (a + Math.random() * (b - a)) * 60000 })); } catch {} },
     get() {
       const sa = hkSleep.at();
       if (sa) return sa;
       let st = null; try { st = JSON.parse(localStorage.getItem(WHERE_KEY) || "null"); } catch {}
-      if (st && (HK_PLACES.includes(st.p) || HK_CALL_ONLY.includes(st.p)) && Date.now() < st.until) return st.p;
+      if (st && HK_PLACES.includes(st.p) && Date.now() < st.until) return st.p;
       const opts = HK_PLACES.filter(x => !st || x !== st.p), p = opts[Math.floor(Math.random() * opts.length)];
       hkWhere.set(p); return p;
     },
     here: place => hkWhere.get() === place,
-    sendAway() { const p = HK_PLACES[Math.floor(Math.random() * HK_PLACES.length)]; hkWhere.set(p); return p; },                // you said goodbye (living room): back to one of their own places, for a normal 12 to 40 minutes
     call(place) { hkWhere.set(place, 20, 45); },                                                                      // you called them over: they stay a good while
     hint() { const p = hkWhere.get(); return Math.random() < 0.6 ? " " + ((hkSleep.get() && HK_HINTS[p + "Asleep"]) || HK_HINTS[p]) : ""; }   // a faint clue, now and then, for an empty room
+  };
+
+  // Visiting your cottage: separate from hkWhere. When you call Will and Mike to the living room they are ALSO there, "outside of reality": hkWhere is not touched,
+  // so they stay exactly where they are in Hawkins (one place there) and every Hawkins room keeps showing them. The visit lasts 20 to 45 minutes (or until you
+  // send them away), saved under "ao3-hk-visit". Only while awake: if they are asleep in Hawkins the visit does not show (hkVisit.on() is false).
+  const VISIT_KEY = "ao3-hk-visit";
+  const hkVisit = {
+    on() { if (hkSleep.get()) return false; try { const u = +localStorage.getItem(VISIT_KEY); return !!u && Date.now() < u; } catch { return false; } },
+    call() { try { localStorage.setItem(VISIT_KEY, String(Date.now() + (20 + Math.random() * 25) * 60000)); } catch {} },
+    end() { try { localStorage.removeItem(VISIT_KEY); } catch {} }
   };
 
   // "Find them": the pill every room where the boys can be carries while they are somewhere else. Takes you to wherever they are right now
@@ -857,7 +865,6 @@
     byers: ["openByersLivingRoom", "An afghan rustles. You follow the sound\u2026"],
     byerskitchen: ["openByersKitchen", "Across town, two voices arguing happily about pancakes. You follow them\u2026"],
     wills: ["openWillsRoom", "Across town, a lamp glows in a pine-panelled room. You follow the whispering\u2026"],
-    lr: ["openLivingRoom", "A soft thump of velvet, far off, and two voices on a sofa. You follow them\u2026"],
     dining: ["openWheelersDining", "A chandelier tinkles in the next room, and somebody giggles. You follow it\u2026"]
   };
   function hkFindThem(sh, say) {
@@ -912,7 +919,7 @@
   }
   hkLiveRefresh();                                                                  // warm the cache as soon as the world loads
 
-  return { hkForecast, hkWxOverlay, hkEnvWatch, hkPrague, hkShell, hkTimeGet, HK_TIMES, hkTimeSet, hkTimeNext, hkSeason, hkWxGet, hkWxNext, hkKnock, hkVoice, HK_WX, HK_SEASON_TAG, hkWxSet, hkCrackle, bfFade, hkWindowSky, hkThunder, hkAmbience, hkBike, hkSoundPill, hkSleep, hkSleepSound, hkWhere, hkFindThem, hkArrow };
+  return { hkForecast, hkWxOverlay, hkEnvWatch, hkPrague, hkShell, hkTimeGet, HK_TIMES, hkTimeSet, hkTimeNext, hkSeason, hkWxGet, hkWxNext, hkKnock, hkVoice, HK_WX, HK_SEASON_TAG, hkWxSet, hkCrackle, bfFade, hkWindowSky, hkThunder, hkAmbience, hkBike, hkSoundPill, hkSleep, hkSleepSound, hkWhere, hkVisit, hkFindThem, hkArrow };
 };
 
 // ════════ lib/figures.js ════════
@@ -4976,7 +4983,7 @@
 // ════════ lib/house-menu.js ════════
 // lib/house-menu.js — the three buttons every room of your cottage carries in its top menu (hallway, living room, reading nook):
 //   🔍 find them        takes you to wherever Will and Mike are right now (hidden in the room they are in)
-//   👋 send them away   shown only while they are visiting your living room (`hkWhere` place "lr"): they say a short goodbye and go back to
+//   👋 send them away   shown only while they are visiting your living room (`hkVisit`, a separate state: they stay where they are in Hawkins): they say a short goodbye and go back to
 //                       one of their own places, after which every room is as it was (they stay there 12 to 40 minutes, like any move)
 //   🗺️ hawkins          straight to the town map
 // Part of the keepsake world: see world.js for how the files fit together. Saves nothing of its own (the move is `hkWhere`'s, `ao3-hk-where`).
@@ -4989,7 +4996,7 @@
 //   hmGoodbye()                   sends them away and returns { dest, beats, caption }: beats in the moment format ([who, text, patch]) for the living room.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["lib/house-menu"] = function (ctx) {
   'use strict';
-  const { hkWhere, hkSleep, hkFindThem, bfFade } = ctx.lib["hawkins-kit"];
+  const { hkWhere, hkVisit, hkSleep, hkFindThem, bfFade } = ctx.lib["hawkins-kit"];
   const world = ctx.world;
 
   // where they say they went (HK_PLACES in hawkins-kit)
@@ -5005,9 +5012,9 @@
      ["w", "Yeah. See you soon.", { a: { mood: "smile", eyes: "happy" }, hearts: 1 }]]
   ];
   function hmGoodbye() {
-    const dest = hkWhere.sendAway(), lines = BYE[Math.floor(Math.random() * BYE.length)], place = PLACE[dest] || "their own corner";
-    const beats = lines.concat([["n", "They fold the blanket back over the arm and slip out into the hall, off to " + place + ".", { hearts: 1 }]]);
-    const caption = "From the living room: “" + lines[0][1] + "” “" + lines[1][1] + "” Footsteps in the hall, and then quiet. They’ve gone to " + place + ".";
+    hkVisit.end(); const dest = hkWhere.get(), lines = BYE[Math.floor(Math.random() * BYE.length)], place = PLACE[dest] || "their own corner";
+    const beats = lines.concat([["n", "They fold the blanket back over the arm and slip out into the hall. Back in Hawkins they are still at " + place + ".", { hearts: 1 }]]);
+    const caption = "From the living room: “" + lines[0][1] + "” “" + lines[1][1] + "” Footsteps in the hall, and then quiet. They’ve gone back to " + place + ", where they were all along.";
     return { dest, beats, caption };
   }
 
@@ -5053,7 +5060,7 @@
       let going = false;
       sh.pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (going) return; going = true; hkFindThem(sh, say); });
     }
-    if (opts.here === true || (opts.here === undefined && !hkSleep.get() && hkWhere.get() === "lr")) {
+    if (opts.here === true || (opts.here === undefined && hkVisit.on())) {
       let sent = false;
       const b = sh.pill("\u{1F44B} send them away", "Say goodbye: Will and Mike go back to their own places", () => {
         if (sent) return; sent = true;
@@ -5207,8 +5214,15 @@
         if (!node.isConnected) return;
         const h = sv("g", { transform: `translate(${(-8 + Math.random() * 16).toFixed(1)} ${top}) scale(${(0.9 + Math.random() * 0.5).toFixed(2)})`, "pointer-events": "none" }, node);
         const p = sv("path", { d: HEART, fill: HCOL[Math.floor(Math.random() * HCOL.length)] }, h);
-        try { p.animate([{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${((Math.random() - 0.5) * 16).toFixed(0)}px,-22px)`, opacity: 0 }], { duration: 1900, easing: "ease-out" }); } catch (e) {}
-        sh.later(() => h.remove(), 2000);
+        // The heart used to snap back to full opacity for a moment when its animation ended, just before it was removed (that was the blink). Now it
+        // keeps its last frame (fill "both", invisible) and is removed only when the animation has finished.
+        let done = false; const gone = () => { if (!done) { done = true; h.remove(); } };
+        try {
+          p.style.opacity = "0";
+          const an = p.animate([{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${((Math.random() - 0.5) * 16).toFixed(0)}px,-22px)`, opacity: 0 }], { duration: 1900, easing: "ease-out", fill: "both" });
+          an.onfinish = gone;
+        } catch (e) { p.style.opacity = "1"; }
+        sh.later(gone, 2300);
       }, i * 170);
     };
     const tap = () => { const L = asleep ? ASLEEP_LINES : AWAKE_LINES; say(L[taps++ % L.length]); hearts(g, asleep ? -24 : -44, 2 + (taps % 2)); };
@@ -21537,6 +21551,7 @@
   const openHome = (...args) => world.openHome(...args);
   const openLivingRoom = (...args) => world.openLivingRoom(...args);
   const openReadingNook = (...args) => world.openReadingNook(...args);
+  const openBedroom = (...args) => world.openBedroom(...args);
 
   // ── THE HALLWAY: THE LOOK ONLY ──
   // Seen from just inside the front door, looking down the hall (one-point perspective, vanishing point at 180, 300 in a 360 x 640 view).
@@ -21889,6 +21904,13 @@
       hit.addEventListener("click", () => bfFade(sh, () => openReadingNook()));
     }
 
+    // the stairs on the far wall lead up to your bedroom: an invisible tap area over the arched opening
+    {
+      const hit = A("rect", { x: 154, y: 262, width: 52, height: 138, fill: "transparent", "pointer-events": "all" });
+      hit.style.cursor = "pointer"; hit.setAttribute("role", "button"); hit.setAttribute("aria-label", "Go up the stairs to your bedroom");
+      hit.addEventListener("click", () => bfFade(sh, () => openBedroom()));
+    }
+
     field.appendChild(svg);
     hmLead(sh);
     cat.menu();
@@ -21907,7 +21929,7 @@
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["living-room"] = function (ctx) {
   'use strict';
-  const { hkShell, hkWxGet, hkEnvWatch, hkSleep, hkWhere, bfFade, hkArrow } = ctx.lib["hawkins-kit"];
+  const { hkShell, hkWxGet, hkEnvWatch, hkSleep, hkVisit, bfFade, hkArrow } = ctx.lib["hawkins-kit"];
   const { bsKit } = ctx.lib["figures"];
   const { miShow } = ctx.lib["moon-info"];   // tap the moon in the window for the moon card
   const { hmLead, hmTail, hmGoodbye } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
@@ -21922,7 +21944,7 @@
   // Same cosy pink as the hallway: striped paper with tiny hearts over cream panelling, wooden boards, a round heart rug.
   // A pink velvet sofa faces you, centred on the far wall under an arched window (dusk outside) with a floor lamp on the
   // left, a side table and lamp on the right, a low coffee table in front, fairy lights across the wall.
-  // VISITORS: Will and Mike can be called here (the ✦ call them here pill) and sit on the sofa under a blanket, playing short moments (see LV_MOMENTS). They are the call-only `hkWhere` place "lr" (never there at random).
+  // VISITORS: Will and Mike can be called here (the ✦ call them here pill) and sit on the sofa under a blanket, playing short moments (see LV_MOMENTS). They are visiting (`hkVisit`), separate from `hkWhere`: their Hawkins place is never touched.
   // Drawn in its own units (360 x 640; a phone shows about y 51 to 599). The far wall is wide and fairly low (x 18 to 342, y 186 to 384) so the room reads wide on a narrow phone;
   // everything on it is drawn in the old far-wall units and fitted in by one transform (see BO / S below). Furniture in front of it is in screen units.
   function openLivingRoom() {
@@ -22342,11 +22364,11 @@
     }
     applyLamps();
 
-    // ── VISITORS: Will and Mike on the sofa (only when called here; `hkWhere` place "lr") ──
+    // ── VISITORS: Will and Mike on the sofa (only while visiting: `hkVisit`) ──
     // The same figures as everywhere else (bsKit), drawn in the sofa's own units: their bodies sit behind the seat cushions and the blanket
     // over their knees, their arms on top of it. Moments: { name, beats: [who, text, patch?] }, who "w" Will, "m" Mike, "n" caption only.
     // A patch: { a: Will's pose, b: Mike's pose } (mood, eyes, look, lookY, head [dx, dy, tilt], sx, lean, blush, L / R hand: "lap" or "mouth"), hearts: n, jig: true.
-    const asleep = hkSleep.get(), here = !asleep && hkWhere.here("lr"), away = !asleep && !here;
+    const asleep = hkSleep.get(), here = !asleep && hkVisit.on(), away = !asleep && !here;
     const LV_KEY = "ao3-lr-moment";
     const LV_BASE = { a: { sx: 1, head: [2, 1, 5], mood: "smile", look: 0.5, L: "lap", R: "lap" }, b: { sx: -1, head: [-2, 2, -5], mood: "smile", look: -0.5, L: "lap", R: "lap" } };
     const LV_LEAN = { sx: 7, lean: 9, head: [2, 3, 7], blush: true };            // Will's head on Mike's shoulder
@@ -22697,7 +22719,7 @@
     };
     hmLead(sh, { here, onSend: sendAway });
     cat.menu();
-    if (away) pill("\u2726 call them here", "Call Will and Mike to the sofa", () => { hkWhere.call("lr"); close(); openLivingRoom(); });
+    if (away) pill("\u2726 call them here", "Call Will and Mike to the sofa", () => { hkVisit.call(); close(); openLivingRoom(); });
     else if (here) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); }
     pill("\u{1F6AA} hall", "Back out to the hallway", () => { close(); openHallway(); });
     hkArrow(sh, "right", "hallway", () => bfFade(sh, () => openHallway()), { title: "Back out to the hallway", at: "74%" });   // a quiet arrow on the right edge, down on the floor (clear of the armchair): the hall is that way
@@ -23237,6 +23259,414 @@
   }
 
   return { openReadingNook };
+};
+
+// ════════ bedroom.js ════════
+// bedroom.js — 🛏️ your bedroom upstairs in the cottage (openBedroom). A rough first version, the look plus one tap: the diary on the side table opens your Period Tracker.
+// Part of the keepsake world: see world.js for how the files fit together.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["bedroom"] = function (ctx) {
+  'use strict';
+  const { hkShell, bfFade, hkArrow } = ctx.lib["hawkins-kit"];
+  const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
+  const { hsAttach, hsEnter } = ctx.lib["home-sound"];   // the music from the garden carries on up here
+  // Other scenes are reached through the router, at call time.
+  const world = ctx.world;
+  const openHallway = (...args) => world.openHallway(...args);
+
+  // ── THE BEDROOM: THE LOOK ONLY (rough) ──
+  // Up the stairs from the hallway. A zen, cosy, spacious room at dusk: warm plaster walls in sand and cream, pale oak boards under a big round jute rug, a light
+  // ceiling with an oak beam and a woven rattan pendant. On the far wall: a tall window on the right (dusk sky, trees, a moon) with a linen drape and sheer lace
+  // curtains, and on the left THE NEST: a huge low platform bed (short oak feet, a channel-quilted bouclé frame, a thick rounded bouclé roll round the foot and sides,
+  // a heaped white faux-fur duvet, a fluffy light pink blanket across the foot with a flap over the front) with a tall channel-quilted headboard, floral and plain pink pillows,
+  // a simple heart pillow and a plush bunny. Above the headboard two soft arch pictures; one continuous string of warm lights across the whole back wall (in front of the curtain). Beside the bed a round oak side table with a square glowing lamp, a candle, books and a small rose diary (tap it: the dashboard's own Period Tracker opens); an olive tree in a cream pot in the back
+  // left corner (pot clear of the bed, every leaf on a twig); a rattan basket with a throw and a vase of pampas grass on the right; slippers on the rug.
+  // The lamp, candle, lights and stars breathe (still under reduced motion).
+  // Drawn in its own units (360 x 640; a phone shows about y 51 to 599). The far wall is x 24 to 336, y 190 to 410 (the floor line): to move something, give it those numbers.
+  // ── 📔 THE DIARY OPENS THE PERIOD TRACKER ──
+  // The tracker itself is the dashboard's own (never redrawn here): the diary presses the real "Day N" / "Period Tracker" button of the page, so every
+  // feature behaves exactly as it does there. The tracker's overlay sits at z-index 999999, under a scene (1000002), so it is lifted above the room
+  // while it is open (the dashboard puts it back to 999999 when it closes). Returns false if the button or the overlay can't be found.
+  function openDiaryTracker() {
+    const btn = Array.from(document.querySelectorAll("#header ul.primary.navigation a")).find(a => /^\s*(Period Tracker|Day \d+)\s*$/.test(a.textContent || ""));
+    if (!btn) return false;
+    btn.click();
+    const ov = Array.from(document.body.children).find(el => el.style && el.style.display === "block" && el.style.zIndex === "999999" && /Period Tracker/.test(el.textContent || ""));
+    if (!ov) return false;
+    ov.style.zIndex = "1000010";
+    return true;
+  }
+
+  function openBedroom() {
+    const sh = hkShell("ao3-bedroom", "\u{1F6CF}\uFE0F Bedroom");
+    const { sv, rnd } = sh.kit;
+    const { box, sub, field, caption, pill, close } = sh;
+    sub.textContent = "your bedroom · evening";
+    caption.textContent = "Your bedroom. Quiet, soft, and all yours.";
+    caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
+    box.style.background = "#2b2038";
+
+    const svg = sv("svg", { viewBox: "0 51 360 548", preserveAspectRatio: "xMidYMax slice" });
+    svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+    const defs = sv("defs", {}, svg);
+    let cur = svg;                                                    // where A() draws when no parent is given (the nest group while the bed is drawn)
+    const A = (tag, attrs, parent) => sv(tag, attrs, parent || cur);
+    const r = k => rnd("bd-" + k);
+    const f1 = n => (Math.round(n * 10) / 10).toString();
+    const pts = list => list.map(p => f1(p[0]) + "," + f1(p[1])).join(" ");
+    const poly = (list, attrs, parent) => A("polygon", Object.assign({ points: pts(list) }, attrs), parent);
+    const rect = (x, y, w, h, attrs, parent) => A("rect", Object.assign({ x: f1(x), y: f1(y), width: f1(w), height: f1(h) }, attrs), parent);
+    const ell = (cx, cy, rx, ry, attrs, parent) => A("ellipse", Object.assign({ cx: f1(cx), cy: f1(cy), rx: f1(rx), ry: f1(ry) }, attrs), parent);
+    const circ = (cx, cy, rr, attrs, parent) => A("circle", Object.assign({ cx: f1(cx), cy: f1(cy), r: f1(rr) }, attrs), parent);
+    const path = (d, attrs, parent) => A("path", Object.assign({ d }, attrs), parent);
+    const line = (a, b, attrs, parent) => A("line", Object.assign({ x1: f1(a[0]), y1: f1(a[1]), x2: f1(b[0]), y2: f1(b[1]) }, attrs), parent);
+    const grp = (attrs, parent) => A("g", attrs || {}, parent);
+    const grad = (id, stops, x2, y2) => {
+      const g = sv("linearGradient", { id, x1: 0, y1: 0, x2: x2 || 0, y2: y2 == null ? 1 : y2 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op == null ? 1 : op }, g));
+    };
+    const rad = (id, stops) => {
+      const g = sv("radialGradient", { id, cx: 0.5, cy: 0.5, r: 0.5 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op == null ? 1 : op }, g));
+    };
+
+    // ── palette ──
+    const WALL = "#eadfd1", WALL_D = "#dccdb9", CREAM = "#f3ebe0", BOUCLE = "#ece0cf", BOUCLE_D = "#dccab4", BOUCLE_L = "#f6eee2";
+    const OAK = "#c4a07a", OAK_D = "#a47f58", SAGE = "#9bae92", SAGE_D = "#7f9578", PINK = "#efb4c3", PINK_D = "#d8909f", ROSE = "#d99aa8", RATTAN = "#c9a56f";
+
+    // ── animation ──
+    sv("style", {}, svg).textContent =
+      "@keyframes bdGlow{0%,100%{opacity:.8}50%{opacity:1}}" +
+      "@keyframes bdTwinkle{0%,100%{opacity:.35}50%{opacity:1}}" +
+      "@keyframes bdFlame{0%,100%{transform:scale(1,1)}30%{transform:scale(.88,1.12)}60%{transform:scale(1.06,.94)}}" +
+      "@keyframes bdMote{0%,100%{opacity:0;transform:translate(0,0)}30%{opacity:.7}60%{opacity:.5;transform:translate(6px,-12px)}}" +
+      "@media (prefers-reduced-motion: reduce){.bd-an{animation:none !important}}";
+    const an = (el, css) => { el.setAttribute("class", "bd-an"); el.style.cssText = css; return el; };
+
+    // ── gradients and patterns ──
+    grad("bd-ceil", [[0, "#f7efe4"], [1, "#e6d6c4"]]);
+    grad("bd-back", [[0, "#efe5d8"], [1, "#e2d3c0"]]);
+    grad("bd-wallL", [[0, "#cdbba5"], [1, "#e2d4c2"]], 1, 0);
+    grad("bd-wallR", [[0, "#efe4d5"], [1, "#d6c6b0"]], 1, 0);
+    grad("bd-floor", [[0, "#b8936b"], [0.5, "#c9a87f"], [1, "#d8bb93"]]);
+    grad("bd-sky", [[0, "#8f84ad"], [0.55, "#d9a5a8"], [1, "#f0c39c"]]);
+    grad("bd-head", [[0, "#f7efe3"], [1, "#e3d3be"]]);
+    grad("bd-front", [[0, "#e6d6c2"], [1, "#d3bfa6"]]);
+    grad("bd-blank", [[0, "#fbf6ee"], [1, "#efe3d2"]]);
+    grad("bd-drape", [[0, "#d6c4ac"], [1, "#c3ad92"]], 1, 0);
+    rad("bd-lamp", [[0, "#ffd9a0", 0.85], [0.5, "#ffc477", 0.3], [1, "#ffc477", 0]]);
+    rad("bd-pool", [[0, "#ffcf8a", 0.4], [1, "#ffcf8a", 0]]);
+    rad("bd-vig", [[0.55, "#1b1230", 0], [1, "#1b1230", 0.5]]);
+    rad("bd-moon", [[0, "#fff5d6", 0.9], [1, "#fff5d6", 0]]);
+    {
+      const p = sv("pattern", { id: "bd-ditsy", width: 9, height: 9, patternUnits: "userSpaceOnUse" }, defs);
+      circ(2.2, 2.4, 1.1, { fill: ROSE }, p); circ(6.6, 6.8, 1.1, { fill: ROSE }, p); circ(6.6, 2.2, 0.6, { fill: "#b8c8a8" }, p); circ(2.2, 6.8, 0.6, { fill: "#b8c8a8" }, p);
+      const q = sv("pattern", { id: "bd-ditsy2", width: 8, height: 8, patternUnits: "userSpaceOnUse" }, defs);
+      circ(2, 2, 0.9, { fill: "#b99b86" }, q); circ(6, 6, 0.9, { fill: "#b99b86" }, q);
+    }
+
+    // ── the room shell: ceiling, far wall, side walls, floor (one-point perspective, vanishing point about 180, 300) ──
+    poly([[0, 51], [360, 51], [336, 190], [24, 190]], { fill: "url(#bd-ceil)" });
+    for (let i = 1; i < 7; i++) { const xf = 24 + i * 52, xn = 180 + (xf - 180) * 2.1; line([xf, 190], [xn, 51], { stroke: "#d9c8b4", "stroke-width": 0.8, opacity: 0.6 }); }   // ceiling boards
+    poly([[24, 190], [336, 190], [336, 410], [24, 410]], { fill: "url(#bd-back)" });
+    poly([[0, 51], [24, 190], [24, 410], [0, 599]], { fill: "url(#bd-wallL)" });
+    poly([[360, 51], [336, 190], [336, 410], [360, 599]], { fill: "url(#bd-wallR)" });
+    poly([[24, 410], [336, 410], [360, 599], [0, 599]], { fill: "url(#bd-floor)" });
+    for (let i = 0; i <= 12; i++) { const xf = 24 + i * 26, xn = 180 + (xf - 180) * 2.72; line([xf, 410], [xn, 599], { stroke: "#9a7650", "stroke-width": 0.7, opacity: 0.35 }); }   // floor boards
+    [424, 442, 466, 500, 548].forEach(y => line([0, y], [360, y], { stroke: "#9a7650", "stroke-width": 0.6, opacity: 0.16 }));
+    // a pale oak beam across the ceiling, a cornice and skirting
+    poly([[18, 118], [342, 118], [346, 140], [14, 140]], { fill: "#d3b890" }); rect(14, 138, 332, 3, { fill: "#a98a64", opacity: 0.5 });
+    rect(24, 190, 312, 5, { fill: CREAM }); rect(24, 398, 312, 12, { fill: CREAM }); rect(24, 408, 312, 2, { fill: "#cdbba5" });
+    // limewash: soft cloudy patches on the far wall
+    [[90, 250, 70, 40], [250, 320, 80, 34], [160, 360, 90, 28]].forEach(([x, y, a, b]) => ell(x, y, a, b, { fill: "#fff7ec", opacity: 0.2 }));
+
+    // ── the big round jute rug (under the bed and out the sides) ──
+    ell(150, 505, 220, 76, { fill: "#e3d4bf" });
+    ell(150, 505, 206, 68, { fill: "none", stroke: "#cdb89c", "stroke-width": 2.2, opacity: 0.8 });
+    ell(150, 505, 178, 56, { fill: "none", stroke: "#f2e8d8", "stroke-width": 5, opacity: 0.7 });
+    ell(150, 505, 150, 44, { fill: "none", stroke: "#cdb89c", "stroke-width": 1, opacity: 0.6, "stroke-dasharray": "5 4" });
+
+    // ── the window (far wall, right): dusk, trees, a moon ──
+    const WX = 250, WY = 214, WW = 72, WH = 154;
+    {
+      const cp = sv("clipPath", { id: "bd-winclip" }, defs); sv("rect", { x: WX, y: WY, width: WW, height: WH }, cp);
+      const g = grp({ "clip-path": "url(#bd-winclip)" });
+      rect(WX, WY, WW, WH, { fill: "url(#bd-sky)" }, g);
+      circ(272, 246, 18, { fill: "url(#bd-moon)" }, g); circ(272, 246, 5.5, { fill: "#fdf3d8" }, g);
+      [[290, 232], [304, 250], [262, 268], [312, 270], [284, 258]].forEach(([x, y], i) => an(circ(x, y, 0.9, { fill: "#fff" }, g), `animation:bdTwinkle ${3 + i * 0.7}s ease-in-out ${i * 0.5}s infinite;`));
+      path("M250 340 Q270 322 290 336 Q310 324 322 334 V368 H250 Z", { fill: "#7a6f8e", opacity: 0.55 }, g);           // far hills
+      // cherry blossom trees: three small far ones, then two bigger ones with dark limbs and clouds of pink blossom, and a few falling petals
+      const bloom = (cx, cy, n, spread, key, op) => {
+        const cols = ["#f6c9d6", "#f1b4c7", "#f9dde5", "#eea6bd"];
+        for (let i = 0; i < n; i++) { const an0 = r(key + "a" + i) * 6.283, d = Math.sqrt(r(key + "d" + i)) * spread; circ(cx + Math.cos(an0) * d, cy + Math.sin(an0) * d * 0.8, 4.5 + r(key + "r" + i) * 5, { fill: cols[i % 4], opacity: op }, g); }
+        for (let i = 0; i < Math.round(n / 3); i++) { const an0 = r(key + "ha" + i) * 6.283, d = Math.sqrt(r(key + "hd" + i)) * spread * 0.8; circ(cx + Math.cos(an0) * d - 2, cy + Math.sin(an0) * d * 0.8 - 2, 2.2 + r(key + "hr" + i) * 2, { fill: "#fff1f5", opacity: op * 0.6 }, g); }
+      };
+      [[258, 6, "f1"], [291, 7, "f2"], [316, 6, "f3"]].forEach(([x, h, k]) => { line([x, 368], [x, 368 - 14], { stroke: "#8a6a72", "stroke-width": 2, opacity: 0.6 }, g); bloom(x, 350, 6, 8, k, 0.6); });
+      const TRK = "#6b4b4f";
+      [["M270 368 Q272 340 268 318", 4.2], ["M269 332 Q258 324 254 313", 2], ["M269 323 Q280 315 284 305", 2],
+       ["M301 368 Q298 332 302 302 Q304 286 300 270", 4.6], ["M301 302 Q312 292 318 281", 2.2], ["M301 292 Q290 284 288 273", 2.2], ["M300 278 Q296 268 300 259", 2]]
+        .forEach(([d, w]) => path(d, { fill: "none", stroke: TRK, "stroke-width": w, "stroke-linecap": "round" }, g));
+      bloom(268, 308, 16, 13, "t2", 0.95); bloom(302, 266, 22, 17, "t1", 0.95);
+      for (let i = 0; i < 9; i++) ell(WX + 6 + r("pt" + i) * (WW - 12), 300 + r("pu" + i) * 60, 1.8, 1, { fill: "#fbd5df", opacity: 0.85, transform: `rotate(${Math.round(r("pr" + i) * 160)} ${f1(WX + 6 + r("pt" + i) * (WW - 12))} ${f1(300 + r("pu" + i) * 60)})` }, g);
+      rect(WX, 352, WW, 16, { fill: "#2e2a3a", opacity: 0.25 }, g);
+    }
+    rect(WX - 4, WY - 4, WW + 8, WH + 8, { fill: "none", stroke: "#f6efe4", "stroke-width": 5, rx: 2 });          // frame
+    rect(WX + WW / 2 - 1.2, WY, 2.4, WH, { fill: "#f6efe4" }); rect(WX, WY + 52, WW, 2.4, { fill: "#f6efe4" });     // mullions
+    rect(WX - 8, WY + WH + 2, WW + 16, 6, { fill: "#f6efe4" }); rect(WX - 8, WY + WH + 8, WW + 16, 2, { fill: "#cdbba5", opacity: 0.6 });   // sill
+    // curtain rod, linen drape (left of the window) and a sheer lace panel
+    line([WX - 20, WY - 12], [WX + WW + 14, WY - 12], { stroke: "#b5a18a", "stroke-width": 2.2 });
+    for (let i = 0; i < 6; i++) circ(WX - 14 + i * 8, WY - 12, 1.8, { fill: "none", stroke: "#b5a18a", "stroke-width": 1 });
+    rect(WX - 20, WY - 11, 22, WH + 26, { fill: "url(#bd-drape)", rx: 3 });
+    for (let i = 0; i < 4; i++) line([WX - 15 + i * 5, WY - 9], [WX - 15 + i * 5, WY + WH + 14], { stroke: "#a99278", "stroke-width": 0.9, opacity: 0.5 });
+    rect(WX + 4, WY - 10, 26, WH + 20, { fill: "#fffaf2", opacity: 0.5, rx: 2 });
+    { const p = sv("pattern", { id: "bd-lace", width: 7, height: 7, patternUnits: "userSpaceOnUse" }, defs); circ(3.5, 3.5, 1.3, { fill: "#fff", opacity: 0.8 }, p); rect(WX + 4, WY - 10, 26, WH + 20, { fill: "url(#bd-lace)", opacity: 0.7 }); }
+    rect(WX + WW - 8, WY - 11, 14, WH + 26, { fill: "url(#bd-drape)", rx: 3 });                                                   // a slim drape on the right
+
+    // ── the fairy lights: ONE continuous string across the whole back wall, x 26 to 334: a single smooth curve (one quadratic, so no joins or corners) that hangs from a hook
+    //    at each end and sags 13 at its middle. It is drawn after the window and drape, so it passes in front of the curtain; every bulb hangs from the string on a tiny stem ──
+    {
+      const X0 = 26, X1 = 334, HY = 194, SAG = 13, N = 20;
+      path(`M${X0} ${HY} Q${f1((X0 + X1) / 2)} ${HY + 2 * SAG} ${X1} ${HY}`, { fill: "none", stroke: "#8c765c", "stroke-width": 0.9, opacity: 0.85 });
+      [X0, X1].forEach(x => { circ(x, HY, 1.6, { fill: "#a98a64" }); circ(x, HY, 0.55, { fill: "#6e5a44" }); });
+      for (let i = 1; i < N; i++) {
+        const u = i / N, x = X0 + (X1 - X0) * u, y = HY + 4 * SAG * u * (1 - u);
+        line([x, y], [x, y + 2.6], { stroke: "#8c765c", "stroke-width": 0.8 });
+        circ(x, y + 4.4, 4.5, { fill: "url(#bd-lamp)", opacity: 0.6 });
+        an(ell(x, y + 4.6, 1.7, 2.1, { fill: "#ffd78f" }), `animation:bdTwinkle ${3 + (i % 4)}s ease-in-out ${(i % 5) * 0.4}s infinite;`);
+      }
+    }
+
+    // ── the headboard, arches and the nest are drawn in one group squeezed sideways (x * 0.895 + 22.8) so the whole bed fits a phone (it shows about x 24 to 336) ──
+    const nest = grp({ transform: "translate(22.8 0) scale(0.895 1)" });
+    cur = nest;
+    // ── the headboard: ONE tall channel-quilted bouclé panel that stays inside the bed's rim, so it never overhangs the bed. Careful: the nest group is created INSIDE this
+    //    group, so the bed is squeezed twice (screen x = 0.801 x + 43.2) and its rim at the head is x 74 to 234 on screen, which is x 57 to 236 in this group's units; the panel is
+    //    x 62 to 229 here (screen 78 to 228), centred on the bed. One stitched horizontal seam across it at y 306 ──
+    {
+      path("M62 388 V276 Q62 264 74 264 H217 Q229 264 229 276 V388 Z", { fill: "url(#bd-head)", stroke: "#d2bfa5", "stroke-width": 1, "stroke-linejoin": "round" });   // rounded top, square bottom (hidden behind the bed)
+      for (let i = 1; i < 8; i++) { const x = 62 + 20.875 * i; line([x, 274], [x, 372], { stroke: "#d6c4ac", "stroke-width": 1.3, opacity: 0.8 }); }
+      line([62, 306], [229, 306], { stroke: "#cdb99d", "stroke-width": 1.4, opacity: 0.95 });                                   // the horizontal seam
+      line([62, 307.6], [229, 307.6], { stroke: "#fff", "stroke-width": 0.8, opacity: 0.5 });                                    // its soft highlight
+    }
+    // two soft pink arch pictures above it: a boho rainbow in pinks on a cloud, and a little vase with three pink flowers
+    {
+      const arch = (x, y, w, h) => `M${x} ${y + h} V${y + w / 2} A${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2} V${y + h} Z`;
+      [[66, 212, 28, 40], [102, 218, 34, 36]].forEach(([x, y, w, h], i) => {
+        path(arch(x, y, w, h), { fill: "#fbf1ee", stroke: "#d4aea2", "stroke-width": 1.2 });
+        const cp = sv("clipPath", { id: "bd-pic" + i }, defs); sv("path", { d: arch(x + 3, y + 3, w - 6, h - 6) }, cp);
+        const g = grp({ "clip-path": `url(#bd-pic${i})` });
+        rect(x + 3, y + 3, w - 6, h - 6, { fill: i ? "#f8dfe5" : "#fadde0" }, g);
+        if (i === 0) {                                                                                                  // a boho rainbow in pinks on a little cloud
+          [[11, "#f0a6b8"], [7.5, "#f8cdd6"], [4, "#e99db1"]].forEach(([rr, c]) => path(`M${80 - rr} 244 A${rr} ${rr} 0 0 1 ${80 + rr} 244`, { fill: "none", stroke: c, "stroke-width": 3.2 }, g));
+          [[73, 247, 4], [79, 245.5, 4.6], [86, 247, 4]].forEach(([cx, cy, rr]) => circ(cx, cy, rr, { fill: "#fff7f6", opacity: 0.95 }, g));
+        } else {                                                                                                        // a little vase with three pink flowers (line-art feel)
+          circ(119, 237, 11, { fill: "#fcecef", opacity: 0.9 }, g);
+          [["M119 235 Q117 231 114 229", "M119 235 Q119 230 119 226", "M119 235 Q121 231 124 229"]].forEach(a2 => a2.forEach(d => path(d, { fill: "none", stroke: "#9c7f78", "stroke-width": 0.9, "stroke-linecap": "round" }, g)));
+          path("M117 233 Q113 234 112 238 Q116 237 117.5 234 Z", { fill: "#b9c9ae", opacity: 0.9 }, g);
+          [[114, 228.5], [119, 225], [124, 228.5]].forEach(([fx, fy]) => { circ(fx, fy, 2.8, { fill: "#f1aabd" }, g); circ(fx, fy, 0.9, { fill: "#d1738e" }, g); });
+          path("M115 251 Q111.5 243 116 238.5 Q117 237 117 235 H121 Q121 237 122 238.5 Q126.5 243 123 251 Z", { fill: "#f8cdd6", stroke: "#dc96a9", "stroke-width": 0.8 }, g);
+        }
+        path(arch(x + 3, y + 3, w - 6, h - 6), { fill: "none", stroke: "#fff", "stroke-width": 0.6, opacity: 0.5 });
+      });
+    }
+
+    // ── the olive tree in a cream pot: it stands in the back left corner, the pot clear of the bed's edge, and every leaf grows on a twig ──
+    {
+      const g = grp({});
+      const TRUNK = "#7a5a40";
+      ell(37, 425, 16, 3.4, { fill: "#1b1230", opacity: 0.14 }, g);                                                     // shadow on the floor
+      // limbs as cubic curves [p0, p1, p2, p3, width, leaves?]; the trunk first, then five limbs that all start on it
+      const limbs = [
+        [[37, 399], [36, 378], [41, 358], [44, 336], 3.4, false],
+        [[38, 372], [35, 362], [33, 352], [32, 343], 2, true],
+        [[41, 352], [48, 343], [56, 337], [63, 329], 2, true],
+        [[44, 336], [40, 324], [36, 314], [34, 303], 2, true],
+        [[44, 336], [48, 324], [54, 314], [58, 304], 2, true],
+        [[44, 336], [44, 322], [46, 309], [47, 295], 2, true]
+      ];
+      const bez = (L, t) => { const u = 1 - t; return [0, 1].map(k => u * u * u * L[0][k] + 3 * u * u * t * L[1][k] + 3 * u * t * t * L[2][k] + t * t * t * L[3][k]); };
+      const tan = (L, t) => { const u = 1 - t; return [0, 1].map(k => 3 * u * u * (L[1][k] - L[0][k]) + 6 * u * t * (L[2][k] - L[1][k]) + 3 * t * t * (L[3][k] - L[2][k])); };
+      limbs.forEach(L => path(`M${L[0][0]} ${L[0][1]} C${L[1][0]} ${L[1][1]} ${L[2][0]} ${L[2][1]} ${L[3][0]} ${L[3][1]}`, { fill: "none", stroke: TRUNK, "stroke-width": L[4], "stroke-linecap": "round" }, g));
+      // slim olive leaves, each one starting right on its twig, alternating sides, plus a pair at the tip
+      let k = 0;
+      const leaf = (px, py, ang, rx) => {
+        const cx = px + Math.cos(ang) * rx, cy = py + Math.sin(ang) * rx;
+        ell(cx, cy, rx, 2.1, { fill: k % 3 ? SAGE : SAGE_D, transform: `rotate(${f1(ang * 180 / Math.PI)} ${f1(cx)} ${f1(cy)})` }, g); k++;
+      };
+      limbs.forEach(L => {
+        if (!L[5]) return;
+        [0.3, 0.45, 0.6, 0.75, 0.9].forEach((t, i) => { const P = bez(L, t), T = tan(L, t), a0 = Math.atan2(T[1], T[0]); leaf(P[0], P[1], a0 + (i % 2 ? 0.75 : -0.75), 6.2); });
+        const P = bez(L, 1), T = tan(L, 1), a0 = Math.atan2(T[1], T[0]);
+        leaf(P[0], P[1], a0, 6.4); leaf(P[0], P[1], a0 + 0.5, 5.6); leaf(P[0], P[1], a0 - 0.5, 5.6);
+      });
+      path("M27 400 H47 L45 424 H29 Z", { fill: "#efe3d2" }, g); path("M41 400 H47 L45 424 H38 Z", { fill: "#d9c7b0", opacity: 0.45 }, g); rect(26, 397, 22, 5, { fill: "#f8f0e4", rx: 2 }, g);
+    }
+
+    let diaryEl = null;                                               // the diary's own group: it lifts when tapped
+    // ── the round oak side table, lamp, candle and books (right of the bed, under the window) ──
+    {
+      const g = grp({});
+      [[252, 392, 250, 424], [288, 392, 290, 424], [270, 396, 270, 426]].forEach(([a, b, c, d]) => line([a, b], [c, d], { stroke: OAK_D, "stroke-width": 3, "stroke-linecap": "round" }, g));
+      ell(270, 424, 24, 4, { fill: "#1b1230", opacity: 0.15 }, g);
+      ell(270, 390, 25, 6, { fill: OAK }, g); rect(245, 390, 50, 4, { fill: OAK_D, rx: 2 }, g); ell(270, 389, 25, 5.4, { fill: "#d5b38c" }, g);
+      // books and a candle on the left of the top
+      rect(250, 382, 22, 5, { fill: "#b9c4ac", rx: 1 }, g); rect(252, 377, 19, 5, { fill: "#e8cfc6", rx: 1 }, g);
+      rect(255, 369, 7, 8, { fill: "#f7efe2", rx: 1.5 }, g);
+      an(path("M258.5 362 Q256.5 366 258.5 368.5 Q260.5 366 258.5 362 Z", { fill: "#ffd37a" }, g), "transform-box:fill-box;transform-origin:50% 100%;animation:bdFlame 2.4s ease-in-out infinite;");
+      // the lamp: slim stem, a square cream shade that glows
+      rect(277.4, 368, 1.8, 20, { fill: "#8c765c" }, g); ell(278.3, 388, 5, 1.6, { fill: "#8c765c" }, g);
+      an(rect(266, 340, 25, 29, { fill: "#fbe2b4", rx: 2 }, g), "animation:bdGlow 6s ease-in-out infinite;");
+      rect(266, 340, 25, 4, { fill: "#fff2d6", rx: 2, opacity: 0.8 }, g); rect(266, 366, 25, 3, { fill: "#e3b97c", opacity: 0.7 }, g);
+      // the diary: a small rose leather diary standing on the right of the top, its foot against the lamp's base (drawn in its own units, foot at 0,0)
+      grad("bd-diary", [[0, "#c2708a"], [0.18, "#e3a0b3"], [1, "#d4849b"]], 1, 0);
+      const dr = grp({ transform: "translate(279.5 389) rotate(-3)" }, g);
+      ell(6.5, 0.7, 8.5, 1.9, { fill: "#1b1230", opacity: 0.22 }, dr);                                                       // contact shadow on the table
+      diaryEl = grp({}, dr); diaryEl.style.cssText = "transform-box:fill-box;transform-origin:50% 100%;";
+      path("M8.6 -7 Q9.4 -1 8.6 3.6", { fill: "none", stroke: "#f0a9bf", "stroke-width": 1.3 }, diaryEl);                      // ribbon bookmark hanging out of the bottom
+      poly([[12, -18.2], [14, -17.2], [14, -0.8], [12, 0]], { fill: "#f6ecda" }, diaryEl);                                    // the page edge on the right
+      line([12.7, -17.4], [12.7, -0.6], { stroke: "#e2d2b8", "stroke-width": 0.3 }, diaryEl); line([13.4, -17.3], [13.4, -0.7], { stroke: "#e2d2b8", "stroke-width": 0.3 }, diaryEl);
+      rect(0, -18, 12, 18, { fill: "url(#bd-diary)", rx: 1.4 }, diaryEl);                                                    // the cover
+      rect(0, -18, 2.2, 18, { fill: "#b8667f", rx: 1.2, opacity: 0.8 }, diaryEl);                                             // the spine
+      line([2.8, -17.4], [11, -17.4], { stroke: "#fff", "stroke-width": 0.5, opacity: 0.28 }, diaryEl);
+      rect(3.6, -16, 7, 14, { fill: "none", stroke: "#e8c882", "stroke-width": 0.45, rx: 0.8, opacity: 0.9 }, diaryEl);       // a gold line inside the edge
+      path("M7.1 -7.4 C4.6 -9.2 5.2 -11.4 6.6 -11.2 C7 -11.1 7.1 -10.7 7.1 -10.7 C7.1 -10.7 7.2 -11.1 7.6 -11.2 C9 -11.4 9.6 -9.2 7.1 -7.4 Z", { fill: "#f0d08c" }, diaryEl);   // a small gold heart
+      rect(10.6, -10, 2.6, 2.6, { fill: "#e1bb70", stroke: "#b08a45", "stroke-width": 0.3, rx: 0.6 }, diaryEl);               // the little clasp
+      an(path("M15.5 -21.6 L16.1 -19.6 L18 -19 L16.1 -18.4 L15.5 -16.4 L14.9 -18.4 L13 -19 L14.9 -19.6 Z", { fill: "#fff2d0" }, dr), "animation:bdTwinkle 3.2s ease-in-out infinite;");   // a sparkle: it can be opened
+    }
+
+    // ── THE NEST: a low upholstered platform bed, seen from the foot. A dark gap and two short oak feet under a channel-quilted frame (it matches the headboard),
+    //    a thick rounded bouclé roll along the foot and up both sides, the white faux-fur duvet heaped inside, a fluffy light pink blanket across the foot with a flap hanging
+    //    over the front, then the pillows against the headboard. Same squeeze as the headboard group; drawn later so it sits over the olive pot and the rug. ──
+    cur = grp({ transform: "translate(22.8 0) scale(0.895 1)" });
+    {
+      ell(142, 556, 150, 11, { fill: "#1b1230", opacity: 0.22 });                                                         // shadow on the rug
+      // the gap under the frame and the feet
+      poly([[20, 540], [262, 540], [268, 553], [14, 553]], { fill: "#6f5a48", opacity: 0.55 });
+      rect(19, 538, 13, 14, { fill: OAK_D, rx: 2.5 }); rect(250, 538, 13, 14, { fill: OAK_D, rx: 2.5 }); rect(19, 538, 13, 3, { fill: OAK, rx: 1.5 }); rect(250, 538, 13, 3, { fill: OAK, rx: 1.5 });
+      // the frame's front: channel-quilted bouclé like the headboard, with a darker lower edge and a few bouclé nubs
+      poly([[14, 512], [266.6, 512], [272.8, 542], [9, 542]], { fill: "#e4d3bc", stroke: "#c9b296", "stroke-width": 1.2, "stroke-linejoin": "round" });
+      for (let i = 1; i < 12; i++) line([14 + i * 21.05, 516], [9 + i * 21.98, 540], { stroke: "#c9b296", "stroke-width": 1.7, opacity: 0.95 });
+      poly([[9.6, 537], [272.4, 537], [272.8, 542], [9, 542]], { fill: BOUCLE_D, opacity: 0.5 });
+      for (let i = 0; i < 30; i++) circ(18 + r("bn" + i) * 246, 520 + r("bm" + i) * 14, 0.8, { fill: "#fff", opacity: 0.4 });
+      // the sleeping surface with the white faux-fur duvet heaped on it
+      const surf = [[54, 376], [222, 376], [250, 490], [30, 490]];
+      poly(surf, { fill: "url(#bd-blank)" });
+      const cp = sv("clipPath", { id: "bd-surfclip" }, defs); sv("polygon", { points: pts(surf) }, cp);
+      const bl = grp({ "clip-path": "url(#bd-surfclip)" });
+      const blobs = [];
+      for (let i = 0; i < 20; i++) {
+        const y = 404 + r("by" + i) * 80, t = (y - 376) / 114, lx = 54 - 24 * t, rx = 222 + 28 * t;
+        blobs.push({ y, x: lx + 30 + r("bx" + i) * (rx - lx - 60), a: 30 + r("ba" + i) * 28, b: 12 + r("bb" + i) * 9, rot: Math.round(r("br" + i) * 30 - 15) });
+      }
+      blobs.sort((p, q) => p.y - q.y).forEach(o => {
+        ell(o.x, o.y + 3.5, o.a, o.b, { fill: "#dccab4", opacity: 0.75, transform: `rotate(${o.rot} ${f1(o.x)} ${f1(o.y)})` }, bl);
+        ell(o.x, o.y, o.a, o.b, { fill: "#fbf6ee", transform: `rotate(${o.rot} ${f1(o.x)} ${f1(o.y)})` }, bl);
+        ell(o.x - o.a * 0.25, o.y - o.b * 0.35, o.a * 0.55, o.b * 0.4, { fill: "#fffdf9", opacity: 0.85, transform: `rotate(${o.rot} ${f1(o.x)} ${f1(o.y)})` }, bl);
+      });
+      [["M44 440 Q100 428 150 442 T250 436"], ["M36 470 Q110 456 170 472 T262 466"]].forEach(([d]) => path(d, { fill: "none", stroke: "#dccab4", "stroke-width": 1.6, opacity: 0.7, "stroke-linecap": "round" }, bl));
+      // the thick rounded bouclé rim: a roll up each side (lit on the left) and a fat roll across the foot
+      path("M38 372 L54 376 Q38 436 34 490 L12 490 Q20 430 38 372 Z", { fill: BOUCLE_L, stroke: BOUCLE_D, "stroke-width": 1 });
+      path("M238 372 L222 376 Q240 436 246 490 L270 490 Q256 430 238 372 Z", { fill: BOUCLE, stroke: BOUCLE_D, "stroke-width": 1 });
+      path("M44 382 Q28 438 22 486", { fill: "none", stroke: "#fff", "stroke-width": 2.2, opacity: 0.5, "stroke-linecap": "round" });
+      path("M232 384 Q248 438 256 486", { fill: "none", stroke: "#fff", "stroke-width": 1.6, opacity: 0.3, "stroke-linecap": "round" });
+      rect(10, 486, 260, 30, { fill: BOUCLE_L, stroke: BOUCLE_D, "stroke-width": 1.2, rx: 15 });
+      rect(20, 489, 240, 9, { fill: "#fff", opacity: 0.5, rx: 4.5 }); rect(16, 506, 248, 8, { fill: BOUCLE_D, opacity: 0.35, rx: 4 });
+      // a fluffy light pink blanket across the foot, with a soft flap hanging over the front: made of overlapping puffs like the duvet
+      const BLK = "M36 457 Q140 447 247 457 L253 488 L259 526 Q214 537 172 528 Q168 508 160 492 Q95 499 32 487 Z";
+      path(BLK, { fill: "#b98a98", opacity: 0.35, transform: "translate(0 3)" });                                              // its shadow on the roll and the frame
+      path(BLK, { fill: "#f5d3dd" });
+      path("M40 462 Q140 452 245 462 L251 486 Q250 500 252 514 Q200 520 172 514 Q168 500 160 488 Q95 495 34 484 Z", { fill: "#fdeff3", opacity: 0.35 });   // one soft light across the drape
+      path("M34 474 Q100 466 150 474 T250 472", { fill: "none", stroke: "#e6b3c2", "stroke-width": 1.4, opacity: 0.7, "stroke-linecap": "round" });
+      path("M172 514 Q214 522 257 514", { fill: "none", stroke: "#e6b3c2", "stroke-width": 1.3, opacity: 0.65, "stroke-linecap": "round" });
+      path("M250 474 Q254 496 257 520", { fill: "none", stroke: "#e6b3c2", "stroke-width": 1.2, opacity: 0.5, "stroke-linecap": "round" });
+      // fuzzy fur along the top edge, the lower edge of the drape and the hem
+      for (let i = 0; i < 46; i++) { const u = i / 45, x = 36 + u * 211, y = 457 - 2 * u * (1 - u) * 10; const a1 = (r("fz" + i) - 0.5) * 1.2; line([x, y + 1.5], [x + Math.sin(a1) * 3, y - 3 - r("fl" + i) * 2.5], { stroke: "#fbe6ec", "stroke-width": 1.5, "stroke-linecap": "round" }); }
+      for (let i = 0; i < 20; i++) { const u = i / 19, x = (1 - u) * (1 - u) * 160 + 2 * u * (1 - u) * 95 + u * u * 32, y = (1 - u) * (1 - u) * 492 + 2 * u * (1 - u) * 499 + u * u * 487; const a1 = (r("fq" + i) - 0.5) * 1.2; line([x, y - 1.5], [x + Math.sin(a1) * 3, y + 2 + r("fr" + i) * 2.5], { stroke: "#f9dfe8", "stroke-width": 1.5, "stroke-linecap": "round" }); }
+      for (let i = 0; i < 26; i++) { const u = i / 25, x = 259 - 87 * u, y = (1 - u) * (1 - u) * 526 + 2 * u * (1 - u) * 537 + u * u * 528; const a1 = (r("fh" + i) - 0.5) * 1.2; line([x, y - 1.5], [x + Math.sin(a1) * 3, y + 2.5 + r("fm" + i) * 2.5], { stroke: "#f9dfe8", "stroke-width": 1.6, "stroke-linecap": "round" }); }
+      // the pillows against the headboard: cream ditsy, floral pink, heart, plain pink, a pale one at the right
+      const pil = (cx, cy, w, h, fill, rot, extra) => {
+        const g = grp({ transform: `rotate(${rot} ${f1(cx)} ${f1(cy)})` });
+        ell(cx, cy + h * 0.5, w * 0.5, 3, { fill: "#1b1230", opacity: 0.1 }, g);
+        path(`M${f1(cx - w / 2)} ${f1(cy)} Q${f1(cx - w / 2)} ${f1(cy - h / 2 - 3)} ${f1(cx)} ${f1(cy - h / 2)} Q${f1(cx + w / 2)} ${f1(cy - h / 2 - 3)} ${f1(cx + w / 2)} ${f1(cy)} Q${f1(cx + w / 2 + 2)} ${f1(cy + h / 2)} ${f1(cx)} ${f1(cy + h / 2 + 1)} Q${f1(cx - w / 2 - 2)} ${f1(cy + h / 2)} ${f1(cx - w / 2)} ${f1(cy)} Z`, { fill }, g);
+        if (extra) path(`M${f1(cx - w / 2 + 4)} ${f1(cy)} Q${f1(cx)} ${f1(cy - h / 2 + 2)} ${f1(cx + w / 2 - 4)} ${f1(cy)}`, { fill: "none", stroke: "#fff", "stroke-width": 1.4, opacity: 0.5 }, g);
+        return g;
+      };
+      const p1 = pil(70, 382, 52, 30, "#f3e8da", -6, true); path("M44 382 Q70 366 96 382 Q96 396 70 398 Q44 396 44 382 Z", { fill: "url(#bd-ditsy2)", opacity: 0.7 }, p1);
+      const p2 = pil(122, 372, 60, 34, "#f7e4e6", 2, true); path("M92 372 Q122 354 152 372 Q152 389 122 391 Q92 389 92 372 Z", { fill: "url(#bd-ditsy)" }, p2);
+      pil(204, 372, 62, 34, PINK, -2, true);
+      // the heart pillow: a simple plain heart propped against the others, its tip resting in the duvet with a soft contact shadow under and round it (no buttons, seams or lobes)
+      grad("bd-heart", [[0, "#f0a6ba"], [1, "#e08ba3"]]);
+      ell(162, 405, 25, 6, { fill: "#cdb9a2", opacity: 0.4 }); ell(161, 404, 17, 3.6, { fill: "#bfa88f", opacity: 0.32 });
+      { const g = grp({ transform: "translate(160 391) rotate(-6)" });
+        path("M0 15 C-5 12 -23 3 -23 -9 C-23 -18 -17 -22 -11 -22 C-5.5 -22 -1.5 -19 0 -14.5 C1.5 -19 5.5 -22 11 -22 C17 -22 23 -18 23 -9 C23 3 5 12 0 15 Z", { fill: "url(#bd-heart)", stroke: "#cf7890", "stroke-width": 1.4, "stroke-linejoin": "round" }, g);
+        path("M-17 -7 Q-17.5 -14 -11 -16.5", { fill: "none", stroke: "#fff", "stroke-width": 1.6, opacity: 0.45, "stroke-linecap": "round" }, g); }       // one soft shine on the left lobe
+      pil(236, 392, 40, 26, "#f4dfe2", 8, true);
+      // the plush bunny sitting on the right pillow
+      { const g = grp({ transform: "translate(214 348)" });
+        ell(0, 14, 10, 9, { fill: "#f0cfd2" }, g); ell(0, 2, 8.5, 8, { fill: "#f5d9db" }, g);
+        ell(-5, -11, 2.8, 8, { fill: "#f0cfd2", transform: "rotate(-8 -5 -11)" }, g); ell(5, -11, 2.8, 8, { fill: "#f0cfd2", transform: "rotate(10 5 -11)" }, g);
+        ell(-5, -10, 1.3, 5.5, { fill: "#e8aeb8", transform: "rotate(-8 -5 -10)" }, g); ell(5, -10, 1.3, 5.5, { fill: "#e8aeb8", transform: "rotate(10 5 -10)" }, g);
+        circ(-3, 1, 0.9, { fill: "#4a3a3a" }, g); circ(3, 1, 0.9, { fill: "#4a3a3a" }, g); ell(0, 4, 1.3, 0.9, { fill: "#d98a98" }, g); }
+    }
+
+    cur = svg;
+    // ── a rattan basket with a throw, and a vase of pampas grass (right, on the floor) ──
+    {
+      const g = grp({ transform: "translate(-16 0)" });
+      [[326, 428, -10], [331, 426, 0], [336, 428, 8], [322, 430, -18]].forEach(([x, y, a], i) => { path(`M333 452 Q${x} ${y + 30} ${x + a * 0.6} ${y - 70 - i * 8}`, { fill: "none", stroke: "#cdb48c", "stroke-width": 0.9 }, g); ell(x + a * 0.6, y - 82 - i * 8, 4.2, 16, { fill: "#efe0c8", opacity: 0.95, transform: `rotate(${a} ${x + a * 0.6} ${y - 82 - i * 8})` }, g); });
+      path("M325 438 H341 L339 468 H327 Z", { fill: "#e6d5c0" }, g); rect(324, 436, 18, 4, { fill: "#f2e7d6", rx: 2 }, g);
+      ell(316, 524, 30, 11, { fill: "#1b1230", opacity: 0.14 }, g);
+      path("M286 500 H346 L340 528 Q316 536 292 528 Z", { fill: RATTAN }, g);
+      for (let i = 0; i < 5; i++) path(`M${290 + i * 1.5} ${504 + i * 5} Q316 ${510 + i * 5} ${342 - i * 1.5} ${504 + i * 5}`, { fill: "none", stroke: "#a98650", "stroke-width": 0.9, opacity: 0.6 }, g);
+      ell(316, 500, 30, 8, { fill: "#a98650" }, g);
+      path("M290 500 Q300 484 316 490 Q334 482 343 500 Q316 508 290 500 Z", { fill: "#f6eee2" }, g); path("M300 498 Q316 492 332 498", { fill: "none", stroke: "#dccab4", "stroke-width": 1.2 }, g);
+    }
+    // slippers on the rug
+    [[48, 580], [66, 584]].forEach(([x, y]) => { ell(x, y, 9, 4.6, { fill: "#f1cfd6" }); ell(x, y - 1, 6, 2.6, { fill: "#fbe9ee", opacity: 0.8 }); });
+
+    // ── the rattan pendant, hanging from the beam ──
+    {
+      const g = grp({});
+      line([180, 51], [180, 124], { stroke: "#7a6650", "stroke-width": 1.2 }, g);
+      path("M150 150 Q150 124 180 122 Q210 124 210 150 Z", { fill: RATTAN }, g);
+      for (let i = 0; i < 5; i++) path(`M${153 + i * 1} ${146 - i * 5} Q180 ${140 - i * 5} ${207 - i * 1} ${146 - i * 5}`, { fill: "none", stroke: "#a98650", "stroke-width": 0.8, opacity: 0.6 }, g);
+      for (let i = 0; i < 7; i++) line([180, 122], [153 + i * 9, 150], { stroke: "#b8935a", "stroke-width": 0.6, opacity: 0.5 }, g);
+      an(ell(180, 152, 34, 14, { fill: "url(#bd-lamp)", opacity: 0.5 }, g), "animation:bdGlow 6s ease-in-out infinite;");
+    }
+
+    // ── light: the bedside lamp's glow and floor pool, dust motes, a soft shade into the corners ──
+    an(circ(279, 356, 52, { fill: "url(#bd-lamp)", opacity: 0.5, "pointer-events": "none" }), "animation:bdGlow 6s ease-in-out infinite;");
+    ell(280, 470, 80, 20, { fill: "url(#bd-pool)", "pointer-events": "none" });
+    [[262, 420], [290, 400], [310, 440], [236, 440]].forEach(([x, y], i) => an(circ(x, y, 1.2, { fill: "#fff2d0" }), `animation:bdMote ${7 + i}s ease-in-out ${i * 1.1}s infinite;`));
+    A("rect", { x: 0, y: 51, width: 360, height: 548, fill: "url(#bd-vig)", "pointer-events": "none" });
+
+    // ── 📔 the diary's tap area (invisible, added last so nothing sits on top of it) ──
+    {
+      let busy = false;
+      const t = A("rect", { x: 273, y: 361, width: 23, height: 32, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "Your diary. Opens the Period Tracker." });
+      t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+      t.addEventListener("click", () => {
+        if (busy) return;
+        busy = true;
+        caption.textContent = "Your diary.";
+        const go = () => { busy = false; if (!openDiaryTracker()) caption.textContent = "The diary won't open from here. The Period Tracker button on the dashboard still does."; };
+        const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (calm || !diaryEl || !diaryEl.animate) { go(); return; }
+        try { diaryEl.animate([{ transform: "translateY(0) scale(1)" }, { transform: "translateY(-6px) scale(1.35)", offset: 0.6 }, { transform: "translateY(-5px) scale(1.3)" }], { duration: 300, easing: "ease-out" }); } catch (e) {}
+        setTimeout(go, 300);
+      });
+    }
+
+    field.appendChild(svg);
+    hmLead(sh);
+    pill("\u{1FA9C} downstairs", "Back down to the hallway", () => { close(); openHallway(); });
+    hkArrow(sh, "bottom", "downstairs", () => bfFade(sh, () => openHallway()), { title: "Back down the stairs to the hallway", at: "50%" });
+    hmTail(sh);
+    hsAttach(sh);
+    document.body.appendChild(sh.back);
+    hsEnter();
+  }
+
+  return { openBedroom };
 };
 
 // ════════ softlanding.js ════════
