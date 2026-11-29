@@ -5011,31 +5011,38 @@
     return { dest, beats, caption };
   }
 
-  // The caption used to be as tall as its text, so a longer line squeezed the picture above it and the whole scene jumped. It now keeps one
-  // fixed height (three lines at the room's own caption size, padding included) whatever it says; to reserve more or fewer lines, change LINES.
-  const LINES = 3, MIN_PX = 9;
+  // The caption used to be as tall as its text, so a longer line squeezed the picture above it and the whole scene jumped. Now the caption
+  // keeps ONE fixed height (the old one-line height, so the picture looks exactly as it always did). A line that needs more room grows
+  // upward over the bottom edge of the picture (the floor) on a dark backing and never pushes anything; taps pass through it.
   function hmSteadyCaption(sh) {
     const cap = sh.caption;
     if (!cap || cap._hmSteady) return;
     cap._hmSteady = true;
-    // read the sizes from the inline style (the room may not be on the page yet, so computed style would be empty)
-    const base = parseFloat(cap.style.fontSize) || 12.5;
+    if (!document.getElementById("ao3-hm-capcss")) {
+      const st = document.createElement("style");
+      st.id = "ao3-hm-capcss";
+      st.textContent = ".hm-cap{position:relative;z-index:4;display:flex !important;flex-direction:column;justify-content:flex-end;overflow:visible;pointer-events:none;}" +
+        ".hm-cap::before{content:'';position:absolute;left:0;right:0;bottom:0;height:var(--hm-h,0px);background:rgba(8,6,22,0.86);border-top:1px solid rgba(190,170,255,0.15);z-index:-1;}";
+      (document.head || document.documentElement).appendChild(st);
+    }
+    // sizes come from the inline style (the room may not be on the page yet, so computed style would be empty)
+    const base = parseFloat(cap.style.fontSize) || 12.5, lineH = base * 1.25;
     const padV = (parseFloat(cap.style.paddingTop) || 0) + (parseFloat(cap.style.paddingBottom) || 0);
-    const room = LINES * base * 1.3;                                            // the height the text may use
+    const oneLine = Math.max(parseFloat(cap.style.minHeight) || 0, padV + lineH);
+    cap.classList.add("hm-cap");
     cap.style.boxSizing = "border-box";
-    cap.style.lineHeight = "1.3";
+    cap.style.lineHeight = "1.25";
     cap.style.minHeight = "0";
-    cap.style.height = (room + padV).toFixed(1) + "px";
-    cap.style.overflow = "hidden";
-    const textH = () => { const r = document.createRange(); r.selectNodeContents(cap); return r.getBoundingClientRect().height; };
+    cap.style.height = oneLine.toFixed(1) + "px";
+    cap.style.flex = "0 0 auto";
+    cap.style.flexDirection = "column"; cap.style.justifyContent = "flex-end"; cap.style.alignItems = "stretch";   // the room's inline centring would grow it both ways
     const fit = () => {
-      let px = base;
-      cap.style.fontSize = px + "px";
-      while (px > MIN_PX && textH() > room + 0.5) { px -= 0.5; cap.style.fontSize = px + "px"; }
+      const r = document.createRange(); r.selectNodeContents(cap);
+      const h = r.getBoundingClientRect().height;
+      cap.style.setProperty("--hm-h", h > lineH * 1.5 ? (h + padV).toFixed(1) + "px" : "0px");
     };
-    const mo = new MutationObserver(fit);                                       // style changes don't re-trigger it, only new text
-    mo.observe(cap, { childList: true, characterData: true, subtree: true });
-    sh.later && sh.later(fit, 0);                                               // once now, after the room has set its first line
+    new MutationObserver(fit).observe(cap, { childList: true, characterData: true, subtree: true });
+    if (sh.later) sh.later(fit, 0);                                             // once now, after the room has set its first line
   }
 
   function hmLead(sh, opts) {
