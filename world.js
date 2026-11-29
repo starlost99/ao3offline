@@ -828,14 +828,15 @@
   // scene is empty until you find them or call them over (the "call them here" pills). They move on by themselves every 12 to 40 minutes, never to the place
   // they just left (saved under "ao3-hk-where"). Asleep, they are in whichever bedroom they went to bed in (hkSleep.at()). A scene asks once, when it opens: hkWhere.here("basement").
   const WHERE_KEY = "ao3-hk-where", HK_PLACES = ["room", "basement", "fort", "kitchen", "mom", "byers", "byerskitchen", "wills", "dining"];
-  const HK_HINTS = { room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china." };
+  const HK_CALL_ONLY = ["lr"];                                                                  // places they only ever go to when you call them (never at random): "lr" = the living room in your cottage
+  const HK_HINTS = { room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", lr: "Over in a pink cottage, a velvet sofa is being sat on, and somebody is saying \u201cit\u2019s unfairly soft.\u201d" };
   const hkWhere = {
     set(p, lo, hi) { try { const a = lo || 12, b = hi || 40; localStorage.setItem(WHERE_KEY, JSON.stringify({ p, until: Date.now() + (a + Math.random() * (b - a)) * 60000 })); } catch {} },
     get() {
       const sa = hkSleep.at();
       if (sa) return sa;
       let st = null; try { st = JSON.parse(localStorage.getItem(WHERE_KEY) || "null"); } catch {}
-      if (st && HK_PLACES.includes(st.p) && Date.now() < st.until) return st.p;
+      if (st && (HK_PLACES.includes(st.p) || HK_CALL_ONLY.includes(st.p)) && Date.now() < st.until) return st.p;
       const opts = HK_PLACES.filter(x => !st || x !== st.p), p = opts[Math.floor(Math.random() * opts.length)];
       hkWhere.set(p); return p;
     },
@@ -855,6 +856,7 @@
     byers: ["openByersLivingRoom", "An afghan rustles. You follow the sound\u2026"],
     byerskitchen: ["openByersKitchen", "Across town, two voices arguing happily about pancakes. You follow them\u2026"],
     wills: ["openWillsRoom", "Across town, a lamp glows in a pine-panelled room. You follow the whispering\u2026"],
+    lr: ["openLivingRoom", "A soft thump of velvet, far off, and two voices on a sofa. You follow them\u2026"],
     dining: ["openWheelersDining", "A chandelier tinkles in the next room, and somebody giggles. You follow it\u2026"]
   };
   function hkFindThem(sh, say) {
@@ -20343,6 +20345,8 @@
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openWoods = (...args) => world.openWoods(...args);
+  const openHallway = (...args) => world.openHallway(...args);
+  const { bfFade } = ctx.lib["hawkins-kit"];
 
   // ── background sound: a YouTube link you paste once (hold the sound pill to set or change it) plays quietly, hidden and looping, while Home is open ──
   // The same box as the woods, with Home's own saved link (ao3-hm-bgurl) and its own sound switch (ao3-hm-mute). Tapping the pill turns it on or off; leaving Home stops it.
@@ -20406,7 +20410,8 @@
     const { sv, rnd } = sh.kit;
     const { box, sub, field, caption, pill, close } = sh;
     sub.textContent = "the cottage · dusk";
-    const CAPTION = "Home. Pink roses at the windows, lace in the glass, and a lamp left on for you.";
+    const CAPTION = "Home.";   // short on purpose: the puppy's line replaces it, so the caption stays small
+    caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
     caption.textContent = CAPTION;
     box.style.background = "#2b2038";
 
@@ -20868,7 +20873,7 @@
     const refreshPuppy = () => {
       let s; try { s = puppyMood(); } catch { s = { mood: "happy", line: "" }; }
       if (s.mood !== shownMood) { shownMood = s.mood; drawPuppy(s.mood); }
-      caption.textContent = CAPTION + (s.line ? " " + s.line : "");
+      caption.textContent = s.line || CAPTION;
     };
     refreshPuppy();
     const puppyTick = setInterval(() => { if (!sh.back.isConnected) clearInterval(puppyTick); else refreshPuppy(); }, 60000);
@@ -20943,6 +20948,7 @@
     });
 
     { const hit = A("rect", { x: 240, y: 512, width: 56, height: 66, fill: "transparent" }); hit.style.cursor = "pointer"; hit.addEventListener("click", petPuppy); }   // the invisible tap area over the puppy (on top of the petals)
+    { const door = A("rect", { x: 160, y: 392, width: 40, height: 56, fill: "transparent" }); door.style.cursor = "pointer"; door.setAttribute("role", "button"); door.setAttribute("aria-label", "Go in through the front door"); door.addEventListener("click", () => bfFade(sh, () => openHallway())); }   // the front door leads into the hallway
     A("rect", { x: X0, y: 0, width: XW, height: VH, fill: "url(#hm-vig)", "pointer-events": "none" });
 
     field.appendChild(svg);
@@ -20981,6 +20987,1488 @@
   }
 
   return { openHome };
+};
+
+// ════════ hallway.js ════════
+// hallway.js — 🚪 the hallway inside your cottage (openHallway). The look, plus two taps: the cream door on the left leads to the living room, the rose door on the right to the reading nook.
+// Part of the keepsake world: see world.js for how the files fit together.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["hallway"] = function (ctx) {
+  'use strict';
+  const { hkShell, bfFade } = ctx.lib["hawkins-kit"];
+  // Other scenes are reached through the router, at call time.
+  const world = ctx.world;
+  const openHome = (...args) => world.openHome(...args);
+  const openLivingRoom = (...args) => world.openLivingRoom(...args);
+  const openReadingNook = (...args) => world.openReadingNook(...args);
+
+  // ── THE HALLWAY: THE LOOK ONLY ──
+  // Seen from just inside the front door, looking down the hall (one-point perspective, vanishing point at 180, 300 in a 360 x 640 view).
+  // Soft pink striped wallpaper over cream panelling, a pink runner on wooden boards, a pendant lamp and two wall lights, a coat rack and a
+  // mirror with a vase of roses near you. Five ways on, none of them working yet:
+  //   left wall: an arched opening into the living room (warm light, a window, a sofa and a floor lamp seen through it), then a cream door;
+  //   right wall: an arched opening into the kitchen (paler light, a counter, a shelf of jars and hanging pots), then a rose-coloured door,
+  //   directly opposite the cream one; the far wall: the stairs going up in the middle, framed hearts on one side, a clock and a little shelf on the other.
+  function openHallway() {
+    const sh = hkShell("ao3-hallway", "\u{1F6AA} Hallway");
+    const { sv, rnd } = sh.kit;
+    const { box, sub, field, caption, pill, close } = sh;
+    sub.textContent = "the front hall · evening";
+    caption.textContent = "The hall.";
+    caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
+    box.style.background = "#2b2038";
+
+    const VW = 360, VH = 640, VPX = 180, VPY = 300;
+    const svg = sv("svg", { viewBox: `0 51 ${VW} 548`, preserveAspectRatio: "xMidYMid slice" });
+    svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+    const defs = sv("defs", {}, svg);
+    const A = (tag, attrs, parent) => sv(tag, attrs, parent || svg);
+    const r = k => rnd("hl-" + k);
+    const grad = (id, stops, x2, y2) => {
+      const g = sv("linearGradient", { id, x1: 0, y1: 0, x2: x2 || 0, y2: y2 == null ? 1 : y2 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op == null ? 1 : op }, g));
+    };
+    const rad = (id, stops) => {
+      const g = sv("radialGradient", { id, cx: 0.5, cy: 0.5, r: 0.5 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op }, g));
+    };
+
+    // ── palette ──
+    const CREAM = "#f3e8dc", CREAM_D = "#dcc9b8", PAPER = "#f1d9df", PAPER_L = "#f8e8ec", PINK = "#dba2b0", PINK_D = "#b8788a", DOOR = "#cf8f9e";
+    const WOOD = "#9a7258", WOOD_D = "#6f4e3c", GOLD = "#e6c27a", GREEN = "#6f8f66", GREEN_D = "#4a6a52", ROOF = "#76667e";
+
+    // ── the room's geometry ──
+    // t runs from 0 (the near edge, right at you) to 1 (the far wall); a point on a side wall is W(side, t, y) with y from -250 (ceiling) to 300 (floor).
+    const sc = t => 1 - 0.66 * t;
+    const W = (side, t, y) => [VPX + side * 190 * sc(t), VPY + y * sc(t)];
+    const FL = (u, t) => [VPX + u * 190 * sc(t), VPY + 300 * sc(t)];                         // a point on the floor: u from -1 (left wall) to 1 (right wall)
+    const f1 = n => (Math.round(n * 10) / 10).toString();
+    const pts = list => list.map(p => f1(p[0]) + "," + f1(p[1])).join(" ");
+    const poly = (list, attrs, parent) => A("polygon", Object.assign({ points: pts(list) }, attrs), parent);
+    const line = (a, b, attrs, parent) => A("line", Object.assign({ x1: f1(a[0]), y1: f1(a[1]), x2: f1(b[0]), y2: f1(b[1]) }, attrs), parent);
+    const wq = (side, t0, t1, y0, y1) => [W(side, t0, y0), W(side, t1, y0), W(side, t1, y1), W(side, t0, y1)];   // a rectangle on a side wall
+    const BK = { x0: W(-1, 1, 0)[0], x1: W(1, 1, 0)[0], top: W(-1, 1, -250)[1], bot: W(-1, 1, 300)[1] };            // the far wall: 115 to 245, 215 to 402
+    const heart = (g, x, y, sz, fill, op) => A("path", { d: `M${f1(x)} ${f1(y + sz * 0.9)} C${f1(x - sz * 1.7)} ${f1(y - sz * 0.1)} ${f1(x - sz * 0.9)} ${f1(y - sz * 1.3)} ${f1(x)} ${f1(y - sz * 0.4)} C${f1(x + sz * 0.9)} ${f1(y - sz * 1.3)} ${f1(x + sz * 1.7)} ${f1(y - sz * 0.1)} ${f1(x)} ${f1(y + sz * 0.9)} Z`, fill, opacity: op == null ? 1 : op }, g);
+
+    // ── animation (the lights breathe a little; still under reduced motion) ──
+    sv("style", {}, svg).textContent =
+      "@keyframes hlGlow{0%,100%{opacity:.82}50%{opacity:1}}" +
+      "@media (prefers-reduced-motion: reduce){.hl-an{animation:none !important}}";
+    const an = (el, css) => { el.setAttribute("class", "hl-an"); el.style.cssText = css; return el; };
+
+    // ── gradients ──
+    grad("hl-ceil", [[0, "#efe2d6"], [1, "#d8c4b6"]]);
+    grad("hl-floor", [[0, "#b98a68"], [0.5, "#9a7258"], [1, "#6f4e3c"]]);
+    grad("hl-wallL", [[0, "#cdb2b8"], [0.5, "#e4ccd2"], [1, "#f4e2e6"]], 1, 0);
+    grad("hl-wallR", [[0, "#f4e2e6"], [0.5, "#e4ccd2"], [1, "#cdb2b8"]], 1, 0);
+    grad("hl-back", [[0, "#f3dde3"], [1, "#e6c8d0"]]);
+    grad("hl-living", [[0, "#ffe2a0"], [1, "#ffc878"]]);
+    grad("hl-kitchen", [[0, "#fff1cc"], [1, "#f2dcae"]]);
+    grad("hl-stair-top", [[0, "#ffd592", 0.7], [1, "#ffd592", 0]]);                               // lamplight from the landing, spilling down the stairs
+    grad("hl-stair-back", [[0, "#ffe2b0"], [1, "#e9b698"]]);
+    grad("hl-glass", [[0, "#e8f0f6"], [1, "#c8d8e4"]]);
+    grad("hl-vig", [[0, "#000", 0.28], [0.22, "#000", 0], [0.78, "#000", 0], [1, "#000", 0.45]]);
+    grad("hl-side", [[0, "#000", 0.38], [0.25, "#000", 0], [0.75, "#000", 0], [1, "#000", 0.38]], 1, 0);
+    rad("hl-lamp", [[0, "#ffe2a0", 0.8], [0.45, "#ffc070", 0.28], [1, "#ffb060", 0]]);
+    rad("hl-spot", [[0, "#ffe6b0", 0.5], [1, "#ffe6b0", 0]]);
+
+    // ── the far wall (flat) ──
+    A("rect", { x: BK.x0, y: BK.top, width: BK.x1 - BK.x0, height: BK.bot - BK.top, fill: "url(#hl-back)" });
+    // ── the ceiling ──
+    poly([W(-1, 0, -250), W(1, 0, -250), W(1, 1, -250), W(-1, 1, -250)], { fill: "url(#hl-ceil)" });
+    for (let i = 1; i < 7; i++) {                                                                // plaster ribs across the ceiling
+      const t = i / 7; line(W(-1, t, -250), W(1, t, -250), { stroke: "#bda89a", "stroke-width": f1(2.2 * sc(t)), opacity: 0.5 });
+    }
+    // ── the floor: boards running away from you ──
+    poly([FL(-1, 0), FL(1, 0), FL(1, 1), FL(-1, 1)], { fill: "url(#hl-floor)" });
+    for (let i = -9; i <= 9; i++) line(FL(i / 9, 0), FL(i / 9, 1), { stroke: "#5a3f30", "stroke-width": 0.8, opacity: 0.38 });
+    for (let i = 0; i < 26; i++) {                                                               // a few board ends
+      const t = r("be" + i) * 0.95, u = Math.round((r("bu" + i) * 2 - 1) * 9) / 9, a = FL(u, t), b = FL(u + 1 / 9, t);
+      line(a, b, { stroke: "#5a3f30", "stroke-width": f1(0.9 * sc(t)), opacity: 0.4 });
+    }
+
+    // ── the side walls: striped paper over panelling ──
+    [-1, 1].forEach(side => {
+      const L = side < 0;
+      poly(wq(side, 0, 1, -250, 300), { fill: `url(#${L ? "hl-wallL" : "hl-wallR"})` });
+      for (let i = 0; i <= 40; i++) {                                                           // stripes
+        const t = i / 40; if (i % 2) continue;
+        poly([W(side, t, -250), W(side, t + 0.0125, -250), W(side, t + 0.0125, 110), W(side, t, 110)], { fill: PAPER_L, opacity: 0.35 });
+      }
+      for (let i = 0; i < 34; i++) {                                                            // tiny hearts on the paper
+        const t = 0.03 + r("hw" + side + i) * 0.94, y = -215 + r("hy" + side + i) * 300, p = W(side, t, y);
+        heart(svg, p[0], p[1], 2.6 * sc(t), PINK, 0.4);
+      }
+      poly(wq(side, 0, 1, 110, 300), { fill: CREAM });                                          // panelling
+      for (let i = 0; i < 9; i++) {
+        const t0 = i / 9 + 0.012, t1 = (i + 1) / 9 - 0.012;
+        poly(wq(side, t0, t1, 150, 270), { fill: "none", stroke: CREAM_D, "stroke-width": f1(2 * sc((t0 + t1) / 2)) });
+      }
+      poly(wq(side, 0, 1, 104, 116), { fill: "#fbf3ea" });                                      // dado rail
+      poly(wq(side, 0, 1, 284, 300), { fill: "#fbf3ea" });                                      // skirting board
+      poly(wq(side, 0, 1, -250, -232), { fill: "#fbf3ea" });                                    // cornice
+    });
+
+    // ── an arched opening on a side wall: the frame, the room seen through it (clipped to the opening), and the patch of light it throws on the floor ──
+    function archway(side, t0, t1, gradId, room, patch) {
+      const yTop = -90, ry = 60, tc = (t0 + t1) / 2, rt = (t1 - t0) / 2;
+      const arc = (rr, ryy) => { const o = []; for (let a = 0; a <= 12; a++) { const ang = Math.PI * a / 12; o.push(W(side, tc - rr * Math.cos(ang), yTop - ryy * Math.sin(ang))); } return o; };
+      const outline = [W(side, t0, 300), W(side, t0, yTop)].concat(arc(rt, ry), [W(side, t1, yTop), W(side, t1, 300)]);
+      const inner = [W(side, t0 + 0.012, 300), W(side, t0 + 0.012, yTop)].concat(arc(rt - 0.012, ry - 8), [W(side, t1 - 0.012, yTop), W(side, t1 - 0.012, 300)]);
+      poly(outline, { fill: `url(#${gradId})` });
+      const cid = "hl-arch" + (side < 0 ? "L" : "R");
+      poly(inner, {}, A("clipPath", { id: cid }, defs));
+      room(A("g", { "clip-path": `url(#${cid})` }));
+      A("polyline", { points: pts(outline.slice(1, -1)), fill: "none", stroke: "#fbf3ea", "stroke-width": f1(11 * sc(tc)), "stroke-linejoin": "round" });
+      A("polyline", { points: pts(outline.slice(1, -1)), fill: "none", stroke: PINK, "stroke-width": f1(2.4 * sc(tc)), "stroke-linejoin": "round", opacity: 0.8 });
+      const k = W(side, tc, yTop - ry - 4);                                                     // a little heart keystone
+      heart(svg, k[0], k[1] + 1, 6.5 * sc(tc), PINK_D, 0.95);
+      patch();
+    }
+    const AR0 = 0.27, AR1 = 0.57;                                                                // both openings share this stretch of wall, face to face
+    // the living room (left): warm light, a window over a sofa, a floor lamp standing on the floor
+    archway(-1, AR0, AR1, "hl-living", g => {
+      const sd = -1, T = f => AR0 + (AR1 - AR0) * f;
+      poly(wq(sd, AR0, AR1, 238, 300), { fill: "#b9824f" }, g);                                  // floorboards
+      poly(wq(sd, AR0, AR1, 232, 240), { fill: "#fbf3ea" }, g);                                  // skirting
+      poly(wq(sd, T(0.04), T(0.2), -50, 140), { fill: "#e6a4b6", opacity: 0.9 }, g);             // a curtain either side of the window
+      poly(wq(sd, T(0.5), T(0.66), -50, 140), { fill: "#e6a4b6", opacity: 0.9 }, g);
+      poly(wq(sd, T(0.2), T(0.5), -30, 100), { fill: "#6f7aa6", stroke: GOLD, "stroke-width": f1(2 * sc(T(0.35))) }, g);   // the window, dusk outside
+      line(W(sd, T(0.35), -30), W(sd, T(0.35), 100), { stroke: GOLD, "stroke-width": f1(1.2 * sc(T(0.35))) }, g);
+      poly(wq(sd, T(0.06), T(0.62), 190, 262), { fill: "#c68a9a", stroke: PINK_D, "stroke-width": 0.5 }, g);   // the sofa: back, seat, two arms
+      poly(wq(sd, T(0.06), T(0.62), 250, 294), { fill: "#d4a0ae", stroke: PINK_D, "stroke-width": 0.5 }, g);
+      poly(wq(sd, T(0.03), T(0.1), 214, 294), { fill: "#b97a8c", stroke: PINK_D, "stroke-width": 0.5 }, g);
+      poly(wq(sd, T(0.58), T(0.65), 214, 294), { fill: "#b97a8c", stroke: PINK_D, "stroke-width": 0.5 }, g);
+      poly(wq(sd, T(0.24), T(0.4), 208, 256), { fill: "#fbf3ea", stroke: CREAM_D, "stroke-width": 0.5 }, g);   // a cushion with a heart
+      const hc = W(sd, T(0.32), 232); heart(g, hc[0], hc[1], 4.4 * sc(T(0.32)), PINK_D, 0.9);
+      const tl = T(0.84), top = [W(sd, tl - 0.014, 100), W(sd, tl + 0.014, 100), W(sd, tl + 0.024, 56), W(sd, tl - 0.024, 56)];   // a floor lamp: shade, stem, base
+      const lp = W(sd, tl, 78);
+      A("circle", { cx: f1(lp[0]), cy: f1(lp[1]), r: f1(40 * sc(tl)), fill: "url(#hl-lamp)" }, g);
+      line(W(sd, tl, 100), W(sd, tl, 286), { stroke: WOOD_D, "stroke-width": f1(2.4 * sc(tl)) }, g);
+      const lb = W(sd, tl, 288); A("ellipse", { cx: f1(lb[0]), cy: f1(lb[1]), rx: f1(8 * sc(tl)), ry: f1(2.4 * sc(tl)), fill: WOOD_D }, g);
+      poly(top, { fill: "#fff0c8", stroke: PINK_D, "stroke-width": 0.5 }, g);
+    }, () => {
+      const c = FL(-0.62, 0.42); A("ellipse", { cx: f1(c[0]), cy: f1(c[1]), rx: f1(78 * sc(0.42)), ry: f1(34 * sc(0.42)), fill: "url(#hl-spot)", opacity: 0.8 });   // a soft pool of warm light on the boards
+    });
+    // the kitchen (right): paler light, a counter, a shelf of jars and a rail of pots
+    archway(1, AR0, AR1, "hl-kitchen", g => {
+      const sd = 1, T = f => AR0 + (AR1 - AR0) * f;
+      poly(wq(sd, AR0, AR1, 238, 300), { fill: "#d9bf98" }, g);                                  // floor
+      poly(wq(sd, AR0, AR1, 232, 240), { fill: "#fbf3ea" }, g);                                  // skirting
+      poly(wq(sd, T(0.04), T(0.96), 206, 292), { fill: "#f6ede0", stroke: CREAM_D, "stroke-width": f1(1 * sc(T(0.5))) }, g);   // the counter: cupboards, top, knobs
+      [[0.1, 0.46], [0.54, 0.9]].forEach(([a, b]) => {
+        poly(wq(sd, T(a), T(b), 218, 280), { fill: "none", stroke: CREAM_D, "stroke-width": f1(1.2 * sc(T((a + b) / 2))) }, g);
+        const kp = W(sd, T(a < 0.3 ? 0.42 : 0.58), 226); A("circle", { cx: f1(kp[0]), cy: f1(kp[1]), r: f1(2 * sc(T(0.5))), fill: GOLD }, g);
+      });
+      poly(wq(sd, T(0.02), T(0.98), 194, 207), { fill: "#c9a37a", stroke: WOOD_D, "stroke-width": 0.5 }, g);
+      poly(wq(sd, T(0.08), T(0.92), 96, 104), { fill: WOOD, stroke: WOOD_D, "stroke-width": 0.5 }, g);   // a shelf of jars
+      [[0.12, "#e8b4a8"], [0.36, "#f6e2a8"], [0.6, "#cfe0b8"]].forEach(([f, col]) => {
+        poly(wq(sd, T(f), T(f + 0.2), 66, 96), { fill: col, stroke: WOOD_D, "stroke-width": 0.4 }, g);
+        poly(wq(sd, T(f + 0.02), T(f + 0.18), 60, 66), { fill: "#fbf3ea", stroke: CREAM_D, "stroke-width": 0.4 }, g);
+      });
+      poly(wq(sd, T(0.06), T(0.94), -64, -58), { fill: "#a8907e" }, g);                          // a rail with two pots hanging from it
+      [[0.16, 0.4, "#c9885a", 40], [0.58, 0.76, "#d8b8a0", 30]].forEach(([a, b, col, drop]) => {
+        line(W(sd, T((a + b) / 2), -58), W(sd, T((a + b) / 2), -58 + 12), { stroke: "#8a7a6e", "stroke-width": 0.7 }, g);
+        poly([W(sd, T(a), -46), W(sd, T(b), -46), W(sd, T(b - (b - a) * 0.08), -46 + drop), W(sd, T(a + (b - a) * 0.08), -46 + drop)], { fill: col, stroke: "#8a5a3a", "stroke-width": 0.5 }, g);
+      });
+    }, () => {
+      const c = FL(0.62, 0.42); A("ellipse", { cx: f1(c[0]), cy: f1(c[1]), rx: f1(78 * sc(0.42)), ry: f1(34 * sc(0.42)), fill: "url(#hl-spot)", opacity: 0.5 });    // a paler pool
+    });
+
+    // ── the far wall: stripes, panelling, the stairs, and the small things that used to hang down the sides ──
+    {
+      const w = BK.x1 - BK.x0, h = BK.bot - BK.top;
+      const dado = BK.top + h * 0.644;                                                          // the same heights as the side walls: paper over panelling
+      for (let i = 0; i < 16; i += 2) A("rect", { x: f1(BK.x0 + i * w / 16), y: BK.top, width: f1(w / 16), height: f1(dado - BK.top), fill: PAPER_L, opacity: 0.35 });
+      for (let i = 0; i < 12; i++) heart(svg, BK.x0 + 6 + r("bh" + i) * (w - 12), BK.top + 8 + r("bg" + i) * (h * 0.5), 1.4, PINK, 0.4);
+      A("rect", { x: BK.x0, y: f1(dado), width: w, height: f1(BK.bot - dado), fill: CREAM });
+      [[118, 131], [134, 147], [213, 226], [229, 242]].forEach(([x0, x1]) =>                    // panel frames either side of the stairs, like the ones on the side walls
+        A("rect", { x: x0, y: f1(BK.top + h * 0.727), width: x1 - x0, height: f1(h * 0.218), fill: "none", stroke: CREAM_D, "stroke-width": 0.7 }));
+      A("rect", { x: BK.x0, y: f1(dado), width: w, height: f1(h * 0.022), fill: "#fbf3ea" });  // dado rail
+      A("rect", { x: BK.x0, y: f1(BK.bot - h * 0.029), width: w, height: f1(h * 0.029), fill: "#fbf3ea" });   // skirting board
+      A("rect", { x: BK.x0, y: BK.top, width: w, height: f1(h * 0.033), fill: "#fbf3ea" });     // cornice
+      const dTop = 268, dBot = BK.bot - 5;
+      // the stairs, straight on: an arched opening, steps rising into the dark with a warm light at the top
+      const sx0 = 154, sx1 = 206, hw = (sx1 - sx0) / 2, ay = 14, sxm = (sx0 + sx1) / 2;
+      const arcD = `M${sx0} ${dBot} V${dTop + ay} A${hw} ${ay} 0 0 1 ${sx1} ${dTop + ay} V${dBot}`;
+      A("path", { d: arcD + " Z", fill: "#c99080" });
+      A("clipPath", { id: "hl-stairclip" }, defs).appendChild((() => { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", arcD + " Z"); return p; })());
+      const sg = A("g", { "clip-path": "url(#hl-stairclip)" });
+      A("rect", { x: sx0, y: dTop, width: sx1 - sx0, height: dBot - dTop, fill: "url(#hl-stair-back)" }, sg);
+      A("ellipse", { cx: sxm, cy: dTop + 10, rx: 34, ry: 26, fill: "url(#hl-spot)" }, sg);       // a warm light on the landing
+      an(A("circle", { cx: sxm, cy: dTop + 12, r: 22, fill: "url(#hl-lamp)" }, sg), "animation:hlGlow 6s ease-in-out infinite;");
+      for (let i = 0; i < 7; i++) {
+        const y = dBot - 14 - i * 14;
+        A("rect", { x: sx0, y: f1(y), width: sx1 - sx0, height: 14, fill: i % 2 ? "#c9a68a" : "#d6b498" }, sg);
+        A("rect", { x: sx0, y: f1(y), width: sx1 - sx0, height: 3.5, fill: "#ead2b8" }, sg);
+        A("rect", { x: sx0 + 7, y: f1(y + 3.5), width: sx1 - sx0 - 14, height: 10.5, fill: PINK, opacity: 0.55 }, sg);   // a pink stair runner
+      }
+      A("rect", { x: sx0, y: dTop, width: sx1 - sx0, height: 64, fill: "url(#hl-stair-top)" }, sg);
+      A("path", { d: arcD, fill: "none", stroke: "#fbf3ea", "stroke-width": 3.2 });
+      A("path", { d: `M${sx0 - 2.5} ${dBot} V${dTop + ay} A${hw + 2.5} ${ay + 2} 0 0 1 ${sx1 + 2.5} ${dTop + ay} V${dBot}`, fill: "none", stroke: PINK, "stroke-width": 0.9, opacity: 0.8 });
+      heart(svg, sxm, dTop - 3, 2.6, PINK_D, 0.95);
+      // left of the stairs: two small framed hearts
+      [[121, 240, 14, 19, "#f6d8e0", 2.8], [138, 254, 10, 14, "#e4d4ee", 2]].forEach(([x, y, fw, fh, fill, hs]) => {
+        const g = A("g", {});
+        A("rect", { x, y, width: fw, height: fh, fill: "#fbf3ea", stroke: GOLD, "stroke-width": 1.1 }, g);
+        A("rect", { x: x + 1.8, y: y + 1.8, width: fw - 3.6, height: fh - 3.6, fill }, g);
+        heart(g, x + fw / 2, y + fh / 2 - 0.4, hs, PINK_D, 0.85);
+      });
+      // right of the stairs: a round clock, and a narrow shelf with a trailing plant and a candle
+      {
+        const g = A("g", {}), cx = 226, cy = 250, cr = 10;
+        A("circle", { cx, cy, r: cr, fill: "#fbf3ea", stroke: GOLD, "stroke-width": 1.6 }, g);
+        A("circle", { cx, cy, r: cr - 2, fill: "#fffaf2" }, g);
+        line([cx, cy], [cx, cy - 6.2], { stroke: WOOD_D, "stroke-width": 0.9, "stroke-linecap": "round" }, g);
+        line([cx, cy], [cx + 4, cy + 1.6], { stroke: WOOD_D, "stroke-width": 0.9, "stroke-linecap": "round" }, g);
+        A("rect", { x: 210, y: 296, width: 32, height: 3.4, fill: WOOD, stroke: WOOD_D, "stroke-width": 0.5 }, g);
+        A("path", { d: "M215 296 l1.2 -9 h7 l1.2 9 z", fill: "#e8c8b8", stroke: PINK_D, "stroke-width": 0.5 }, g);
+        for (let i = 0; i < 7; i++) A("ellipse", { cx: f1(215.5 + i * 1.7), cy: f1(284 + (i % 2) * 3 + (i > 3 ? i - 2 : 0)), rx: 3, ry: 1.6, fill: i % 2 ? GREEN : "#8aa97e", transform: `rotate(${i * 25 - 60} 219.5 286)` }, g);
+        A("rect", { x: 234.2, y: 287, width: 3.6, height: 9, rx: 1, fill: "#fbf3ea", stroke: CREAM_D, "stroke-width": 0.5 }, g);
+        A("ellipse", { cx: 236, cy: 284, rx: 1.8, ry: 3, fill: "#ffd98a" }, g);
+        A("circle", { cx: 236, cy: 284, r: 8, fill: "url(#hl-lamp)" }, g);
+      }
+    }
+
+    // ── two doors facing each other across the hall, just before the far wall: cream on the left, rose on the right ──
+    [[-1, CREAM, "#f8f0e6", PINK_D, PINK_D], [1, DOOR, "#dba2b0", "#fbf3ea", "#fbf3ea"]].forEach(([sd, col, panel, hcol, trim]) => {
+      const t0 = 0.7, t1 = 0.95, tm = (t0 + t1) / 2, s = sc(tm), g = A("g", {});
+      poly(wq(sd, t0 - 0.012, t1 + 0.012, -110, 300), { fill: "#fbf3ea" }, g);                  // the casing
+      poly(wq(sd, t0, t1, -100, 298), { fill: col, stroke: trim, "stroke-width": 0.6 }, g);
+      poly(wq(sd, t0 + 0.03, t1 - 0.03, -80, 40), { fill: "none", stroke: panel, "stroke-width": f1(1.6 * s + 0.4) }, g);   // two panels
+      poly(wq(sd, t0 + 0.03, t1 - 0.03, 80, 268), { fill: "none", stroke: panel, "stroke-width": f1(1.6 * s + 0.4) }, g);
+      const hc = W(sd, tm, -20); heart(g, hc[0], hc[1], 8 * s, hcol, 0.9);                       // a heart on the upper panel
+      const kn = W(sd, sd < 0 ? t1 - 0.04 : t0 + 0.04, 120);
+      A("circle", { cx: f1(kn[0]), cy: f1(kn[1]), r: f1(3.2 * s), fill: GOLD, stroke: WOOD_D, "stroke-width": 0.4 }, g);   // the knob, on the side away from the hinge
+    });
+
+    // ── the runner down the middle of the floor ──
+    {
+      const t0 = -0.06, t1 = 0.94, ub = 0.4;
+      const run = [FL(-ub, t0), FL(ub, t0), FL(ub, t1), FL(-ub, t1)];
+      poly(run, { fill: "#e6b4c2" });
+      poly([FL(-ub + 0.07, t0 + 0.02), FL(ub - 0.07, t0 + 0.02), FL(ub - 0.07, t1 - 0.03), FL(-ub + 0.07, t1 - 0.03)], { fill: "none", stroke: "#fbe8ee", "stroke-width": 2.4 });
+      poly([FL(-ub + 0.14, t0 + 0.03), FL(ub - 0.14, t0 + 0.03), FL(ub - 0.14, t1 - 0.04), FL(-ub + 0.14, t1 - 0.04)], { fill: "#f3ccd6" });
+      for (let i = 0; i < 9; i++) {                                                             // hearts down the centre, a little flattened by the angle
+        const t = 0.03 + i * 0.105, p = FL(0, t), g = A("g", { transform: `translate(${f1(p[0])} ${f1(p[1])}) scale(1 0.8)` });
+        heart(g, 0, 0, 7 * sc(t), "#d98aa2", 0.85);
+        [-0.2, 0.2].forEach(u => { const q = FL(u, t + 0.052); A("circle", { cx: f1(q[0]), cy: f1(q[1]), r: f1(1.5 * sc(t)), fill: "#e2a4b6" }); });   // a dot either side, between the hearts
+      }
+      const fr = FL(-ub, t1), fr2 = FL(ub, t1);                                                 // fringe at the far end
+      for (let i = 0; i <= 14; i++) { const x = fr[0] + (fr2[0] - fr[0]) * i / 14; line([x, fr[1]], [x + 0.3, fr[1] + 3.2], { stroke: "#fbe8ee", "stroke-width": 0.8 }); }
+    }
+
+    // ── near the front door: the coat rack (left) and a mirror over a little table (right) ──
+    {
+      const sd = -1, t0 = 0.05, t1 = 0.25, g = A("g", {});
+      poly(wq(sd, t0, t1, -40, -12), { fill: WOOD, stroke: WOOD_D, "stroke-width": 0.8 }, g);          // the board
+      [0.08, 0.13, 0.18, 0.23].forEach(t => { const p = W(sd, t, -20); A("circle", { cx: f1(p[0]), cy: f1(p[1] + 4), r: f1(3.4 * sc(t)), fill: GOLD, stroke: WOOD_D, "stroke-width": 0.5 }, g); });
+      const c = [W(sd, 0.08, -16), W(sd, 0.12, -16), W(sd, 0.126, 120), W(sd, 0.074, 130)];     // a cream cardigan on the first hook
+      poly(c, { fill: "#f0e0d0", stroke: CREAM_D, "stroke-width": 0.8 }, g);
+      const c2 = [W(sd, 0.17, -16), W(sd, 0.19, -16), W(sd, 0.21, 90), W(sd, 0.162, 96)];       // a pink scarf on the third
+      poly(c2, { fill: "#e6a4b6", stroke: PINK_D, "stroke-width": 0.6 }, g);
+      const sh = W(sd, 0.15, -60), sg = A("g", {});                                               // a little heart sign above the board
+      heart(sg, sh[0], sh[1], 6 * sc(0.15), PINK_D, 0.9);
+    }
+    {
+      const sd = 1, t0 = 0.05, t1 = 0.25, g = A("g", {});
+      const mt = (t0 + t1) / 2, rt = (t1 - t0) / 2, ytop = -110, ybot = 60;                       // an arched mirror
+      const frame = [W(sd, t0, ybot), W(sd, t0, ytop)];
+      for (let a = 0; a <= 10; a++) { const ang = Math.PI * a / 10; frame.push(W(sd, mt - rt * Math.cos(ang), ytop - 40 * Math.sin(ang))); }
+      frame.push(W(sd, t1, ytop), W(sd, t1, ybot));
+      poly(frame, { fill: "url(#hl-glass)", stroke: GOLD, "stroke-width": f1(5 * sc(mt)), "stroke-linejoin": "round" }, g);
+      const gl = W(sd, mt, -40); A("ellipse", { cx: f1(gl[0] + 1), cy: f1(gl[1]), rx: f1(5 * sc(mt) * 0.4), ry: f1(34 * sc(mt)), fill: "#fff", opacity: 0.35, transform: `rotate(8 ${f1(gl[0])} ${f1(gl[1])})` }, g);
+      const tab = [W(sd, 0.02, 150), W(sd, 0.27, 150), W(sd, 0.27, 164), W(sd, 0.02, 164)];          // the table top, a console against the wall
+      poly(tab, { fill: WOOD, stroke: WOOD_D, "stroke-width": 0.8 }, g);
+      poly(wq(sd, 0.03, 0.07, 164, 296), { fill: WOOD_D }, g);
+      poly(wq(sd, 0.22, 0.26, 164, 296), { fill: WOOD_D }, g);
+      poly(wq(sd, 0.03, 0.26, 200, 210), { fill: WOOD }, g);
+      const vp = W(sd, 0.15, 150);                                                                // a vase of pink roses
+      A("path", { d: `M${f1(vp[0] - 5)} ${f1(vp[1])} q-2 -12 2 -18 h6 q4 6 2 18 z`, fill: "#f6e8ee", stroke: PINK_D, "stroke-width": 0.6 }, g);
+      for (let i = 0; i < 6; i++) {
+        const x = vp[0] + (i - 2.5) * 3.2, y = vp[1] - 26 - (i % 3) * 3;
+        A("path", { d: `M${f1(vp[0])} ${f1(vp[1] - 16)} L${f1(x)} ${f1(y)}`, stroke: GREEN, "stroke-width": 0.9 }, g);
+        A("circle", { cx: f1(x), cy: f1(y), r: 3.8, fill: i % 2 ? "#e892aa" : "#f2b8c6" }, g);
+        A("circle", { cx: f1(x), cy: f1(y), r: 1.9, fill: i % 2 ? "#c9607e" : "#e48aa4" }, g);
+      }
+    }
+
+    // ── a few small, cute things: fairy lights across the far wall, a potted plant by the stairs, slippers by the runner ──
+    {
+      const y0 = BK.top + 12, sag = 7, g = A("g", {});
+      A("path", { d: `M${f1(BK.x0)} ${f1(y0)} Q180 ${f1(y0 + 2 * sag)} ${f1(BK.x1)} ${f1(y0)}`, fill: "none", stroke: "#8a7a6e", "stroke-width": 0.6, opacity: 0.7 }, g);
+      for (let i = 1; i < 12; i++) {
+        const u = i / 12, x = BK.x0 + (BK.x1 - BK.x0) * u, y = y0 + 4 * sag * u * (1 - u) + 1.4;
+        A("circle", { cx: f1(x), cy: f1(y), r: 4.5, fill: "url(#hl-lamp)" }, g);
+        an(A("circle", { cx: f1(x), cy: f1(y), r: 1.3, fill: i % 3 ? "#ffe6a0" : "#ffc6d4" }, g), `animation:hlGlow ${3 + (i % 3)}s ease-in-out infinite;animation-delay:${(i % 4) * 0.7}s;`);
+      }
+      const px = 128, py = 407;                                                                   // a potted plant in the corner by the stairs
+      A("path", { d: `M${px - 6} ${py - 11} h12 l-1.6 11 h-8.8 z`, fill: "#f0d4cc", stroke: PINK_D, "stroke-width": 0.5 }, g);
+      heart(g, px, py - 5.2, 1.5, PINK_D, 0.8);
+      for (let i = 0; i < 6; i++) A("ellipse", { cx: f1(px + (i - 2.5) * 2.6), cy: f1(py - 17 - (i % 3) * 2.5), rx: 2.2, ry: 5.5, fill: i % 2 ? GREEN : "#8aa97e", transform: `rotate(${f1((i - 2.5) * 20)} ${f1(px + (i - 2.5) * 2.6)} ${f1(py - 12)})` }, g);
+      [[-0.7, 0.15, 5], [-0.58, 0.175, -5]].forEach(([u, t, rot]) => {                          // a pair of fluffy pink slippers on the boards
+        const q = FL(u, t), s2 = sc(t);
+        A("ellipse", { cx: f1(q[0]), cy: f1(q[1]), rx: f1(7 * s2), ry: f1(5 * s2), fill: "#f2b8c6", stroke: PINK_D, "stroke-width": 0.5, transform: `rotate(${rot} ${f1(q[0])} ${f1(q[1])})` }, g);
+        A("ellipse", { cx: f1(q[0]), cy: f1(q[1] - 2.2 * s2), rx: f1(5.6 * s2), ry: f1(2.6 * s2), fill: "#fbe8ee" }, g);
+        heart(g, q[0], q[1] - 1.8 * s2, 1.6 * s2, PINK_D, 0.8);
+      });
+    }
+
+    // ── lights: the pendant lamp over the middle, a wall light on each side ──
+    {
+      const t = 0.42, p = [VPX, VPY - 250 * sc(t)], s = sc(t), g = A("g", {});
+      A("circle", { cx: p[0], cy: f1(p[1] + 70 * s), r: f1(120 * s), fill: "url(#hl-lamp)" }, g);
+      an(A("circle", { cx: p[0], cy: f1(p[1] + 70 * s), r: f1(90 * s), fill: "url(#hl-lamp)" }, g), "animation:hlGlow 5s ease-in-out infinite;");
+      line(p, [p[0], p[1] + 57 * s], { stroke: "#7a6a74", "stroke-width": 1 }, g);                  // the cord runs down to the very top of the shade
+      A("ellipse", { cx: p[0], cy: f1(p[1] + 0.5), rx: f1(7 * s), ry: f1(2.4 * s), fill: PINK_D }, g);   // a little ceiling rose where it hangs from
+      A("path", { d: `M${f1(p[0] - 13 * s)} ${f1(p[1] + 74 * s)} Q${p[0]} ${f1(p[1] + 40 * s)} ${f1(p[0] + 13 * s)} ${f1(p[1] + 74 * s)} Z`, fill: "#f6d8e0", stroke: PINK_D, "stroke-width": 0.9 }, g);
+      A("ellipse", { cx: p[0], cy: f1(p[1] + 74 * s), rx: f1(13 * s), ry: f1(2.6 * s), fill: "#fff0c8" }, g);
+      for (let i = -2; i <= 2; i++) A("circle", { cx: f1(p[0] + i * 5 * s), cy: f1(p[1] + 79 * s), r: f1(1.4 * s), fill: GOLD }, g);   // beads
+    }
+    [-1, 1].forEach(sd => {
+      const t = 0.635, p = W(sd, t, -70), s = sc(t), g = A("g", {});
+      an(A("circle", { cx: f1(p[0]), cy: f1(p[1] + 4), r: f1(56 * s), fill: "url(#hl-lamp)" }, g), "animation:hlGlow 6s ease-in-out infinite;");
+      A("path", { d: `M${f1(p[0] - 3 * s)} ${f1(p[1] + 18 * s)} q0 -22 ${f1(3 * s)} -22 q${f1(3 * s)} 0 ${f1(3 * s)} 22 z`, fill: "#fff0c8", stroke: GOLD, "stroke-width": 0.8 }, g);
+      A("rect", { x: f1(p[0] - 5 * s), y: f1(p[1] + 18 * s), width: f1(10 * s), height: f1(3 * s), fill: GOLD }, g);
+    });
+
+    // ── a soft shade into the corners and down the walls ──
+    A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hl-side)", "pointer-events": "none" });
+    A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hl-vig)", "pointer-events": "none" });
+
+    // the cream door on the left wall leads into the living room: an invisible tap area over it (added last so no light glow sits on top of it)
+    {
+      const hit = poly(wq(-1, 0.7 - 0.012, 0.95 + 0.012, -110, 300), { fill: "transparent" });
+      hit.style.cursor = "pointer"; hit.setAttribute("role", "button"); hit.setAttribute("aria-label", "Go into the living room");
+      hit.addEventListener("click", () => bfFade(sh, () => openLivingRoom()));
+    }
+
+    // the rose door on the right wall leads into the reading nook, the same way
+    {
+      const hit = poly(wq(1, 0.7 - 0.012, 0.95 + 0.012, -110, 300), { fill: "transparent" });
+      hit.style.cursor = "pointer"; hit.setAttribute("role", "button"); hit.setAttribute("aria-label", "Go into the reading nook");
+      hit.addEventListener("click", () => bfFade(sh, () => openReadingNook()));
+    }
+
+    field.appendChild(svg);
+    pill("\u{1F3E1} outside", "Back out to the front garden", () => { close(); openHome(); });
+    document.body.appendChild(sh.back);
+  }
+
+  return { openHallway };
+};
+
+// ════════ living-room.js ════════
+// living-room.js — 🛋️ the living room inside your cottage (openLivingRoom). The look only: nothing in it is tappable yet.
+// Part of the keepsake world: see world.js for how the files fit together.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["living-room"] = function (ctx) {
+  'use strict';
+  const { hkShell, hkWxGet, hkEnvWatch, hkSleep, hkWhere } = ctx.lib["hawkins-kit"];
+  const { bsKit } = ctx.lib["figures"];
+  // Other scenes are reached through the router, at call time.
+  const world = ctx.world;
+  const openHallway = (...args) => world.openHallway(...args);
+
+  // ── THE LIVING ROOM: THE LOOK ONLY ──
+  // Seen from the middle of the room, looking at the far wall (one-point perspective, the far wall is flat to you).
+  // Same cosy pink as the hallway: striped paper with tiny hearts over cream panelling, wooden boards, a round heart rug.
+  // A pink velvet sofa faces you, centred on the far wall under an arched window (dusk outside) with a floor lamp on the
+  // left, a side table and lamp on the right, a low coffee table in front, fairy lights across the wall.
+  // VISITORS: Will and Mike can be called here (the ✦ call them here pill) and sit on the sofa under a blanket, playing short moments (see LV_MOMENTS). They are the call-only `hkWhere` place "lr" (never there at random).
+  // Drawn in its own units (360 x 640; a phone shows about y 51 to 599). The far wall is wide and fairly low (x 18 to 342, y 186 to 384) so the room reads wide on a narrow phone;
+  // everything on it is drawn in the old far-wall units and fitted in by one transform (see BO / S below). Furniture in front of it is in screen units.
+  function openLivingRoom() {
+    const sh = hkShell("ao3-living-room", "\u{1F6CB}\uFE0F Living room");
+    const { sv, rnd, anim } = sh.kit;
+    const { box, sub, field, caption, pill, close, later } = sh;
+    sub.textContent = "the living room · evening";
+    caption.textContent = "The living room. The lamps switch.";
+    caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
+    box.style.background = "#2b2038";
+
+    const VW = 360;
+    const svg = sv("svg", { viewBox: `0 51 ${VW} 548`, preserveAspectRatio: "xMidYMid slice" });
+    svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+    const defs = sv("defs", {}, svg);
+    let root = svg;                                                                              // where A() draws; inG() and the far wall point it at a group for a while
+    const A = (tag, attrs, parent) => sv(tag, attrs, parent || root);
+    const r = k => rnd("lv-" + k);
+    const grad = (id, stops, x2, y2) => {
+      const g = sv("linearGradient", { id, x1: 0, y1: 0, x2: x2 || 0, y2: y2 == null ? 1 : y2 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op == null ? 1 : op }, g));
+    };
+    const rad = (id, stops) => {
+      const g = sv("radialGradient", { id, cx: 0.5, cy: 0.5, r: 0.5 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op }, g));
+    };
+
+    // ── palette (shared with the hallway) ──
+    const CREAM = "#f3e8dc", CREAM_D = "#dcc9b8", PAPER = "#f1d9df", PAPER_L = "#f8e8ec", PINK = "#dba2b0", PINK_D = "#b8788a";
+    const WOOD = "#9a7258", WOOD_D = "#6f4e3c", GOLD = "#e6c27a", GREEN = "#6f8f66", GREEN_D = "#4a6a52";
+    const VELVET = "#d98aa2", VELVET_L = "#e6a3b7", VELVET_D = "#b8647f";
+
+    const f1 = n => (Math.round(n * 10) / 10).toString();
+    const pts = list => list.map(p => f1(p[0]) + "," + f1(p[1])).join(" ");
+    const poly = (list, attrs, parent) => A("polygon", Object.assign({ points: pts(list) }, attrs), parent);
+    const line = (a, b, attrs, parent) => A("line", Object.assign({ x1: f1(a[0]), y1: f1(a[1]), x2: f1(b[0]), y2: f1(b[1]) }, attrs), parent);
+    const rect = (x, y, w, h, attrs, parent) => A("rect", Object.assign({ x: f1(x), y: f1(y), width: f1(w), height: f1(h) }, attrs), parent);
+    const ell = (cx, cy, rx, ry, attrs, parent) => A("ellipse", Object.assign({ cx: f1(cx), cy: f1(cy), rx: f1(rx), ry: f1(ry) }, attrs), parent);
+    const heart = (g, x, y, sz, fill, op) => A("path", { d: `M${f1(x)} ${f1(y + sz * 0.9)} C${f1(x - sz * 1.7)} ${f1(y - sz * 0.1)} ${f1(x - sz * 0.9)} ${f1(y - sz * 1.3)} ${f1(x)} ${f1(y - sz * 0.4)} C${f1(x + sz * 0.9)} ${f1(y - sz * 1.3)} ${f1(x + sz * 1.7)} ${f1(y - sz * 0.1)} ${f1(x)} ${f1(y + sz * 0.9)} Z`, fill, opacity: op == null ? 1 : op }, g);
+
+    // moves everything drawn since `from` (a childNodes count) sideways, so a group of props can be nudged as one
+    const shiftFrom = (from, dx) => { const g = A("g", { transform: `translate(${dx} 0)` }); Array.from(root.childNodes).slice(from).forEach(n => { if (n !== g) g.appendChild(n); }); };
+
+    // draws what `fn` makes inside one transformed group, so a prop can be scaled and placed as a whole
+    const inG = (tf, fn) => { const g = A("g", { transform: tf }), prev = root; root = g; try { fn(g); } finally { root = prev; } return g; };
+
+    // the two lamps you can switch (tap the floor lamp or the pendant): `lit` parts show while it is on, `dim` parts while it is off
+    const lamps = { floor: { lit: [], dim: [] }, pend: { lit: [], dim: [] } };
+
+    // ── animation (the lights breathe a little; still under reduced motion) ──
+    sv("style", {}, svg).textContent =
+      "@keyframes lvGlow{0%,100%{opacity:.8}50%{opacity:1}}" +
+      "@keyframes lvTwinkle{0%,100%{opacity:.45}50%{opacity:1}}" +
+      "@keyframes lvPop{0%{opacity:0;transform:translate(-50%,-100%) scale(.85)}100%{opacity:1;transform:translate(-50%,-100%) scale(1)}}" +
+      "@keyframes lvHeart{0%{opacity:0;transform:translate(0,0) scale(.4)}15%{opacity:.95}70%{opacity:.8}100%{opacity:0;transform:translate(var(--dx,0px),-34px) scale(1.15)}}" +
+      "@keyframes lvRain{from{transform:translate(0,0)}to{transform:translate(-4px,86px)}}" +
+      "@keyframes lvSnow{0%{transform:translate(0,0)}50%{transform:translate(5px,43px)}100%{transform:translate(-2px,86px)}}" +
+      "@keyframes lvLeaf{0%{transform:translate(0,0) rotate(0deg)}50%{transform:translate(14px,43px) rotate(190deg)}100%{transform:translate(-5px,86px) rotate(380deg)}}" +
+      "@media (prefers-reduced-motion: reduce){.lv-an{animation:none !important}}";
+    const an = (el, css) => { el.setAttribute("class", "lv-an"); el.style.cssText = css; return el; };
+
+    // ── gradients ──
+    grad("lv-ceil", [[0, "#f6ece2"], [1, "#e6d4c8"]]);
+    grad("lv-floor", [[0, "#6f4e3c"], [0.35, "#9a7258"], [1, "#b98a68"]]);
+    grad("lv-back", [[0, "#f3dde3"], [1, "#e6c8d0"]]);
+    grad("lv-wallL", [[0, "#cdb2b8"], [1, "#f1dde2"]], 1, 0);
+    grad("lv-wallR", [[0, "#f1dde2"], [1, "#cdb2b8"]], 1, 0);
+    grad("lv-sky", [[0, "#3a3470"], [0.55, "#a65f86"], [1, "#f0a98c"]]);
+    grad("lv-shade", [[0, "#fff0c8"], [1, "#f6d8e0"]]);
+    grad("lv-velvet", [[0, VELVET_L], [1, VELVET]]);
+    rad("lv-lamp", [[0, "#ffe6a8", 0.75], [0.5, "#ffd592", 0.28], [1, "#ffd592", 0]]);
+    rad("lv-vig", [[0.7, "#2b2038", 0], [1, "#2b2038", 0.14]]);
+    rad("lv-halo", [[0.35, "#fff0d0", 0.22], [1, "#fff0d0", 0]]);   // the moon's soft glow, no hard edge
+    rad("lv-pool", [[0, "#ffe2a0", 0.3], [1, "#ffe2a0", 0]]);
+
+    // ── the room box ──
+    // The far wall (and everything on it) is drawn at its first size, in the BO units, and fitted into the smaller box B
+    // by one transform (S). The wall is wider than it was designed (BO runs 0 to 360), so the sofa sits in the middle with
+    // room either side for a floor lamp and an armchair. To change the depth, change B.x0 / S only.
+    const BO = { x0: 0, x1: 360, top: 170, bot: 390 };
+    const S = 0.9;
+    const B = { x0: 18, bot: 384 }; B.x1 = B.x0 + (BO.x1 - BO.x0) * S; B.top = B.bot - (BO.bot - BO.top) * S;
+    const wallTf = `translate(${f1(B.x0)} ${f1(B.top)}) scale(${S}) translate(${-BO.x0} ${-BO.top})`;
+    const SW = 51, SB = 599;                                                                   // top and bottom of the screen
+    const topL = x => SW + (B.top - SW) * x / B.x0, botL = x => SB - (SB - B.bot) * x / B.x0;  // the left wall's top and bottom edges at x
+    const topR = x => topL(VW - x), botR = x => botL(VW - x);
+
+    poly([[0, SW], [VW, SW], [B.x1, B.top], [B.x0, B.top]], { fill: "url(#lv-ceil)" });
+    poly([[0, SW], [B.x0, B.top], [B.x0, B.bot], [0, SB]], { fill: "url(#lv-wallL)" });
+    poly([[VW, SW], [B.x1, B.top], [B.x1, B.bot], [VW, SB]], { fill: "url(#lv-wallR)" });
+    poly([[0, SB], [B.x0, B.bot], [B.x1, B.bot], [VW, SB]], { fill: "url(#lv-floor)" });
+
+    // ── the floor: boards running away from you, a few cross joints ──
+    {
+      const hw = (B.x1 - B.x0) / 2;
+      for (let i = -6; i <= 6; i++) {
+        const u = i / 6;
+        line([180 + u * 180, SB], [180 + u * hw, B.bot], { stroke: WOOD_D, "stroke-width": 0.9, opacity: 0.55 });
+      }
+      for (let j = 0; j < 9; j++) {
+        const t = (j + 0.5) / 9, y = B.bot + (SB - B.bot) * t, half = hw + (180 - hw) * t;
+        for (let k = 0; k < 4; k++) {
+          const u = -1 + (r("fj" + j + k) * 2), x = 180 + u * half * 0.9, len = 14 + 20 * t;
+          line([x, y], [x + len, y], { stroke: WOOD_D, "stroke-width": 0.7, opacity: 0.4 });
+        }
+      }
+    }
+
+    // ── the side walls: paper closing in towards the corners, panelling at the dado height, skirting, cornice ──
+    const DADO = 0.59, dadoY = (tp, bt) => tp + DADO * (bt - tp);
+    {
+      const N = 14;
+      for (let j = 0; j < N; j += 2) {
+        const xa = B.x0 * (1 - Math.pow(j / N, 1.6)), xb = B.x0 * (1 - Math.pow((j + 1) / N, 1.6));
+        poly([[xa, topL(xa)], [xb, topL(xb)], [xb, botL(xb)], [xa, botL(xa)]], { fill: PAPER_L, opacity: 0.42 });
+        poly([[VW - xa, topR(VW - xa)], [VW - xb, topR(VW - xb)], [VW - xb, botR(VW - xb)], [VW - xa, botR(VW - xa)]], { fill: PAPER_L, opacity: 0.42 });
+      }
+      const yb = dadoY(B.top, B.bot);
+      const L = x => [x, dadoY(topL(x), botL(x))], Rr = x => [x, dadoY(topR(x), botR(x))];
+      poly([[0, L(0)[1]], [B.x0, yb], [B.x0, B.bot], [0, SB]], { fill: CREAM });
+      poly([[VW, Rr(VW)[1]], [B.x1, yb], [B.x1, B.bot], [VW, SB]], { fill: CREAM });
+      line([0, L(0)[1]], [B.x0, yb], { stroke: "#fbf3ea", "stroke-width": 3.2 });
+      line([VW, Rr(VW)[1]], [B.x1, yb], { stroke: "#fbf3ea", "stroke-width": 3.2 });
+      poly([[0, SB - 14], [B.x0, B.bot - 7], [B.x0, B.bot], [0, SB]], { fill: "#fbf3ea" });
+      poly([[VW, SB - 14], [B.x1, B.bot - 7], [B.x1, B.bot], [VW, SB]], { fill: "#fbf3ea" });
+      line([0, SW], [B.x0, B.top], { stroke: "#fbf3ea", "stroke-width": 3 });                    // the cornice along the side walls
+      line([VW, SW], [B.x1, B.top], { stroke: "#fbf3ea", "stroke-width": 3 });
+    }
+
+    // ── the far wall, in its own units (BO), fitted into the box by wallTf: paper, hearts, panelling, cornice, corners ──
+    const wallG = A("g", { transform: wallTf });
+    let root0 = root; root = wallG;
+    rect(BO.x0, BO.top, BO.x1 - BO.x0, BO.bot - BO.top, { fill: "url(#lv-back)" });
+    for (let x = BO.x0 + 6; x < BO.x1; x += 14) rect(x, BO.top, 6, BO.bot - BO.top, { fill: PAPER_L, opacity: 0.5 });
+    for (let i = 0; i < 32; i++) {                                                             // tiny hearts scattered on the paper
+      const x = BO.x0 + 8 + r("hx" + i) * (BO.x1 - BO.x0 - 16), y = BO.top + 12 + r("hy" + i) * 110;
+      heart(A("g", {}), x, y, 2 + r("hs" + i) * 1.2, PINK, 0.35);
+    }
+    {
+      const yb = dadoY(BO.top, BO.bot);                                                        // dado rail, cream panelling below it, skirting
+      rect(BO.x0, yb, BO.x1 - BO.x0, BO.bot - yb, { fill: CREAM });
+      rect(BO.x0, yb - 2, BO.x1 - BO.x0, 4, { fill: "#fbf3ea" });
+      rect(BO.x0, BO.bot - 7, BO.x1 - BO.x0, 7, { fill: "#fbf3ea" });
+      for (let i = 0; i < 9; i++) { const px = BO.x0 + 6 + i * 40; rect(px, yb + 9, 30, 62, { fill: "none", stroke: CREAM_D, "stroke-width": 1.2, rx: 1.5 }); }
+    }
+    rect(BO.x0, BO.top, BO.x1 - BO.x0, 5, { fill: "#fbf3ea" });                                // the cornice
+    rect(BO.x0, BO.top + 5, BO.x1 - BO.x0, 2, { fill: CREAM_D, opacity: 0.6 });
+    line([BO.x0, BO.top], [BO.x0, BO.bot], { stroke: CREAM_D, "stroke-width": 1, opacity: 0.8 });   // the corners
+    line([BO.x1, BO.top], [BO.x1, BO.bot], { stroke: CREAM_D, "stroke-width": 1, opacity: 0.8 });
+
+    const wxState = { kind: "" };                                                              // what the window shows now: "", "rain", "storm", "snow" or "leaves" (the moments read it)
+    // ── the window: an arch over the sofa, dusk outside with a moon and stars, curtains tied back, a sill ──
+    {
+      const wx0 = 140, wx1 = 220, wy0 = 222, wy1 = 298, cx = (wx0 + wx1) / 2, ar = (wx1 - wx0) / 2;
+      const pane = `M${wx0} ${wy1} V${wy0 + ar} A${ar} ${ar} 0 0 1 ${wx1} ${wy0 + ar} V${wy1} Z`;
+      A("path", { d: pane, fill: "url(#lv-sky)" });
+      const clip = sv("clipPath", { id: "lv-win" }, defs); A("path", { d: pane }, clip);
+      const g = A("g", { "clip-path": "url(#lv-win)" });
+      for (let i = 0; i < 12; i++) an(ell(wx0 + 4 + r("sx" + i) * 72, wy0 + 4 + r("sy" + i) * 38, 0.9, 0.9, { fill: "#fff4d8" }, g), `animation:lvTwinkle ${3 + r("st" + i) * 3}s ease-in-out ${r("sd" + i) * 3}s infinite;`);
+      // the moon shows tonight's real phase (waxing = lit on the right, as seen from Prague; computed from the date, no network needed)
+      {
+        const SYN = 29.530588853, days = Date.now() / 86400000 - 10962.76;                          // days since the new moon of 2000-01-06 18:14 UTC
+        const ph = (((days / SYN) % 1) + 1) % 1, lit = (1 - Math.cos(ph * 2 * Math.PI)) / 2;          // ph 0 = new, 0.5 = full; lit = the lit share of the disc
+        const mx = 197, my = 250, mr = 7.5, wax = ph < 0.5, c = Math.cos(ph * 2 * Math.PI), rx = Math.abs(c) * mr;
+        an(A("circle", { cx: mx, cy: my, r: 17, fill: "url(#lv-halo)", opacity: 0.25 + 0.75 * lit }, g), "animation:lvGlow 7s ease-in-out infinite;");   // a halo, brighter nearer full
+        A("circle", { cx: mx, cy: my, r: mr, fill: "#2e2a5a", opacity: 0.85 }, g);                         // the dark side, faintly there
+        if (lit > 0.015) {
+          const crescent = Math.abs(c) < 1 && (wax ? ph < 0.25 : ph > 0.75), outer = wax ? 1 : 0, term = wax ? (crescent ? 0 : 1) : (crescent ? 1 : 0);
+          A("path", { d: `M${mx} ${my - mr} A${mr} ${mr} 0 0 ${outer} ${mx} ${my + mr} A${f1(rx)} ${mr} 0 0 ${term} ${mx} ${my - mr} Z`, fill: "#fff0d0", opacity: 0.97 }, g);
+        }
+      }
+      A("path", { d: `M${wx0} ${wy1 - 18} Q${wx0 + 22} ${wy1 - 34} ${wx0 + 42} ${wy1 - 22} T${wx1} ${wy1 - 24} V${wy1} H${wx0} Z`, fill: "#5a3d68" }, g);   // far hills
+      A("path", { d: `M${wx0} ${wy1 - 8} Q${wx0 + 30} ${wy1 - 20} ${wx0 + 56} ${wy1 - 10} T${wx1} ${wy1 - 12} V${wy1} H${wx0} Z`, fill: "#3f2d52" }, g);
+      // the weather outside: only rain, snow or pink leaves (the real Prague weather, `hkWxGet`), otherwise nothing; the dusk sky never changes
+      {
+        const wxG = A("g", {}, g);
+        const PINKS = ["#f2a6c0", "#e98fb0", "#f7c4d6", "#d97a9e"];
+        const kindOf = w => (w === 1 || w === 5) ? (w === 5 ? "storm" : "rain") : w === 3 ? "snow" : w === 4 ? "leaves" : "";
+        let cur = "";
+        const setK = k => { cur = k; wxState.kind = k; };
+        const paintWx = () => {
+          while (wxG.firstChild) wxG.removeChild(wxG.firstChild);
+          const kind = cur;
+          if (!kind) return;
+          const n = kind === "storm" ? 46 : kind === "rain" ? 30 : kind === "snow" ? 34 : 16;
+          for (let i = 0; i < n; i++) {
+            const x = wx0 + 2 + r("wx" + kind + i) * 76, still = r("wy" + kind + i) * 76, dur = r("wd" + kind + i), dl = r("wl" + kind + i);   // `still` is where it rests under reduced motion
+            const base = `transform:translate(0,${f1(still)}px);`;
+            if (kind === "rain" || kind === "storm") {
+              an(line([x, wy0 - 6], [x - 1.4, wy0 - 1], { stroke: "#cdd6ff", "stroke-width": 0.7, opacity: 0.55, "stroke-linecap": "round" }, wxG),
+                base + `animation:lvRain ${(0.5 + dur * 0.4).toFixed(2)}s linear -${(dl * 1.2).toFixed(2)}s infinite;`);
+            } else if (kind === "snow") {
+              an(A("circle", { cx: f1(x), cy: wy0 - 4, r: (0.6 + dur * 0.7).toFixed(2), fill: "#fff", opacity: 0.85 }, wxG),
+                base + `animation:lvSnow ${(5 + dur * 5).toFixed(1)}s linear -${(dl * 8).toFixed(1)}s infinite;`);
+            } else {
+              an(ell(x, wy0 - 4, 2.5, 1.35, { fill: PINKS[i % PINKS.length], opacity: 0.9 }, wxG),
+                base + `transform-box:fill-box;transform-origin:center;animation:lvLeaf ${(6 + dur * 5).toFixed(1)}s linear -${(dl * 9).toFixed(1)}s infinite;`);
+            }
+          }
+        };
+        setK(kindOf(hkWxGet())); paintWx();
+        hkEnvWatch(box, (t, w) => { const k = kindOf(w); if (k !== cur) { setK(k); paintWx(); } });
+      }
+      A("path", { d: pane, fill: "none", stroke: "#fbf3ea", "stroke-width": 3.4 });
+      line([cx, wy0], [cx, wy1], { stroke: "#fbf3ea", "stroke-width": 1.8 });                   // the glazing bars
+      line([wx0, wy0 + ar + 22], [wx1, wy0 + ar + 22], { stroke: "#fbf3ea", "stroke-width": 1.8 });
+      rect(wx0 - 7, wy1, wx1 - wx0 + 14, 5, { fill: "#fbf3ea", stroke: CREAM_D, "stroke-width": 0.6, rx: 1 });   // the sill
+      [[-1, wx0 - 5], [1, wx1 + 5]].forEach(([sd, x]) => {                                      // curtains hung from the rod, tied back at the waist
+        const y0 = wy0 - 2, yt = wy0 + 50, yb = wy1 + 2, k = v => f1(x + sd * v);
+        A("path", { d: `M${k(0)} ${y0} L${k(20)} ${y0} C${k(20)} ${y0 + 22} ${k(9)} ${yt - 16} ${k(9)} ${yt} C${k(9)} ${yt + 12} ${k(23)} ${yt + 20} ${k(23)} ${yb} L${k(0)} ${yb} Z`, fill: PINK, stroke: PINK_D, "stroke-width": 0.6 });
+        [[5, 6], [11, 8], [17, 5]].forEach(([dx, dy]) => A("path", { d: `M${k(dx)} ${y0 + dy} C${k(dx)} ${yt - 10} ${k(dx * 0.6 + 3)} ${yt + 6} ${k(dx * 1.2 + 2)} ${yb - 3}`, fill: "none", stroke: PINK_D, "stroke-width": 0.6, opacity: 0.5 }));
+        line([x, yt], [x + sd * 10, yt], { stroke: "#fbf3ea", "stroke-width": 2.6, "stroke-linecap": "round" });      // the tie-back
+        heart(A("g", {}), x + sd * 5, yt, 2.1, PINK_D);
+      });
+      line([wx0 - 26, wy0 - 4], [wx1 + 26, wy0 - 4], { stroke: GOLD, "stroke-width": 2, "stroke-linecap": "round" });     // the curtain rod
+      [wx0 - 26, wx1 + 26].forEach(x => A("circle", { cx: x, cy: wy0 - 4, r: 2.4, fill: GOLD }));
+    }
+
+    // ── on the far wall, either side of the window: a pair of framed hearts (left) and a little shelf with a plant and a candle (right) ──
+    const nFr = root.childNodes.length;
+    [[74, 224, 20, 24], [78, 254, 14, 16]].forEach(([x, y, w, h], i) => {
+      rect(x, y, w, h, { fill: i ? "#e9e1f4" : PAPER_L, stroke: GOLD, "stroke-width": 1.6, rx: 1 });
+      heart(A("g", {}), x + w / 2, y + h / 2, w * 0.22, i ? "#a98cc8" : PINK_D);
+    });
+    shiftFrom(nFr, 6);                                                                        // the frames sit a little in from the left corner, clear of the floor lamp
+    const nSh = root.childNodes.length;
+    {
+      rect(236, 262, 50, 4, { fill: WOOD, stroke: WOOD_D, "stroke-width": 0.6, rx: 1 });
+      line([242, 266], [242, 272], { stroke: WOOD_D, "stroke-width": 1.4 }); line([280, 266], [280, 272], { stroke: WOOD_D, "stroke-width": 1.4 });
+      A("path", { d: "M250 262 L254 248 H264 L268 262 Z", fill: "#f0c8d0", stroke: PINK_D, "stroke-width": 0.6 });
+      [[251, 243, -42], [259, 239, 0], [267, 243, 42]].forEach(([lx, ly, rot]) => A("ellipse", { cx: lx, cy: ly, rx: 3.2, ry: 7, fill: GREEN, stroke: GREEN_D, "stroke-width": 0.4, transform: `rotate(${rot} ${lx} ${ly})` }));
+      rect(274, 252, 5, 10, { fill: "#fff8ee", stroke: CREAM_D, "stroke-width": 0.5, rx: 0.8 });
+      an(A("path", { d: "M276.5 245 q-2.4 3 0 6 q2.4 -3 0 -6 Z", fill: "#ffd37a" }), "animation:lvGlow 3s ease-in-out infinite;");
+      an(A("circle", { cx: 276.5, cy: 249, r: 12, fill: "url(#lv-lamp)" }), "animation:lvGlow 3s ease-in-out infinite;");
+    }
+    shiftFrom(nSh, 14);                                                                        // the shelf moves out towards the right corner
+
+    // ── a string of fairy lights across the far wall, pinned at both corners ──
+    {
+      const a = [BO.x0 + 4, BO.top + 12], b = [BO.x1 - 4, BO.top + 12], c = [180, BO.top + 24];
+      const pt = t => [(1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]];
+      A("path", { d: `M${f1(a[0])} ${f1(a[1])} Q${c[0]} ${c[1]} ${f1(b[0])} ${f1(b[1])}`, fill: "none", stroke: "#6a5a64", "stroke-width": 0.8 });
+      const cols = ["#ffd37a", "#ffb7c9", "#fff0c8", "#ffc890"];
+      for (let i = 0; i <= 17; i++) {
+        const p = pt(i / 17), col = cols[i % 4];
+        an(A("circle", { cx: f1(p[0]), cy: f1(p[1] + 3), r: 5.5, fill: col, opacity: 0.22 }), `animation:lvTwinkle ${2.4 + r("ft" + i) * 2.4}s ease-in-out ${r("fd" + i) * 2}s infinite;`);
+        A("circle", { cx: f1(p[0]), cy: f1(p[1] + 3), r: 1.9, fill: col });
+      }
+    }
+
+    let bodyL, blanketG, armL, hitL, pillowsG, armBlanketG;                                       // the sofa's layers, made below
+    // ── the sofa, front on: back and arms behind, two seat cushions in front, piping, buttons, two throw pillows, a folded blanket ──
+    inG("translate(180 410) scale(0.86) translate(-180 -410)", () => {
+      ell(180, 410, 118, 8, { fill: "#2b2038", opacity: 0.38 });                                  // its shadow on the floor
+      [92, 268].forEach(x => { rect(x - 3, 402, 6, 9, { fill: WOOD_D, rx: 1.4 }); A("circle", { cx: x, cy: 411, r: 2.4, fill: GOLD }); });
+      rect(88, 306, 184, 58, { fill: "url(#lv-velvet)", stroke: VELVET_D, "stroke-width": 1, rx: 20 });          // the back, a soft hump
+      rect(88, 316, 184, 8, { fill: VELVET_L, opacity: 0.35, rx: 4 });
+      rect(70, 320, 36, 82, { fill: VELVET, stroke: VELVET_D, "stroke-width": 1, rx: 15 });                      // the left arm, rolled
+      rect(254, 320, 36, 82, { fill: VELVET, stroke: VELVET_D, "stroke-width": 1, rx: 15 });                     // the right arm
+      rect(74, 322, 28, 11, { fill: VELVET_L, opacity: 0.6, rx: 5.5 }); rect(258, 322, 28, 11, { fill: VELVET_L, opacity: 0.6, rx: 5.5 });
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) A("circle", { cx: 130 + i * 50, cy: 330 + j * 14, r: 1.7, fill: VELVET_D });   // buttons on the back
+      rect(96, 352, 168, 40, { fill: VELVET_D, rx: 4 });                                           // the dark gap behind the cushions
+      bodyL = A("g", {});                                                                          // Will and Mike's bodies sit here: behind the cushions and the blanket
+      [[102, 80], [182, 80]].forEach(([x, w]) => {                                                   // the two seat cushions
+        rect(x, 348, w, 44, { fill: "url(#lv-velvet)", stroke: VELVET_D, "stroke-width": 1, rx: 10 });
+        rect(x + 3, 351, w - 6, 5, { fill: VELVET_L, opacity: 0.55, rx: 2.5 });
+        line([x + 6, 389], [x + w - 6, 389], { stroke: VELVET_D, "stroke-width": 0.8, opacity: 0.6 });
+      });
+      rect(96, 392, 168, 12, { fill: VELVET, stroke: VELVET_D, "stroke-width": 1, rx: 3 });          // the front rail
+      // the blanket they pull over their knees when they are here (hidden otherwise), then their arms and the tap areas on top of it
+      blanketG = A("g", { display: "none" });
+      A("path", { d: "M100 341 Q140 333 182 340 Q224 333 264 341 L270 386 Q226 397 182 390 Q138 397 94 386 Z", fill: "#f6e6cf", stroke: CREAM_D, "stroke-width": 0.8 }, blanketG);
+      for (let k = 0; k < 12; k++) { const x = 106 + k * 13.6; line([x, 346 + (k % 2) * 2], [x + (k - 5.5) * 0.5, 386 - (k % 2) * 2], { stroke: GOLD, "stroke-width": 0.8, opacity: 0.55 }, blanketG); }
+      A("path", { d: "M96 381 Q226 396 270 382", fill: "none", stroke: CREAM_D, "stroke-width": 1, "stroke-dasharray": "2 2", opacity: 0.8 }, blanketG);
+      armL = A("g", {});
+      hitL = A("g", {});
+      // throw pillows (set aside while they sit here)
+      pillowsG = inG("translate(0 0)", () => {
+      A("path", { d: "M104 322 Q103 342 107 352 Q126 357 146 352 Q150 340 148 322 Q126 317 104 322 Z", fill: "#fbf3ea", stroke: CREAM_D, "stroke-width": 0.9 });       // cream, with a heart
+      heart(A("g", {}), 126, 338, 7, "#d98aa2");
+      A("path", { d: "M216 324 Q214 340 218 352 Q236 356 254 352 Q258 340 256 324 Q236 320 216 324 Z", fill: "#cdbde6", stroke: "#a98cc8", "stroke-width": 0.9 });    // lilac, with small hearts
+      [[228, 334], [244, 342], [232, 346]].forEach(([x, y]) => heart(A("g", {}), x, y, 2.8, "#fbf3ea", 0.9));
+      });
+      // a folded blanket over the right arm (it goes onto their knees while they are here)
+      armBlanketG = inG("translate(0 0)", () => {
+        A("path", { d: "M254 322 Q272 316 292 324 L292 344 Q272 336 254 342 Z", fill: "#f6e6cf", stroke: CREAM_D, "stroke-width": 0.7 });
+        for (let k = 0; k < 5; k++) line([258 + k * 7, 324 + (k % 2)], [258 + k * 7, 341 - (k % 2)], { stroke: GOLD, "stroke-width": 0.8, opacity: 0.7 });
+      });
+    });
+
+    // ── the floor lamp (left): a round base, a thin pole, a pleated cream shade glowing warm ──
+    inG("translate(32 408) scale(0.8) translate(-56 -446)", () => {
+      const x = 56, fy = 446;
+      lamps.floor.lit.push(an(A("circle", { cx: x, cy: 280, r: 66, fill: "url(#lv-lamp)" }), "animation:lvGlow 6s ease-in-out infinite;"));
+      ell(x, fy + 1, 15, 4, { fill: "#2b2038", opacity: 0.32 });
+      ell(x, fy - 2, 11, 3.6, { fill: GOLD, stroke: WOOD_D, "stroke-width": 0.5 });
+      rect(x - 1.6, 296, 3.2, fy - 298, { fill: GOLD, stroke: WOOD_D, "stroke-width": 0.4 });
+      A("path", { d: `M${x - 22} 296 L${x - 12} 258 H${x + 12} L${x + 22} 296 Z`, fill: "url(#lv-shade)", stroke: GOLD, "stroke-width": 0.9 });
+      for (let i = -3; i <= 3; i++) line([x + i * 3.2, 258], [x + i * 6, 296], { stroke: PINK_D, "stroke-width": 0.4, opacity: 0.45 });
+      ell(x, 296, 22, 3.4, { fill: "#fff0c8" });
+      lamps.floor.dim.push(A("path", { d: `M${x - 22} 296 L${x - 12} 258 H${x + 12} L${x + 22} 296 Z`, fill: "#3a2a4c", opacity: 0.5 }), ell(x, 296, 22, 3.4, { fill: "#7a6a84" }));   // the shade when it is off
+      heart(A("g", {}), x, 278, 3.4, PINK_D, 0.7);
+    });
+
+    // ── an armchair in the right corner: lilac velvet, rolled arms, a cream heart pillow ──
+    inG("translate(316 410) scale(0.92) translate(-320 -410)", () => {
+      const cx = 320, L = "#cdbde6", LD = "#a98cc8", LL = "#e2d6f2";
+      ell(cx, 410, 42, 6, { fill: "#2b2038", opacity: 0.34 });
+      [-26, 26].forEach(dx => { rect(cx + dx - 3, 402, 6, 9, { fill: WOOD_D, rx: 1.4 }); A("circle", { cx: cx + dx, cy: 411, r: 2.2, fill: GOLD }); });
+      rect(cx - 28, 316, 56, 62, { fill: L, stroke: LD, "stroke-width": 1, rx: 18 });                 // the back
+      rect(cx - 22, 324, 44, 7, { fill: LL, opacity: 0.6, rx: 3.5 });
+      rect(cx - 40, 346, 19, 56, { fill: L, stroke: LD, "stroke-width": 1, rx: 9 });                 // the rolled arms
+      rect(cx + 21, 346, 19, 56, { fill: L, stroke: LD, "stroke-width": 1, rx: 9 });
+      rect(cx - 38, 348, 15, 8, { fill: LL, opacity: 0.6, rx: 4 }); rect(cx + 23, 348, 15, 8, { fill: LL, opacity: 0.6, rx: 4 });
+      rect(cx - 21, 364, 42, 32, { fill: L, stroke: LD, "stroke-width": 1, rx: 8 });                 // the seat cushion
+      rect(cx - 18, 367, 36, 5, { fill: LL, opacity: 0.55, rx: 2.5 });
+      rect(cx - 23, 394, 46, 10, { fill: L, stroke: LD, "stroke-width": 1, rx: 3 });                  // the front rail
+      A("path", { d: `M${cx - 14} 338 Q${cx - 15} 352 ${cx - 12} 362 Q${cx} 366 ${cx + 12} 362 Q${cx + 15} 352 ${cx + 14} 338 Q${cx} 334 ${cx - 14} 338 Z`, fill: "#fbf3ea", stroke: CREAM_D, "stroke-width": 0.8 });
+      heart(A("g", {}), cx, 350, 4.6, VELVET);
+    });
+
+    root = root0;                                                                              // back to the whole picture (screen units)
+
+    // ── the rug in front of the sofa: a round pink one with a cream ring and hearts, and a fringe edge ──
+    {
+      const cx = 180, cy = 474, rx = 120, ry = 40;
+      ell(cx + 3, cy + 6, rx, ry, { fill: "#2b2038", opacity: 0.25 });
+      ell(cx, cy, rx, ry, { fill: "#e6b4c2" });
+      ell(cx, cy, rx - 10, ry - 7, { fill: "none", stroke: "#fbe8ee", "stroke-width": 2.4 });
+      ell(cx, cy, rx - 26, ry - 17, { fill: "#f3ccd6" });
+      for (let i = 0; i < 14; i++) {                                                                // hearts round the ring, a little flattened by the angle
+        const a = i / 14 * Math.PI * 2, x = cx + (rx - 18) * Math.cos(a), y = cy + (ry - 12) * Math.sin(a);
+        const g = A("g", { transform: `translate(${f1(x)} ${f1(y)}) scale(1 0.72)` }); heart(g, 0, 0, 3.4, "#d98aa2", 0.85);
+      }
+      for (let i = 0; i < 6; i++) {
+        const x = cx - 30 + i * 12, g = A("g", { transform: `translate(${f1(x)} ${cy}) scale(1 0.72)` }); heart(g, 0, 0, 3, i % 2 ? "#e2a4b6" : "#d98aa2", 0.8);
+      }
+    }
+
+    // ── the coffee table: an oval top on four turned legs; a teacup on a saucer, a book, a little vase of roses ──
+    inG("translate(180 463) scale(0.86) translate(-180 -479)", () => {
+      const cx = 180, cy = 479;
+      ell(cx, cy + 33, 54, 6, { fill: "#2b2038", opacity: 0.3 });
+      [[-36, 22], [36, 22], [-46, 38], [46, 38]].forEach(([dx, yb], i) => line([cx + dx * 0.9, cy + 8], [cx + dx, cy + yb], { stroke: i < 2 ? WOOD_D : "#855f48", "stroke-width": 4, "stroke-linecap": "round" }));
+      ell(cx, cy + 4, 64, 14, { fill: WOOD_D });                                                    // a thin edge under the top
+      ell(cx, cy, 64, 14, { fill: WOOD, stroke: WOOD_D, "stroke-width": 0.8 });
+      ell(cx - 6, cy - 2, 52, 9, { fill: "#b88a6c", opacity: 0.5 });
+      rect(cx - 44, cy - 7, 30, 5, { fill: "#a98cc8", stroke: "#7a5fa0", "stroke-width": 0.4, rx: 0.8 });   // a book
+      rect(cx - 42, cy - 12, 26, 5, { fill: "#fbf3ea", stroke: CREAM_D, "stroke-width": 0.4, rx: 0.8 });
+      ell(cx + 12, cy - 1, 11, 3.4, { fill: "#fbf3ea", stroke: CREAM_D, "stroke-width": 0.5 });          // a teacup on its saucer
+      A("path", { d: `M${cx + 7} ${cy - 3} q0 -9 5 -9 q5 0 5 9 q-5 3 -10 0 Z`, fill: "#fff8ee", stroke: PINK_D, "stroke-width": 0.6 });
+      A("path", { d: `M${cx + 17} ${cy - 9} q5 1 3 5 q-1 2 -3 2`, fill: "none", stroke: PINK_D, "stroke-width": 0.8 });
+      ell(cx + 12, cy - 11, 4.4, 1.2, { fill: "#8a5a40", opacity: 0.8 });
+      A("path", { d: `M${cx + 38} ${cy - 2} l-3 -14 h12 l-3 14 Z`, fill: "#e9e1f4", stroke: "#a98cc8", "stroke-width": 0.6 });  // a bud vase
+      [[-5, -22, "#e2748f"], [3, -25, "#f0a0b4"], [8, -20, "#d9607f"], [0, -19, "#f6c0cd"]].forEach(([dx, dy, col]) => {
+        line([cx + 41, cy - 16], [cx + 41 + dx, cy + dy + 4], { stroke: GREEN_D, "stroke-width": 0.8 });
+        A("circle", { cx: cx + 41 + dx, cy: cy + dy, r: 3.6, fill: col }); A("circle", { cx: cx + 41 + dx, cy: cy + dy, r: 1.6, fill: "rgba(255,255,255,0.35)" });
+      });
+    });
+
+    // ── a round pouf by the armchair, lilac with a button ──
+    {
+      const x = 302, y = 413;
+      ell(x, y + 17, 23, 5, { fill: "#2b2038", opacity: 0.3 });
+      A("path", { d: `M${x - 21} ${y} q0 14 3 17 h36 q3 -3 3 -17 z`, fill: "#cdbde6", stroke: "#a98cc8", "stroke-width": 0.9 });
+      ell(x, y, 21, 7.5, { fill: "#e2d6f2", stroke: "#a98cc8", "stroke-width": 0.9 });
+      heart(A("g", {}), x, y - 0.5, 2.4, VELVET_D, 0.8);
+    }
+
+    // ── a pendant lamp hanging from the ceiling, like the hallway's ──
+    inG("translate(180 51) scale(0.86) translate(-180 -51)", () => {
+      const x = 180, y0 = SW, y1 = 112;
+      lamps.pend.lit.push(an(A("circle", { cx: x, cy: y1 + 8, r: 76, fill: "url(#lv-lamp)" }), "animation:lvGlow 5s ease-in-out infinite;"));
+      ell(x, y0 + 1, 8, 2.6, { fill: PINK_D });                                                    // a little ceiling rose
+      line([x, y0], [x, y1 - 14], { stroke: "#7a6a74", "stroke-width": 1 });
+      A("path", { d: `M${x - 18} ${y1 + 2} Q${x} ${y1 - 28} ${x + 18} ${y1 + 2} Z`, fill: "#f6d8e0", stroke: PINK_D, "stroke-width": 1 });
+      ell(x, y1 + 2, 18, 3.4, { fill: "#fff0c8" });
+      lamps.pend.dim.push(A("path", { d: `M${x - 18} ${y1 + 2} Q${x} ${y1 - 28} ${x + 18} ${y1 + 2} Z`, fill: "#3a2a4c", opacity: 0.5 }), ell(x, y1 + 2, 18, 3.4, { fill: "#7a6a84" }));   // the shade when it is off
+      for (let i = -2; i <= 2; i++) A("circle", { cx: x + i * 7, cy: y1 + 8, r: 1.6, fill: GOLD });   // beads
+    });
+
+    // ── lamplight pools on the floor, and a soft shade into the corners ──
+    lamps.floor.lit.push(ell(46, 405, 34, 10, { fill: "url(#lv-pool)", "pointer-events": "none" }));
+    const dark = A("rect", { x: 0, y: SW, width: VW, height: SB - SW, fill: "#1b1228", "pointer-events": "none" });   // the room dims as lamps go off
+    dark.style.opacity = 0; dark.style.transition = "opacity .45s";
+    A("rect", { x: 0, y: SW, width: VW, height: SB - SW, fill: "url(#lv-vig)", "pointer-events": "none" });
+
+    // ── the lamps switch: tap the floor lamp or the pendant; the choice is kept (`ao3-lr-lamps`) ──
+    const LAMP_KEY = "ao3-lr-lamps", on = { floor: true, pend: true };
+    try { const v = JSON.parse(localStorage.getItem(LAMP_KEY) || "null"); if (v) { on.floor = v.floor !== false; on.pend = v.pend !== false; } } catch (e) {}
+    const applyLamps = () => {
+      ["floor", "pend"].forEach(k => { lamps[k].lit.forEach(e => { e.style.display = on[k] ? "" : "none"; }); lamps[k].dim.forEach(e => { e.style.display = on[k] ? "none" : ""; }); });
+      dark.style.opacity = (on.floor ? 0 : 0.14) + (on.pend ? 0 : 0.3);
+    };
+    const lampTap = (x, y, w, h, k, name) => {
+      const t = A("rect", { x, y, width: w, height: h, fill: "transparent", "pointer-events": "all" });
+      t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+      t.addEventListener("click", () => {
+        on[k] = !on[k]; try { localStorage.setItem(LAMP_KEY, JSON.stringify(on)); } catch (e) {}
+        applyLamps(); caption.textContent = name + (on[k] ? " is on." : " is off.");
+      });
+    };
+    lampTap(22, 258, 50, 148, "floor", "The floor lamp");
+    lampTap(152, 64, 56, 60, "pend", "The ceiling lamp");
+    applyLamps();
+
+    // ── VISITORS: Will and Mike on the sofa (only when called here; `hkWhere` place "lr") ──
+    // The same figures as everywhere else (bsKit), drawn in the sofa's own units: their bodies sit behind the seat cushions and the blanket
+    // over their knees, their arms on top of it. Moments: { name, beats: [who, text, patch?] }, who "w" Will, "m" Mike, "n" caption only.
+    // A patch: { a: Will's pose, b: Mike's pose } (mood, eyes, look, lookY, head [dx, dy, tilt], sx, lean, blush, L / R hand: "lap" or "mouth"), hearts: n, jig: true.
+    const asleep = hkSleep.get(), here = !asleep && hkWhere.here("lr"), away = !asleep && !here;
+    const LV_KEY = "ao3-lr-moment";
+    const LV_BASE = { a: { sx: 1, head: [2, 1, 5], mood: "smile", look: 0.5, L: "lap", R: "lap" }, b: { sx: -1, head: [-2, 2, -5], mood: "smile", look: -0.5, L: "lap", R: "lap" } };
+    const LV_LEAN = { sx: 7, lean: 9, head: [2, 3, 7], blush: true };            // Will's head on Mike's shoulder
+    const SAY = {
+      rain: [["n", "Rain on the window. The glass has gone dark and silvery, and the room feels smaller and warmer for it.", { a: { mood: "calm", look: 0.8, lookY: -1 }, b: { mood: "calm", look: 0.8, lookY: -1 } }],
+        ["w", "Listen to it.", { a: { mood: "smile", eyes: "happy" } }],
+        ["m", "I am. I’m also thinking about my bike, which is outside in it.", { b: { mood: "o" } }],
+        ["w", "You said it wouldn’t rain. Those were the words.", { a: { mood: "smirk" } }],
+        ["m", "The weather lied to me.", { b: { mood: "smirk", blush: true }, jig: true }],
+        ["w", "It does that.", { a: { mood: "grin", eyes: "happy" } }],
+        ["n", "Neither of them goes to check on the bike.", { hearts: 1 }]],
+      storm: null,
+      snow: [["n", "It’s snowing past the window: big, slow flakes, like somebody is shaking out a pillow.", { a: { mood: "o", look: 0.8, lookY: -1 }, b: { mood: "o", look: 0.8, lookY: -1 } }],
+        ["m", "Snow. Right now. Right there.", { b: { mood: "cheer" }, jig: true }],
+        ["w", "I can see it, Mike.", { a: { mood: "smirk" } }],
+        ["m", "If it sticks, that’s school cancelled.", { b: { mood: "grin" } }],
+        ["w", "It’s the weekend.", { a: { mood: "calm" } }],
+        ["m", "Then I’ll be extremely happy about it anyway.", { b: { mood: "smile", blush: true } }],
+        ["n", "They watch it come down for a long time. It’s warm under the blanket, and the glass is cold.", { hearts: 1, a: { eyes: "happy" } }]],
+      leaves: [["n", "Out in the window, pink leaves are tumbling past, the colour of the curtains. One catches on the sill, then lifts off again.", { a: { mood: "o", look: 0.8, lookY: -1 }, b: { mood: "calm", look: 0.8, lookY: -1 } }],
+        ["w", "Those are pink.", { a: { mood: "o" } }],
+        ["m", "Leaves aren’t pink.", { b: { mood: "smirk" } }],
+        ["w", "Mike. Look.", { a: { mood: "smirk", look: 1, lookY: -1 } }],
+        ["m", "…Okay. They’re pink. I take it back.", { b: { mood: "o", blush: true } }],
+        ["w", "It matches the curtains.", { a: { mood: "smile" } }],
+        ["m", "Of course it does. This whole house does that.", { b: { mood: "grin" } }],
+        ["n", "A pink leaf sticks to the glass for a second, then slides away.", { hearts: 1 }]],
+      none: [["n", "Nothing is falling outside. Just the purple sky, a few stars, and the moon sitting low over the hills.", { a: { mood: "calm", look: 0.8, lookY: -1 }, b: { mood: "calm", look: -0.8, lookY: 0 } }],
+        ["w", "Look at the moon.", { a: { mood: "smile", look: 1, lookY: -1 } }],
+        ["m", "Where?", { b: { mood: "o" } }],
+        ["w", "In the window. You’re looking at the curtain.", { a: { mood: "smirk" } }],
+        ["m", "I was admiring the curtain.", { b: { mood: "smirk", blush: true, look: 1, lookY: -1 } }],
+        ["w", "It’s a good curtain.", { a: { mood: "grin", eyes: "happy" } }],
+        ["m", "It’s tied back and everything. Respect.", { b: { mood: "grin" } }],
+        ["n", "They look at the moon until looking turns into just sitting there.", { hearts: 1, a: { eyes: "happy" }, b: { eyes: "happy" } }]]
+    };
+    SAY.storm = SAY.rain;
+    const LV_MOMENTS = [
+      { name: "the sofa", beats: [
+        ["n", "Mike drops onto the sofa and keeps sinking. Will lowers himself in like it might bite.", { a: { mood: "calm", look: -1 }, b: { mood: "o", look: 1 } }],
+        ["m", "Oh. Oh, that’s unfair.", { b: { mood: "o" }, jig: true }],
+        ["w", "It’s velvet.", { a: { mood: "smirk" } }],
+        ["m", "It’s a cloud somebody upholstered.", { b: { mood: "grin" } }],
+        ["w", "You’ll be asleep in ten minutes.", { a: { mood: "smile" } }],
+        ["m", "I’m very alert.", { b: { mood: "calm", look: 0 } }],
+        ["n", "Mike yawns into his fist. Will doesn’t say anything, loudly.", { a: { mood: "smirk", look: -1 }, b: { mood: "calm", blush: true, R: "mouth" } }],
+        ["w", "Alert.", { a: { mood: "grin", eyes: "happy" } }],
+        ["m", "Resting my eyes. Strategically.", { b: { mood: "smirk", blush: true, R: "lap" } }],
+        ["n", "Neither of them gets up.", { hearts: 1 }]] },
+      { name: "the window", build: () => SAY[wxState.kind || "none"] },
+      { name: "the hearts", beats: [
+        ["n", "Mike is staring at the wall. There are tiny hearts all over the wallpaper, and he has noticed.", { a: { mood: "calm", look: -1 }, b: { mood: "o", look: 0, lookY: -1 } }],
+        ["m", "There are hearts on the wall.", { b: { mood: "o" } }],
+        ["w", "There are hearts on the rug too.", { a: { mood: "smirk", lookY: 1 } }],
+        ["m", "And the lamp. And the pillows. Is that the picture frames?", { b: { mood: "grin" } }],
+        ["w", "Whoever lives here likes hearts.", { a: { mood: "smile" } }],
+        ["m", "I respect it. It’s a commitment.", { b: { mood: "smirk" }, jig: true }],
+        ["w", "I counted nineteen on the wall just now.", { a: { mood: "calm", blush: true } }],
+        ["m", "You counted?", { b: { mood: "o" } }],
+        ["w", "I got bored.", { a: { mood: "smirk" } }],
+        ["m", "You don’t get bored. You get thorough.", { b: { mood: "grin", blush: true } }],
+        ["n", "Will starts again from the left, quietly, just in case.", { hearts: 1, a: { eyes: "happy", look: -1 } }]] },
+      { name: "the teacup", beats: [
+        ["n", "On the coffee table a teacup sits on its saucer beside a little vase of roses. Mike is looking at it the way you look at the last cookie.", { a: { mood: "calm", lookY: 1 }, b: { mood: "calm", look: 0, lookY: 1 } }],
+        ["m", "Is that real tea?", { b: { mood: "o" } }],
+        ["w", "It’s empty. It’s decoration.", { a: { mood: "smirk" } }],
+        ["m", "A cup with no tea. That’s the saddest thing I’ve ever seen.", { b: { mood: "o", blush: true } }],
+        ["w", "You’re being dramatic.", { a: { mood: "grin" } }],
+        ["n", "Mike picks up an invisible cup, lifts his little finger and takes a long, dignified sip.", { b: { mood: "calm", R: "mouth", look: 0, lookY: 0 } }],
+        ["m", "Delicious. A bold vintage.", { b: { mood: "smirk" } }],
+        ["w", "You’re ridiculous.", { a: { mood: "grin", eyes: "happy" } }],
+        ["m", "Your turn.", { b: { mood: "grin", R: "lap" } }],
+        ["n", "Will, very seriously, lifts an invisible cup of his own.", { hearts: 2, a: { mood: "calm", R: "mouth", blush: true, eyes: "happy" } }],
+        ["n", "They sip in silence, like two people at a very important tea.", { a: { R: "lap" } }]] },
+      { name: "no tv", beats: [
+        ["n", "The sofa faces a window instead of a TV, which Mike has noticed.", { a: { mood: "calm", look: 0 }, b: { mood: "o", look: 0 } }],
+        ["m", "There’s no TV.", { b: { mood: "o" } }],
+        ["w", "There’s a window.", { a: { mood: "smirk" } }],
+        ["m", "A window isn’t a movie.", { b: { mood: "smirk" } }],
+        ["w", "It’s a very slow one.", { a: { mood: "grin" } }],
+        ["m", "What would we even watch on this couch?", { b: { mood: "calm" } }],
+        ["w", "Something you’ve seen four times.", { a: { mood: "smirk", eyes: "happy" } }],
+        ["m", "That’s every movie, Will. That’s how you know it’s good.", { b: { mood: "grin" }, jig: true }],
+        ["w", "Fine. Pick one.", { a: { mood: "smile" } }],
+        ["m", "…We need popcorn first. Then I pick.", { b: { mood: "smirk", blush: true } }],
+        ["n", "Will says he’ll go and find the kitchen. Neither of them moves.", { hearts: 1 }]] },
+      { name: "quiet", beats: [
+        ["n", "It goes quiet in the good way. Mike is looking at the lamp. Will is looking at Mike looking at the lamp.", { a: { mood: "calm", look: 1 }, b: { mood: "calm", look: 0, lookY: -1 } }],
+        ["w", "Mike?", { a: { mood: "smile" } }],
+        ["m", "Hm?", { b: { mood: "calm", look: -1 } }],
+        ["w", "Nothing.", { a: { mood: "calm", blush: true } }],
+        ["m", "That was a lot of nothing.", { b: { mood: "smirk", blush: true } }],
+        ["w", "I like this couch.", { a: { mood: "smile" } }],
+        ["m", "Me too.", { b: { mood: "smile" } }],
+        ["n", "Will leans over until his head is on Mike’s shoulder. Mike goes completely still, then very carefully relaxes.", Object.assign({ hearts: 3 }, { a: LV_LEAN, b: { mood: "calm", blush: true, head: [-3, 2, -7] } })],
+        ["w", "Don’t make it weird.", { a: { mood: "smirk" } }],
+        ["m", "I’m not. I’m being a very good shoulder.", { b: { mood: "smile", blush: true } }],
+        ["n", "The lamp glows on. Nobody moves.", { hearts: 2, a: { eyes: "happy" }, b: { eyes: "happy" } }]] }
+    ];
+
+    const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);   // Will's striped sweater (bsKit asks for this id)
+    sv("rect", { width: 16, height: 16, fill: "#d8c9b0" }, plaid); sv("rect", { y: 0, width: 16, height: 1.1, fill: "#8a2c44" }, plaid); sv("rect", { y: 2.1, width: 16, height: 3, fill: "#2b3862" }, plaid); sv("rect", { y: 5.9, width: 16, height: 1, fill: "#8a2c44" }, plaid);
+    const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
+    sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
+    sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+
+    // the sofa's own units (the group the sofa was drawn in): cushions x 102 to 262, seat top y 348, back top y 306
+    const FIG = { a: { cx: 158, sy: 305, s: 0.8, u: 21, f: 20, sl: [-21, 5], sr: [21, 5] }, b: { cx: 206, sy: 304, s: 0.8, u: 23, f: 22, sl: [-24, 5], sr: [24, 5] } };
+    const sofaPt = (lx, ly) => { const bx = 180 + (lx - 180) * 0.86, by = 410 + (ly - 410) * 0.86; return [B.x0 + S * (bx - BO.x0), B.top + S * (by - BO.top)]; };   // sofa units to screen units
+    const clearN = n => { while (n.firstChild) n.removeChild(n.firstChild); };
+    const { drawArm, torsoA, torsoB, headA, headB, headShift } = bsKit(sv, anim, FIG);
+    [armBlanketG, pillowsG].forEach(g => g.setAttribute("display", here ? "none" : ""));
+    blanketG.setAttribute("display", here ? "" : "none");
+    const PO = { a: Object.assign({}, LV_BASE.a), b: Object.assign({}, LV_BASE.b) };
+    const hearts = sv("g", { "pointer-events": "none" }, svg);                                          // above everything, in screen units
+    const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (here) {
+      ["a", "b"].forEach(key => {
+        const F = FIG[key], br = key === "a" ? 4.2 : 4.8;
+        F.g1 = sv("g", {}, bodyL); F.g2 = sv("g", {}, armL); F.r1 = sv("g", {}, F.g1); F.r2 = sv("g", {}, F.g2);
+        F.b1 = anim(sv("g", {}, F.r1), `animation:hkBreathe ${br}s ease-in-out infinite;`); F.b2 = anim(sv("g", {}, F.r2), `animation:hkBreathe ${br}s ease-in-out infinite;`);
+      });
+    }
+    const drawFig = (key, p) => {
+      const F = FIG[key], isA = key === "a";
+      clearN(F.b1); clearN(F.b2);
+      const tr = `translate(${(F.cx + (p.sx || 0)).toFixed(1)} ${(F.sy + (p.dy || 0)).toFixed(1)}) scale(${F.s})`;
+      F.g1.setAttribute("transform", tr); F.g2.setAttribute("transform", tr);
+      const lean = p.lean || 0, la = lean * Math.PI / 180, lc = Math.cos(la), ls = Math.sin(la);
+      const tg = sv("g", lean ? { transform: `rotate(${lean} 0 58)` } : {}, F.b1);
+      const shoulder = left => { const Sh = left ? F.sl : F.sr, rx = Sh[0], ry = Sh[1] - 58; return [rx * lc - ry * ls, rx * ls + ry * lc + 58]; };
+      (isA ? torsoA : torsoB)(tg);
+      const cx = F.cx + (p.sx || 0), cy = F.sy + (p.dy || 0);
+      const mouth = () => { const [hx, hy] = headShift(p); return [(cx + hx * F.s - cx) / F.s, (cy + ((isA ? -13.6 : -17.4) + hy + 3) * F.s - cy) / F.s]; };   // in the figure's own units
+      const hand = (left, t) => {                                                                       // all arms go in the top layer, so the hands rest on the blanket
+        if (t === "lap") { drawArm(F.b2, key, left, [left ? -17 : 17, 50], 0, 0, 0, shoulder(left)); return; }
+        if (t === "mouth") t = mouth();
+        drawArm(F.b2, key, left, t, 0, 0, 0, shoulder(left));
+      };
+      hand(false, p.R || "lap"); hand(true, p.L || "lap");
+      (isA ? headA : headB)(tg, p);
+    };
+    const HCOL = ["#ff8fb1", "#ff6f91", "#ffc0d6", "#ff7a9a", "#ffd0e0"], HEART = "M0 2.6 C-7 -2.4 -3.4 -7.6 0 -3.8 C3.4 -7.6 7 -2.4 0 2.6 Z";
+    const puff = n => {
+      if (reduce || !here) return;
+      for (let i = 0; i < n; i++) later(() => {
+        const [px, py] = sofaPt(182 + (Math.random() - 0.5) * 36, 292);
+        const w = sv("g", { transform: `translate(${px.toFixed(1)} ${py.toFixed(1)}) scale(${(1 + Math.random() * 0.6).toFixed(2)})` }, hearts);
+        anim(sv("path", { d: HEART, fill: HCOL[Math.floor(Math.random() * HCOL.length)] }, w), `--dx:${((Math.random() - 0.5) * 26).toFixed(0)}px;opacity:0;animation:lvHeart 2.6s ease-out 1 both;`);
+        later(() => w.remove(), 2800);
+      }, i * 160);
+    };
+    const ov = sh.kit.el("div", "position:absolute;inset:0;pointer-events:none;overflow:hidden;");
+    let bub = null;
+    const hideBubble = () => { if (bub) { bub.remove(); bub = null; } };
+    const HEADPT = { w: () => sofaPt(FIG.a.cx + (PO.a.sx || 0), 276), m: () => sofaPt(FIG.b.cx + (PO.b.sx || 0), 274) };
+    const speak = (who, text) => {
+      hideBubble();
+      const fw = field.clientWidth || 360, fh = field.clientHeight || 600, k = Math.max(fw / VW, fh / 548), ox = (fw - VW * k) / 2, oy = (fh - 548 * k) / 2;
+      const [hx, hy] = HEADPT[who](), px = ox + hx * k, py = oy + (hy - 51) * k - 12;
+      const bw = Math.min(fw * 0.62, 230), left = Math.max(bw / 2 + 8, Math.min(fw - bw / 2 - 8, px));
+      bub = sh.kit.el("div", `position:absolute;left:${left.toFixed(0)}px;top:${Math.max(40, py).toFixed(0)}px;transform:translate(-50%,-100%);width:max-content;max-width:${bw.toFixed(0)}px;box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,'Times New Roman',serif;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,0.45);${reduce ? "" : "animation:lvPop .22s ease-out both;"}`, text);
+      bub.appendChild(sh.kit.el("div", `position:absolute;bottom:-5px;left:calc(50% + ${(px - left).toFixed(0)}px);width:10px;height:10px;margin-left:-5px;background:#fff6e0;transform:rotate(45deg);`));
+      ov.appendChild(bub);
+    };
+    const setPose = patch => {
+      ["a", "b"].forEach(k => { if (patch[k]) PO[k] = Object.assign({}, PO[k], patch[k]); });
+      ["a", "b"].forEach(k => { if (patch[k]) drawFig(k, PO[k]); });
+      if (patch.jig && !reduce) ["a", "b"].forEach(k => [FIG[k].r1, FIG[k].r2].forEach(n => { try { n.animate([{ transform: "translateY(0)" }, { transform: "translateY(-2px)" }, { transform: "translateY(0)" }, { transform: "translateY(-1px)" }, { transform: "translateY(0)" }], { duration: 520, easing: "ease-out" }); } catch {} }));
+      if (patch.hearts) puff(patch.hearts);
+    };
+    let mi = 0, bi = 0, beats = [], playing = false, tid = 0;
+    const readTime = t => 2600 + t.length * 48;
+    const step = () => {
+      clearTimeout(tid);
+      if (bi >= beats.length) { playing = false; hideBubble(); say("The moment settles. Tap either of them for another."); return; }
+      const [who, text, patch] = beats[bi++];
+      setPose(patch || {});
+      if (who === "n") { hideBubble(); say(text); } else speak(who, text);
+      tid = setTimeout(step, readTime(text));
+    };
+    const NOBODY = asleep ? ["The sofa is empty, the blanket folded over its arm. Will and Mike are asleep.", "The lamps are on and nobody is on the sofa."] : ["The sofa is empty. The cushions are still a little dented.", "The living room, lamps on, nobody on the sofa."];
+    let nEmpty = 0;
+    const play = i => {
+      if (!here) return;
+      clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble();
+      const M = LV_MOMENTS[mi]; beats = M.build ? M.build() : M.beats;
+      PO.a = Object.assign({}, LV_BASE.a); PO.b = Object.assign({}, LV_BASE.b); drawFig("a", PO.a); drawFig("b", PO.b);
+      try { localStorage.setItem(LV_KEY, String(mi)); } catch {}
+      say("Will and Mike on the sofa.");
+      tid = setTimeout(step, reduce ? 300 : 1100);
+    };
+    const another = () => { if (!here) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } let n = Math.floor(Math.random() * (LV_MOMENTS.length - 1)); n = n >= mi ? n + 1 : n; play(n); };
+    const next = () => { if (!here) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
+    sh.onClose = () => { clearTimeout(tid); hideBubble(); };
+    if (here) {
+      [[FIG.a.cx - 22, "Will"], [FIG.b.cx - 22, "Mike"]].forEach(([x, label]) => {
+        const t = sv("rect", { x, y: 272, width: 44, height: 78, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": label }, hitL);
+        t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent"; t.addEventListener("click", next);
+      });
+    }
+
+    field.appendChild(svg); field.appendChild(ov);
+    const say = t => { caption.textContent = t; };
+    sub.textContent = here ? "the living room · visitors" : "the living room · evening";
+    if (here) {
+      caption.textContent = "Will and Mike on the sofa.";
+      let first = Math.floor(Math.random() * LV_MOMENTS.length);
+      try { const last = parseInt(localStorage.getItem(LV_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < LV_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (LV_MOMENTS.length - 1))) % LV_MOMENTS.length; } catch {}
+      play(first);
+    }
+    else if (asleep) caption.textContent = "The living room. Will and Mike are asleep, so the sofa is empty.";
+    if (away) pill("\u2726 call them here", "Call Will and Mike to the sofa", () => { hkWhere.call("lr"); close(); openLivingRoom(); });
+    else if (here) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); }
+    pill("\u{1F6AA} hall", "Back out to the hallway", () => { close(); openHallway(); });
+    document.body.appendChild(sh.back);
+  }
+
+  return { openLivingRoom };
+};
+
+// ════════ reading-nook.js ════════
+// reading-nook.js — 📖 the reading nook inside your cottage (openReadingNook). The look only: nothing in it is tappable yet.
+// Part of the keepsake world: see world.js for how the files fit together.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["reading-nook"] = function (ctx) {
+  'use strict';
+  const { hkShell } = ctx.lib["hawkins-kit"];
+  // Other scenes are reached through the router, at call time.
+  const world = ctx.world;
+  const openHallway = (...args) => world.openHallway(...args);
+
+  // ── THE READING NOOK: THE LOOK ONLY ──
+  // Through the rose door on the right of the hallway. Seen from the doorway, looking at the far wall (one-point perspective, a wide, fairly low far wall).
+  // Dusty-rose sprig wallpaper over cream panelling, a dark beam across the ceiling with a bunch of dried flowers, wooden boards under a big round rug.
+  // On the far wall: a tall walnut bookcase packed with books (left) and a big arched window (right) with cream curtains tied back with hearts and a
+  // dusk view (moon, stars, hills, pines, a far lit window). In front of the window: a sage velvet armchair with tufted back, a heart pillow and a rust-and-cream
+  // knit throw, a knitted pouf at its feet. Left of the chair: a little round table with a lamp, a mug (steaming) and a stack of books. A round paper lantern
+  // hangs from the beam, fairy lights run along the top of the wall, a big leafy plant and a basket of blankets frame the front corners, a candle on a stack of floor books.
+  // Everything glows softly and breathes a little (the lamp, the lantern, the candle, the stars, the steam; all still under reduced motion).
+  // Drawn in its own units (360 x 640; a phone shows about y 51 to 599). The far wall is x 30 to 330, y 146 to 424: to move something on it, give it those numbers.
+  function openReadingNook() {
+    const sh = hkShell("ao3-reading-nook", "\u{1F4D6} Reading nook");
+    const { sv, rnd } = sh.kit;
+    const { box, sub, field, caption, pill, close } = sh;
+    sub.textContent = "the reading nook · evening";
+    caption.textContent = "The reading nook.";
+    caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
+    box.style.background = "#2b2038";
+
+    const VW = 360;
+    const svg = sv("svg", { viewBox: `0 51 ${VW} 548`, preserveAspectRatio: "xMidYMid slice" });
+    svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+    const defs = sv("defs", {}, svg);
+    const A = (tag, attrs, parent) => sv(tag, attrs, parent || svg);
+    const r = k => rnd("nk-" + k);
+    const grad = (id, stops, x2, y2) => {
+      const g = sv("linearGradient", { id, x1: 0, y1: 0, x2: x2 || 0, y2: y2 == null ? 1 : y2 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op == null ? 1 : op }, g));
+    };
+    const rad = (id, stops) => {
+      const g = sv("radialGradient", { id, cx: 0.5, cy: 0.5, r: 0.5 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op }, g));
+    };
+
+    // ── palette ──
+    const CREAM = "#f3e8dc", CREAM_L = "#fbf3ea", PINK = "#dba2b0", PINK_D = "#b8788a", ROSE = "#d98aa2";
+    const WOOD = "#9a7258", WOOD_D = "#6f4e3c", WAL = "#7a5238", WAL_L = "#946648", WAL_D = "#4a2f20", GOLD = "#e6c27a", BRASS = "#c9a45e";
+    const SAGE = "#8fa585", SAGE_L = "#a9bd9f", SAGE_D = "#6b8265", RUST = "#c9795a", KNIT = "#f1e4d0", KNIT_D = "#ddc9ae";
+
+    const f1 = n => (Math.round(n * 10) / 10).toString();
+    const pts = list => list.map(p => f1(p[0]) + "," + f1(p[1])).join(" ");
+    const poly = (list, attrs, parent) => A("polygon", Object.assign({ points: pts(list) }, attrs), parent);
+    const line = (a, b, attrs, parent) => A("line", Object.assign({ x1: f1(a[0]), y1: f1(a[1]), x2: f1(b[0]), y2: f1(b[1]) }, attrs), parent);
+    const rect = (x, y, w, h, attrs, parent) => A("rect", Object.assign({ x: f1(x), y: f1(y), width: f1(w), height: f1(h) }, attrs), parent);
+    const ell = (cx, cy, rx, ry, attrs, parent) => A("ellipse", Object.assign({ cx: f1(cx), cy: f1(cy), rx: f1(rx), ry: f1(ry) }, attrs), parent);
+    const circ = (cx, cy, rr, attrs, parent) => A("circle", Object.assign({ cx: f1(cx), cy: f1(cy), r: f1(rr) }, attrs), parent);
+    const path = (d, attrs, parent) => A("path", Object.assign({ d }, attrs), parent);
+    const grp = (attrs, parent) => A("g", attrs || {}, parent);
+    const heart = (g, x, y, sz, fill, op) => A("path", { d: `M${f1(x)} ${f1(y + sz * 0.9)} C${f1(x - sz * 1.7)} ${f1(y - sz * 0.1)} ${f1(x - sz * 0.9)} ${f1(y - sz * 1.3)} ${f1(x)} ${f1(y - sz * 0.4)} C${f1(x + sz * 0.9)} ${f1(y - sz * 1.3)} ${f1(x + sz * 1.7)} ${f1(y - sz * 0.1)} ${f1(x)} ${f1(y + sz * 0.9)} Z`, fill, opacity: op == null ? 1 : op }, g);
+    // a leaf: from its base (x, y) out `len` units at `ang` degrees from straight up, `wd` wide, with a midrib
+    const leaf = (x, y, len, ang, wd, fill, parent) => {
+      const a = ang * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), px = -dy, py = dx;
+      const tx = x + dx * len, ty = y + dy * len, mx = x + dx * len * 0.5, my = y + dy * len * 0.5;
+      const g = grp({}, parent);
+      path(`M${f1(x)} ${f1(y)} Q${f1(mx + px * wd)} ${f1(my + py * wd)} ${f1(tx)} ${f1(ty)} Q${f1(mx - px * wd)} ${f1(my - py * wd)} ${f1(x)} ${f1(y)} Z`, { fill }, g);
+      line([x, y], [tx, ty], { stroke: "#fff", "stroke-width": 0.7, opacity: 0.28 }, g);
+      return g;
+    };
+
+    // ── animation (the lights breathe, the stars twinkle, the flame flickers, the steam rises; all still under reduced motion) ──
+    sv("style", {}, svg).textContent =
+      "@keyframes nkGlow{0%,100%{opacity:.8}50%{opacity:1}}" +
+      "@keyframes nkTwinkle{0%,100%{opacity:.35}50%{opacity:1}}" +
+      "@keyframes nkFlame{0%,100%{transform:scale(1,1)}30%{transform:scale(.88,1.12)}60%{transform:scale(1.06,.94)}}" +
+      "@keyframes nkSteam{0%{opacity:0;transform:translateY(3px)}30%{opacity:.6}100%{opacity:0;transform:translateY(-9px)}}" +
+      "@keyframes nkMote{0%,100%{opacity:0;transform:translate(0,0)}30%{opacity:.7}60%{opacity:.5;transform:translate(6px,-12px)}}" +
+      "@media (prefers-reduced-motion: reduce){.nk-an{animation:none !important}}";
+    const an = (el, css) => { el.setAttribute("class", "nk-an"); el.style.cssText = css; return el; };
+
+    // ── gradients ──
+    grad("nk-ceil", [[0, "#f6ebe0"], [1, "#e3cdc2"]]);
+    grad("nk-floor", [[0, "#6f4e3c"], [0.35, "#9a7258"], [1, "#b98a68"]]);
+    grad("nk-back", [[0, "#ecc9d1"], [1, "#dfaebb"]]);
+    grad("nk-wallL", [[0, "#b98794"], [1, "#e2b3be"]], 1, 0);
+    grad("nk-wallR", [[0, "#e2b3be"], [1, "#b98794"]], 1, 0);
+    grad("nk-sky", [[0, "#2a2760"], [0.5, "#6f4a86"], [0.68, "#d98aa0"], [0.88, "#f6b890"]]);
+    grad("nk-shelfback", [[0, "#34201a"], [1, "#5b3a28"]]);
+    grad("nk-velvet", [[0, SAGE_L], [1, SAGE]]);
+    grad("nk-velvet2", [[0, "#b3c6a8"], [1, "#8fa585"]]);
+    grad("nk-shade", [[0, "#fff2cc"], [1, "#ffe0a0"]]);
+    grad("nk-pouf", [[0, "#f7ecda"], [1, "#e6d4b8"]]);
+    grad("nk-beam", [[0, WAL_L], [1, WAL_D]]);
+    rad("nk-glow", [[0, "#ffe6a8", 0.75], [0.5, "#ffd592", 0.28], [1, "#ffd592", 0]]);
+    rad("nk-pool", [[0, "#ffe2a0", 0.34], [1, "#ffe2a0", 0]]);
+    rad("nk-cool", [[0, "#c8b4ff", 0.28], [1, "#c8b4ff", 0]]);
+    rad("nk-halo", [[0.2, "#fff0d0", 0.3], [1, "#fff0d0", 0]]);
+    rad("nk-vig", [[0.68, "#2b2038", 0], [1, "#2b2038", 0.2]]);
+
+    // the sprig wallpaper: a stem, two leaves and a bud, repeated
+    {
+      const pat = sv("pattern", { id: "nk-sprig", width: 30, height: 34, patternUnits: "userSpaceOnUse" }, defs);
+      const sprig = (x, y) => {
+        sv("path", { d: `M${x} ${y + 11} L${x} ${y}`, stroke: "#c07f94", "stroke-width": 0.8, fill: "none" }, pat);
+        sv("ellipse", { cx: x - 3.4, cy: y + 4, rx: 3.4, ry: 1.5, transform: `rotate(-35 ${x - 3.4} ${y + 4})`, fill: "#c07f94", opacity: 0.8 }, pat);
+        sv("ellipse", { cx: x + 3.4, cy: y + 8, rx: 3.4, ry: 1.5, transform: `rotate(35 ${x + 3.4} ${y + 8})`, fill: "#c07f94", opacity: 0.8 }, pat);
+        sv("circle", { cx: x, cy: y - 1, r: 1.7, fill: "#fbe6ec" }, pat);
+      };
+      sprig(8, 6); sprig(23, 23);
+    }
+
+    // ── the room box ──
+    const B = { x0: 30, x1: 330, top: 146, bot: 424 };
+    const SW = 51, SB = 599;                                                                   // top and bottom of the screen
+    const topL = x => SW + (B.top - SW) * x / B.x0, botL = x => SB - (SB - B.bot) * x / B.x0;  // the left wall's top and bottom edges at x
+    const DADO = 336, DADOF = (DADO - B.top) / (B.bot - B.top);
+    const dadoL = x => topL(x) + DADOF * (botL(x) - topL(x));
+
+    poly([[0, SW], [VW, SW], [B.x1, B.top], [B.x0, B.top]], { fill: "url(#nk-ceil)" });
+    poly([[0, SW], [B.x0, B.top], [B.x0, B.bot], [0, SB]], { fill: "url(#nk-wallL)" });
+    poly([[VW, SW], [B.x1, B.top], [B.x1, B.bot], [VW, SB]], { fill: "url(#nk-wallR)" });
+    poly([[0, SB], [B.x0, B.bot], [B.x1, B.bot], [VW, SB]], { fill: "url(#nk-floor)" });
+
+    // the floor: boards running away from you, a few cross joints
+    {
+      const hw = (B.x1 - B.x0) / 2;
+      for (let i = -6; i <= 6; i++) { const u = i / 6; line([180 + u * 180, SB], [180 + u * hw, B.bot], { stroke: WOOD_D, "stroke-width": 0.9, opacity: 0.5 }); }
+      for (let j = 0; j < 9; j++) {
+        const t = (j + 0.5) / 9, y = B.bot + (SB - B.bot) * t, half = hw + (180 - hw) * t;
+        for (let k = 0; k < 4; k++) { const u = -1 + r("fj" + j + k) * 2, x = 180 + u * half * 0.9, len = 14 + 20 * t; line([x, y], [x + len, y], { stroke: WOOD_D, "stroke-width": 0.7, opacity: 0.38 }); }
+      }
+    }
+
+    // ── the far wall: sprig paper, cream panelling, crown, skirting ──
+    rect(B.x0, B.top, B.x1 - B.x0, B.bot - B.top, { fill: "url(#nk-back)" });
+    rect(B.x0, B.top, B.x1 - B.x0, DADO - B.top, { fill: "url(#nk-sprig)", opacity: 0.55 });
+    rect(B.x0, DADO, B.x1 - B.x0, B.bot - DADO, { fill: CREAM });
+    for (let i = 0; i < 6; i++) rect(36 + i * 49, 348, 43, 58, { fill: "#f8efe4", stroke: "#e2d0c0", "stroke-width": 1, rx: 1.5 });
+    rect(B.x0, DADO - 5, B.x1 - B.x0, 6, { fill: CREAM_L });
+    rect(B.x0, DADO + 1, B.x1 - B.x0, 2, { fill: "#2b2038", opacity: 0.12 });
+    rect(B.x0, B.bot - 10, B.x1 - B.x0, 10, { fill: CREAM_L });
+    rect(B.x0, B.top, B.x1 - B.x0, 7, { fill: CREAM_L });
+    rect(B.x0, B.top + 7, B.x1 - B.x0, 2, { fill: "#2b2038", opacity: 0.14 });
+
+    // the side walls: panelling, rail, skirting, cornice
+    {
+      const L = x => [x, dadoL(x)], Rr = x => [VW - x, dadoL(x)];
+      poly([[0, L(0)[1]], [B.x0, DADO], [B.x0, B.bot], [0, SB]], { fill: CREAM });
+      poly([[VW, L(0)[1]], [VW - B.x0, DADO], [VW - B.x0, B.bot], [VW, SB]], { fill: CREAM });
+      line([0, L(0)[1]], [B.x0, DADO], { stroke: CREAM_L, "stroke-width": 3.2 });
+      line([VW, L(0)[1]], [VW - B.x0, DADO], { stroke: CREAM_L, "stroke-width": 3.2 });
+      poly([[0, SB - 14], [B.x0, B.bot - 8], [B.x0, B.bot], [0, SB]], { fill: CREAM_L });
+      poly([[VW, SB - 14], [VW - B.x0, B.bot - 8], [VW - B.x0, B.bot], [VW, SB]], { fill: CREAM_L });
+      poly([[0, SW], [B.x0, B.top], [B.x0, B.top + 7], [0, SW + 12]], { fill: CREAM_L });
+      poly([[VW, SW], [VW - B.x0, B.top], [VW - B.x0, B.top + 7], [VW, SW + 12]], { fill: CREAM_L });
+    }
+
+    // ── a dark beam across the ceiling, with a bunch of dried flowers ──
+    {
+      const xl = y => B.x0 * (y - SW) / (B.top - SW);
+      poly([[xl(66), 66], [VW - xl(66), 66], [VW - xl(84), 84], [xl(84), 84]], { fill: "url(#nk-beam)" });
+      line([xl(66), 66], [VW - xl(66), 66], { stroke: "#b88a64", "stroke-width": 1.2, opacity: 0.7 });
+      for (let i = 0; i < 6; i++) { const y = 70 + i * 2.6, a = xl(y); line([a + 6, y], [VW - a - 6, y], { stroke: WAL_D, "stroke-width": 0.5, opacity: 0.3 }); }
+      rect(0, 84, VW, 6, { fill: "#2b2038", opacity: 0.1 });
+      // dried flowers hung upside down from a ribbon
+      const hx = 88, hy = 84;
+      line([hx, hy], [hx, hy + 12], { stroke: "#8a6a4a", "stroke-width": 0.9 });
+      [[-9, 30, "#e8b3c0"], [-4, 34, "#fff0d0"], [1, 31, "#d98aa2"], [6, 35, "#e6c27a"], [10, 29, "#f6d6dc"]].forEach(([dx, dy, col], i) => {
+        line([hx, hy + 12], [hx + dx, hy + dy], { stroke: "#8a7a52", "stroke-width": 0.8 });
+        circ(hx + dx, hy + dy + 1.5, 3 + (i % 2) * 0.6, { fill: col });
+        circ(hx + dx - 0.8, hy + dy + 0.8, 1, { fill: "#fff", opacity: 0.4 });
+      });
+      path(`M${hx - 3.4} ${hy + 11} L${hx + 3.4} ${hy + 11} L${hx + 5} ${hy + 15} L${hx - 5} ${hy + 15} Z`, { fill: ROSE });
+    }
+
+    // ── the big arched window ──
+    const GLASS = "M170 372 L170 222 A64 42 0 0 1 298 222 L298 372 Z";
+    {
+      path("M164 380 L164 222 A70 48 0 0 1 304 222 L304 380 Z", { fill: "#fbf3ea", stroke: "#e2cfbd", "stroke-width": 1 });
+      const clip = sv("clipPath", { id: "nk-glass" }, defs); sv("path", { d: GLASS }, clip);
+      const mk = sv("mask", { id: "nk-moonmask", maskUnits: "userSpaceOnUse", x: 246, y: 180, width: 48, height: 48 }, defs);
+      sv("rect", { x: 246, y: 180, width: 48, height: 48, fill: "#fff" }, mk); sv("circle", { cx: 275, cy: 201, r: 9.5, fill: "#000" }, mk);
+      const sk = grp({ "clip-path": "url(#nk-glass)" });
+      rect(164, 174, 140, 210, { fill: "url(#nk-sky)" }, sk);
+      for (let i = 0; i < 22; i++) {
+        const s = circ(172 + r("sx" + i) * 124, 182 + r("sy" + i) * 86, 0.6 + r("sr" + i) * 0.8, { fill: "#fff", opacity: 0.8 }, sk);
+        if (i % 3 === 0) an(s, `animation:nkTwinkle ${3 + r("sd" + i) * 3}s ease-in-out ${r("sl" + i) * 3}s infinite;`);
+      }
+      circ(270, 204, 24, { fill: "url(#nk-halo)" }, sk);
+      circ(270, 204, 10, { fill: "#fff1cf", mask: "url(#nk-moonmask)" }, sk);
+      ell(214, 282, 26, 4.5, { fill: "#f6c1b8", opacity: 0.4 }, sk); ell(262, 292, 22, 3.6, { fill: "#f6c1b8", opacity: 0.35 }, sk); ell(196, 262, 14, 2.6, { fill: "#e6b4d0", opacity: 0.35 }, sk);
+      path("M164 322 Q198 298 232 314 T304 302 L304 384 L164 384 Z", { fill: "#6a5590" }, sk);
+      path("M164 338 Q196 314 228 332 Q262 344 304 324 L304 384 L164 384 Z", { fill: "#4a3c72" }, sk);
+      rect(247, 328, 5, 3.5, { fill: "#ffd592" }, sk);
+      an(circ(249.5, 330, 8, { fill: "url(#nk-glow)" }, sk), "animation:nkGlow 5s ease-in-out infinite;");
+      path("M164 358 Q210 344 250 358 Q280 364 304 352 L304 384 L164 384 Z", { fill: "#2f2850" }, sk);
+      const pine = (x, y, h) => {
+        [[0.62, 0.3], [0.38, 0.24], [0.14, 0.17]].forEach(([o, w]) => poly([[x, y - h * (o + 0.34)], [x - h * w, y - h * o], [x + h * w, y - h * o]], { fill: "#211b3d" }, sk));
+        rect(x - 1, y - h * 0.16, 2, h * 0.18, { fill: "#211b3d" }, sk);
+      };
+      [[184, 362, 40], [197, 364, 28], [284, 362, 34], [294, 365, 24]].forEach(([x, y, h]) => pine(x, y, h));
+      [[200, 346], [224, 358], [262, 352], [286, 344], [180, 340], [240, 366]].forEach(([x, y], i) => an(circ(x, y, 1.3, { fill: "#fff2a0" }, sk), `animation:nkMote ${5 + i}s ease-in-out ${i * 0.8}s infinite;`));
+      poly([[188, 174], [212, 174], [176, 384], [152, 384]], { fill: "#fff", opacity: 0.06 }, sk);
+      // glazing bars and the frame
+      [[234, 180, 234, 372], [170, 297, 298, 297], [170, 222, 298, 222], [234, 222, 188.7, 192.3], [234, 222, 279.3, 192.3]].forEach(([x1, y1, x2, y2]) => line([x1, y1], [x2, y2], { stroke: "#f8efe4", "stroke-width": 2.6 }));
+      path(GLASS, { fill: "none", stroke: "#fbf3ea", "stroke-width": 3.4 });
+      rect(158, 378, 152, 8, { fill: CREAM_L, stroke: "#e2cfbd", "stroke-width": 0.8, rx: 1.5 });
+      rect(166, 386, 136, 6, { fill: "#efe1d3" });
+      rect(158, 386, 152, 2, { fill: "#2b2038", opacity: 0.14 });
+    }
+
+    // ── curtains on a brass rod: cream linen, tied back with a rose ribbon and a heart ──
+    {
+      line([142, 166], [326, 166], { stroke: BRASS, "stroke-width": 3, "stroke-linecap": "round" });
+      circ(141, 166, 3.6, { fill: GOLD, stroke: BRASS, "stroke-width": 0.7 }); circ(327, 166, 3.6, { fill: GOLD, stroke: BRASS, "stroke-width": 0.7 });
+      const panel = mirror => {
+        const X = x => mirror ? 468 - x : x;
+        const g = grp({});
+        path(`M${X(148)} 169 L${X(166)} 169 C${X(166)} 220 ${X(163)} 270 ${X(162)} 298 C${X(165)} 330 ${X(170)} 380 ${X(172)} 418 L${X(144)} 418 C${X(146)} 380 ${X(149)} 330 ${X(150)} 298 C${X(149)} 270 ${X(148)} 220 ${X(148)} 169 Z`, { fill: "#f2e6d6", stroke: "#dcc8b0", "stroke-width": 0.8 }, g);
+        [152, 156, 160, 164].forEach((x, i) => path(`M${X(x)} 172 C${X(x)} 230 ${X(x - 1 + (i % 2))} 280 ${X(x - 2)} 298 C${X(x - 2 + i)} 340 ${X(x - 3 + i)} 390 ${X(x - 6 + i * 2.6)} 416`, { fill: "none", stroke: "#d6c1a8", "stroke-width": 0.7, opacity: 0.75 }, g));
+        for (let i = 0; i < 6; i++) circ(X(149 + i * 3.1), 169, 1.6, { fill: "none", stroke: BRASS, "stroke-width": 0.8 }, g);
+        rect(Math.min(X(147), X(165)), 296, 18, 6, { fill: ROSE, rx: 2 }, g);
+        heart(g, X(156), 298.4, 2.2, "#fbe6ec");
+      };
+      panel(false); panel(true);
+    }
+
+    // ── the bookcase: dark walnut, packed with books, a vase of dried flowers, a candle, a picture, a little plant, baskets ──
+    {
+      const BOOKC = ["#c98a9a", "#8fa585", "#e6c27a", "#7d8fb0", "#b8647f", "#d9b8a0", "#a65f4e", "#5f7a6a", "#e9d9c0", "#9a82b0", "#c9795a", "#4f6f8c"];
+      rect(36, 154, 94, 270, { fill: "url(#nk-shelfback)" });
+      const bookRow = (base, x0, x1, key, hMax) => {
+        let x = x0, i = 0;
+        while (x < x1 - 3) {
+          const w = Math.min(4 + r(key + "w" + i) * 5, x1 - x), h = hMax * 0.62 + r(key + "h" + i) * hMax * 0.38;
+          const g = grp({});
+          rect(x, base - h, w, h, { fill: BOOKC[Math.floor(r(key + "c" + i) * BOOKC.length)] }, g);
+          rect(x, base - h + 3, w, 1.1, { fill: "#fff", opacity: 0.38 }, g);
+          rect(x, base - 4.5, w, 1.1, { fill: "#fff", opacity: 0.3 }, g);
+          if (r(key + "l" + i) > 0.55 && w > 5) rect(x + 1, base - h * 0.62, w - 2, 4, { fill: "#fbf1de", opacity: 0.8 }, g);
+          rect(x + w - 0.8, base - h, 0.8, h, { fill: "#000", opacity: 0.2 }, g);
+          x += w + 0.4; i++;
+        }
+      };
+      const board = base => { rect(42, base, 82, 3.4, { fill: WAL_L }); rect(42, base + 3.4, 82, 1.4, { fill: "#000", opacity: 0.25 }); };
+      // row 0: books, a vase of dried flowers
+      bookRow(199, 45, 94, "r0", 34);
+      path("M103 199 Q100 191 105 185 L111 185 Q116 191 113 199 Z", { fill: "#e8b8c4" });
+      [[102, 166, "#f6d6dc"], [108, 160, "#fff0d0"], [114, 168, "#e8a0b4"]].forEach(([x, y, c]) => { line([108, 185], [x, y], { stroke: "#7a6a4a", "stroke-width": 0.9 }); circ(x, y, 3.2, { fill: c }); });
+      board(199);
+      // row 1: a low stack of books with a candle jar, then books
+      rect(45, 234, 34, 7, { fill: "#c98a9a" }); rect(47, 227, 30, 7, { fill: SAGE }); rect(46, 221, 32, 6, { fill: KNIT });
+      rect(45, 236, 34, 1, { fill: "#fff", opacity: 0.3 }); rect(47, 229, 30, 1, { fill: "#fff", opacity: 0.3 });
+      rect(56, 210, 12, 11, { fill: "#f3e8dc", stroke: "#dcc9b8", "stroke-width": 0.6, rx: 1.5 }); ell(62, 210.6, 6, 1.2, { fill: "#fff3d0" });
+      an(ell(62, 207.6, 1.3, 2.6, { fill: "#ffd070" }), "animation:nkFlame 1.7s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%;");
+      bookRow(241, 83, 123, "r1", 33);
+      board(241);
+      // row 2: books, a little framed picture with a heart
+      bookRow(283, 45, 97, "r2", 34);
+      { const g = grp({ transform: "rotate(-5 110 283)" }); rect(101, 257, 19, 26, { fill: GOLD, rx: 1 }, g); rect(103, 259, 15, 22, { fill: "#fbefe0" }, g); heart(g, 110.5, 269.5, 3.4, ROSE); }
+      board(283);
+      // row 3: books, a little potted plant, more books
+      bookRow(325, 45, 74, "r3", 34);
+      path("M80 325 L94 325 L92 314 L82 314 Z", { fill: RUST });
+      [[-30, 14, "#6d9a66"], [-8, 17, "#4f7a52"], [12, 16, "#5f8a5c"], [32, 13, "#6d9a66"]].forEach(([a, l, c]) => leaf(87, 314, l, a, 3.6, c));
+      bookRow(325, 100, 123, "r3b", 30);
+      board(325);
+      // row 4: big books, a brass bookend
+      bookRow(367, 45, 118, "r4", 36); rect(118, 345, 3, 22, { fill: BRASS });
+      board(367);
+      // row 5: two woven baskets with a blanket in each
+      [[45, 82], [86, 122]].forEach(([a, b], i) => {
+        rect(a, 383, b - a, 26, { fill: "#c9a070", rx: 4 });
+        for (let y = 389; y < 409; y += 5) line([a + 1, y], [b - 1, y], { stroke: "#a9804e", "stroke-width": 0.8 });
+        for (let x = a + 4; x < b - 2; x += 6) line([x, 384], [x, 408], { stroke: "#a9804e", "stroke-width": 0.5, opacity: 0.6 });
+        rect(a - 1, 381, b - a + 2, 4, { fill: "#b58a58", rx: 2 });
+        if (i === 0) path(`M${a + 4} 382 Q${a + 12} 374 ${a + 20} 380 Q${a + 28} 374 ${b - 4} 382 Z`, { fill: "#e8b3c0" });
+        else {
+          path("M90 383 L90 377 Q90 372.5 95 372.5 L113 372.5 Q118 372.5 118 377 L118 383 Z", { fill: KNIT, stroke: KNIT_D, "stroke-width": 0.7 });
+          rect(90, 376, 28, 2, { fill: "#e0a5b6" }); rect(90, 379.5, 28, 1.6, { fill: "#b9ccae" });
+          path("M92 372.6 Q104 369.6 116 372.6", { fill: "none", stroke: KNIT_D, "stroke-width": 0.8 });
+        }
+      });
+      // the case itself: sides, crown and plinth over the books
+      rect(36, 154, 7, 270, { fill: WAL }); rect(123, 154, 7, 270, { fill: WAL });
+      rect(36, 154, 1.6, 270, { fill: "#b88a64", opacity: 0.6 });
+      rect(33, 150, 100, 10, { fill: WAL_L }); rect(33, 150, 100, 2, { fill: "#b88a64", opacity: 0.7 }); rect(33, 160, 100, 2, { fill: "#000", opacity: 0.25 });
+      rect(36, 412, 94, 12, { fill: WAL }); rect(36, 412, 94, 1.5, { fill: "#b88a64", opacity: 0.5 });
+      rect(42, 162, 82, 250, { fill: "#2b2038", opacity: 0.14 });                      // the inside a little shadowed
+    }
+
+    // ── fairy lights along the top of the wall ──
+    {
+      const q = (t, a, c, b) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * c + t * t * b;
+      path("M32 154 Q106 172 180 158 Q254 172 328 154", { fill: "none", stroke: "#6f5a48", "stroke-width": 0.9, opacity: 0.8 });
+      for (let i = 1; i < 18; i++) {
+        const seg = i < 9, t = seg ? i / 9 : (i - 9) / 9, x = seg ? q(t, 32, 106, 180) : q(t, 180, 254, 328), y = seg ? q(t, 154, 172, 158) : q(t, 158, 172, 154) + 0;
+        if (i === 9) continue;
+        const col = i % 2 ? "#ffe6a8" : "#f6a8c0";
+        an(circ(x, y + 2, 4.2, { fill: col, opacity: 0.28 }), `animation:nkTwinkle ${2.6 + (i % 4) * 0.7}s ease-in-out ${(i % 5) * 0.5}s infinite;`);
+        circ(x, y + 2, 1.5, { fill: col });
+      }
+    }
+
+    // ── the rug: a big round one, cream with a rose ring, a sage ring, little hearts and a fringe ──
+    const RX = 190, RY = 528, RW = 160, RH = 66;
+    {
+      ell(RX, RY + 4, RW + 6, RH + 5, { fill: "#2b2038", opacity: 0.16 });
+      for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, x = RX + Math.cos(a) * RW, y = RY + Math.sin(a) * RH, nx = Math.cos(a), ny = Math.sin(a); line([x, y], [x + nx * 5, y + ny * 5], { stroke: KNIT, "stroke-width": 1.2 }); }
+      ell(RX, RY, RW, RH, { fill: "#f4e6d6" });
+      ell(RX, RY, RW - 8, RH - 4, { fill: "none", stroke: "#e0a5b6", "stroke-width": 5 });
+      ell(RX, RY, RW - 20, RH - 10, { fill: "none", stroke: "#b9ccae", "stroke-width": 3 });
+      ell(RX, RY, RW - 34, RH - 17, { fill: "none", stroke: "#e8cfc0", "stroke-width": 1.2, "stroke-dasharray": "3 3" });
+      ell(RX, RY, RW - 62, RH - 30, { fill: "#f8eee0", opacity: 0.8 });
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.3; heart(svg, RX + Math.cos(a) * (RW - 27), RY + Math.sin(a) * (RH - 13) - 0.6, 2.8, "#d98aa2", 0.85); }
+      // the light of the window, cool and soft, and the glow of the lamp, warm
+      ell(262, 532, 84, 28, { fill: "url(#nk-cool)" });
+      ell(158, 488, 74, 22, { fill: "url(#nk-pool)" });
+    }
+
+    // ── the little round table: a lamp, a mug and a stack of books ──
+    {
+      an(circ(160, 392, 54, { fill: "url(#nk-glow)" }), "animation:nkGlow 6s ease-in-out infinite;");
+      [[137, 426, 131, 472], [163, 426, 169, 472], [150, 428, 150, 476]].forEach(([x1, y1, x2, y2], i) => line([x1, y1], [x2, y2], { stroke: i === 2 ? WAL_D : WAL, "stroke-width": 3.4, "stroke-linecap": "round" }));
+      ell(150, 479, 22, 3, { fill: "#2b2038", opacity: 0.2 });
+      ell(150, 425.5, 25, 5.5, { fill: WAL_D }); ell(150, 423, 25, 5.5, { fill: WAL_L }); ell(150, 422.6, 21, 3.8, { fill: "#a67a58", opacity: 0.7 });
+      // the stack of books, with a mug on top
+      rect(124, 416, 26, 6, { fill: "#c98a9a" }); rect(126, 410, 22, 6, { fill: SAGE }); rect(125, 404, 24, 6, { fill: KNIT });
+      rect(124, 418, 26, 1, { fill: "#fff", opacity: 0.3 }); rect(126, 412, 22, 1, { fill: "#fff", opacity: 0.3 });
+      rect(131, 392, 12, 12, { fill: "#f6e9e2", stroke: "#dcc9b8", "stroke-width": 0.7, rx: 2 });
+      path("M143 395 q5 0 5 4 q0 4 -5 4", { fill: "none", stroke: "#dcc9b8", "stroke-width": 1.4 });
+      ell(137, 392.6, 5.4, 1.2, { fill: "#8a5a42" }); heart(svg, 137, 397, 1.8, ROSE);
+      [[134, 0], [139, 1.1]].forEach(([x, d]) => an(path(`M${x} 390 q-3 -4 0 -8 q3 -4 0 -8`, { fill: "none", stroke: "#fff", "stroke-width": 1.1, opacity: 0.5, "stroke-linecap": "round" }), `animation:nkSteam 3.4s ease-out ${d}s infinite;`));
+      // the lamp: a round ceramic base and a pleated shade
+      path("M157 424 Q153 415 157 408 L163 408 Q167 415 163 424 Z", { fill: "#f3ccd6", stroke: "#dba2b0", "stroke-width": 0.6 });
+      rect(159, 402, 2, 6, { fill: BRASS });
+      poly([[151, 402], [169, 402], [166, 380], [154, 380]], { fill: "url(#nk-shade)", stroke: "#e6c27a", "stroke-width": 0.7 });
+      for (let i = 1; i < 6; i++) line([154 + i * 2, 380], [151 + i * 3.6, 402], { stroke: "#e6c27a", "stroke-width": 0.5, opacity: 0.6 });
+      an(ell(160, 391, 6, 8, { fill: "#fff6d8", opacity: 0.8 }), "animation:nkGlow 6s ease-in-out infinite;");
+    }
+
+    // ── the pouf at the foot of the chair ──
+    {
+      const PX = 238, PY = 498;
+      ell(PX, PY + 24, 36, 6, { fill: "#2b2038", opacity: 0.22 });
+      path(`M${PX - 30} ${PY} L${PX - 30} ${PY + 18} Q${PX} ${PY + 30} ${PX + 30} ${PY + 18} L${PX + 30} ${PY} Z`, { fill: "url(#nk-pouf)", stroke: KNIT_D, "stroke-width": 0.9 });
+      for (let i = -3; i <= 3; i++) path(`M${PX + i * 9} ${PY + 6} q-2 6 0 11 q2 4 0 8`, { fill: "none", stroke: KNIT_D, "stroke-width": 1.2, opacity: 0.8 });
+      ell(PX, PY, 30, 9, { fill: "#f7ecda" }); ell(PX, PY, 21, 6, { fill: "none", stroke: KNIT_D, "stroke-width": 1.2 }); ell(PX, PY, 11, 3, { fill: "none", stroke: KNIT_D, "stroke-width": 1.2 });
+      circ(PX, PY, 1.8, { fill: ROSE });
+    }
+
+    // ── the armchair: sage velvet, tufted back, rolled arms, a pleated skirt on little wooden legs ──
+    {
+      const CX = 246, FY = 482, M = x => 2 * CX - x;
+      ell(CX, FY - 1, 100, 9, { fill: "#2b2038", opacity: 0.24 });
+      // legs: two at the front corners, two shorter ones behind
+      [[CX - 40, 468, CX - 43, FY], [CX + 40, 468, CX + 43, FY]].forEach(([x1, y1, x2, y2]) => line([x1, y1], [x2, y2], { stroke: WAL_D, "stroke-width": 3.4, "stroke-linecap": "round" }));
+      [[CX - 76, 466, CX - 79, FY], [CX + 76, 466, CX + 79, FY]].forEach(([x1, y1, x2, y2]) => line([x1, y1], [x2, y2], { stroke: WAL, "stroke-width": 4.6, "stroke-linecap": "round" }));
+      // back
+      path(`M${CX - 52} 446 L${CX - 52} 398 Q${CX - 52} 374 ${CX - 28} 374 L${CX + 28} 374 Q${CX + 52} 374 ${CX + 52} 398 L${CX + 52} 446 Z`, { fill: "url(#nk-velvet2)", stroke: SAGE_D, "stroke-width": 0.8 });
+      A("rect", { x: CX - 43, y: 382, width: 86, height: 56, rx: 16, fill: "url(#nk-velvet)", stroke: SAGE_D, "stroke-width": 1.1 });
+      [[CX - 24, 398], [CX, 398], [CX + 24, 398], [CX - 12, 420], [CX + 12, 420]].forEach(([x, y]) => {
+        [[x - 12, y + 22], [x + 12, y + 22]].forEach(([qx, qy]) => { if (qy < 436) line([x, y], [qx, qy], { stroke: SAGE_D, "stroke-width": 0.8, opacity: 0.45 }); });
+        [[x - 12, y - 22], [x + 12, y - 22]].forEach(([qx, qy]) => { if (qy > 382) line([x, y], [qx, qy], { stroke: SAGE_D, "stroke-width": 0.8, opacity: 0.45 }); });
+        circ(x, y, 2.3, { fill: SAGE_D }); circ(x - 0.5, y - 0.6, 0.8, { fill: "#fff", opacity: 0.4 });
+      });
+      // seat cushion, tucked between the arms
+      {
+        const x0 = CX - 50, x1 = CX + 50;
+        A("rect", { x: x0, y: 434, width: x1 - x0, height: 28, rx: 9, fill: "url(#nk-velvet)", stroke: SAGE_D, "stroke-width": 0.9 });
+        line([x0 + 6, 437], [x1 - 6, 437], { stroke: "#c9d8bd", "stroke-width": 1.2, opacity: 0.8 });
+        line([x0 + 6, 457], [x1 - 6, 457], { stroke: SAGE_D, "stroke-width": 0.8, opacity: 0.5 });
+      }
+      // rolled arms, joined to the back and sitting flush on the seat
+      [false, true].forEach(mir => {
+        const X = x => mir ? M(x) : x, x0 = Math.min(X(CX - 78), X(CX - 50)), g = grp({});
+        A("rect", { x: x0, y: 410, width: 28, height: 56, rx: 12, fill: "url(#nk-velvet2)", stroke: SAGE_D, "stroke-width": 0.9 }, g);
+        rect(mir ? x0 : x0 + 22, 420, 6, 40, { fill: SAGE_D, opacity: 0.22 }, g);      // the shaded inner side
+        ell(x0 + 14, 413, 14, 7, { fill: SAGE_L, stroke: SAGE_D, "stroke-width": 0.8 }, g);
+        circ(x0 + 14, 431, 6.5, { fill: SAGE_L, stroke: SAGE_D, "stroke-width": 0.9 }, g);
+        circ(x0 + 14, 431, 2.6, { fill: "none", stroke: SAGE_D, "stroke-width": 0.8 }, g);
+      });
+      // one pleated skirt right across the front, under the arms and the seat
+      {
+        const x0 = CX - 78, x1 = CX + 78, n = 12, w = (x1 - x0) / n;
+        let d = `M${x0} 460 L${x1} 460 L${x1} 470`;
+        for (let i = 0; i < n; i++) d += ` Q${x1 - (i + 0.5) * w} 478 ${x1 - (i + 1) * w} 470`;
+        path(d + " Z", { fill: "#7e977a", stroke: SAGE_D, "stroke-width": 0.6 });
+        for (let i = 1; i < n; i++) line([x0 + i * w, 462], [x0 + i * w, 471], { stroke: SAGE_D, "stroke-width": 0.7, opacity: 0.6 });
+        line([x0 + 2, 460.5], [x1 - 2, 460.5], { stroke: SAGE_D, "stroke-width": 1, opacity: 0.5 });
+      }
+      // the heart pillow
+      {
+        const g = grp({ transform: `rotate(-9 ${CX - 24} 418)` });
+        rect(CX - 42, 400, 36, 36, { fill: "#f8ede0", stroke: "#e3d1b8", "stroke-width": 1, rx: 8 }, g);
+        rect(CX - 38, 404, 28, 28, { fill: "none", stroke: "#e8c7cf", "stroke-width": 0.8, "stroke-dasharray": "2 2", rx: 6 }, g);
+        heart(g, CX - 24, 415, 6.5, ROSE);
+        [[CX - 42, 400], [CX - 6, 400], [CX - 42, 436], [CX - 6, 436]].forEach(([x, y]) => circ(x, y, 1.5, { fill: "#e6c27a" }, g));
+      }
+      // the knit throw over the right arm, spilling onto the seat
+      {
+        const clip = sv("clipPath", { id: "nk-throw" }, defs);
+        sv("path", { d: "M292 413 Q292 401 309 401 Q326 401 326 413 L327 465 Q309 470 291 465 Z" }, clip);
+        sv("path", { d: "M270 447 Q272 438 285 438 L298 441 L298 462 Q283 465 273 459 Q268 453 270 447 Z" }, clip);
+        const g = grp({ "clip-path": "url(#nk-throw)" });
+        rect(250, 396, 90, 90, { fill: RUST }, g);
+        [[422, 7, KNIT], [436, 4, ROSE], [448, 7, KNIT], [460, 4, ROSE]].forEach(([y, h, c]) => rect(250, y, 90, h, { fill: c }, g));
+        for (let y = 404; y < 470; y += 5) for (let x = 264 + (y % 10 ? 0 : 2.5); x < 330; x += 5) path(`M${x} ${y} l1.6 2.2 l1.6 -2.2`, { fill: "none", stroke: "#000", "stroke-width": 0.6, opacity: 0.14 }, g);
+        path("M270 447 Q272 438 285 438 L298 441", { fill: "none", stroke: "#e8a88a", "stroke-width": 1.4, opacity: 0.85 }, g);
+        path("M273 459 Q283 465 298 462", { fill: "none", stroke: "#000", "stroke-width": 2, opacity: 0.12 }, g);
+        for (let x = 294; x < 326; x += 3) line([x, 467], [x - 0.3, 471.5], { stroke: KNIT, "stroke-width": 1.2 });
+      }
+    }
+
+    // ── the front corners: a candle on a stack of floor books, a basket of blankets, a big leafy plant ──
+    {
+      // floor books and a candle
+      rect(96, 523, 44, 7, { fill: SAGE }); rect(99, 516, 38, 7, { fill: KNIT }); rect(101, 509, 34, 7, { fill: "#e0a5b6" });
+      rect(96, 525, 44, 1, { fill: "#fff", opacity: 0.3 }); rect(99, 518, 38, 1, { fill: "#fff", opacity: 0.3 }); rect(101, 511, 34, 1, { fill: "#fff", opacity: 0.3 });
+      ell(118, 532, 30, 3.6, { fill: "#2b2038", opacity: 0.18 });
+      an(circ(118, 497, 18, { fill: "url(#nk-glow)" }), "animation:nkGlow 3s ease-in-out infinite;");
+      rect(111, 498, 14, 11, { fill: "#f3e8dc", stroke: "#dcc9b8", "stroke-width": 0.6, rx: 1.6 }); ell(118, 498.4, 7, 1.4, { fill: "#fff3d0" });
+      an(ell(118, 494.6, 1.5, 3, { fill: "#ffd070" }), "animation:nkFlame 1.5s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%;");
+      // the basket of blankets
+      path("M22 548 L82 548 L76 598 L28 598 Z", { fill: "#c9a070" });
+      for (let y = 556; y < 598; y += 7) line([24 + (y - 548) * 0.12, y], [80 - (y - 548) * 0.12, y], { stroke: "#a9804e", "stroke-width": 0.9 });
+      for (let x = 30; x < 80; x += 8) line([x, 550], [x + (x < 52 ? 1 : -1) * 3, 596], { stroke: "#a9804e", "stroke-width": 0.5, opacity: 0.55 });
+      ell(44, 541, 20, 7.5, { fill: KNIT }); path("M28 541 Q44 534 60 541", { fill: "none", stroke: KNIT_D, "stroke-width": 1 }); ell(44, 541, 9, 3, { fill: "none", stroke: KNIT_D, "stroke-width": 1 });
+      ell(66, 539, 16, 7, { fill: "#e8b3c0" }); ell(66, 539, 7, 2.8, { fill: "none", stroke: "#cf8fa2", "stroke-width": 1 });
+      path("M31 546 Q27 566 35 582 L49 582 Q53 560 49 546 Z", { fill: RUST });
+      rect(30, 556, 24, 5, { fill: KNIT }); rect(31, 570, 22, 4, { fill: ROSE });
+      for (let x = 35; x < 50; x += 3) line([x, 582], [x, 587], { stroke: KNIT, "stroke-width": 1.2 });
+      rect(20, 544, 64, 7, { fill: "#b58a58", rx: 3 }); rect(20, 544, 64, 1.5, { fill: "#d9b480", opacity: 0.7 });
+      // the big plant in a basket, in the right corner
+      [[-64, 40, 13, "#4f7a52"], [-40, 58, 15, "#5f8a5c"], [-14, 68, 16, "#6d9a66"], [10, 64, 15, "#4f7a52"], [34, 58, 15, "#5f8a5c"], [60, 42, 13, "#6d9a66"]].forEach(([a, l, w, c]) => leaf(322, 554, l, a, w, c));
+      path("M296 556 L348 556 L342 598 L302 598 Z", { fill: "#c9a070" });
+      for (let y = 563; y < 598; y += 7) line([298 + (y - 556) * 0.12, y], [346 - (y - 556) * 0.12, y], { stroke: "#a9804e", "stroke-width": 0.9 });
+      for (let x = 304; x < 346; x += 8) line([x, 558], [x + (x < 322 ? 1 : -1) * 2, 596], { stroke: "#a9804e", "stroke-width": 0.5, opacity: 0.55 });
+      rect(293, 551, 58, 7, { fill: "#b58a58", rx: 3 }); rect(293, 551, 58, 1.5, { fill: "#d9b480", opacity: 0.7 });
+    }
+
+    // ── a round paper lantern hanging from the beam ──
+    {
+      const LX = 236, LY = 120;
+      line([LX, 84], [LX, LY - 16], { stroke: "#6f5a48", "stroke-width": 1 });
+      an(circ(LX, LY, 62, { fill: "url(#nk-glow)" }), "animation:nkGlow 6s ease-in-out infinite;");
+      circ(LX, LY, 16, { fill: "#fff3d6", stroke: "#f0d9a8", "stroke-width": 0.8 });
+      [7, 12].forEach(rx => ell(LX, LY, rx, 16, { fill: "none", stroke: "#f0d9a8", "stroke-width": 0.7, opacity: 0.8 }));
+      [-8, 0, 8].forEach(dy => ell(LX, LY + dy, 16 - Math.abs(dy) * 0.35, 3.4, { fill: "none", stroke: "#f0d9a8", "stroke-width": 0.6, opacity: 0.7 }));
+      an(circ(LX, LY, 10, { fill: "#fffbe8", opacity: 0.7 }), "animation:nkGlow 6s ease-in-out infinite;");
+      rect(LX - 3, LY - 19, 6, 4, { fill: BRASS, rx: 1 });
+    }
+
+    // ── a few dust motes in the window light ──
+    [[206, 430], [232, 412], [262, 440], [284, 420], [218, 454], [274, 454]].forEach(([x, y], i) => an(circ(x, y, 1.2, { fill: "#fff2d0" }), `animation:nkMote ${7 + i}s ease-in-out ${i * 1.1}s infinite;`));
+
+    // ── a soft shade into the corners ──
+    A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#nk-vig)", "pointer-events": "none" });
+
+    field.appendChild(svg);
+    pill("\u{1F6AA} hall", "Back out to the hallway", () => { close(); openHallway(); });
+    document.body.appendChild(sh.back);
+  }
+
+  return { openReadingNook };
 };
 
 // ════════ softlanding.js ════════
