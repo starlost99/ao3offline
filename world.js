@@ -22743,7 +22743,7 @@
     box.style.background = "#2b2038";
 
     const VW = 360;
-    const svg = sv("svg", { viewBox: `0 51 ${VW} 548`, preserveAspectRatio: "xMidYMid slice" });
+    const svg = sv("svg", { viewBox: `24 51 312 548`, preserveAspectRatio: "xMidYMax slice" });
     svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
     const defs = sv("defs", {}, svg);
     const A = (tag, attrs, parent) => sv(tag, attrs, parent || svg);
@@ -23150,18 +23150,23 @@
         heart(g, CX - 24, 415, 6.5, ROSE);
         [[CX - 42, 400], [CX - 6, 400], [CX - 42, 436], [CX - 6, 436]].forEach(([x, y]) => circ(x, y, 1.5, { fill: "#e6c27a" }, g));
       }
-      // the knit throw over the right arm, spilling onto the seat
+      // the knit throw, folded over the right arm: it follows the roll of the arm, hangs a little past it on the outside and a little less on the
+      // inside, stripes bend with the drape, a fold or two, a fringe at the hem (all inside one clip so nothing pokes out)
       {
+        const body = "M291 467 L290.5 441 Q290 426 296 417 Q300 403 311 402.5 Q322 402 326 412 Q330 428 329.5 467 Q310 472.5 291 467 Z";
         const clip = sv("clipPath", { id: "nk-throw" }, defs);
-        sv("path", { d: "M292 413 Q292 401 309 401 Q326 401 326 413 L327 465 Q309 470 291 465 Z" }, clip);
-        sv("path", { d: "M270 447 Q272 438 285 438 L298 441 L298 462 Q283 465 273 459 Q268 453 270 447 Z" }, clip);
+        sv("path", { d: body }, clip);
         const g = grp({ "clip-path": "url(#nk-throw)" });
-        rect(250, 396, 90, 90, { fill: RUST }, g);
-        [[422, 7, KNIT], [436, 4, ROSE], [448, 7, KNIT], [460, 4, ROSE]].forEach(([y, h, c]) => rect(250, y, 90, h, { fill: c }, g));
-        for (let y = 404; y < 470; y += 5) for (let x = 264 + (y % 10 ? 0 : 2.5); x < 330; x += 5) path(`M${x} ${y} l1.6 2.2 l1.6 -2.2`, { fill: "none", stroke: "#000", "stroke-width": 0.6, opacity: 0.14 }, g);
-        path("M270 447 Q272 438 285 438 L298 441", { fill: "none", stroke: "#e8a88a", "stroke-width": 1.4, opacity: 0.85 }, g);
-        path("M273 459 Q283 465 298 462", { fill: "none", stroke: "#000", "stroke-width": 2, opacity: 0.12 }, g);
-        for (let x = 294; x < 326; x += 3) line([x, 467], [x - 0.3, 471.5], { stroke: KNIT, "stroke-width": 1.2 });
+        rect(286, 398, 48, 80, { fill: RUST }, g);
+        [[426, 7, KNIT], [440, 3.5, ROSE], [450, 7, KNIT], [462, 3.5, ROSE]].forEach(([y, h, c]) => path(`M286 ${y} Q310 ${y + 4} 334 ${y} L334 ${y + h} Q310 ${y + h + 4} 286 ${y + h} Z`, { fill: c }, g));
+        for (let y = 405; y < 470; y += 4.5) for (let x = 292 + (Math.round(y / 4.5) % 2 ? 0 : 2.4); x < 330; x += 4.8) path(`M${x.toFixed(1)} ${y} l1.5 2 l1.5 -2`, { fill: "none", stroke: "#000", "stroke-width": 0.55, opacity: 0.14 }, g);
+        path("M291 420 Q301 424 303 467 L291 467 Z", { fill: "#6a3a2c", opacity: 0.18 }, g);                 // the shaded inside of the drape
+        ell(311, 407, 12, 4.2, { fill: "#f0b89c", opacity: 0.5 }, g);                                        // light along the top of the roll
+        path("M305 414 Q302 440 306 468", { fill: "none", stroke: "#000", "stroke-width": 1.3, opacity: 0.11 }, g);   // two soft folds
+        path("M318 413 Q321 440 317 468", { fill: "none", stroke: "#fff", "stroke-width": 1.2, opacity: 0.14 }, g);
+        path("M296 417 Q300 403 311 402.5 Q322 402 326 412", { fill: "none", stroke: "#f0b89c", "stroke-width": 1.2, opacity: 0.8 }, g);
+        path(body, { fill: "none", stroke: "#8f4f38", "stroke-width": 0.7, opacity: 0.55 });
+        for (let x = 293.5; x < 329; x += 3) { const hy = 467 + 5.5 * (1 - Math.pow((x - 310) / 19, 2)) * 0.9; line([x, hy - 0.5], [x - 0.3, hy + 4.5], { stroke: KNIT, "stroke-width": 1.2 }); }
       }
     }
 
