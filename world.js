@@ -4984,6 +4984,8 @@
 //                                 `here`: pass true from the living room when they are on the sofa. `onSend`: the room's own goodbye (the living room plays it
 //                                 with speech bubbles); without it the caption tells it.
 //   hmTail(sh)                    adds the hawkins pill. Call it after the room's own pills (before the sound pill).
+//   hmSteadyCaption(sh)           (called by hmLead) gives the caption a fixed height of three lines, so a longer or shorter line never resizes the picture above it
+//                                 (the scene used to jump); a line too long for three lines is shrunk a step at a time (down to 9px) until it fits.
 //   hmGoodbye()                   sends them away and returns { dest, beats, caption }: beats in the moment format ([who, text, patch]) for the living room.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["lib/house-menu"] = function (ctx) {
   'use strict';
@@ -5009,8 +5011,36 @@
     return { dest, beats, caption };
   }
 
+  // The caption used to be as tall as its text, so a longer line squeezed the picture above it and the whole scene jumped. It now keeps one
+  // fixed height (three lines at the room's own caption size, padding included) whatever it says; to reserve more or fewer lines, change LINES.
+  const LINES = 3, MIN_PX = 9;
+  function hmSteadyCaption(sh) {
+    const cap = sh.caption;
+    if (!cap || cap._hmSteady) return;
+    cap._hmSteady = true;
+    // read the sizes from the inline style (the room may not be on the page yet, so computed style would be empty)
+    const base = parseFloat(cap.style.fontSize) || 12.5;
+    const padV = (parseFloat(cap.style.paddingTop) || 0) + (parseFloat(cap.style.paddingBottom) || 0);
+    const room = LINES * base * 1.3;                                            // the height the text may use
+    cap.style.boxSizing = "border-box";
+    cap.style.lineHeight = "1.3";
+    cap.style.minHeight = "0";
+    cap.style.height = (room + padV).toFixed(1) + "px";
+    cap.style.overflow = "hidden";
+    const textH = () => { const r = document.createRange(); r.selectNodeContents(cap); return r.getBoundingClientRect().height; };
+    const fit = () => {
+      let px = base;
+      cap.style.fontSize = px + "px";
+      while (px > MIN_PX && textH() > room + 0.5) { px -= 0.5; cap.style.fontSize = px + "px"; }
+    };
+    const mo = new MutationObserver(fit);                                       // style changes don't re-trigger it, only new text
+    mo.observe(cap, { childList: true, characterData: true, subtree: true });
+    sh.later && sh.later(fit, 0);                                               // once now, after the room has set its first line
+  }
+
   function hmLead(sh, opts) {
     opts = opts || {};
+    hmSteadyCaption(sh);
     const say = t => { sh.caption.textContent = t; };
     if (!opts.here) {
       let going = false;
@@ -5031,7 +5061,7 @@
     sh.pill("\u{1F5FA}️ hawkins", "Straight to the town map", () => { if (going) return; going = true; bfFade(sh, () => world.openHawkins()); });
   }
 
-  return { hmLead, hmTail, hmGoodbye };
+  return { hmLead, hmTail, hmGoodbye, hmSteadyCaption };
 };
 
 // ════════ lib/house-cat.js ════════
@@ -5095,7 +5125,7 @@
       A("path", { d: "M-19 -1 Q-22 -19 0 -21 Q22 -19 19 -1 Q0 4 -19 -1 Z", fill: FUR, stroke: FUR_D, "stroke-width": 0.7 }, body);
       [[-2, -20, -3, -12], [6, -19.5, 6, -11], [13, -17, 13, -10]].forEach(([x1, y1, x2, y2]) => A("path", { d: `M${x1} ${y1} Q${(x1 + x2) / 2 + 1.5} ${(y1 + y2) / 2} ${x2} ${y2}`, fill: "none", stroke: FUR_D, "stroke-width": 1.6, "stroke-linecap": "round", opacity: 0.75 }, body));
       A("path", { d: "M17 -3 Q25 3 8 4.5 Q-6 5.5 -13 1.5", fill: "none", stroke: FUR, "stroke-width": 5, "stroke-linecap": "round" }, body);   // the tail wrapped round the front
-      A("path", { d: "M-6 4.8 Q-10 4 -13 1.5", fill: "none", stroke: FUR_D, "stroke-width": 5, "stroke-linecap": "round" }, body);
+      A("path", { d: "M17 -3 Q25 3 8 4.5 Q-6 5.5 -13 1.5", pathLength: 100, fill: "none", stroke: FUR_D, "stroke-width": 5, "stroke-linecap": "round", "stroke-dasharray": "17 83", "stroke-dashoffset": -83 }, body);   // the darker tip: the last 17% of the same path
       A("ellipse", { cx: -17, cy: -2.6, rx: 4.2, ry: 2.4, fill: FUR_L, stroke: FUR_D, "stroke-width": 0.5 }, body);                                // front paws under the chin
       A("ellipse", { cx: -10.5, cy: -2.2, rx: 4, ry: 2.3, fill: FUR_L, stroke: FUR_D, "stroke-width": 0.5 }, body);
       A("ellipse", { cx: -13, cy: -9.5, rx: 8.4, ry: 7, fill: FUR, stroke: FUR_D, "stroke-width": 0.7 }, body);                                    // head, tucked down
@@ -5114,7 +5144,7 @@
     } else {
       const tail = A("g", {});
       A("path", { d: "M9 -3 Q26 -3 21 -20 Q19 -26 15 -25", fill: "none", stroke: FUR, "stroke-width": 5, "stroke-linecap": "round" }, tail);
-      A("path", { d: "M18.6 -22 Q17 -25.4 15 -25", fill: "none", stroke: FUR_D, "stroke-width": 5, "stroke-linecap": "round" }, tail);
+      A("path", { d: "M9 -3 Q26 -3 21 -20 Q19 -26 15 -25", pathLength: 100, fill: "none", stroke: FUR_D, "stroke-width": 5, "stroke-linecap": "round", "stroke-dasharray": "14 86", "stroke-dashoffset": -86 }, tail);   // the darker tip: the last 14% of the same path
       tail.style.transformOrigin = "8px -3px";
       move(tail, [{ transform: "rotate(-5deg)" }, { transform: "rotate(9deg)" }, { transform: "rotate(-5deg)" }], { duration: 3600, iterations: Infinity, easing: "ease-in-out" });
       A("path", { d: "M-10.5 -1 Q-13.5 -22 0 -27 Q13.5 -22 10.5 -1 Q0 3 -10.5 -1 Z", fill: FUR, stroke: FUR_D, "stroke-width": 0.7 });
@@ -21870,7 +21900,7 @@
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["living-room"] = function (ctx) {
   'use strict';
-  const { hkShell, hkWxGet, hkEnvWatch, hkSleep, hkWhere, bfFade } = ctx.lib["hawkins-kit"];
+  const { hkShell, hkWxGet, hkEnvWatch, hkSleep, hkWhere, bfFade, hkArrow } = ctx.lib["hawkins-kit"];
   const { bsKit } = ctx.lib["figures"];
   const { miShow } = ctx.lib["moon-info"];   // tap the moon in the window for the moon card
   const { hmLead, hmTail, hmGoodbye } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
@@ -22663,6 +22693,7 @@
     if (away) pill("\u2726 call them here", "Call Will and Mike to the sofa", () => { hkWhere.call("lr"); close(); openLivingRoom(); });
     else if (here) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); }
     pill("\u{1F6AA} hall", "Back out to the hallway", () => { close(); openHallway(); });
+    hkArrow(sh, "right", "hallway", () => bfFade(sh, () => openHallway()), { title: "Back out to the hallway", at: "74%" });   // a quiet arrow on the right edge, down on the floor (clear of the armchair): the hall is that way
     hmTail(sh);
     hsAttach(sh);   // after sh.onClose is set above, so it wraps it
     document.body.appendChild(sh.back);
@@ -22677,7 +22708,7 @@
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["reading-nook"] = function (ctx) {
   'use strict';
-  const { hkShell, hkWxGet, hkEnvWatch } = ctx.lib["hawkins-kit"];
+  const { hkShell, hkWxGet, hkEnvWatch, bfFade, hkArrow } = ctx.lib["hawkins-kit"];
   const { miShow } = ctx.lib["moon-info"];   // tap the moon in the window for the moon card
   const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
   const { hcMount } = ctx.lib["house-cat"];   // the cat that drifts between the rooms
@@ -23186,6 +23217,7 @@
     hmLead(sh);
     cat.menu();
     pill("\u{1F6AA} hall", "Back out to the hallway", () => { close(); openHallway(); });
+    hkArrow(sh, "left", "hallway", () => bfFade(sh, () => openHallway()), { title: "Back out to the hallway" });   // a quiet arrow on the left edge: the hall is that way
     hmTail(sh);
     hsAttach(sh);
     document.body.appendChild(sh.back);
