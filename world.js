@@ -2375,6 +2375,176 @@
   return { nsShow };
 };
 
+// ════════ lib/tarot.js ════════
+// lib/tarot.js — the tarot cards on the bed in your bedroom: the deck (22 major arcana, all text original), today's pick, and the card you choose from.
+// Part of the keepsake world: see world.js for how the files fit together.
+// One card a day: it is picked once and kept until the day turns over at 2 am Prague time (same day as the dashboard). Saves `ao3-bd-tarot` ({ day, id })
+// and a short history `ao3-bd-tarot-log` ({ day: id }, the last 40 days). Cards are gentle on purpose: a mirror, not a forecast; no reversed cards.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["lib/tarot"] = function (ctx) {
+  'use strict';
+  const D = ctx.lib["day-stats"];
+  const KEY = "ao3-bd-tarot", LOG = "ao3-bd-tarot-log";
+
+  const ROMAN = ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI"];
+  // [name, glyph, keywords, message, a small question]
+  const DECK = [
+    ["The Fool", "🌸", "a soft beginning", "A fresh page. You don’t have to know the whole road today, only the next step. Beginning badly is still beginning.", "What would you try if it didn’t have to be good?"],
+    ["The Magician", "✨", "you have what you need", "Everything on the table is already yours: your words, your hands, your attention. Today is for using a little of it.", "Which one small thing could you start with what’s already here?"],
+    ["The High Priestess", "🌙", "quiet knowing", "You don’t have to answer everything out loud. Some things get clearer when you sit still and let them settle.", "What do you already know and haven’t said yet?"],
+    ["The Empress", "🌹", "tenderness and plenty", "Look after yourself the way you’d look after something you love growing. Warm food, soft light. Rest counts as work.", "What would feel nourishing today?"],
+    ["The Emperor", "👑", "steady structure", "A little order is a kindness. Pick two things, let the rest wait, and hold that line gently.", "What are the two things that matter most today?"],
+    ["The Hierophant", "🗝️", "old comforts, trusted ways", "Lean on what has worked before: the routine, the person, the cup of tea. Nothing needs reinventing today.", "Which familiar comfort could you go back to?"],
+    ["The Lovers", "💞", "choosing with your heart", "A day for what and who you choose, and for being honest about it. Warmth goes both ways, and that includes toward yourself.", "What choice would feel like coming home?"],
+    ["The Chariot", "🐎", "gentle momentum", "You can move forward without forcing it. Hold the reins loosely and let one small push carry you a long way.", "What is the smallest push in the direction you want?"],
+    ["Strength", "🦁", "soft courage", "Strength today is patience, not force. You can be gentle with the hard thing and still be brave.", "Where could you be kinder to yourself and still keep going?"],
+    ["The Hermit", "🏮", "a lantern and a quiet evening", "Time alone with a light on is not hiding. Step back a little, carry your own lamp, and see by it.", "What do you need less of today?"],
+    ["Wheel of Fortune", "🎡", "turning, change", "Things move. A heavy stretch doesn’t last and neither does a bright one, so be kind about both.", "What is already starting to turn?"],
+    ["Justice", "⚖️", "fair and honest", "Weigh things fairly, and count your own side too. You’re allowed to count the effort you put in.", "Are you being as fair to yourself as you would be to a friend?"],
+    ["The Hanged Man", "🙃", "a different view", "Pausing isn’t failing. Hang upside down for a while and see what looks different from here.", "What looks different when you stop pushing?"],
+    ["Death", "🦋", "an ending that makes room", "This card is about change, not loss. Something is finishing so something else can have space. Let it go gently.", "What is ready to be set down?"],
+    ["Temperance", "🏺", "balance, slow mixing", "A little of this, a little of that. Pour slowly, rest between, and aim for “enough” instead of “all”.", "Where could you ease the pace by one notch?"],
+    ["The Devil", "⛓️", "habits that hold on", "Notice what keeps tugging: the loop, the scroll, the worry. Seeing the chain is the first loosening, and it is looser than it looks.", "What is pulling at you, and what is one step away from it?"],
+    ["The Tower", "⚡", "a shake, then clear air", "Something may feel shaky today, and that’s allowed. When the dust settles the air is clearer. Keep the day small and the lights on.", "What can be loud while you stay steady?"],
+    ["The Star", "⭐", "hope and rest", "Rest your eyes on something far away and gentle. Healing is slow, and it is happening.", "What is one small thing you feel hopeful about?"],
+    ["The Moon", "🌕", "dreamy, uncertain light", "Things look bigger in this light than they are. You don’t have to solve anything now. Be kind to the fog and wait for morning.", "What can wait until it’s lighter?"],
+    ["The Sun", "☀️", "warmth and simple joy", "Let something be easy and good today. Warmth doesn’t have to be earned.", "What made you smile lately, even a little?"],
+    ["Judgement", "📯", "a fresh start", "A quiet call to forgive the older version of you and begin again from here. You did what you could with what you had.", "What would you tell yourself from a year ago?"],
+    ["The World", "🌍", "coming full circle", "Something is coming full circle. Take a breath, look at how far you’ve come, and let it count.", "What have you finished, or nearly finished, that deserves a nod?"]
+  ].map((c, i) => ({ id: i, roman: ROMAN[i], name: c[0], glyph: c[1], keys: c[2], msg: c[3], ask: c[4] }));
+
+  const today = () => { try { return D.getPragueTodayIso(); } catch (e) { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); } };
+  const readLog = () => { try { const o = JSON.parse(localStorage.getItem(LOG)); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+
+  // today's card, or null while it hasn't been picked
+  function trToday() {
+    try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.day === today() && DECK[o.id]) return DECK[o.id]; } catch (e) {}
+    return null;
+  }
+  function save(id) {
+    const day = today();
+    try { localStorage.setItem(KEY, JSON.stringify({ day, id })); } catch (e) {}
+    try {
+      const log = readLog(); log[day] = id;
+      Object.keys(log).sort().slice(0, -40).forEach(k => delete log[k]);
+      localStorage.setItem(LOG, JSON.stringify(log));
+    } catch (e) {}
+  }
+
+  // the card overlay: seven face-down cards to choose from, then the card you picked (or, if today's is already picked, straight to it).
+  // onPick(card) runs once, right after a new pick is saved, so the room can lay it on the bed.
+  function trShow(sh, onPick) {
+    if (!sh.back.isConnected || sh.back.querySelector("[data-tarot]")) return;
+    const el = sh.kit.el;
+    const SERIF = "Georgia,'Times New Roman',serif", GOLD = "#ffe2a8", LILAC = "rgba(207,198,242,0.72)";
+    const calm = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const veil = el("div", "position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);overflow:hidden;box-sizing:border-box;background:rgba(10,7,24,0.72);font-family:" + SERIF + ";animation:trVeil .35s ease both;");
+    veil.setAttribute("data-tarot", "");
+    const css = document.createElement("style");
+    css.textContent = "@keyframes trVeil{from{opacity:0}to{opacity:1}}@keyframes trRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}" +
+      "@keyframes trFlip{from{opacity:0;transform:perspective(600px) rotateY(88deg) scale(.9)}to{opacity:1;transform:perspective(600px) rotateY(0) scale(1)}}" +
+      "@keyframes trTwinkle{0%,100%{opacity:.3}50%{opacity:1}}@keyframes trBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}" +
+      "@media (prefers-reduced-motion:reduce){[data-tarot],[data-tarot] *{animation:none!important;transition:none!important}}[data-tarot] ::-webkit-scrollbar{display:none}";
+    veil.appendChild(css);
+    const frame = el("div", "position:relative;width:100%;max-width:340px;max-height:100%;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;border-radius:26px;background:radial-gradient(circle at 80% 0%,rgba(150,110,190,0.28),transparent 55%),linear-gradient(180deg,#2a1d40,#1a1230);border:1px solid rgba(255,226,168,0.22);box-shadow:0 18px 50px rgba(0,0,0,0.55);color:#e4def8;");
+    frame.setAttribute("role", "dialog"); frame.setAttribute("aria-label", "Today's tarot card");
+    const body = el("div", "flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;box-sizing:border-box;padding:20px 16px 12px;text-align:center;");
+    frame.appendChild(body);
+    const btn = el("button", "display:block;margin:0 auto;padding:10px 26px;border-radius:999px;border:1px solid rgba(255,226,168,0.4);background:linear-gradient(180deg,rgba(255,226,168,0.2),rgba(255,226,168,0.08));color:" + GOLD + ";font:inherit;letter-spacing:0.08em;font-size:13px;cursor:pointer;", "close");
+    btn.type = "button";
+    const foot = el("div", "flex:none;padding:10px 14px 14px;");
+    foot.appendChild(btn); frame.appendChild(foot);
+    veil.appendChild(frame);
+    veil.addEventListener("click", ev => { ev.stopPropagation(); if (ev.target === veil || ev.target === btn) veil.remove(); });
+
+    const head = (title, sub) => {
+      const h = el("div", "margin-bottom:14px;animation:trRise .5s ease both;");
+      h.appendChild(el("div", "font-size:19px;letter-spacing:0.14em;color:" + GOLD + ";", title));
+      h.appendChild(el("div", "font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:" + LILAC + ";margin-top:3px;", sub));
+      return h;
+    };
+
+    // seven face-down cards in a gentle fan; the card under your finger is dealt when you tap
+    function renderPick() {
+      body.textContent = "";
+      body.appendChild(head("your card", "take a breath, then choose one"));
+      const ids = DECK.map(c => c.id).sort(() => Math.random() - 0.5).slice(0, 7);
+      const stage = el("div", "position:relative;width:100%;height:112px;margin:6px 0 8px;");
+      const backs = [];
+      ids.forEach((id, i) => {
+        const k = i - 3;
+        const b = el("button", "position:absolute;left:calc(50% + " + (k * 36 - 24) + "px);top:" + (10 + k * k * 2.6) + "px;width:48px;height:78px;padding:0;border-radius:7px;border:1.5px solid #e2c27a;" +
+          "background:radial-gradient(circle at 50% 50%,rgba(255,226,168,0.18),transparent 55%),linear-gradient(160deg,#5a3a78,#3a2457);box-shadow:0 4px 10px rgba(0,0,0,0.4),inset 0 0 0 3px #3a2457,inset 0 0 0 4px rgba(226,194,122,0.55);" +
+          "z-index:" + (10 - Math.abs(k)) + ";transform:rotate(" + (k * 7) + "deg);transform-origin:50% 120%;transition:transform .25s ease,opacity .25s ease;cursor:pointer;color:" + GOLD + ";font-size:17px;animation:trRise .5s ease " + (0.05 * i) + "s both;");
+        b.type = "button"; b.setAttribute("aria-label", "A face-down card");
+        b.appendChild(el("span", "display:block;animation:trTwinkle " + (2.6 + i * 0.3) + "s ease-in-out infinite;", "✦"));
+        b.addEventListener("click", ev => {
+          ev.stopPropagation();
+          if (stage.dataset.done) return; stage.dataset.done = "1";
+          const card = DECK[id];
+          save(id);
+          try { if (onPick) onPick(card); } catch (e) {}
+          backs.forEach(o => { if (o !== b) o.style.opacity = "0"; });
+          b.style.transform = "translateY(-16px) scale(1.18) rotate(0deg)";
+          setTimeout(() => renderCard(card, true), calm ? 0 : 380);
+        });
+        backs.push(b); stage.appendChild(b);
+      });
+      body.appendChild(stage);
+      body.appendChild(el("div", "font-size:12.5px;line-height:1.5;color:" + LILAC + ";font-style:italic;padding:0 8px;", "One card a day. Pick the one that calls to you; there is no wrong one."));
+      attachHistory();
+    }
+
+    // the card you picked: a big face, what it says today, one small question
+    function renderCard(card, fresh) {
+      body.textContent = "";
+      body.appendChild(head("today’s card", fresh ? "it’s on your bed now" : "waiting on your bed"));
+      const face = el("div", "position:relative;width:148px;height:248px;margin:0 auto 14px;box-sizing:border-box;border-radius:12px;background:linear-gradient(170deg,#fbf3e2,#efdfc2);border:2px solid #d9b86a;box-shadow:0 10px 26px rgba(0,0,0,0.5),0 0 28px rgba(255,226,168,0.25);color:#5b3b52;" + (fresh ? "animation:trFlip .7s ease both;" : "animation:trRise .5s ease both;"));
+      face.appendChild(el("div", "position:absolute;inset:6px;border-radius:8px;border:1px solid rgba(190,150,80,0.7);pointer-events:none;"));
+      face.appendChild(el("div", "position:absolute;top:13px;left:0;right:0;font-size:15px;letter-spacing:0.22em;color:#a8784a;", card.roman));
+      face.appendChild(el("div", "position:absolute;top:50px;left:0;right:0;height:96px;display:flex;align-items:center;justify-content:center;font-size:62px;line-height:1;", card.glyph));
+      face.appendChild(el("div", "position:absolute;left:14px;right:14px;top:164px;height:1px;background:linear-gradient(90deg,transparent,#c9a25a,transparent);"));
+      face.appendChild(el("div", "position:absolute;left:8px;right:8px;top:174px;font-size:15.5px;letter-spacing:0.06em;line-height:1.25;color:#5b3b52;", card.name));
+      face.appendChild(el("div", "position:absolute;left:8px;right:8px;bottom:12px;font-size:10px;letter-spacing:0.14em;text-transform:uppercase;font-style:italic;color:#a8784a;", card.keys));
+      body.appendChild(face);
+      const msg = el("div", "font-size:14.5px;line-height:1.55;color:#f3ecff;padding:0 4px;animation:trRise .6s ease .25s both;", card.msg);
+      body.appendChild(msg);
+      const ask = el("div", "margin:14px 2px 0;padding:10px 13px;border-radius:14px;background:rgba(255,226,168,0.07);border:1px solid rgba(255,226,168,0.2);animation:trRise .6s ease .4s both;");
+      ask.appendChild(el("div", "font-size:10px;letter-spacing:0.18em;text-transform:uppercase;color:" + LILAC + ";margin-bottom:4px;", "a small question"));
+      ask.appendChild(el("div", "font-size:14px;font-style:italic;line-height:1.45;color:" + GOLD + ";", card.ask));
+      body.appendChild(ask);
+      body.appendChild(el("div", "margin-top:12px;font-size:11px;color:" + LILAC + ";", "A card is a mirror, not a forecast. A new one waits for you tomorrow."));
+      attachHistory();
+    }
+
+    // the last few days' cards, small
+    function attachHistory() {
+      const log = readLog(), now = today();
+      const days = Object.keys(log).filter(k => k !== now && DECK[log[k]]).sort().slice(-7).reverse();
+      if (!days.length) return;
+      const box = el("div", "margin-top:16px;padding-top:12px;border-top:1px solid rgba(200,184,255,0.14);");
+      box.appendChild(el("div", "font-size:10px;letter-spacing:0.18em;text-transform:uppercase;color:" + LILAC + ";margin-bottom:8px;", "earlier cards"));
+      const row = el("div", "display:flex;flex-wrap:wrap;justify-content:center;gap:6px;");
+      days.forEach(k => {
+        const c = DECK[log[k]];
+        let lab = k; try { lab = new Date(k + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric" }); } catch (e) {}
+        const chip = el("div", "display:flex;flex-direction:column;align-items:center;gap:1px;width:40px;padding:5px 0 4px;border-radius:9px;background:rgba(255,255,255,0.05);border:1px solid rgba(200,184,255,0.14);");
+        chip.title = c.name + " · " + lab;
+        chip.appendChild(el("div", "font-size:17px;line-height:1.1;", c.glyph));
+        chip.appendChild(el("div", "font-size:8.5px;letter-spacing:0.08em;color:#a8a0c8;", c.roman));
+        chip.appendChild(el("div", "font-size:8px;color:" + LILAC + ";white-space:nowrap;", lab));
+        row.appendChild(chip);
+      });
+      box.appendChild(row); body.appendChild(box);
+    }
+
+    const t = trToday();
+    if (t) renderCard(t, false); else renderPick();
+    sh.back.appendChild(veil);
+  }
+
+  return { trToday, trShow, TR_DECK: DECK };
+};
+
 // ════════ lib/morning-brief.js ════════
 // lib/morning-brief.js — the morning brief card that appears after Will and Mike wake and dress, just before they go down to breakfast (Mike's room and Will's room).
 // Part of the keepsake world: see world.js for how the files fit together.
@@ -23262,13 +23432,14 @@
 };
 
 // ════════ bedroom.js ════════
-// bedroom.js — 🛏️ your bedroom upstairs in the cottage (openBedroom). A rough first version, the look plus one tap: the diary on the side table opens your Period Tracker.
+// bedroom.js — 🛏️ your bedroom upstairs in the cottage (openBedroom). A rough first version, the look plus two taps: the diary on the side table opens your Period Tracker, and the tarot cards on the bed give you a card a day.
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["bedroom"] = function (ctx) {
   'use strict';
   const { hkShell, bfFade, hkArrow } = ctx.lib["hawkins-kit"];
   const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
   const { hsAttach, hsEnter } = ctx.lib["home-sound"];   // the music from the garden carries on up here
+  const { trToday, trShow } = ctx.lib["tarot"];   // the tarot cards on the bed (lib/tarot.js)
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openHallway = (...args) => world.openHallway(...args);
@@ -23305,7 +23476,7 @@
     caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
     box.style.background = "#2b2038";
 
-    const svg = sv("svg", { viewBox: "0 51 360 548", preserveAspectRatio: "xMidYMax slice" });
+    const svg = sv("svg", { viewBox: "24 51 312 548", preserveAspectRatio: "xMidYMax slice" });
     svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
     const defs = sv("defs", {}, svg);
     let cur = svg;                                                    // where A() draws when no parent is given (the nest group while the bed is drawn)
@@ -23536,6 +23707,7 @@
     // ── THE NEST: a low upholstered platform bed, seen from the foot. A dark gap and two short oak feet under a channel-quilted frame (it matches the headboard),
     //    a thick rounded bouclé roll along the foot and up both sides, the white faux-fur duvet heaped inside, a fluffy light pink blanket across the foot with a flap hanging
     //    over the front, then the pillows against the headboard. Same squeeze as the headboard group; drawn later so it sits over the olive pot and the rug. ──
+    let tarotG = null;                                                // the layer the tarot cards are drawn into (made inside the nest, so they sit on the duvet)
     cur = grp({ transform: "translate(22.8 0) scale(0.895 1)" });
     {
       ell(142, 556, 150, 11, { fill: "#1b1230", opacity: 0.22 });                                                         // shadow on the rug
@@ -23582,6 +23754,8 @@
       for (let i = 0; i < 46; i++) { const u = i / 45, x = 36 + u * 211, y = 457 - 2 * u * (1 - u) * 10; const a1 = (r("fz" + i) - 0.5) * 1.2; line([x, y + 1.5], [x + Math.sin(a1) * 3, y - 3 - r("fl" + i) * 2.5], { stroke: "#fbe6ec", "stroke-width": 1.5, "stroke-linecap": "round" }); }
       for (let i = 0; i < 20; i++) { const u = i / 19, x = (1 - u) * (1 - u) * 160 + 2 * u * (1 - u) * 95 + u * u * 32, y = (1 - u) * (1 - u) * 492 + 2 * u * (1 - u) * 499 + u * u * 487; const a1 = (r("fq" + i) - 0.5) * 1.2; line([x, y - 1.5], [x + Math.sin(a1) * 3, y + 2 + r("fr" + i) * 2.5], { stroke: "#f9dfe8", "stroke-width": 1.5, "stroke-linecap": "round" }); }
       for (let i = 0; i < 26; i++) { const u = i / 25, x = 259 - 87 * u, y = (1 - u) * (1 - u) * 526 + 2 * u * (1 - u) * 537 + u * u * 528; const a1 = (r("fh" + i) - 0.5) * 1.2; line([x, y - 1.5], [x + Math.sin(a1) * 3, y + 2.5 + r("fm" + i) * 2.5], { stroke: "#f9dfe8", "stroke-width": 1.6, "stroke-linecap": "round" }); }
+      // the tarot cards lie on the duvet between the pillows and the pink blanket (filled by `drawTarot`, below the nest block)
+      tarotG = grp({});
       // the pillows against the headboard: cream ditsy, floral pink, heart, plain pink, a pale one at the right
       const pil = (cx, cy, w, h, fill, rot, extra) => {
         const g = grp({ transform: `rotate(${rot} ${f1(cx)} ${f1(cy)})` });
@@ -23607,6 +23781,34 @@
         ell(-5, -10, 1.3, 5.5, { fill: "#e8aeb8", transform: "rotate(-8 -5 -10)" }, g); ell(5, -10, 1.3, 5.5, { fill: "#e8aeb8", transform: "rotate(10 5 -10)" }, g);
         circ(-3, 1, 0.9, { fill: "#4a3a3a" }, g); circ(3, 1, 0.9, { fill: "#4a3a3a" }, g); ell(0, 4, 1.3, 0.9, { fill: "#d98a98" }, g); }
     }
+
+    // ── 🃏 TAROT ON THE BED: small cards lying flat on the pink blanket at the foot of the bed (nest x 106, y 472). Three face-down cards fanned until today's card is picked,
+    //    then that card lies face up with a soft glow. They lie flat: each card is drawn upright in its own units, turned, shrunk (0.78) and squashed to 0.5 high (`fl`) so it
+    //    reads as lying on the blanket seen from the foot; the nest is squeezed sideways, so the whole group is stretched back by 1.25. Tap area added last. ──
+    function drawTarot() {
+      if (!tarotG) return;
+      while (tarotG.firstChild) tarotG.removeChild(tarotG.firstChild);
+      grad("bd-cardback", [[0, "#6a4688"], [1, "#3a2457"]], 1, 1);
+      grad("bd-cardface", [[0, "#fbf3e2"], [1, "#efdfc2"]], 0.4, 1);
+      const g = grp({ transform: "translate(106 472) scale(1.25 1)" }, tarotG);
+      const fl = grp({ transform: "scale(1 0.5)" }, g);
+      const card = trToday();
+      if (!card) {
+        [[-9, 1, -24], [9, 2, 16], [0, -1, -4]].forEach(([x, y, a]) => {
+          const c = grp({ transform: `translate(${x} ${y}) rotate(${a}) scale(0.78)` }, fl);
+          rect(-11, -17, 22, 34, { fill: "url(#bd-cardback)", stroke: "#e2c27a", "stroke-width": 1.3, rx: 2.6 }, c);
+          path("M0 -7 L1.8 -1.8 L7 0 L1.8 1.8 L0 7 L-1.8 1.8 L-7 0 L-1.8 -1.8 Z", { fill: "#f0d08c", opacity: 0.95 }, c);
+        });
+        an(path("M12 -8 L12.8 -5.6 L15.2 -4.8 L12.8 -4 L12 -1.6 L11.2 -4 L8.8 -4.8 L11.2 -5.6 Z", { fill: "#fff2d0" }, g), "animation:bdTwinkle 3s ease-in-out infinite;");   // a sparkle: they can be picked up
+      } else {
+        an(ell(0, 0, 19, 10, { fill: "url(#bd-lamp)", opacity: 0.6 }, g), "animation:bdGlow 6s ease-in-out infinite;");
+        const c = grp({ transform: "rotate(-18) scale(0.78)" }, fl);
+        rect(-12, -18, 24, 36, { fill: "url(#bd-cardface)", stroke: "#d9b86a", "stroke-width": 1.6, rx: 2.8 }, c);
+        rect(-9.4, -15.4, 18.8, 30.8, { fill: "none", stroke: "#c9a25a", "stroke-width": 0.7, opacity: 0.7, rx: 1.8 }, c);
+        A("text", { x: 0, y: 1, "text-anchor": "middle", "font-size": 17, "dominant-baseline": "central" }, c).textContent = card.glyph;
+      }
+    }
+    drawTarot();
 
     cur = svg;
     // ── a rattan basket with a throw, and a vase of pampas grass (right, on the floor) ──
@@ -23653,6 +23855,17 @@
         if (calm || !diaryEl || !diaryEl.animate) { go(); return; }
         try { diaryEl.animate([{ transform: "translateY(0) scale(1)" }, { transform: "translateY(-6px) scale(1.35)", offset: 0.6 }, { transform: "translateY(-5px) scale(1.3)" }], { duration: 300, easing: "ease-out" }); } catch (e) {}
         setTimeout(go, 300);
+      });
+    }
+
+    // ── 🃏 the tarot cards' tap area (invisible, added last): the bed group's screen x is 0.801 x + 43.2, so the cards at nest x 106 are at screen x 128 ──
+    {
+      const t = A("rect", { x: 106, y: 456, width: 44, height: 30, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "Tarot cards on the bed. Pick today's card." });
+      t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+      t.addEventListener("click", () => {
+        const had = trToday();
+        caption.textContent = had ? "Today’s card: " + had.name + "." : "Three cards on the duvet, face down. One a day.";
+        trShow(sh, card => { drawTarot(); caption.textContent = "Today’s card: " + card.name + ". It’s lying on your bed."; });
       });
     }
 
