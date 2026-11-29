@@ -2494,7 +2494,7 @@ try {
   // bookshelf, garden, stained glass) are drawn by world.js, which only the web app ships. It is
   // fetched the first time one is opened, so AO3 pages never carry it and the app's first paint
   // doesn't wait for it. `keepsakes.openX()` is what every button in the app calls.
-  const WORLD_NAMES = ["openGraveyard","openGraveyardGrounds","openCelebration","openConstellation","openAquarium","openBookshelf","openGarden","openStainedGlass","openHollowbrook","openChapel","openWheelers","openSoftLanding"];
+  const WORLD_NAMES = ["openGraveyard","openGraveyardGrounds","openCelebration","openConstellation","openAquarium","openBookshelf","openGarden","openStainedGlass","openHollowbrook","openChapel","openWheelers","openSoftLanding","openHome"];
   const WORLD_URL = (document.currentScript && document.currentScript.src) ? new URL("world.js", document.currentScript.src).href : "world.js";
   let worldPromise = null;
   function loadWorld() {
@@ -25224,6 +25224,16 @@ try {
     wheelersNavBtn.onclick = () => { try { window.__ao3Extras && window.__ao3Extras.openWheelers(); } catch (e) { console.error(e); } };
     wheelersLi.appendChild(wheelersNavBtn);
     groundsLi.after(wheelersLi);
+
+    // and one more right after it: your own house (the cottage seen from the garden)
+    const homeLi = document.createElement("li");
+    const homeNavBtn = document.createElement("a");
+    homeNavBtn.textContent = "My house";
+    homeNavBtn.href = "javascript:void(0)";
+    homeNavBtn.style.cursor = "pointer";
+    homeNavBtn.onclick = () => { try { window.__ao3Extras && window.__ao3Extras.openHome(); } catch (e) { console.error(e); } };
+    homeLi.appendChild(homeNavBtn);
+    wheelersLi.after(homeLi);
   }
   periodCloseBtn.onclick  = closePeriodTracker;
   periodOverlay.addEventListener("click", e => { if (e.target === periodOverlay) closePeriodTracker(); });

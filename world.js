@@ -10051,7 +10051,7 @@
   //   reading and lively = awake and close to the trail; reading but quiet = asleep at the far edge of a glade;
   //   abandoned = gone, with tracks down a quiet side path to the graveyard gate. Finished fics are left out for now.
   //   The crowd is capped: the rest are eyes in the dark or a distant howl.
-  // The species starts from a hash of the work id and is then spread so kinds repeat as little as possible. All of it is worked out from the tracker data on every visit; nothing is saved.
+  // The species starts from a hash of the work id and is then spread so kinds repeat as little as possible. The first time a fic gets an animal it is saved (`ao3-wd-auto`) and never changes by itself after that; only your own pick (long-press) changes it.
   // Tap an animal, tracks, a pair of eyes, the howl or the gate for the details in the caption.
   // You get here from the trail through the hedge on the village's west side. The scene is one tall picture (it scrolls)
   // with a trail winding down through four open glades, each with room for a crowd of animals:
@@ -10167,7 +10167,10 @@
   let restoreScroll = null;                                         // after switching an animal the woods reopen at the same spot
   const OVR_KEY = "ao3-wd-species";                                 // { work id: species } the animals you chose yourself (long-press)
   const ovrGet = () => { try { const o = JSON.parse(localStorage.getItem(OVR_KEY) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
-  const ovrSet = (id, sp) => { try { const o = ovrGet(); if (sp) o[id] = sp; else delete o[id]; localStorage.setItem(OVR_KEY, JSON.stringify(o)); } catch (e) {} };
+  const ovrSet = (id, sp) => { try { const o = ovrGet(); if (sp) o[id] = sp; else delete o[id]; localStorage.setItem(OVR_KEY, JSON.stringify(o)); } catch (e) {} if (!sp) autoSet(id, null); };   // Auto = forget the old auto animal too, so it is dealt afresh
+  const AUTO_KEY = "ao3-wd-auto";                                   // { work id: species } the animals the woods dealt out; kept so a fic never changes animal on its own
+  const autoGet = () => { try { const o = JSON.parse(localStorage.getItem(AUTO_KEY) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+  const autoSet = (id, sp) => { try { const o = autoGet(); if (sp) o[id] = sp; else delete o[id]; localStorage.setItem(AUTO_KEY, JSON.stringify(o)); } catch (e) {} };
   function openWoods() {
     const old = document.getElementById("ao3-woods");
     if (old) old.remove();
@@ -10722,7 +10725,7 @@
     //    edge, when it has gone quiet.
     //  · The crowd is capped: what does not fit is a pair of eyes in the dark, or the howl far off.
     //  · An abandoned fic's animal has left: its tracks run down a quiet side path to the graveyard gate.
-    // The species comes from a hash of the work id, so a fic keeps the same animal forever.
+    // The species is dealt out once and then saved, so a fic keeps the same animal forever (until you pick another or press Auto).
     const fmtAgo = d => d == null ? "" : d <= 0 ? "updated today" : d === 1 ? "updated yesterday" : `updated ${d}d ago`;
     const titleOf = f => f.title || `Work ${f.workId}`;
     const dayKey = s => {
@@ -10957,18 +10960,20 @@
     // moves between groups or fics are added or removed.
     {
       const used = {}; SPECIES.forEach(k => { used[k] = 0; });
-      const ovr = ovrGet();
+      const ovr = ovrGet(), auto = autoGet(), fresh = {};
       everyone.forEach(it => { if (ovr[it.id] && ANIMALS[ovr[it.id]]) { it.species = ovr[it.id]; it.chosen = true; used[it.species]++; } });   // your own picks first
+      everyone.forEach(it => { if (!it.chosen && auto[it.id] && ANIMALS[auto[it.id]]) { it.species = auto[it.id]; used[it.species]++; } });     // then the animals already dealt out earlier: they stay
       const byHash = (a, b) => (gyHash(a.id) - gyHash(b.id)) || a.id.localeCompare(b.id);
       [wips.slice(0, caps.active), wips.slice(caps.active, caps.active + caps.eyes), goneShown, wips.slice(caps.active + caps.eyes).concat(gones.slice(caps.gone))].forEach(group => {
         group.slice().sort(byHash).forEach(it => {
-          if (it.chosen) return;
+          if (it.species) return;
           const start = Math.floor(rnd("sp" + it.id) * SPECIES.length);
           let best = null;
           for (let k = 0; k < SPECIES.length; k++) { const sp = SPECIES[(start + k) % SPECIES.length]; if (best == null || used[sp] < used[best]) best = sp; }
-          it.species = best; used[best]++;
+          it.species = best; used[best]++; fresh[it.id] = best;
         });
       });
+      if (Object.keys(fresh).length) { const a = autoGet(); Object.assign(a, fresh); try { localStorage.setItem(AUTO_KEY, JSON.stringify(a)); } catch (e) {} }   // newly dealt animals are kept from now on
     }
     let howl = Math.max(0, wips.length - caps.active - caps.eyes);
 
@@ -21281,7 +21286,7 @@ window.__ao3WorldInit = function (core) {
   function openStainedGlass() { return world.openChapel(); }
   world.openStainedGlass = openStainedGlass;
 
-  const PUBLIC = ["openGraveyard", "openGraveyardGrounds", "openCelebration", "openConstellation", "openAquarium", "openBookshelf", "openGarden", "openStainedGlass", "openHollowbrook", "openChapel", "openBellTower", "openHawkins", "openWheelers", "openBasement", "openBasementFort", "openFortInside", "openSoftLanding"];
+  const PUBLIC = ["openGraveyard", "openGraveyardGrounds", "openCelebration", "openConstellation", "openAquarium", "openBookshelf", "openGarden", "openStainedGlass", "openHollowbrook", "openChapel", "openBellTower", "openHawkins", "openWheelers", "openBasement", "openBasementFort", "openFortInside", "openSoftLanding", "openHome"];
   const missing = PUBLIC.filter(n => typeof world[n] !== "function");
   if (missing.length) throw new Error("world: missing " + missing.join(", ") + ". Load every file listed in manifest.json before calling __ao3WorldInit.");
   try { void ctx.lib["hawkins-kit"]; } catch (e) {}      // start the shared environment now so the real Prague weather is fetched before any scene opens
