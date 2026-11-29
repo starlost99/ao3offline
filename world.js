@@ -21935,7 +21935,7 @@
     box.style.background = "#2b2038";
 
     const VW = 360;
-    const svg = sv("svg", { viewBox: `0 51 ${VW} 548`, preserveAspectRatio: "xMidYMid slice" });
+    const svg = sv("svg", { viewBox: `15 51 330 548`, preserveAspectRatio: "xMidYMax slice" });
     svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
     const defs = sv("defs", {}, svg);
     let root = svg;                                                                              // where A() draws; inG() and the far wall point it at a group for a while
