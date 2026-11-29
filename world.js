@@ -841,6 +841,7 @@
       hkWhere.set(p); return p;
     },
     here: place => hkWhere.get() === place,
+    sendAway() { const p = HK_PLACES[Math.floor(Math.random() * HK_PLACES.length)]; hkWhere.set(p); return p; },                // you said goodbye (living room): back to one of their own places, for a normal 12 to 40 minutes
     call(place) { hkWhere.set(place, 20, 45); },                                                                      // you called them over: they stay a good while
     hint() { const p = hkWhere.get(); return Math.random() < 0.6 ? " " + ((hkSleep.get() && HK_HINTS[p + "Asleep"]) || HK_HINTS[p]) : ""; }   // a faint clue, now and then, for an empty room
   };
@@ -4696,6 +4697,573 @@
   }
 
   return { mbShow: showMorningBrief };
+};
+
+// ════════ lib/home-sound.js ════════
+// lib/home-sound.js — Home's background sound (a YouTube link, hidden and looping), shared by the whole cottage: the garden (home.js),
+// the hallway, the living room and the reading nook. One player lives here, so the music keeps playing without a break as you walk in
+// and out. Part of the keepsake world: see world.js for how the files fit together.
+// Saved: ao3-hm-bgurl (the link) and ao3-hm-mute (the sound switch), the same keys Home always used.
+// Each cottage scene calls `hsEnter()` as it opens and `hsLeave()` from its onClose (or `hsAttach(sh)`, which does both and adds the pill);
+// leaving only stops the music if no other cottage scene opens within a moment, so walking between rooms never cuts it.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["lib/home-sound"] = function (ctx) {
+  'use strict';
+  const BG_KEY = "ao3-hm-bgurl", MUTE_KEY = "ao3-hm-mute", BG_VOL = 55, LEAVE_MS = 400;
+  const bgUrl = () => { try { return localStorage.getItem(BG_KEY) || ""; } catch (e) { return ""; } };
+  const hsMuted = () => { try { return localStorage.getItem(MUTE_KEY) === "1"; } catch (e) { return false; } };
+  const hsSetMuted = m => { try { m ? localStorage.setItem(MUTE_KEY, "1") : localStorage.removeItem(MUTE_KEY); } catch (e) {} };
+  const bgParse = u => {
+    try {
+      const x = new URL(String(u).trim()), list = x.searchParams.get("list"); let id = null;
+      if (x.hostname.indexOf("youtu.be") >= 0) id = x.pathname.slice(1).split("/")[0];
+      else if (x.pathname.indexOf("/watch") === 0) id = x.searchParams.get("v");
+      else { const m = x.pathname.match(/^\/(shorts|embed|live|v)\/([\w-]{6,})/); if (m) id = m[2]; }
+      if (id || list) return { id, list };
+    } catch (e) {}
+    return null;
+  };
+  let bgHost = null, bgP = null, bgReady = false, bgState = -1, leaveTimer = null;
+  function hsStop() {
+    clearTimeout(leaveTimer); leaveTimer = null;
+    try { if (bgP) bgP.destroy(); } catch (e) {}
+    bgP = null; bgReady = false; bgState = -1;
+    if (bgHost) { bgHost.remove(); bgHost = null; }
+  }
+  function bgPlay() { try { if (bgP && bgReady && !hsMuted()) bgP.playVideo(); } catch (e) {} }
+  function hsStart() {
+    if (hsMuted()) return;
+    if (bgP && bgHost && bgHost.isConnected) { bgPlay(); return; }
+    const p = bgParse(bgUrl()); if (!p) return;
+    hsStop();
+    bgHost = document.createElement("div");
+    bgHost.style.cssText = "position:fixed;left:-400px;top:0;width:200px;height:200px;opacity:0;pointer-events:none;overflow:hidden;";
+    const mount = document.createElement("div"); bgHost.appendChild(mount);
+    document.body.appendChild(bgHost);
+    const make = () => {
+      if (!bgHost || !bgHost.isConnected) return;
+      const vars = { playsinline: 1, controls: 0, rel: 0, loop: 1, autoplay: 1 };
+      const cfg = { width: "200", height: "200", playerVars: vars, events: {
+        onReady: () => { bgReady = true; try { bgP.setVolume(BG_VOL); } catch (e) {} bgPlay(); },
+        onStateChange: e => { bgState = e.data; }
+      } };
+      if (p.id) { cfg.videoId = p.id; if (p.list) vars.list = p.list; else vars.playlist = p.id; } else { vars.listType = "playlist"; vars.list = p.list; }
+      try { bgP = new window.YT.Player(mount, cfg); } catch (e) {}
+    };
+    if (window.YT && window.YT.Player) make();
+    else {
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { try { if (prev) prev(); } catch (e) {} make(); };
+      if (!document.getElementById("ao3-yt-api")) { const sc = document.createElement("script"); sc.id = "ao3-yt-api"; sc.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(sc); }
+    }
+  }
+
+  // a cottage scene opened: keep (or start) the music
+  function hsEnter() { clearTimeout(leaveTimer); leaveTimer = null; hsStart(); }
+  // a cottage scene closed: stop the music unless another cottage scene opens straight away
+  function hsLeave() { clearTimeout(leaveTimer); leaveTimer = setTimeout(hsStop, LEAVE_MS); }
+
+  // Adds the 🔉 sound pill to a scene's shell and wires the first-tap unlock and the leave hook (call once, in the scene, then hsEnter() when it is on screen).
+  // Tap = sound on or off, hold = paste a YouTube link (empty removes it).
+  function hsAttach(sh) {
+    const { caption, pill } = sh;
+    const soundBtn = pill("", "Tap: sound on or off. Hold: set the background sound link (YouTube)", null);
+    const sync = () => { soundBtn.textContent = hsMuted() ? "\u{1F515} sound off" : "\u{1F509} sound on"; };
+    sync();
+    let lp = null, longDone = false;
+    const setLink = () => {
+      const v = window.prompt("Paste a YouTube link for Home's background sound (a video or a playlist). Leave empty to remove it:", bgUrl());
+      if (v === null) return;
+      if (!v.trim()) { try { localStorage.removeItem(BG_KEY); } catch (e) {} hsStop(); caption.textContent = "Home goes back to being quiet."; return; }
+      if (!bgParse(v)) { caption.textContent = "That doesn’t look like a YouTube link, so nothing changed."; return; }
+      try { localStorage.setItem(BG_KEY, v.trim()); } catch (e) {}
+      hsStop();
+      if (hsMuted()) { hsSetMuted(false); sync(); }
+      hsStart(); caption.textContent = "A new sound drifts through the house. If it stays silent, tap anywhere.";
+    };
+    const stopLp = () => { if (lp) { clearTimeout(lp); lp = null; } };
+    soundBtn.addEventListener("pointerdown", () => { longDone = false; stopLp(); lp = setTimeout(() => { lp = null; longDone = true; try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} setLink(); }, 550); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => soundBtn.addEventListener(ev, stopLp));
+    soundBtn.addEventListener("contextmenu", e => e.preventDefault());
+    soundBtn.addEventListener("click", () => {
+      if (longDone) { longDone = false; return; }
+      const m = !hsMuted(); hsSetMuted(m); sync();
+      if (m) { try { if (bgP && bgReady) bgP.pauseVideo(); } catch (e) {} } else if (bgP) bgPlay(); else hsStart();
+    });
+    // phones may block a sound that starts by itself: the first tap anywhere in the scene starts it if it is not playing yet
+    sh.back.addEventListener("pointerdown", () => { if (bgP && bgReady && bgState !== 1 && !hsMuted()) bgPlay(); }, true);
+    const prev = sh.onClose;
+    sh.onClose = () => { try { if (prev) prev(); } finally { hsLeave(); } };
+    return soundBtn;
+  }
+
+  return { hsAttach, hsEnter, hsLeave, hsStop, hsStart, hsMuted };
+};
+
+// ════════ lib/moon-info.js ════════
+// lib/moon-info.js — the moon card: tap the moon in the living room or the reading nook and a little popup tells you about tonight's phase.
+// Part of the keepsake world: see world.js for how the files fit together. Read-only: it saves nothing, needs no network.
+// The phase is worked out from the date alone (mean lunation, 29.53 days from the new moon of 2000-01-06 18:14 UTC), the same maths the two windows use,
+// so the card always agrees with the moon you tapped. Dates of the coming phases are therefore approximate (give or take about half a day).
+//   miPhase(date)  -> { ph (0 new, .5 full), lit (0..1), age (days), waxing, idx (0..7), name, emoji }
+//   miShow(sh)     -> opens the card over the scene `sh` (a hkShell); tap outside it or the button to close
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["lib/moon-info"] = function (ctx) {
+  'use strict';
+  const SYN = 29.530588853, EPOCH = 10962.76;                                   // days since 1970 of the 2000-01-06 18:14 UTC new moon
+  const SERIF = "Georgia,'Times New Roman',serif", GOLD = "#ffe2a8", LILAC = "rgba(207,198,242,0.72)";
+
+  // the eight phases, each centred on its own moment (new at 0, first quarter at .25 ...), so the name changes halfway between two of them
+  const PHASES = [
+    { name: "New moon", emoji: "\u{1F311}",
+      what: "The moon sits between the Earth and the Sun, so the side facing us is the dark one. You can’t see it at all: it rises and sets with the Sun and is lost in its glare.",
+      sky: "Up all day, invisible. The darkest nights of the month, the best for stars and faint galaxies.",
+      note: "This is the only time a solar eclipse can happen, when the moon lines up exactly with the Sun." },
+    { name: "Waxing crescent", emoji: "\u{1F312}",
+      what: "A thin sliver of light appears on the right, and it gets a little fatter every night (that’s what “waxing” means: growing). The rest of the disc is often faintly visible too, lit by sunlight bounced off the Earth.",
+      sky: "Low in the west just after sunset, setting a few hours later.",
+      note: "That faint glow on the dark part is called earthshine. Leonardo da Vinci worked out where it comes from." },
+    { name: "First quarter", emoji: "\u{1F313}",
+      what: "The moon is a quarter of the way round its orbit, and half of the disc we see is lit: the right half. It’s called a quarter because of the orbit, not because you see a quarter of the face.",
+      sky: "Rises around noon, is highest in the sky at sunset and sets around midnight. A good evening moon.",
+      note: "Along the dividing line between light and dark, the low sunlight throws long shadows, so craters look sharpest now." },
+    { name: "Waxing gibbous", emoji: "\u{1F314}",
+      what: "More than half is lit, and the light keeps creeping across from the right towards a full disc. “Gibbous” comes from a Latin word for hump-backed.",
+      sky: "Rises in the afternoon and is up for most of the evening, setting in the small hours.",
+      note: "The evenings get brighter each night as the moon fills out." },
+    { name: "Full moon", emoji: "\u{1F315}",
+      what: "The Earth is almost directly between the Sun and the moon, so the whole face we see is lit. It is the brightest moon of the month, bright enough to read by on a clear night.",
+      sky: "Rises at sunset, is highest around midnight and sets at sunrise. Up all night.",
+      note: "A lunar eclipse can only happen at full moon, when the moon slides through Earth’s shadow. Craters look flat now, because the sunlight comes straight on." },
+    { name: "Waning gibbous", emoji: "\u{1F316}",
+      what: "The light starts to shrink from the right, so now the lit part is on the left. “Waning” means shrinking. More than half is still lit.",
+      sky: "Rises a little later each night, after dark, and stays up into the morning.",
+      note: "It rises about 50 minutes later each day, because it moves along its orbit while the Earth turns." },
+    { name: "Last quarter", emoji: "\u{1F317}",
+      what: "Three quarters of the way round its orbit: half the disc is lit, this time the left half. It’s the mirror image of the first quarter.",
+      sky: "Rises around midnight, is highest at sunrise and sets around noon. The moon of the early morning.",
+      note: "Often you can still see it in the pale blue morning sky, which surprises people because it’s “the night moon”." },
+    { name: "Waning crescent", emoji: "\u{1F318}",
+      what: "Only a slim sliver on the left is lit, getting thinner night by night until it vanishes into the next new moon. A quiet, in-between moon.",
+      sky: "Rises shortly before dawn in the east, and is gone in the morning light.",
+      note: "Many old lunar calendars began each month with the first thin crescent after the dark nights, not with the new moon itself." }
+  ];
+  const FULL_NAMES = ["Wolf Moon", "Snow Moon", "Worm Moon", "Pink Moon", "Flower Moon", "Strawberry Moon", "Buck Moon", "Sturgeon Moon", "Harvest Moon", "Hunter’s Moon", "Beaver Moon", "Cold Moon"];
+  const FACTS = [
+    "The moon turns once for every trip round the Earth, so we always see the same face. The far side has no permanent “dark” side: it gets just as much sun.",
+    "Phases are not the Earth’s shadow. They’re just the half of the moon facing the Sun, seen from different angles as the moon goes round us. Earth’s shadow only matters during an eclipse.",
+    "A full cycle of phases takes 29.5 days, a little longer than the 27.3 days the moon takes to circle us, because the Earth is also moving round the Sun and the moon has to catch up.",
+    "Waxing and waning flip over in the southern hemisphere: there, a growing moon is lit on the left. In the north, a growing moon is lit on the right."
+  ];
+
+  function miPhase(date) {
+    const days = (date || new Date()).getTime() / 86400000 - EPOCH;
+    const ph = (((days / SYN) % 1) + 1) % 1, idx = Math.floor(ph * 8 + 0.5) % 8;
+    return { ph, lit: (1 - Math.cos(ph * 2 * Math.PI)) / 2, age: ph * SYN, waxing: ph < 0.5, idx, name: PHASES[idx].name, emoji: PHASES[idx].emoji };
+  }
+
+  // the next four main phases: [{ label, date }], from the mean lunation (so give or take half a day)
+  function miComing(now) {
+    const p = miPhase(now), out = [];
+    [[0, "New moon"], [0.25, "First quarter"], [0.5, "Full moon"], [0.75, "Last quarter"]].forEach(([t, label]) => {
+      const d = new Date(now.getTime() + (((t - p.ph) % 1 + 1) % 1) * SYN * 86400000);
+      if (t === 0.5) label = "Full moon · " + FULL_NAMES[Number(d.toLocaleString("en-GB", { month: "numeric", timeZone: "Europe/Prague" })) - 1];
+      out.push({ label, date: d });
+    });
+    return out.sort((a, b) => a.date - b.date);
+  }
+
+  function miShow(sh) {
+    if (!sh.back.isConnected || sh.back.querySelector("[data-moon-info]")) return;
+    const el = sh.kit.el, sv = sh.kit.sv, now = new Date(), cur = miPhase(now), coming = miComing(now);
+    const veil = el("div", "position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);overflow:hidden;background:radial-gradient(ellipse at 50% 30%,rgba(30,22,64,0.78),rgba(4,3,12,0.9));-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);box-sizing:border-box;font-family:" + SERIF + ";color:#e4def8;animation:miVeil .35s ease both;");
+    veil.setAttribute("data-moon-info", "");
+    const css = document.createElement("style");
+    css.textContent = "@keyframes miVeil{from{opacity:0}to{opacity:1}}@keyframes miRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes miGlow{0%,100%{opacity:.75}50%{opacity:1}}" +
+      "@media (prefers-reduced-motion:reduce){[data-moon-info],[data-moon-info] *{animation:none!important}}[data-moon-info] ::-webkit-scrollbar{display:none}";
+    veil.appendChild(css);
+    const frame = el("div", "position:relative;width:100%;max-width:350px;max-height:100%;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;border-radius:26px;background:radial-gradient(circle at 85% 0%,rgba(120,96,210,0.35),transparent 55%),radial-gradient(circle at 5% 100%,rgba(70,100,190,0.22),transparent 55%),linear-gradient(170deg,#241c4a,#14102b 60%,#0f0c22);border:1px solid rgba(200,184,255,0.25);box-shadow:0 18px 60px rgba(0,0,0,0.65);animation:miRise .45s ease both;");
+    frame.setAttribute("role", "dialog"); frame.setAttribute("aria-label", "The moon tonight");
+    const card = el("div", "position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;box-sizing:border-box;padding:20px 16px 16px;overflow-wrap:anywhere;");
+    frame.appendChild(card);
+
+    // a moon drawn at phase ph (0 new, .5 full); waxing = lit on the right, as seen from Prague
+    const moon = (parent, ph, size, glow) => {
+      const c = Math.cos(ph * 2 * Math.PI), lit = (1 - c) / 2, wax = ph < 0.5, mr = 40, rx = Math.abs(c) * mr;
+      const s = sv("svg", { viewBox: "0 0 100 100", width: size, height: size }, parent); s.style.cssText = "display:block;overflow:visible;flex:none;";
+      if (glow) { const d = sv("defs", {}, s), g = sv("radialGradient", { id: "mi-halo", cx: 0.5, cy: 0.5, r: 0.5 }, d); sv("stop", { offset: 0.5, "stop-color": "#fff0d0", "stop-opacity": 0.3 }, g); sv("stop", { offset: 1, "stop-color": "#fff0d0", "stop-opacity": 0 }, g); const h = sv("circle", { cx: 50, cy: 50, r: 62, fill: "url(#mi-halo)", opacity: 0.3 + 0.7 * lit }, s); h.style.animation = "miGlow 7s ease-in-out infinite"; }
+      sv("circle", { cx: 50, cy: 50, r: mr, fill: "#2e2a5a", opacity: 0.9 }, s);
+      if (lit > 0.015) {
+        const crescent = wax ? ph < 0.25 : ph > 0.75, outer = wax ? 1 : 0, term = wax ? (crescent ? 0 : 1) : (crescent ? 1 : 0);
+        sv("path", { d: `M50 ${50 - mr} A${mr} ${mr} 0 0 ${outer} 50 ${50 + mr} A${rx.toFixed(2)} ${mr} 0 0 ${term} 50 ${50 - mr} Z`, fill: "#fff0d0", opacity: 0.97 }, s);
+      }
+      sv("circle", { cx: 50, cy: 50, r: mr, fill: "none", stroke: "rgba(255,240,208,0.22)", "stroke-width": 0.8 }, s);
+      return s;
+    };
+    const label = (t, extra) => el("div", "font-size:10.5px;letter-spacing:0.16em;text-transform:uppercase;color:" + LILAC + ";margin:18px 0 7px;" + (extra || ""), t);
+    const fmt = d => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Prague" });
+
+    // ── head: the moon itself, its name and the numbers ──
+    const head = el("div", "text-align:center;");
+    const mw = el("div", "display:flex;justify-content:center;margin:2px 0 10px;"); moon(mw, cur.ph, 104, true); head.appendChild(mw);
+    head.appendChild(el("div", "font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:" + LILAC + ";", "the moon tonight"));
+    head.appendChild(el("div", "font-size:24px;letter-spacing:0.06em;color:" + GOLD + ";margin-top:3px;", cur.name));
+    const near = Math.min(cur.ph, 1 - cur.ph) < 0.012 || Math.abs(cur.ph - 0.5) < 0.012 || Math.abs(cur.ph - 0.25) < 0.012 || Math.abs(cur.ph - 0.75) < 0.012;
+    head.appendChild(el("div", "font-size:12.5px;color:#cfc6f2;margin-top:4px;", (cur.waxing ? "waxing, growing" : "waning, shrinking") + (near ? " · right about now" : "")));
+    const stats = el("div", "display:flex;justify-content:center;gap:8px;margin-top:12px;");
+    [[Math.round(cur.lit * 100) + "%", "lit"], [cur.age.toFixed(1), "days old"], [(Math.round((((0.5 - cur.ph) % 1) + 1) % 1 * SYN) || "0") + " d", "to full"]].forEach(([v, l]) => {
+      const t = el("div", "flex:1 1 0;min-width:0;padding:8px 4px;border-radius:14px;background:rgba(255,255,255,0.05);border:1px solid rgba(200,184,255,0.14);");
+      t.appendChild(el("div", "font-size:19px;line-height:1.1;color:" + GOLD + ";white-space:nowrap;", v));
+      t.appendChild(el("div", "font-size:9.5px;letter-spacing:0.08em;text-transform:uppercase;color:" + LILAC + ";margin-top:2px;", l));
+      stats.appendChild(t);
+    });
+    head.appendChild(stats);
+    card.appendChild(head);
+
+    // ── the eight phases: tap one to read about it (tonight's is marked) ──
+    card.appendChild(label("The eight phases"));
+    const row = el("div", "display:flex;justify-content:space-between;gap:2px;");
+    const detail = el("div", "margin-top:10px;padding:12px 13px;border-radius:16px;background:rgba(255,255,255,0.045);border:1px solid rgba(200,184,255,0.14);");
+    const btns = [];
+    const showPhase = i => {
+      btns.forEach((b, k) => { b.style.background = k === i ? "rgba(255,226,168,0.14)" : "transparent"; b.style.borderColor = k === i ? "rgba(255,226,168,0.4)" : "transparent"; });
+      const P = PHASES[i]; detail.textContent = "";
+      detail.appendChild(el("div", "font-size:15.5px;color:" + GOLD + ";margin-bottom:5px;", P.emoji + " " + P.name + (i === cur.idx ? "  ·  tonight" : "")));
+      detail.appendChild(el("div", "font-size:13.5px;line-height:1.5;color:#e4def8;", P.what));
+      detail.appendChild(el("div", "font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:" + LILAC + ";margin:10px 0 3px;", "In the sky"));
+      detail.appendChild(el("div", "font-size:13px;line-height:1.5;color:#e4def8;", P.sky));
+      detail.appendChild(el("div", "font-size:12.5px;line-height:1.5;font-style:italic;color:" + GOLD + ";margin-top:9px;opacity:.92;", P.note));
+    };
+    PHASES.forEach((P, i) => {
+      const b = el("button", "flex:1 1 0;min-width:0;padding:5px 0 4px;border-radius:12px;border:1px solid transparent;background:transparent;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;color:" + LILAC + ";-webkit-tap-highlight-color:transparent;");
+      b.type = "button"; b.setAttribute("aria-label", P.name);
+      moon(b, i / 8, 30, false);
+      b.appendChild(el("span", "width:4px;height:4px;border-radius:50%;background:" + (i === cur.idx ? GOLD : "transparent") + ";"));
+      b.addEventListener("click", ev => { ev.stopPropagation(); showPhase(i); });
+      btns.push(b); row.appendChild(b);
+    });
+    card.appendChild(row); card.appendChild(detail); showPhase(cur.idx);
+
+    // ── coming up ──
+    card.appendChild(label("Coming up"));
+    const list = el("div", "display:flex;flex-direction:column;gap:6px;");
+    coming.forEach(c => {
+      const r = el("div", "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,0.045);border:1px solid rgba(200,184,255,0.12);font-size:13px;");
+      r.appendChild(el("span", "color:#e4def8;", c.label)); r.appendChild(el("span", "color:" + GOLD + ";white-space:nowrap;", fmt(c.date)));
+      list.appendChild(r);
+    });
+    card.appendChild(list);
+    card.appendChild(el("div", "font-size:11px;line-height:1.4;color:" + LILAC + ";margin-top:6px;", "Dates are worked out from the average month, so they can be out by up to half a day."));
+
+    // ── a few things worth knowing ──
+    card.appendChild(label("Good to know"));
+    FACTS.forEach(f => {
+      const d = el("div", "font-size:13px;line-height:1.5;color:#e4def8;margin-bottom:9px;padding-left:14px;position:relative;", f);
+      d.appendChild(el("span", "position:absolute;left:0;top:0;color:" + GOLD + ";", "\u2726"));
+      card.appendChild(d);
+    });
+
+    const btn = el("button", "display:block;margin:0 auto;padding:10px 26px;border-radius:999px;border:1px solid rgba(255,226,168,0.4);background:linear-gradient(180deg,rgba(255,226,168,0.2),rgba(255,226,168,0.08));color:" + GOLD + ";font:inherit;letter-spacing:0.08em;cursor:pointer;box-shadow:0 0 14px rgba(255,226,168,0.12);", "close");
+    btn.type = "button";
+    const foot = el("div", "flex:none;position:relative;padding:12px 14px;background:linear-gradient(180deg,rgba(15,12,34,0),rgba(15,12,34,0.92) 38%);margin-top:-14px;");
+    foot.appendChild(btn); frame.appendChild(foot);
+    veil.appendChild(frame);
+    veil.addEventListener("click", ev => { ev.stopPropagation(); if (ev.target === veil || ev.target === btn) veil.remove(); });
+    sh.back.appendChild(veil);
+  }
+
+  return { miPhase, miShow };
+};
+
+// ════════ lib/house-menu.js ════════
+// lib/house-menu.js — the three buttons every room of your cottage carries in its top menu (hallway, living room, reading nook):
+//   🔍 find them        takes you to wherever Will and Mike are right now (hidden in the room they are in)
+//   👋 send them away   shown only while they are visiting your living room (`hkWhere` place "lr"): they say a short goodbye and go back to
+//                       one of their own places, after which every room is as it was (they stay there 12 to 40 minutes, like any move)
+//   🗺️ hawkins          straight to the town map
+// Part of the keepsake world: see world.js for how the files fit together. Saves nothing of its own (the move is `hkWhere`'s, `ao3-hk-where`).
+//   hmLead(sh, { here, onSend })  adds find them (unless `here`) and send them away (if they are in the living room). Call it BEFORE the room's own pills.
+//                                 `here`: pass true from the living room when they are on the sofa. `onSend`: the room's own goodbye (the living room plays it
+//                                 with speech bubbles); without it the caption tells it.
+//   hmTail(sh)                    adds the hawkins pill. Call it after the room's own pills (before the sound pill).
+//   hmGoodbye()                   sends them away and returns { dest, beats, caption }: beats in the moment format ([who, text, patch]) for the living room.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["lib/house-menu"] = function (ctx) {
+  'use strict';
+  const { hkWhere, hkSleep, hkFindThem, bfFade } = ctx.lib["hawkins-kit"];
+  const world = ctx.world;
+
+  // where they say they went (HK_PLACES in hawkins-kit)
+  const PLACE = { room: "Mike’s room", basement: "the Wheelers’ basement", fort: "the blanket fort", kitchen: "the Wheelers’ kitchen", mom: "the Wheelers’ kitchen",
+    byers: "the Byers’ living room", byerskitchen: "the Byers’ kitchen", wills: "Will’s room", dining: "the Wheelers’ dining room" };
+  // three goodbyes: Mike (m) and Will (w) each say a line; a = Will, b = Mike in the pose patches
+  const BYE = [
+    [["m", "Okay. We should get back before somebody starts looking for us.", { b: { mood: "smile" } }],
+     ["w", "Thanks for having us. Seriously, that sofa is dangerous.", { a: { mood: "grin" }, hearts: 1 }]],
+    [["w", "It’s getting late. We should go.", { a: { mood: "calm" } }],
+     ["m", "Thank you for the tea. And the blanket. And… everything.", { b: { mood: "smile", eyes: "happy" }, hearts: 1 }]],
+    [["m", "We’ll be around. Come and find us whenever you like.", { b: { mood: "grin" } }],
+     ["w", "Yeah. See you soon.", { a: { mood: "smile", eyes: "happy" }, hearts: 1 }]]
+  ];
+  function hmGoodbye() {
+    const dest = hkWhere.sendAway(), lines = BYE[Math.floor(Math.random() * BYE.length)], place = PLACE[dest] || "their own corner";
+    const beats = lines.concat([["n", "They fold the blanket back over the arm and slip out into the hall, off to " + place + ".", { hearts: 1 }]]);
+    const caption = "From the living room: “" + lines[0][1] + "” “" + lines[1][1] + "” Footsteps in the hall, and then quiet. They’ve gone to " + place + ".";
+    return { dest, beats, caption };
+  }
+
+  function hmLead(sh, opts) {
+    opts = opts || {};
+    const say = t => { sh.caption.textContent = t; };
+    if (!opts.here) {
+      let going = false;
+      sh.pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (going) return; going = true; hkFindThem(sh, say); });
+    }
+    if (opts.here === true || (opts.here === undefined && !hkSleep.get() && hkWhere.get() === "lr")) {
+      let sent = false;
+      const b = sh.pill("\u{1F44B} send them away", "Say goodbye: Will and Mike go back to their own places", () => {
+        if (sent) return; sent = true;
+        if (opts.onSend) { opts.onSend(); return; }
+        b.remove(); say(hmGoodbye().caption);                                                  // from the hallway or the nook: just hear them go
+      });
+    }
+  }
+
+  function hmTail(sh) {
+    let going = false;
+    sh.pill("\u{1F5FA}️ hawkins", "Straight to the town map", () => { if (going) return; going = true; bfFade(sh, () => world.openHawkins()); });
+  }
+
+  return { hmLead, hmTail, hmGoodbye };
+};
+
+// ════════ lib/house-cat.js ════════
+// lib/house-cat.js — the cat that drifts between the rooms of your cottage (hallway, living room, reading nook).
+// Part of the keepsake world: see world.js for how the files fit together.
+//   hcWhere.get()   which room the cat is in right now: "hall", "lr" or "nook". It stays 10 to 35 minutes, then drifts to a different room
+//                   (never the one it just left); the move is worked out when anyone asks, saved as `ao3-hc-where` ({ room, until, n }).
+//   hcMount(sh, parent, room, spots)   call it in a room, at the point in the drawing where the cat should sit (before the room's shade and vignette, so the
+//                   light falls on it too). `parent` is the svg (or group) to draw into, `room` is this room's id, `spots` is a list of places the cat may
+//                   take in this room: { x, y, s, where } (x, y = the point under its belly in the room's own units, s = scale, where = "on the pouf").
+//                   Which spot it takes changes each time it moves in. Returns { menu }: call `menu()` after `hmLead(sh)` to add the 🐈 find the cat pill
+//                   (shown while the cat is in another room; it also appears by itself if the cat leaves while you are watching).
+//   Laps (living room only, `opts.lap = { parent, hitParent (optional: a layer above the figures' tap areas), laps: [{ id, who, x, y, s }], active(), onJump(id, lap) }`): while `active()` (Will and Mike are on the sofa) the cat hops up
+//                   onto one of the `laps` 8 to 18 s after it settles, curls up there for 70 to 130 s (a layer between the blanket and the arms), then hops down and
+//                   later picks the other. `onJump` lets the room play a moment about it; `lapDown()` (returned) takes it off the lap when they say goodbye.
+//   While you are in a room the cat is watched every 12 s: it can pad out (fades, caption says where to) or wander in (fades in), live.
+//   Awake hours (8 to 23) it sits upright, blinks and swishes its tail; the rest of the time (and now and then by day) it sleeps curled up, breathing,
+//   with little z's. Tap it for a caption and a few hearts. No sound. Reduced motion keeps it still.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["lib/house-cat"] = function (ctx) {
+  'use strict';
+  const { bfFade } = ctx.lib["hawkins-kit"];
+  const world = ctx.world;
+
+  const KEY = "ao3-hc-where";
+  const ROOMS = ["hall", "lr", "nook"];
+  const OPEN = { hall: "openHallway", lr: "openLivingRoom", nook: "openReadingNook" };
+  const NAME = { hall: "the hallway", lr: "the living room", nook: "the reading nook" };
+  const MIN = 60 * 1000;
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  let mem = null;   // if storage is unavailable the cat still moves, for the session
+  const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); if (v && ROOMS.includes(v.room)) return v; } catch (e) {} return mem; };
+  const save = v => { mem = v; try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} };
+  const hcWhere = {
+    get() {
+      let st = load();
+      if (!st) { st = { room: ROOMS[Math.floor(Math.random() * ROOMS.length)], until: Date.now() + rand(10, 35) * MIN, n: 0 }; save(st); return st.room; }
+      if (Date.now() >= st.until) {                                                                  // time to drift on: a different room
+        const others = ROOMS.filter(r => r !== st.room);
+        st = { room: others[Math.floor(Math.random() * others.length)], until: Date.now() + rand(10, 35) * MIN, n: (st.n || 0) + 1 };
+        save(st);
+      }
+      return st.room;
+    },
+    n() { const st = load(); return st ? st.n || 0 : 0; }
+  };
+
+  // ── the cat: a soft lilac-grey tabby with white paws and a pink nose, drawn around its own origin (the point on the floor under it) ──
+  const FUR = "#b7acc0", FUR_D = "#8e809c", FUR_L = "#e9e1ef", EAR = "#f2b8c6", NOSE = "#e58aa0", EYE = "#3a2a4c";
+  const HEART = "M0 2.6 C-7 -2.4 -3.4 -7.6 0 -3.8 C3.4 -7.6 7 -2.4 0 2.6 Z", HCOL = ["#ff8fb1", "#ff6f91", "#ffc0d6", "#ff7a9a"];
+  const ASLEEP_LINES = ["The cat doesn’t wake. One ear turns towards you, which is the same as hello.", "A very small purr, felt more than heard.", "It stretches one paw out, tucks it back in, and the nap goes on.", "Its whole side rises and falls. There is nothing it needs to do right now, and neither do you."];
+  const AWAKE_LINES = ["The cat looks at you, slow-blinks, and decides you are acceptable.", "It bumps its head against your hand, or the place where your hand would be.", "The tail curls once round its paws. It is thinking about dinner, and also about you.", "A purr like a tiny engine. Whatever today was, it is over, and you are on a very soft floor."];
+
+  function drawCat(sv, g, pose, reduce) {
+    const A = (tag, attrs, parent) => sv(tag, attrs, parent || g);
+    const anims = [];
+    const move = (el, frames, opts) => { if (reduce || !el.animate) return; try { anims.push(el.animate(frames, opts)); } catch (e) {} };
+    A("ellipse", { cx: 0, cy: 0, rx: pose === "curl" ? 22 : 15, ry: pose === "curl" ? 4.5 : 3.6, fill: "#2b2038", opacity: 0.25 });
+    if (pose === "curl") {
+      const body = A("g", {});
+      A("path", { d: "M-19 -1 Q-22 -19 0 -21 Q22 -19 19 -1 Q0 4 -19 -1 Z", fill: FUR, stroke: FUR_D, "stroke-width": 0.7 }, body);
+      [[-2, -20, -3, -12], [6, -19.5, 6, -11], [13, -17, 13, -10]].forEach(([x1, y1, x2, y2]) => A("path", { d: `M${x1} ${y1} Q${(x1 + x2) / 2 + 1.5} ${(y1 + y2) / 2} ${x2} ${y2}`, fill: "none", stroke: FUR_D, "stroke-width": 1.6, "stroke-linecap": "round", opacity: 0.75 }, body));
+      A("path", { d: "M17 -3 Q25 3 8 4.5 Q-6 5.5 -13 1.5", fill: "none", stroke: FUR, "stroke-width": 5, "stroke-linecap": "round" }, body);   // the tail wrapped round the front
+      A("path", { d: "M-6 4.8 Q-10 4 -13 1.5", fill: "none", stroke: FUR_D, "stroke-width": 5, "stroke-linecap": "round" }, body);
+      A("ellipse", { cx: -17, cy: -2.6, rx: 4.2, ry: 2.4, fill: FUR_L, stroke: FUR_D, "stroke-width": 0.5 }, body);                                // front paws under the chin
+      A("ellipse", { cx: -10.5, cy: -2.2, rx: 4, ry: 2.3, fill: FUR_L, stroke: FUR_D, "stroke-width": 0.5 }, body);
+      A("ellipse", { cx: -13, cy: -9.5, rx: 8.4, ry: 7, fill: FUR, stroke: FUR_D, "stroke-width": 0.7 }, body);                                    // head, tucked down
+      A("path", { d: "M-19.6 -13.5 L-19 -21 L-13.4 -15.6 Z", fill: FUR, stroke: FUR_D, "stroke-width": 0.7, "stroke-linejoin": "round" }, body);
+      A("path", { d: "M-9 -15.2 L-4.6 -20.6 L-5.2 -12.4 Z", fill: FUR, stroke: FUR_D, "stroke-width": 0.7, "stroke-linejoin": "round" }, body);
+      A("path", { d: "M-18.4 -14.4 L-18.1 -18.6 L-15 -15.8 Z", fill: EAR }, body); A("path", { d: "M-8.2 -14.6 L-5.8 -17.8 L-6.2 -13.4 Z", fill: EAR }, body);
+      A("path", { d: "M-17 -9.4 q2 2 4 0 M-11 -9.4 q2 2 4 0", fill: "none", stroke: EYE, "stroke-width": 1, "stroke-linecap": "round" }, body);              // closed eyes
+      A("circle", { cx: -12, cy: -6.6, r: 1.1, fill: NOSE }, body);
+      move(body, [{ transform: "scaleY(1)" }, { transform: "scaleY(1.045)" }, { transform: "scaleY(1)" }], { duration: 4200, iterations: Infinity, easing: "ease-in-out" });
+      [[10, -26, 0], [17, -33, 1.6]].forEach(([x, y, d], i) => {                                                                                   // little z's drifting up
+        const z = A("text", { x, y, fill: "#f4e8ff", "font-size": 8 - i * 1.5, "font-family": "Georgia,serif", "font-style": "italic", "pointer-events": "none" });
+        z.textContent = "z";
+        if (reduce) z.setAttribute("opacity", "0.7");
+        else { z.setAttribute("opacity", "0"); move(z, [{ opacity: 0, transform: "translate(0,4px)" }, { opacity: 0.85, transform: "translate(2px,-3px)" }, { opacity: 0, transform: "translate(5px,-10px)" }], { duration: 4200, delay: d * 1000, iterations: Infinity, easing: "ease-out" }); }
+      });
+    } else {
+      const tail = A("g", {});
+      A("path", { d: "M9 -3 Q26 -3 21 -20 Q19 -26 15 -25", fill: "none", stroke: FUR, "stroke-width": 5, "stroke-linecap": "round" }, tail);
+      A("path", { d: "M18.6 -22 Q17 -25.4 15 -25", fill: "none", stroke: FUR_D, "stroke-width": 5, "stroke-linecap": "round" }, tail);
+      tail.style.transformOrigin = "8px -3px";
+      move(tail, [{ transform: "rotate(-5deg)" }, { transform: "rotate(9deg)" }, { transform: "rotate(-5deg)" }], { duration: 3600, iterations: Infinity, easing: "ease-in-out" });
+      A("path", { d: "M-10.5 -1 Q-13.5 -22 0 -27 Q13.5 -22 10.5 -1 Q0 3 -10.5 -1 Z", fill: FUR, stroke: FUR_D, "stroke-width": 0.7 });
+      A("ellipse", { cx: 0, cy: -10, rx: 5, ry: 9, fill: FUR_L, opacity: 0.9 });
+      [-6, -2, 2, 6].forEach(x => A("path", { d: `M${x} -23 q${x > 0 ? 1.4 : -1.4} 4 ${x > 0 ? 0.6 : -0.6} 8`, fill: "none", stroke: FUR_D, "stroke-width": 1.3, "stroke-linecap": "round", opacity: 0.6 }));
+      A("ellipse", { cx: -4.2, cy: -1.5, rx: 3.3, ry: 2, fill: FUR_L, stroke: FUR_D, "stroke-width": 0.5 }); A("ellipse", { cx: 4.2, cy: -1.5, rx: 3.3, ry: 2, fill: FUR_L, stroke: FUR_D, "stroke-width": 0.5 });
+      const head = A("g", {});
+      A("path", { d: "M-8.4 -33 L-9.6 -42.5 L-2.6 -37.2 Z", fill: FUR, stroke: FUR_D, "stroke-width": 0.7, "stroke-linejoin": "round" }, head);
+      A("path", { d: "M8.4 -33 L9.6 -42.5 L2.6 -37.2 Z", fill: FUR, stroke: FUR_D, "stroke-width": 0.7, "stroke-linejoin": "round" }, head);
+      A("path", { d: "M-7.6 -34.4 L-8.4 -40 L-4.2 -36.6 Z", fill: EAR }, head); A("path", { d: "M7.6 -34.4 L8.4 -40 L4.2 -36.6 Z", fill: EAR }, head);
+      A("ellipse", { cx: 0, cy: -30, rx: 9.6, ry: 8.2, fill: FUR, stroke: FUR_D, "stroke-width": 0.7 }, head);
+      A("path", { d: "M0 -37.6 v3 M-3 -37 l0.8 2.6 M3 -37 l-0.8 2.6", fill: "none", stroke: FUR_D, "stroke-width": 1.1, "stroke-linecap": "round", opacity: 0.7 }, head);
+      A("ellipse", { cx: 0, cy: -26.2, rx: 4.2, ry: 3, fill: FUR_L }, head);
+      const eyes = A("g", {}, head);
+      [-3.8, 3.8].forEach(x => { A("ellipse", { cx: x, cy: -30.4, rx: 1.7, ry: 2.2, fill: EYE }, eyes); A("circle", { cx: x + 0.5, cy: -31.2, r: 0.6, fill: "#fff" }, eyes); });
+      eyes.style.transformBox = "fill-box"; eyes.style.transformOrigin = "center";
+      move(eyes, [{ transform: "scaleY(1)" }, { transform: "scaleY(1)", offset: 0.9 }, { transform: "scaleY(0.1)", offset: 0.94 }, { transform: "scaleY(1)" }], { duration: 5200, iterations: Infinity });
+      A("path", { d: "M-1.2 -27.4 h2.4 l-1.2 1.4 z", fill: NOSE }, head);
+      A("path", { d: "M0 -26 q-1.4 1.6 -2.8 0.6 M0 -26 q1.4 1.6 2.8 0.6", fill: "none", stroke: FUR_D, "stroke-width": 0.6, "stroke-linecap": "round" }, head);
+      A("path", { d: "M-5 -26.6 l-8 -1.2 M-5 -25.6 l-8 1 M5 -26.6 l8 -1.2 M5 -25.6 l8 1", fill: "none", stroke: FUR_L, "stroke-width": 0.5, opacity: 0.85 }, head);
+      move(head, [{ transform: "rotate(0deg)" }, { transform: "rotate(-3deg)" }, { transform: "rotate(0deg)" }, { transform: "rotate(2deg)" }, { transform: "rotate(0deg)" }], { duration: 9000, iterations: Infinity, easing: "ease-in-out" });
+      head.style.transformOrigin = "0px -24px";
+    }
+    return anims;
+  }
+
+  const LAP_LINES = ["A purr you can feel through the blanket.", "The cat kneads the blanket once, twice, and goes still again.", "One slow blink up at you. Nowhere it would rather be.", "It sighs the way only a cat on a warm lap can."];
+
+  function hcMount(sh, parent, room, spots, opts) {
+    const { sv } = sh.kit;
+    const lapOpts = opts && opts.lap;                                        // only the living room: { parent, laps: [{ id, who, x, y, s }], active(), onJump(id, lap) }
+    const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const say = t => { sh.caption.textContent = t; };
+    const hour = new Date().getHours();
+    let g = null, asleep = false, spot = null, taps = 0, pillBtn = null;
+    let lapG = null, lapHit = null, lapAt = null, lapTaps = 0, lastLap = -1, epoch = 0, frozen = false;   // epoch: a pending timer only acts if nothing has changed since it was set
+    const present = () => !!(g || lapG);
+
+    const place = () => {
+      const n = hcWhere.n();
+      spot = spots[n % spots.length];
+      asleep = hour >= 23 || hour < 8 || n % 3 === 0;                       // asleep at night, and now and then by day
+      g = sv("g", { transform: `translate(${spot.x} ${spot.y}) scale(${spot.s || 1})` }, parent);
+      drawCat(sv, g, asleep ? "curl" : "sit", reduce);
+      const hit = sv("rect", { x: -24, y: asleep ? -30 : -46, width: 48, height: asleep ? 34 : 50, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The cat" }, g);
+      hit.style.cursor = "pointer"; hit.style.webkitTapHighlightColor = "transparent";
+      hit.addEventListener("click", tap);
+      taps = 0;
+    };
+    const hearts = (node, top, n) => {
+      if (reduce || !node) return;
+      for (let i = 0; i < n; i++) sh.later(() => {
+        if (!node.isConnected) return;
+        const h = sv("g", { transform: `translate(${(-8 + Math.random() * 16).toFixed(1)} ${top}) scale(${(0.9 + Math.random() * 0.5).toFixed(2)})`, "pointer-events": "none" }, node);
+        const p = sv("path", { d: HEART, fill: HCOL[Math.floor(Math.random() * HCOL.length)] }, h);
+        try { p.animate([{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${((Math.random() - 0.5) * 16).toFixed(0)}px,-22px)`, opacity: 0 }], { duration: 1900, easing: "ease-out" }); } catch (e) {}
+        sh.later(() => h.remove(), 2000);
+      }, i * 170);
+    };
+    const tap = () => { const L = asleep ? ASLEEP_LINES : AWAKE_LINES; say(L[taps++ % L.length]); hearts(g, asleep ? -24 : -44, 2 + (taps % 2)); };
+    const lapTap = () => { say(LAP_LINES[lapTaps++ % LAP_LINES.length]); hearts(lapG, -22, 2); };
+    const where = () => (spot && spot.where) || "here";
+    const intro = () => say(asleep ? `The cat is curled up ${where()}, fast asleep.` : `The cat is sitting ${where()}, watching you with great calm.`);
+
+    const fade = (node, from, to, done) => {
+      if (reduce || !node.animate) { node.style.opacity = to; if (done) done(); return; }
+      try { const a = node.animate([{ opacity: from }, { opacity: to }], { duration: 700, fill: "forwards" }); a.onfinish = () => { if (done) done(); }; } catch (e) { if (done) done(); }
+    };
+    // a little hop: up and out (used when it jumps onto a lap or down again)
+    const hopOut = (node, x, y, k) => {
+      node.style.pointerEvents = "none";
+      if (reduce || !node.animate) { node.remove(); return; }
+      try {
+        const a = node.animate([{ opacity: 1, transform: `translate(${x}px,${y}px) scale(${k})` }, { opacity: 0, transform: `translate(${x}px,${y - 16}px) scale(${k})` }], { duration: 380, easing: "ease-in", fill: "forwards" });
+        a.onfinish = () => node.remove();
+      } catch (e) { node.remove(); }
+    };
+    const menu = () => {
+      if (pillBtn || hcWhere.get() === room) return;
+      pillBtn = sh.pill("\u{1F408} find the cat", "Go to wherever the cat is", () => { const dest = hcWhere.get(); bfFade(sh, () => { const fn = world[OPEN[dest]]; if (fn) fn(); }); });
+    };
+
+    // ── laps (living room, while Will and Mike are visiting): now and then the cat hops up onto one of them, stays a minute or two, then hops down ──
+    const scheduleJump = () => {
+      if (!lapOpts) return;
+      const e = ++epoch;
+      sh.later(() => {
+        if (e !== epoch || !g || lapG) return;
+        let i = Math.floor(Math.random() * lapOpts.laps.length); if (lapOpts.laps.length > 1 && i === lastLap) i = (i + 1) % lapOpts.laps.length;
+        jumpUp(lapOpts.laps[i].id);
+      }, rand(8, 18) * 1000);
+    };
+    const jumpUp = id => {
+      if (!lapOpts || !g || lapG || frozen || !lapOpts.active()) return;
+      const i = Math.max(0, lapOpts.laps.findIndex(l => l.id === id)), L = lapOpts.laps[i];
+      lastLap = i;
+      const old = g; g = null; hopOut(old, spot.x, spot.y, spot.s || 1);
+      lapG = sv("g", { transform: `translate(${L.x} ${L.y}) scale(${L.s})` }, lapOpts.parent);
+      drawCat(sv, lapG, "curl", reduce);
+      const host = lapOpts.hitParent ? (lapHit = sv("g", { transform: `translate(${L.x} ${L.y}) scale(${L.s})` }, lapOpts.hitParent)) : lapG;   // the tap area goes above the figures' own
+      const hit = sv("rect", { x: -26, y: -32, width: 52, height: 38, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The cat, on " + L.who + "’s lap" }, host);
+      hit.style.cursor = "pointer"; hit.style.webkitTapHighlightColor = "transparent"; hit.addEventListener("click", lapTap);
+      if (!reduce && lapG.animate) {                                          // lands with a small squash, a beat after it leaves the floor
+        try { lapG.animate([{ opacity: 0, transform: `translate(${L.x}px,${L.y - 16}px) scale(${L.s})` }, { opacity: 1, transform: `translate(${L.x}px,${L.y + 1}px) scale(${L.s * 1.06},${L.s * 0.92})`, offset: 0.6 }, { opacity: 1, transform: `translate(${L.x}px,${L.y}px) scale(${L.s})` }], { duration: 520, delay: 280, fill: "backwards", easing: "ease-out" }); } catch (e) {}
+      }
+      lapAt = L; lapTaps = 0;
+      const e = ++epoch;
+      sh.later(() => { if (e === epoch) jumpDown(); }, rand(70, 130) * 1000);
+      if (lapOpts.onJump) lapOpts.onJump(L.id, L);
+    };
+    const dropHit = () => { if (lapHit) { lapHit.remove(); lapHit = null; } };
+    const jumpDown = () => {
+      if (!lapG || frozen) return;
+      const old = lapG, L = lapAt; lapG = null; lapAt = null; dropHit();
+      hopOut(old, L.x, L.y, L.s);
+      place(); g.style.opacity = 0; fade(g, 0, 1);
+      say(`The cat stretches, hops down from ${L.who}’s lap and wanders over to settle ${where()}.`);
+      scheduleJump();
+    };
+    // they are leaving: the cat is off the lap and nothing more happens in this room until it reopens
+    const lapDown = () => { frozen = true; ++epoch; dropHit(); if (lapG) { const L = lapAt; hopOut(lapG, L.x, L.y, L.s); lapG = null; lapAt = null; } };
+
+    const leave = dest => {
+      ++epoch;
+      const from = lapAt;
+      if (g) { const o = g; g = null; fade(o, 1, 0, () => o.remove()); }
+      if (lapG) { const o = lapG; lapG = null; lapAt = null; dropHit(); fade(o, 1, 0, () => o.remove()); }
+      say(`The cat ${from ? `hops down from ${from.who}’s lap, ` : "gets up, "}stretches, and pads off towards ${NAME[dest]}.`);
+      menu();
+    };
+    const arrive = () => {
+      place(); g.style.opacity = 0; fade(g, 0, 1);
+      say(`The cat wanders in, looks round, and settles ${where()}.`);
+      if (pillBtn) { pillBtn.remove(); pillBtn = null; }
+      scheduleJump();
+    };
+    const tick = () => {
+      if (frozen) return;
+      const now = hcWhere.get();
+      if (now === room && !present()) arrive(); else if (now !== room && present()) leave(now);
+      sh.later(tick, 12000);
+    };
+
+    if (hcWhere.get() === room) { place(); intro(); scheduleJump(); }
+    sh.later(tick, 12000);
+    return { menu, lapDown };
+  }
+
+  return { hcWhere, hcMount };
 };
 
 // ════════ graveyard.js ════════
@@ -20348,55 +20916,9 @@
   const openHallway = (...args) => world.openHallway(...args);
   const { bfFade } = ctx.lib["hawkins-kit"];
 
-  // ── background sound: a YouTube link you paste once (hold the sound pill to set or change it) plays quietly, hidden and looping, while Home is open ──
-  // The same box as the woods, with Home's own saved link (ao3-hm-bgurl) and its own sound switch (ao3-hm-mute). Tapping the pill turns it on or off; leaving Home stops it.
-  const BG_KEY = "ao3-hm-bgurl", MUTE_KEY = "ao3-hm-mute", BG_VOL = 55;
-  const bgUrl = () => { try { return localStorage.getItem(BG_KEY) || ""; } catch (e) { return ""; } };
-  const hmMuted = () => { try { return localStorage.getItem(MUTE_KEY) === "1"; } catch (e) { return false; } };
-  const hmSetMuted = m => { try { m ? localStorage.setItem(MUTE_KEY, "1") : localStorage.removeItem(MUTE_KEY); } catch (e) {} };
-  const bgParse = u => {
-    try {
-      const x = new URL(String(u).trim()), list = x.searchParams.get("list"); let id = null;
-      if (x.hostname.indexOf("youtu.be") >= 0) id = x.pathname.slice(1).split("/")[0];
-      else if (x.pathname.indexOf("/watch") === 0) id = x.searchParams.get("v");
-      else { const m = x.pathname.match(/^\/(shorts|embed|live|v)\/([\w-]{6,})/); if (m) id = m[2]; }
-      if (id || list) return { id, list };
-    } catch (e) {}
-    return null;
-  };
-  let bgHost = null, bgP = null, bgReady = false, bgState = -1;
-  function bgStop() {
-    try { if (bgP) bgP.destroy(); } catch (e) {}
-    bgP = null; bgReady = false; bgState = -1;
-    if (bgHost) { bgHost.remove(); bgHost = null; }
-  }
-  function bgPlay() { try { if (bgP && bgReady && !hmMuted()) bgP.playVideo(); } catch (e) {} }
-  function bgStart() {
-    if (hmMuted()) return;
-    if (bgP && bgHost && bgHost.isConnected) { bgPlay(); return; }
-    const p = bgParse(bgUrl()); if (!p) return;
-    bgStop();
-    bgHost = document.createElement("div");
-    bgHost.style.cssText = "position:fixed;left:-400px;top:0;width:200px;height:200px;opacity:0;pointer-events:none;overflow:hidden;";
-    const mount = document.createElement("div"); bgHost.appendChild(mount);
-    document.body.appendChild(bgHost);
-    const make = () => {
-      if (!bgHost || !bgHost.isConnected) return;
-      const vars = { playsinline: 1, controls: 0, rel: 0, loop: 1, autoplay: 1 };
-      const cfg = { width: "200", height: "200", playerVars: vars, events: {
-        onReady: () => { bgReady = true; try { bgP.setVolume(BG_VOL); } catch (e) {} bgPlay(); },
-        onStateChange: e => { bgState = e.data; }
-      } };
-      if (p.id) { cfg.videoId = p.id; if (p.list) vars.list = p.list; else vars.playlist = p.id; } else { vars.listType = "playlist"; vars.list = p.list; }
-      try { bgP = new window.YT.Player(mount, cfg); } catch (e) {}
-    };
-    if (window.YT && window.YT.Player) make();
-    else {
-      const prev = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => { try { if (prev) prev(); } catch (e) {} make(); };
-      if (!document.getElementById("ao3-yt-api")) { const sc = document.createElement("script"); sc.id = "ao3-yt-api"; sc.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(sc); }
-    }
-  }
+  // ── background sound: the YouTube link (hold the sound pill to set it) is played by lib/home-sound.js, shared with the hallway and the rooms, so the music carries through the whole cottage ──
+  const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
+  const { hsAttach, hsEnter } = ctx.lib["home-sound"];
 
   // ── HOME: THE LOOK ONLY ──
   // A coquette-style cottage at dusk, seen from the front garden. Outside only: no taps, nobody there, no sound, no live time or weather.
@@ -20952,38 +21474,13 @@
     A("rect", { x: X0, y: 0, width: XW, height: VH, fill: "url(#hm-vig)", "pointer-events": "none" });
 
     field.appendChild(svg);
+    hmLead(sh);
     pill("\u{1F332} woods", "Back to the woods", () => { close(); openWoods(); });
-    // the sound pill, like the woods': tap = sound on or off, hold = paste a YouTube link (a video or a playlist; empty removes it)
-    const soundBtn = pill("", "Tap: sound on or off. Hold: set the background sound link (YouTube)", null);
-    const syncSound = () => { soundBtn.textContent = hmMuted() ? "\u{1F515} sound off" : "\u{1F509} sound on"; };
-    syncSound();
-    {
-      let lp = null, longDone = false;
-      const setLink = () => {
-        const v = window.prompt("Paste a YouTube link for Home's background sound (a video or a playlist). Leave empty to remove it:", bgUrl());
-        if (v === null) return;
-        if (!v.trim()) { try { localStorage.removeItem(BG_KEY); } catch (e) {} bgStop(); caption.textContent = "Home goes back to being quiet."; return; }
-        if (!bgParse(v)) { caption.textContent = "That doesn\u2019t look like a YouTube link, so nothing changed."; return; }
-        try { localStorage.setItem(BG_KEY, v.trim()); } catch (e) {}
-        bgStop();
-        if (hmMuted()) { hmSetMuted(false); syncSound(); }
-        bgStart(); caption.textContent = "A new sound drifts in from the garden. If it stays silent, tap anywhere.";
-      };
-      const stopLp = () => { if (lp) { clearTimeout(lp); lp = null; } };
-      soundBtn.addEventListener("pointerdown", () => { longDone = false; stopLp(); lp = setTimeout(() => { lp = null; longDone = true; try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} setLink(); }, 550); });
-      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => soundBtn.addEventListener(ev, stopLp));
-      soundBtn.addEventListener("contextmenu", e => e.preventDefault());
-      soundBtn.addEventListener("click", () => {
-        if (longDone) { longDone = false; return; }
-        const m = !hmMuted(); hmSetMuted(m); syncSound();
-        if (m) { try { if (bgP && bgReady) bgP.pauseVideo(); } catch (e) {} } else if (bgP) bgPlay(); else bgStart();
-      });
-      // phones may block a sound that starts by itself: the first tap anywhere in Home starts it if it is not playing yet
-      sh.back.addEventListener("pointerdown", () => { if (bgP && bgReady && bgState !== 1 && !hmMuted()) bgPlay(); }, true);
-    }
-    sh.onClose = bgStop;
+    hmTail(sh);
+    // the sound pill (tap = on or off, hold = paste a YouTube link); the music keeps playing as you go in through the front door and stops when you leave the cottage
+    hsAttach(sh);
     document.body.appendChild(sh.back);
-    bgStart();
+    hsEnter();
   }
 
   return { openHome };
@@ -20995,6 +21492,9 @@
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["hallway"] = function (ctx) {
   'use strict';
   const { hkShell, bfFade } = ctx.lib["hawkins-kit"];
+  const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
+  const { hcMount } = ctx.lib["house-cat"];   // the cat that drifts between the rooms
+  const { hsAttach, hsEnter } = ctx.lib["home-sound"];   // the music from the garden carries on in here
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openHome = (...args) => world.openHome(...args);
@@ -21331,6 +21831,9 @@
       A("rect", { x: f1(p[0] - 5 * s), y: f1(p[1] + 18 * s), width: f1(10 * s), height: f1(3 * s), fill: GOLD }, g);
     });
 
+    // ── the cat (lib/house-cat.js): when it is in the hall it sits on the runner, either near you or further down ──
+    const cat = hcMount(sh, svg, "hall", [[0.18, 0.3], [-0.22, 0.52]].map(([u, t]) => { const q = FL(u, t); return { x: f1(q[0]), y: f1(q[1]), s: f1(sc(t) * 1.15), where: "on the runner" }; }));
+
     // ── a soft shade into the corners and down the walls ──
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hl-side)", "pointer-events": "none" });
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hl-vig)", "pointer-events": "none" });
@@ -21350,8 +21853,13 @@
     }
 
     field.appendChild(svg);
+    hmLead(sh);
+    cat.menu();
     pill("\u{1F3E1} outside", "Back out to the front garden", () => { close(); openHome(); });
+    hmTail(sh);
+    hsAttach(sh);
     document.body.appendChild(sh.back);
+    hsEnter();
   }
 
   return { openHallway };
@@ -21362,8 +21870,12 @@
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["living-room"] = function (ctx) {
   'use strict';
-  const { hkShell, hkWxGet, hkEnvWatch, hkSleep, hkWhere } = ctx.lib["hawkins-kit"];
+  const { hkShell, hkWxGet, hkEnvWatch, hkSleep, hkWhere, bfFade } = ctx.lib["hawkins-kit"];
   const { bsKit } = ctx.lib["figures"];
+  const { miShow } = ctx.lib["moon-info"];   // tap the moon in the window for the moon card
+  const { hmLead, hmTail, hmGoodbye } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
+  const { hcMount } = ctx.lib["house-cat"];   // the cat that drifts between the rooms
+  const { hsAttach, hsEnter } = ctx.lib["home-sound"];   // the music from the garden carries on in here
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openHallway = (...args) => world.openHallway(...args);
@@ -21624,7 +22136,7 @@
       }
     }
 
-    let bodyL, blanketG, armL, hitL, pillowsG, armBlanketG;                                       // the sofa's layers, made below
+    let bodyL, blanketG, catL, armL, hitL, pillowsG, armBlanketG;                                       // the sofa's layers, made below
     // ── the sofa, front on: back and arms behind, two seat cushions in front, piping, buttons, two throw pillows, a folded blanket ──
     inG("translate(180 410) scale(0.86) translate(-180 -410)", () => {
       ell(180, 410, 118, 8, { fill: "#2b2038", opacity: 0.38 });                                  // its shadow on the floor
@@ -21648,6 +22160,7 @@
       A("path", { d: "M100 341 Q140 333 182 340 Q224 333 264 341 L270 386 Q226 397 182 390 Q138 397 94 386 Z", fill: "#f6e6cf", stroke: CREAM_D, "stroke-width": 0.8 }, blanketG);
       for (let k = 0; k < 12; k++) { const x = 106 + k * 13.6; line([x, 346 + (k % 2) * 2], [x + (k - 5.5) * 0.5, 386 - (k % 2) * 2], { stroke: GOLD, "stroke-width": 0.8, opacity: 0.55 }, blanketG); }
       A("path", { d: "M96 381 Q226 396 270 382", fill: "none", stroke: CREAM_D, "stroke-width": 1, "stroke-dasharray": "2 2", opacity: 0.8 }, blanketG);
+      catL = A("g", {});                                                                           // the cat on a lap: over the blanket, under their arms
       armL = A("g", {});
       hitL = A("g", {});
       // throw pillows (set aside while they sit here)
@@ -21755,6 +22268,11 @@
       for (let i = -2; i <= 2; i++) A("circle", { cx: x + i * 7, cy: y1 + 8, r: 1.6, fill: GOLD });   // beads
     });
 
+    // ── the cat (lib/house-cat.js): on the lilac pouf, or on the rug in front of the sofa (drawn before the lamplight so the lamps light it) ──
+    const cat = hcMount(sh, root, "lr", [{ x: 302, y: 414, s: 0.85, where: "on the pouf" }, { x: 92, y: 490, s: 1.1, where: "on the rug" }], {
+      lap: { parent: catL, hitParent: hitL, laps: [{ id: "a", who: "Will", x: 158, y: 362, s: 1 }, { id: "b", who: "Mike", x: 206, y: 362, s: 1 }], active: () => here && !leaving, onJump: id => playCat(id) }   // sofa units; `here`, `leaving` and `playCat` are defined further down
+    });
+
     // ── lamplight pools on the floor, and a soft shade into the corners ──
     lamps.floor.lit.push(ell(46, 405, 34, 10, { fill: "url(#lv-pool)", "pointer-events": "none" }));
     const dark = A("rect", { x: 0, y: SW, width: VW, height: SB - SW, fill: "#1b1228", "pointer-events": "none" });   // the room dims as lamps go off
@@ -21778,6 +22296,13 @@
     };
     lampTap(22, 258, 50, 148, "floor", "The floor lamp");
     lampTap(152, 64, 56, 60, "pend", "The ceiling lamp");
+    // the moon in the window (far-wall point 197, 250, turned into screen units the way wallTf does): tap for the moon card
+    {
+      const mx = B.x0 + (197 - BO.x0) * S, my = B.top + (250 - BO.top) * S;
+      const t = A("rect", { x: f1(mx - 16), y: f1(my - 15), width: 32, height: 30, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The moon: tonight\u2019s phase" });
+      t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+      t.addEventListener("click", () => miShow(sh));
+    }
     applyLamps();
 
     // ── VISITORS: Will and Mike on the sofa (only when called here; `hkWhere` place "lr") ──
@@ -21822,6 +22347,104 @@
         ["n", "They look at the moon until looking turns into just sitting there.", { hearts: 1, a: { eyes: "happy" }, b: { eyes: "happy" } }]]
     };
     SAY.storm = SAY.rain;
+    // ── COMFORT: moments that talk to you and fit today (tone only: nothing from the logs is ever named) ──
+    // `lrFeel` reads today's mood log like Mike's room does ("rough", "body", "good" or null); `lrToday` counts the chapters you read today and any fic you finished today.
+    const core = ctx.core || {};
+    const lrPad = n => (n < 10 ? "0" : "") + n, lrDay = d => d.getFullYear() + "-" + lrPad(d.getMonth() + 1) + "-" + lrPad(d.getDate());
+    const LR_MIND = ["PMDD", "Hopelessness", "Sad", "Self critical", "Anxiety", "Overthinking", "Irritable", "Emotional", "Taking it personally", "Over it"];
+    const LR_ACHE = ["Cramps", "Pre-period cramps", "Ovulation pain", "Spasms", "Headache", "Muscle aches", "PMS flu", "Fatigue", "Tender breasts", "Bloating"];
+    const LR_LIGHT = ["Calm", "Confident", "Feeling okay", "Sociable"];
+    const lrFeel = () => {
+      try {
+        const raw = JSON.parse(localStorage.getItem(core.MOOD_KEY || "ao3_mood_log_v1") || "[]");
+        const e = Array.isArray(raw) ? raw.find(x => x && x.date === lrDay(new Date())) : null;
+        if (!e) return null;
+        const sy = Array.isArray(e.symptoms) ? e.symptoms : [], mood = Number(e.mood) || 0, energy = Number(e.energy) || 0;
+        const mind = sy.filter(x => LR_MIND.includes(x)).length, ache = sy.filter(x => LR_ACHE.includes(x)).length, light = sy.filter(x => LR_LIGHT.includes(x)).length;
+        if ((mood && mood <= 2) || mind >= 2 || sy.includes("PMDD") || sy.includes("Hopelessness")) return "rough";
+        if (e.sick === true || ache >= 2 || (energy && energy <= 2) || (ache >= 1 && mind >= 1)) return "body";
+        if ((mood >= 4 && mind === 0 && ache === 0) || (light >= 1 && mind === 0 && ache === 0 && mood >= 3)) return "good";
+      } catch (e) {}
+      return null;
+    };
+    const lrToday = () => {
+      const day = lrDay(new Date()), out = { chapters: 0, done: "" };
+      try {
+        const raw = core.READ_LOG_KEY ? JSON.parse(localStorage.getItem(core.READ_LOG_KEY) || "[]") : [];
+        const log = Array.isArray(raw) ? raw.filter(e => e && e.date) : [], dayOf = e => { const s = String(e.date); if (s.length <= 10) return s; const d = new Date(s); return isNaN(d) ? s.slice(0, 10) : lrDay(d); };
+        const last = new Map(), seen = new Set();
+        log.forEach(e => { const id = String(e.key || "").split("::")[0], d = dayOf(e); if (id && (!last.has(id) || d > last.get(id))) last.set(id, d); if (d === day) seen.add(String(e.key)); });
+        out.chapters = seen.size;
+        const f = (core.getTracked ? core.getTracked() : []).find(x => x && x.finished && last.get(String(x.workId)) === day);
+        if (f) { const t = String(f.title || "").trim(); out.done = t ? (t.length > 38 ? t.slice(0, 36).trim() + "…" : t) : "a story"; }
+      } catch (e) {}
+      return out;
+    };
+    const feel = lrFeel(), today = lrToday(), hourNow = new Date().getHours();
+    const NUMW = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+    const MIKE_LOOK = { b: { look: 0, lookY: 0 } };       // a glance out of the picture, at you
+    // Each has `when` (only in the pool while true) and `lead` (plays first, once a day, on a day it fits).
+    const LV_COMFORT = [
+      { name: "yours", beats: [
+        ["n", "Will runs a hand along the velvet arm and looks round the room, then out of the picture, at you.", { a: { mood: "smile", look: 0, lookY: 0 }, b: { mood: "calm" } }],
+        ["w", "Somebody made all this to be soft. For you, I think.", { a: { mood: "smile", eyes: "happy" } }],
+        ["m", "The hearts, the lamps, the sofa that eats you. Very deliberate.", { b: { mood: "smirk" } }],
+        ["w", "It means you’re allowed to be soft in here.", { a: { mood: "calm", blush: true } }],
+        ["m", "No performing. We checked the rules.", { b: { mood: "grin", look: 0, lookY: 0 }, jig: true }],
+        ["n", "The lamp hums, and the blanket is warm. Nobody is asking you for anything.", { hearts: 2, a: { eyes: "happy" }, b: { eyes: "happy" } }]] },
+      { name: "enough", beats: [
+        ["n", "They have gone quiet in the way that means they’re thinking about you.", Object.assign({ a: { mood: "calm", look: 0, lookY: 0 } }, MIKE_LOOK)],
+        ["m", "Hey. You don’t have to do anything tonight.", { b: { mood: "smile" } }],
+        ["w", "Not read, not fix, not be okay. Just be on the sofa-ish.", { a: { mood: "smile" } }],
+        ["m", "Sofa-ish counts. I’d give it full marks.", { b: { mood: "grin", blush: true } }],
+        ["w", "What you did today was enough. It was.", { a: { mood: "calm", blush: true, eyes: "happy" } }],
+        ["m", "He means it. I mean it. We’ve agreed.", { b: { mood: "smile", blush: true } }],
+        ["n", "The room settles around the three of you, though only two are drawn.", { hearts: 2 }]] },
+      { name: "reading", when: () => today.chapters >= 1, beats: [
+        ["n", "Will is turning an invisible page over in his fingers. Mike is watching him do it.", { a: { mood: "smile", R: "lap" }, b: { mood: "smirk" } }],
+        ["w", today.chapters === 1 ? "You read a chapter today. One is plenty." : today.chapters <= 10 ? `You read ${NUMW[today.chapters]} chapters today. That’s a lot of somebody else’s world to carry.` : `You read ${today.chapters} chapters today. That’s a whole bookshelf of someone else’s feelings.`, { a: { mood: "smile", look: 0, lookY: 0 } }],
+        ["m", "And you came back out of it and sat down here. That’s a good trick.", { b: { mood: "grin" } }],
+        ["w", "Reading counts even when it’s the easy kind.", { a: { mood: "calm", eyes: "happy" } }],
+        ["m", "Especially the easy kind. Comfort stories are load-bearing.", { b: { mood: "smirk" }, jig: true }],
+        ["n", "Will nods like Mike has said something very wise. Mike lets him.", { hearts: 1 }]] },
+      { name: "finished", when: () => !!today.done, beats: [
+        ["n", "Mike sits up like he has just remembered something very important.", { b: { mood: "o", look: 0, lookY: 0 } }],
+        ["m", `You finished “${today.done}” today.`, { b: { mood: "cheer" }, jig: true }],
+        ["w", "You saw it all the way through.", { a: { mood: "smile", eyes: "happy" } }],
+        ["m", "The ending, everything. That’s a real thing to have done.", { b: { mood: "grin" } }],
+        ["w", "It’s okay if it leaves a little ache behind. That means it was good.", { a: { mood: "calm", blush: true } }],
+        ["m", "We’ll sit here until the ache is a normal size.", { b: { mood: "smile", blush: true } }],
+        ["n", "They sit there, the three of them, the way you do after a last chapter.", { hearts: 3, a: { eyes: "happy" }, b: { eyes: "happy" } }]] },
+      { name: "a heavy one", when: () => feel === "rough", lead: true, beats: [
+        ["n", "Will shifts over to make the middle of the sofa softer. Mike tucks the blanket up toward you, even though you’re not on the sofa.", { a: { mood: "calm", look: 0, lookY: 0 }, b: { mood: "calm", look: 0, lookY: 0 } }],
+        ["w", "Today is heavy, isn’t it. You don’t have to explain it.", { a: { mood: "calm" } }],
+        ["m", "You’re not too much. And you’re not doing it wrong.", { b: { mood: "smile" } }],
+        ["w", "A hard day is a hard day. It isn’t the truth about you.", { a: { mood: "smile", blush: true } }],
+        ["m", "Whatever the loud thoughts are saying: they’re loud, not right.", { b: { mood: "calm", blush: true } }],
+        ["w", "We’ll be here. The lamp stays on.", { a: { mood: "smile", eyes: "happy" } }],
+        ["n", "It’s very quiet and very warm. You can just stay for a bit.", { hearts: 3, a: { eyes: "happy" }, b: { eyes: "happy" } }]] },
+      { name: "a body day", when: () => feel === "body", lead: true, beats: [
+        ["n", "Mike plumps a cushion for nobody in particular. It is, on closer inspection, for you.", { b: { mood: "smile", look: 0, lookY: 0 }, a: { mood: "calm" } }],
+        ["m", "Rest is allowed. It’s even recommended.", { b: { mood: "smirk" } }],
+        ["w", "Your body’s working hard today. You can be kind to it.", { a: { mood: "smile", look: 0, lookY: 0 } }],
+        ["m", "Blanket. Tea. Do not look at a to-do list. Doctor’s orders.", { b: { mood: "grin" }, jig: true }],
+        ["w", "You’re not behind. There is no behind.", { a: { mood: "calm", blush: true, eyes: "happy" } }],
+        ["n", "The blanket gets pulled a little higher, and you are somehow under it too.", { hearts: 2 }]] },
+      { name: "a good one", when: () => feel === "good", beats: [
+        ["n", "Mike is grinning at nothing. Will has noticed, and he knows exactly what the nothing is.", { b: { mood: "grin", look: 0, lookY: 0 }, a: { mood: "smirk", look: 0.6 } }],
+        ["m", "Today looks good on you.", { b: { mood: "cheer" }, jig: true }],
+        ["w", "Don’t analyse it. Just let it be a good day.", { a: { mood: "smile", eyes: "happy" } }],
+        ["m", "We’ll take a photo for the hard days. Invisible, mental, framed.", { b: { mood: "smirk", blush: true } }],
+        ["w", "It’s okay to enjoy it, and it’s okay if it doesn’t last.", { a: { mood: "calm", blush: true } }],
+        ["n", "The fairy lights twinkle a little more than usual, or it feels that way.", { hearts: 3, a: { eyes: "happy" }, b: { eyes: "happy" } }]] },
+      { name: "late", when: () => hourNow >= 23 || hourNow < 5, beats: [
+        ["n", "Will hides a yawn. Mike pretends not to see it, then does one himself.", { a: { mood: "calm", R: "mouth" }, b: { mood: "calm", R: "mouth" } }],
+        ["w", "It’s late. You’ve done the day. You can stop now.", { a: { mood: "smile", R: "lap", look: 0, lookY: 0 } }],
+        ["m", "Whatever’s unfinished will still be there, and it’ll be smaller in the morning.", { b: { mood: "smile", R: "lap" } }],
+        ["w", "Go to sleep when you’re ready. We’ll leave the lamp.", { a: { mood: "calm", blush: true, eyes: "happy" } }],
+        ["m", "Goodnight. For when you go.", { b: { mood: "smile", blush: true, eyes: "happy" } }],
+        ["n", "Will’s head finds Mike’s shoulder. The lamp keeps watch.", Object.assign({ hearts: 2 }, { a: LV_LEAN, b: { mood: "calm", blush: true, head: [-3, 2, -7] } })]] }
+    ];
     const LV_MOMENTS = [
       { name: "the sofa", beats: [
         ["n", "Mike drops onto the sofa and keeps sinking. Will lowers himself in like it might bite.", { a: { mood: "calm", look: -1 }, b: { mood: "o", look: 1 } }],
@@ -21883,7 +22506,7 @@
         ["w", "Don’t make it weird.", { a: { mood: "smirk" } }],
         ["m", "I’m not. I’m being a very good shoulder.", { b: { mood: "smile", blush: true } }],
         ["n", "The lamp glows on. Nobody moves.", { hearts: 2, a: { eyes: "happy" }, b: { eyes: "happy" } }]] }
-    ];
+    ].concat(LV_COMFORT.filter(m => !m.when || m.when()));   // the comforting ones join the pool (the day-specific ones only on a day they fit)
 
     const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);   // Will's striped sweater (bsKit asks for this id)
     sv("rect", { width: 16, height: 16, fill: "#d8c9b0" }, plaid); sv("rect", { y: 0, width: 16, height: 1.1, fill: "#8a2c44" }, plaid); sv("rect", { y: 2.1, width: 16, height: 3, fill: "#2b3862" }, plaid); sv("rect", { y: 5.9, width: 16, height: 1, fill: "#8a2c44" }, plaid);
@@ -21956,11 +22579,11 @@
       if (patch.jig && !reduce) ["a", "b"].forEach(k => [FIG[k].r1, FIG[k].r2].forEach(n => { try { n.animate([{ transform: "translateY(0)" }, { transform: "translateY(-2px)" }, { transform: "translateY(0)" }, { transform: "translateY(-1px)" }, { transform: "translateY(0)" }], { duration: 520, easing: "ease-out" }); } catch {} }));
       if (patch.hearts) puff(patch.hearts);
     };
-    let mi = 0, bi = 0, beats = [], playing = false, tid = 0;
+    let mi = 0, bi = 0, beats = [], playing = false, tid = 0, leaving = false;
     const readTime = t => 2600 + t.length * 48;
     const step = () => {
       clearTimeout(tid);
-      if (bi >= beats.length) { playing = false; hideBubble(); say("The moment settles. Tap either of them for another."); return; }
+      if (bi >= beats.length) { if (leaving) { hideBubble(); bfFade(sh, () => openLivingRoom()); return; } playing = false; hideBubble(); say("The moment settles. Tap either of them for another."); return; }   // after the goodbye the room reopens, empty
       const [who, text, patch] = beats[bi++];
       setPose(patch || {});
       if (who === "n") { hideBubble(); say(text); } else speak(who, text);
@@ -21977,8 +22600,35 @@
       say("Will and Mike on the sofa.");
       tid = setTimeout(step, reduce ? 300 : 1100);
     };
-    const another = () => { if (!here) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } let n = Math.floor(Math.random() * (LV_MOMENTS.length - 1)); n = n >= mi ? n + 1 : n; play(n); };
-    const next = () => { if (!here) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
+    // the cat hops onto a lap (lib/house-cat.js calls this): a short moment, with the hand on the cat (`R: [5, 48]` is a point on the lap, in the figure's own units)
+    const CAT_LAP = {
+      a: [["n", "A soft thump on the sofa. The cat has hopped up, turned round twice on Will’s knees, and folded itself into a loaf.", { a: { mood: "o", look: 0, lookY: 1 }, b: { mood: "o", look: -1, lookY: 1 } }],
+        ["w", "Oh. Okay. Hello.", { a: { mood: "smile", eyes: "happy", blush: true, R: [5, 48] } }],
+        ["m", "It chose you. I’ve been sitting here all evening.", { b: { mood: "smirk" } }],
+        ["w", "Don’t move. If nobody moves, it stays.", { a: { mood: "calm", look: 0, lookY: 1 } }],
+        ["m", "I’m a statue. A very still, very jealous statue.", { b: { mood: "grin" } }],
+        ["w", "I think it can tell when somebody’s had a long day. It always picks the person it’s worried about.", { a: { mood: "smile", blush: true, look: 0, lookY: 0 } }],
+        ["m", "Or it picks the warmest knees. Either way, you’re doing a good job being warm.", { b: { mood: "smile", blush: true } }],
+        ["n", "A purr starts up, so low you feel it more than hear it. Will keeps his hand very still.", { hearts: 3, a: { eyes: "happy" }, b: { eyes: "happy" } }]],
+      b: [["n", "A soft thump on the sofa. The cat has hopped up, turned round twice on Mike’s knees, and folded itself into a loaf.", { a: { mood: "o", look: 1, lookY: 1 }, b: { mood: "o", look: 0, lookY: 1 } }],
+        ["m", "Whoa. Whoa, okay. It’s on me.", { b: { mood: "o", blush: true, R: [5, 48] } }],
+        ["w", "Look at you.", { a: { mood: "smirk" } }],
+        ["m", "Nobody laugh. I’m being trusted with something.", { b: { mood: "calm", look: 0, lookY: 1 } }],
+        ["w", "You’re glowing.", { a: { mood: "grin", blush: true } }],
+        ["m", "I’m a cat person now. It’s been decided. I didn’t get a vote.", { b: { mood: "grin" }, jig: true }],
+        ["w", "It likes it here. I think it likes whoever lives here, too.", { a: { mood: "smile", look: 0, lookY: 0, eyes: "happy" } }],
+        ["m", "Obviously. Who wouldn’t?", { b: { mood: "smile", blush: true } }],
+        ["n", "The purr rumbles on. Mike carefully, carefully doesn’t move.", { hearts: 3, a: { eyes: "happy" }, b: { eyes: "happy" } }]]
+    };
+    const playCat = id => {
+      if (!here || leaving) return;
+      clearTimeout(tid); playing = true; hideBubble();
+      beats = CAT_LAP[id] || CAT_LAP.a; bi = 0;
+      PO.a = Object.assign({}, LV_BASE.a); PO.b = Object.assign({}, LV_BASE.b); drawFig("a", PO.a); drawFig("b", PO.b);
+      tid = setTimeout(step, reduce ? 300 : 700);
+    };
+    const another = () => { if (leaving) return; if (!here) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } let n = Math.floor(Math.random() * (LV_MOMENTS.length - 1)); n = n >= mi ? n + 1 : n; play(n); };
+    const next = () => { if (leaving) { step(); return; } if (!here) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
     sh.onClose = () => { clearTimeout(tid); hideBubble(); };
     if (here) {
       [[FIG.a.cx - 22, "Will"], [FIG.b.cx - 22, "Mike"]].forEach(([x, label]) => {
@@ -21994,13 +22644,29 @@
       caption.textContent = "Will and Mike on the sofa.";
       let first = Math.floor(Math.random() * LV_MOMENTS.length);
       try { const last = parseInt(localStorage.getItem(LV_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < LV_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (LV_MOMENTS.length - 1))) % LV_MOMENTS.length; } catch {}
+      // on a heavy or sore day, the first visit of the day opens with the matching comforting moment (once a day: `ao3-lr-comfort`)
+      try {
+        const lead = LV_MOMENTS.findIndex(m => m.lead && m.when && m.when()), dk = lrDay(new Date());
+        if (lead >= 0 && localStorage.getItem("ao3-lr-comfort") !== dk) { first = lead; localStorage.setItem("ao3-lr-comfort", dk); }
+      } catch {}
       play(first);
     }
     else if (asleep) caption.textContent = "The living room. Will and Mike are asleep, so the sofa is empty.";
+    // 👋 send them away: they say a short goodbye (speech bubbles, a heart) and go back to one of their own places; the room then reopens empty
+    const sendAway = () => {
+      if (!here || leaving) return;
+      leaving = true; clearTimeout(tid); hideBubble(); cat.lapDown();
+      beats = hmGoodbye().beats; bi = 0; playing = true; step();
+    };
+    hmLead(sh, { here, onSend: sendAway });
+    cat.menu();
     if (away) pill("\u2726 call them here", "Call Will and Mike to the sofa", () => { hkWhere.call("lr"); close(); openLivingRoom(); });
     else if (here) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); }
     pill("\u{1F6AA} hall", "Back out to the hallway", () => { close(); openHallway(); });
+    hmTail(sh);
+    hsAttach(sh);   // after sh.onClose is set above, so it wraps it
     document.body.appendChild(sh.back);
+    hsEnter();
   }
 
   return { openLivingRoom };
@@ -22011,7 +22677,11 @@
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["reading-nook"] = function (ctx) {
   'use strict';
-  const { hkShell } = ctx.lib["hawkins-kit"];
+  const { hkShell, hkWxGet, hkEnvWatch } = ctx.lib["hawkins-kit"];
+  const { miShow } = ctx.lib["moon-info"];   // tap the moon in the window for the moon card
+  const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
+  const { hcMount } = ctx.lib["house-cat"];   // the cat that drifts between the rooms
+  const { hsAttach, hsEnter } = ctx.lib["home-sound"];   // the music from the garden carries on in here
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openHallway = (...args) => world.openHallway(...args);
@@ -22030,7 +22700,7 @@
     const { sv, rnd } = sh.kit;
     const { box, sub, field, caption, pill, close } = sh;
     sub.textContent = "the reading nook · evening";
-    caption.textContent = "The reading nook.";
+    caption.textContent = "The reading nook. Tap the moon to learn about its phase.";
     caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
     box.style.background = "#2b2038";
 
@@ -22080,6 +22750,9 @@
       "@keyframes nkTwinkle{0%,100%{opacity:.35}50%{opacity:1}}" +
       "@keyframes nkFlame{0%,100%{transform:scale(1,1)}30%{transform:scale(.88,1.12)}60%{transform:scale(1.06,.94)}}" +
       "@keyframes nkSteam{0%{opacity:0;transform:translateY(3px)}30%{opacity:.6}100%{opacity:0;transform:translateY(-9px)}}" +
+      "@keyframes nkRain{from{transform:translate(0,0)}to{transform:translate(-9px,200px)}}" +
+      "@keyframes nkSnow{0%{transform:translate(0,0)}50%{transform:translate(11px,100px)}100%{transform:translate(-5px,200px)}}" +
+      "@keyframes nkLeaf{0%{transform:translate(0,0) rotate(0deg)}50%{transform:translate(30px,100px) rotate(190deg)}100%{transform:translate(-12px,200px) rotate(380deg)}}" +
       "@keyframes nkMote{0%,100%{opacity:0;transform:translate(0,0)}30%{opacity:.7}60%{opacity:.5;transform:translate(6px,-12px)}}" +
       "@media (prefers-reduced-motion: reduce){.nk-an{animation:none !important}}";
     const an = (el, css) => { el.setAttribute("class", "nk-an"); el.style.cssText = css; return el; };
@@ -22184,16 +22857,24 @@
     {
       path("M164 380 L164 222 A70 48 0 0 1 304 222 L304 380 Z", { fill: "#fbf3ea", stroke: "#e2cfbd", "stroke-width": 1 });
       const clip = sv("clipPath", { id: "nk-glass" }, defs); sv("path", { d: GLASS }, clip);
-      const mk = sv("mask", { id: "nk-moonmask", maskUnits: "userSpaceOnUse", x: 246, y: 180, width: 48, height: 48 }, defs);
-      sv("rect", { x: 246, y: 180, width: 48, height: 48, fill: "#fff" }, mk); sv("circle", { cx: 275, cy: 201, r: 9.5, fill: "#000" }, mk);
       const sk = grp({ "clip-path": "url(#nk-glass)" });
       rect(164, 174, 140, 210, { fill: "url(#nk-sky)" }, sk);
       for (let i = 0; i < 22; i++) {
         const s = circ(172 + r("sx" + i) * 124, 182 + r("sy" + i) * 86, 0.6 + r("sr" + i) * 0.8, { fill: "#fff", opacity: 0.8 }, sk);
         if (i % 3 === 0) an(s, `animation:nkTwinkle ${3 + r("sd" + i) * 3}s ease-in-out ${r("sl" + i) * 3}s infinite;`);
       }
-      circ(270, 204, 24, { fill: "url(#nk-halo)" }, sk);
-      circ(270, 204, 10, { fill: "#fff1cf", mask: "url(#nk-moonmask)" }, sk);
+      // the moon shows tonight's real phase (waxing = lit on the right, as seen from Prague; computed from the date, no network needed)
+      {
+        const SYN = 29.530588853, days = Date.now() / 86400000 - 10962.76;                          // days since the new moon of 2000-01-06 18:14 UTC
+        const ph = (((days / SYN) % 1) + 1) % 1, lit = (1 - Math.cos(ph * 2 * Math.PI)) / 2;          // ph 0 = new, 0.5 = full; lit = the lit share of the disc
+        const mx = 270, my = 204, mr = 10, wax = ph < 0.5, c = Math.cos(ph * 2 * Math.PI), rx = Math.abs(c) * mr;
+        circ(mx, my, 24, { fill: "url(#nk-halo)", opacity: 0.25 + 0.75 * lit }, sk);                // a halo, brighter nearer full
+        circ(mx, my, mr, { fill: "#2e2a5a", opacity: 0.85 }, sk);                                    // the dark side, faintly there
+        if (lit > 0.015) {
+          const crescent = Math.abs(c) < 1 && (wax ? ph < 0.25 : ph > 0.75), outer = wax ? 1 : 0, term = wax ? (crescent ? 0 : 1) : (crescent ? 1 : 0);
+          path(`M${mx} ${my - mr} A${mr} ${mr} 0 0 ${outer} ${mx} ${my + mr} A${f1(rx)} ${mr} 0 0 ${term} ${mx} ${my - mr} Z`, { fill: "#fff1cf", opacity: 0.97 }, sk);
+        }
+      }
       ell(214, 282, 26, 4.5, { fill: "#f6c1b8", opacity: 0.4 }, sk); ell(262, 292, 22, 3.6, { fill: "#f6c1b8", opacity: 0.35 }, sk); ell(196, 262, 14, 2.6, { fill: "#e6b4d0", opacity: 0.35 }, sk);
       path("M164 322 Q198 298 232 314 T304 302 L304 384 L164 384 Z", { fill: "#6a5590" }, sk);
       path("M164 338 Q196 314 228 332 Q262 344 304 324 L304 384 L164 384 Z", { fill: "#4a3c72" }, sk);
@@ -22206,6 +22887,34 @@
       };
       [[184, 362, 40], [197, 364, 28], [284, 362, 34], [294, 365, 24]].forEach(([x, y, h]) => pine(x, y, h));
       [[200, 346], [224, 358], [262, 352], [286, 344], [180, 340], [240, 366]].forEach(([x, y], i) => an(circ(x, y, 1.3, { fill: "#fff2a0" }, sk), `animation:nkMote ${5 + i}s ease-in-out ${i * 0.8}s infinite;`));
+      // the weather outside: only rain, snow or pink leaves (the real Prague weather, `hkWxGet`), otherwise nothing; the dusk sky never changes
+      {
+        const wxG = grp({}, sk);
+        const PINKS = ["#f2a6c0", "#e98fb0", "#f7c4d6", "#d97a9e"];
+        const kindOf = w => (w === 1 || w === 5) ? (w === 5 ? "storm" : "rain") : w === 3 ? "snow" : w === 4 ? "leaves" : "";
+        let cur = kindOf(hkWxGet());
+        const paintWx = () => {
+          while (wxG.firstChild) wxG.removeChild(wxG.firstChild);
+          if (!cur) return;
+          const n = cur === "storm" ? 90 : cur === "rain" ? 60 : cur === "snow" ? 64 : 28;
+          for (let i = 0; i < n; i++) {
+            const x = 168 + r("wx" + cur + i) * 132, still = r("wy" + cur + i) * 196, dur = r("wd" + cur + i), dl = r("wl" + cur + i);   // `still` is where it rests under reduced motion
+            const base = `transform:translate(0,${f1(still)}px);`;
+            if (cur === "rain" || cur === "storm") {
+              an(line([x, 172], [x - 2.4, 180], { stroke: "#cdd6ff", "stroke-width": 0.9, opacity: 0.55, "stroke-linecap": "round" }, wxG),
+                base + `animation:nkRain ${(0.7 + dur * 0.5).toFixed(2)}s linear -${(dl * 1.5).toFixed(2)}s infinite;`);
+            } else if (cur === "snow") {
+              an(circ(x, 176, 0.8 + dur * 0.9, { fill: "#fff", opacity: 0.85 }, wxG),
+                base + `animation:nkSnow ${(7 + dur * 6).toFixed(1)}s linear -${(dl * 10).toFixed(1)}s infinite;`);
+            } else {
+              an(ell(x, 176, 3.2, 1.7, { fill: PINKS[i % PINKS.length], opacity: 0.9 }, wxG),
+                base + `transform-box:fill-box;transform-origin:center;animation:nkLeaf ${(8 + dur * 6).toFixed(1)}s linear -${(dl * 12).toFixed(1)}s infinite;`);
+            }
+          }
+        };
+        paintWx();
+        hkEnvWatch(box, (t, w) => { const k = kindOf(w); if (k !== cur) { cur = k; paintWx(); } });
+      }
       poly([[188, 174], [212, 174], [176, 384], [152, 384]], { fill: "#fff", opacity: 0.06 }, sk);
       // glazing bars and the frame
       [[234, 180, 234, 372], [170, 297, 298, 297], [170, 222, 298, 222], [234, 222, 188.7, 192.3], [234, 222, 279.3, 192.3]].forEach(([x1, y1, x2, y2]) => line([x1, y1], [x2, y2], { stroke: "#f8efe4", "stroke-width": 2.6 }));
@@ -22460,12 +23169,27 @@
     // ── a few dust motes in the window light ──
     [[206, 430], [232, 412], [262, 440], [284, 420], [218, 454], [274, 454]].forEach(([x, y], i) => an(circ(x, y, 1.2, { fill: "#fff2d0" }), `animation:nkMote ${7 + i}s ease-in-out ${i * 1.1}s infinite;`));
 
+    // ── the cat (lib/house-cat.js): on the knitted pouf, or on the rug by the little table ──
+    const cat = hcMount(sh, svg, "nook", [{ x: 238, y: 501, s: 0.95, where: "on the pouf" }, { x: 158, y: 556, s: 1.1, where: "on the rug" }]);
+
     // ── a soft shade into the corners ──
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#nk-vig)", "pointer-events": "none" });
 
+    // the moon in the window: tap for the moon card (an invisible tap area, added last)
+    {
+      const t = A("rect", { x: 250, y: 184, width: 40, height: 40, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The moon: tonight\u2019s phase" });
+      t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+      t.addEventListener("click", () => miShow(sh));
+    }
+
     field.appendChild(svg);
+    hmLead(sh);
+    cat.menu();
     pill("\u{1F6AA} hall", "Back out to the hallway", () => { close(); openHallway(); });
+    hmTail(sh);
+    hsAttach(sh);
     document.body.appendChild(sh.back);
+    hsEnter();
   }
 
   return { openReadingNook };
