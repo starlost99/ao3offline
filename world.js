@@ -22796,7 +22796,7 @@
     const speak = (who, text) => {
       hideBubble();
       const fw = field.clientWidth || 360, fh = field.clientHeight || 600, k = Math.max(fw / VW, fh / 548), ox = (fw - VW * k) / 2, oy = (fh - 548 * k) / 2;
-      const [hx, hy] = HEADPT[who](), px = ox + hx * k, py = oy + (hy - 51) * k - 12;
+      const [hx, hy] = HEADPT[who](), px = ox + hx * k, py = oy + (hy - 51) * k - 27;   // the tail stops well above the heads, so the bubble never covers their faces or hair
       const bw = Math.min(fw * 0.62, 230), left = Math.max(bw / 2 + 8, Math.min(fw - bw / 2 - 8, px));
       bub = sh.kit.el("div", `position:absolute;left:${left.toFixed(0)}px;top:${Math.max(40, py).toFixed(0)}px;transform:translate(-50%,-100%);width:max-content;max-width:${bw.toFixed(0)}px;box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,'Times New Roman',serif;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,0.45);${reduce ? "" : "animation:lvPop .22s ease-out both;"}`, text);
       bub.appendChild(sh.kit.el("div", `position:absolute;bottom:-5px;left:calc(50% + ${(px - left).toFixed(0)}px);width:10px;height:10px;margin-left:-5px;background:#fff6e0;transform:rotate(45deg);`));
