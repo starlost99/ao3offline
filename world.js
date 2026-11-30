@@ -21227,7 +21227,8 @@
   const { bfFade } = ctx.lib["hawkins-kit"];
 
   // ── background sound: the YouTube link (hold the sound pill to set it) is played by lib/home-sound.js, shared with the hallway and the rooms, so the music carries through the whole cottage ──
-  const { hcWhere } = ctx.lib["house-cat"];   // the puppy is upstairs in the bedroom basket while the cat is on the bed
+  const { hcWhere } = ctx.lib["house-cat"];   // the puppy is upstairs in the bedroom basket while the cat is on the bed, until the good morning card is dismissed (`ao3-bd-pup-out`)
+  const pupUp = () => { let out = false; try { out = localStorage.getItem("ao3-bd-pup-out") === "1"; } catch (e) {} return hcWhere.get() === "bed" && !out; };
   const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
   const { hsAttach, hsEnter } = ctx.lib["home-sound"];
 
@@ -21705,7 +21706,7 @@
     let shownMood = null;
     let puppyHit = null;
     const refreshPuppy = () => {
-      const away = hcWhere.get() === "bed";                         // lights out upstairs: no puppy on the lawn
+      const away = pupUp();                         // lights out upstairs: no puppy on the lawn
       if (puppyHit) puppyHit.style.display = away ? "none" : "";
       let s; try { s = puppyMood(); } catch { s = { mood: "happy", line: "" }; }
       if (away) {
@@ -21789,7 +21790,7 @@
       }
     });
 
-    { const hit = A("rect", { x: 240, y: 512, width: 56, height: 66, fill: "transparent" }); hit.style.cursor = "pointer"; hit.addEventListener("click", petPuppy); puppyHit = hit; if (hcWhere.get() === "bed") hit.style.display = "none"; }   // the invisible tap area over the puppy (on top of the petals)
+    { const hit = A("rect", { x: 240, y: 512, width: 56, height: 66, fill: "transparent" }); hit.style.cursor = "pointer"; hit.addEventListener("click", petPuppy); puppyHit = hit; if (pupUp()) hit.style.display = "none"; }   // the invisible tap area over the puppy (on top of the petals)
     { const door = A("rect", { x: 160, y: 392, width: 40, height: 56, fill: "transparent" }); door.style.cursor = "pointer"; door.setAttribute("role", "button"); door.setAttribute("aria-label", "Go in through the front door"); door.addEventListener("click", () => bfFade(sh, () => openHallway())); }   // the front door leads into the hallway
     A("rect", { x: X0, y: 0, width: XW, height: VH, fill: "url(#hm-vig)", "pointer-events": "none" });
 
@@ -23967,7 +23968,7 @@
     glow(ell(280, 470, 80, 20, { fill: "url(#bd-pool)", "pointer-events": "none" }));
     [[262, 420], [290, 400], [310, 440], [236, 440]].forEach(([x, y], i) => an(circ(x, y, 1.2, { fill: "#fff2d0" }), `animation:bdMote ${7 + i}s ease-in-out ${i * 1.1}s infinite;`));
     const catL = grp({});                                             // the cat's layer: on the duvet, under the vignette and the dimming
-    // ── 🐶 THE PUPPY IN THE BASKET: here exactly while the cat is on the bed (`hcWhere.get() === "bed"`), so they come up and leave together. Drawn around the
+    // ── 🐶 THE PUPPY IN THE BASKET: here while the cat is on the bed (`hcWhere.get() === "bed"`) until the good morning card is dismissed (`pupUp`, `ao3-bd-pup-out`); they come up together. Drawn around the
     //    middle of the basket's rim (300, 500): body inside, the basket's front drawn again over it, then the head and paws resting on the edge ──
     const pupL = grp({});
     let pup = null, pupTaps = 0;
@@ -24009,20 +24010,32 @@
       hit.style.cursor = "pointer"; hit.style.webkitTapHighlightColor = "transparent";
       hit.addEventListener("click", () => { caption.textContent = PUP_LINES[pupTaps++ % PUP_LINES.length]; pupHearts(); });
     };
+    // `ao3-bd-pup-out` = "1" once the good morning card has been dismissed: the puppy has gone back to its post in front of the house even though the cat may still be
+    // sleeping on the bed. Cleared when the lights go off again. Home reads the same key.
+    const PUP_OUT = "ao3-bd-pup-out";
+    const pupUp = () => { let out = false; try { out = localStorage.getItem(PUP_OUT) === "1"; } catch (e) {} return hcWhere.get() === "bed" && !out; };
+    const pupLeave = () => {                                            // good morning dismissed: the puppy wakes and goes back outside
+      try { localStorage.setItem(PUP_OUT, "1"); } catch (e) {}
+      if (!pup) return;
+      const g = pup; pup = null;
+      caption.textContent = "The puppy stretches, yawns and trots off downstairs, back to its post in front of the house.";
+      if (!calmPup && g.animate) { try { const a = g.animate([{ opacity: 1, transform: "translate(300px,500px)" }, { opacity: 1, transform: "translate(300px,492px)", offset: 0.3 }, { opacity: 0, transform: "translate(340px,520px)" }], { duration: 700, easing: "ease-in", fill: "forwards" }); a.onfinish = () => g.remove(); return; } catch (e) {} }
+      g.remove();
+    };
     let pupComing = false;
     const pupCome = () => {                                             // a little after the cat
       if (pup || pupComing) return;
       pupComing = true;
       sh.later(() => {
         pupComing = false;
-        if (pup || hcWhere.get() !== "bed") return;
+        if (pup || !pupUp()) return;
         drawPup();
         if (!calmPup && pup.animate) { try { pup.animate([{ opacity: 0, transform: "translate(300px,480px)" }, { opacity: 1, transform: "translate(300px,502px)", offset: 0.65 }, { opacity: 1, transform: "translate(300px,500px)" }], { duration: 650, easing: "ease-out" }); } catch (e) {} }
         caption.textContent = "The puppy trots in too, turns round twice and falls asleep in the basket.";
       }, calmPup ? 0 : 2200);
     };
     const pupTick = () => {                                             // woken: back out to the garden (runs after the cat's own check)
-      if (pup && hcWhere.get() !== "bed") { pup.remove(); pup = null; caption.textContent = "They wake up. The cat pads off downstairs and the puppy trots back out to the garden."; }
+      if (pup && !pupUp()) { pup.remove(); pup = null; caption.textContent = "They wake up. The cat pads off downstairs and the puppy trots back out to the garden."; }
       sh.later(pupTick, 12000);
     };
     A("rect", { x: 0, y: 51, width: 360, height: 548, fill: "url(#bd-vig)", "pointer-events": "none" });
@@ -24092,9 +24105,50 @@
       requestAnimationFrame(() => requestAnimationFrame(() => { v.style.opacity = "1"; }));
       setTimeout(() => { if (gnVeil === v) gnHide(v); }, 6500);
     };
+    // ── ☀️ THE GOOD MORNING MESSAGE: turning the lamp back on (the lamp tap, not reopening the room lit) lays a soft dawn card over the room: a rising sun with slow rays, "good morning",
+    //    one gentle line (one per day, `GM_LINES`, picked from the date) and drifting motes of light. Same veil, timing and tap-to-close as the good night card (it shares `gnVeil`, so either one
+    //    replaces the other); nothing is saved. Still under reduced motion (no animation, quick fades). ──
+    const GM_LINES = [
+      "A fresh page, and the light is on your side.",
+      "Today can start slowly. Nothing is late.",
+      "Soft light, warm tea, gentle beginnings.",
+      "You made it to a new morning. That is enough to begin with.",
+      "The sun is up and so are you. Be kind to yourself today.",
+      "Let the day arrive one small thing at a time.",
+      "Good things are quietly waiting for you today."
+    ];
+    const goodMorning = () => {
+      if (gnVeil) gnHide(gnVeil, true);
+      const el = sh.kit.el, SERIF = "Georgia,'Times New Roman',serif", INK = "#6b3552";
+      const d = new Date(), day = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+      const line = GM_LINES[day % GM_LINES.length];
+      const v = el("div", "position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;box-sizing:border-box;text-align:center;cursor:pointer;" +
+        "background:radial-gradient(circle at 50% 34%,rgba(255,236,200,0.97),rgba(255,201,176,0.95) 42%,rgba(240,160,172,0.94) 100%);font-family:" + SERIF + ";opacity:0;transition:opacity " + (calmMotion ? "0s" : "1s") + " ease;-webkit-tap-highlight-color:transparent;");
+      v.setAttribute("role", "button"); v.setAttribute("aria-label", "Good morning. Tap to close.");
+      const dismiss = () => { if (gnVeil !== v || !v.isConnected) return; gnHide(v); pupLeave(); };   // a tap or the card fading by itself; being replaced by the night card is not a dismissal
+      const st = document.createElement("style");
+      st.textContent = "@keyframes gmTw{0%,100%{opacity:.2}50%{opacity:.95}}@keyframes gmRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes gmSpin{to{transform:rotate(360deg)}}@keyframes gmGlow{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}" +
+        "@media (prefers-reduced-motion:reduce){[data-gm] *{animation:none !important}}";
+      v.appendChild(st); v.setAttribute("data-gm", "");
+      [[12,16,3],[24,32,2],[82,14,3.5],[90,36,2],[16,64,2.5],[86,68,3],[8,84,2],[72,90,2],[40,9,2],[58,22,1.5],[94,54,2],[30,92,3]].forEach((q, i) => {
+        v.appendChild(el("div", "position:absolute;left:" + q[0] + "%;top:" + q[1] + "%;width:" + q[2] + "px;height:" + q[2] + "px;border-radius:50%;background:#fffaf0;box-shadow:0 0 8px rgba(255,248,225,0.95);animation:gmTw " + (3 + (i % 4) * 0.8) + "s ease-in-out " + (i * 0.35) + "s infinite;pointer-events:none;"));
+      });
+      const sun = el("div", "width:96px;height:96px;animation:gmRise .9s ease .2s both;pointer-events:none;");
+      let rays = "";
+      for (let r = 0; r < 12; r++) rays += '<rect x="46" y="2" width="4" height="' + (r % 2 ? 9 : 14) + '" rx="2" fill="#fff6dc" opacity="0.9" transform="rotate(' + (r * 30) + ' 48 48)"/>';
+      sun.innerHTML = '<svg viewBox="0 0 96 96" width="96" height="96" aria-hidden="true" style="overflow:visible;filter:drop-shadow(0 0 16px rgba(255,238,190,0.9))"><g style="transform-origin:48px 48px;animation:gmSpin 40s linear infinite">' + rays + '</g><g style="transform-origin:48px 48px;animation:gmGlow 5s ease-in-out infinite"><circle cx="48" cy="48" r="22" fill="#ffe9a8"/><circle cx="48" cy="48" r="16" fill="#fff6d2"/></g></svg>';
+      v.appendChild(sun);
+      v.appendChild(el("div", "font-size:27px;letter-spacing:0.3em;padding-left:0.3em;color:" + INK + ";text-shadow:0 0 16px rgba(255,248,225,0.7);animation:gmRise .9s ease .5s both;pointer-events:none;", "good morning"));
+      v.appendChild(el("div", "width:46px;height:1px;background:linear-gradient(90deg,transparent,rgba(107,53,82,0.55),transparent);animation:gmRise .9s ease .8s both;pointer-events:none;"));
+      v.appendChild(el("div", "max-width:250px;font-size:15px;line-height:1.55;font-style:italic;color:rgba(107,53,82,0.92);animation:gmRise .9s ease 1.1s both;pointer-events:none;", line));
+      v.addEventListener("click", dismiss);
+      sh.back.appendChild(v); gnVeil = v;
+      requestAnimationFrame(() => requestAnimationFrame(() => { v.style.opacity = "1"; }));
+      setTimeout(dismiss, 6500);
+    };
     paintLights();
     const cat = hcMount(sh, catL, "bed", [{ x: 186, y: 443, s: 1.2, where: "on your bed" }]);
-    if (hcWhere.get() === "bed") drawPup();
+    if (pupUp()) drawPup();
     sh.later(pupTick, 12000);
     if (!lightsOn) caption.textContent = "Lights off. The cat is asleep on your bed, the puppy in the basket.";
     // ── 🪟 the curtains' tap areas (invisible; open: one over each drape, closed: over each panel; added BEFORE the lamp's and the diary's so they win where they meet) ──
@@ -24123,7 +24177,8 @@
         lightsOn = !lightsOn;
         try { if (lightsOn) localStorage.removeItem(LIGHTS_KEY); else localStorage.setItem(LIGHTS_KEY, "off"); } catch (e) {}
         paintLights();
-        if (lightsOn) gnHide(gnVeil, true); else goodNight();
+        if (lightsOn) goodMorning(); else goodNight();
+        if (!lightsOn) { try { localStorage.removeItem(PUP_OUT); } catch (e) {} }   // lights out: the puppy may come up again
         const coming = !lightsOn && cat.come();
         if (!lightsOn) pupCome();
         caption.textContent = lightsOn ? "Click. Warm light again." : coming ? "Click. The lights are off. Soft paws on the stairs\u2026" : "Click. The lights are off. The cat sleeps on.";
