@@ -5487,6 +5487,56 @@
   return { hcWhere, hcMount };
 };
 
+// ════════ lib/diary-tracker.js ════════
+// lib/diary-tracker.js — the diary that opens your Period Tracker (bedroom, Mike's room).
+// Part of the keepsake world: see world.js for how the files fit together.
+// The tracker itself is the dashboard's own (never redrawn): `dtOpen()` presses the real "Day N" / "Period Tracker" button of the page, so every feature
+// behaves exactly as it does there. The tracker's overlay sits at z-index 999999, under a scene (1000002), so it is lifted above the room while it is open
+// (the dashboard puts it back to 999999 when it closes). Returns false if the button or the overlay can't be found. If the app renames that button, fix the finder here.
+// `dtDraw(sv, parent, x, y, s, gradId, blue)` draws the small rose diary (blue when `blue` is true, yellow when it is "yellow") standing with its foot at (x, y) and returns its group (it lifts when tapped); `dtLift(el, calm, go)` plays the 0.3 s lift, then calls go.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["lib/diary-tracker"] = function (ctx) {
+  'use strict';
+
+  function dtOpen() {
+    const btn = Array.from(document.querySelectorAll("#header ul.primary.navigation a")).find(a => /^\s*(Period Tracker|Day \d+)\s*$/.test(a.textContent || ""));
+    if (!btn) return false;
+    btn.click();
+    const ov = Array.from(document.body.children).find(el => el.style && el.style.display === "block" && el.style.zIndex === "999999" && /Period Tracker/.test(el.textContent || ""));
+    if (!ov) return false;
+    ov.style.zIndex = "1000010";
+    return true;
+  }
+
+  // the diary lifts a little, then `go` runs (at once under reduced motion)
+  function dtLift(el, calm, go) {
+    if (calm || !el || !el.animate) { go(); return; }
+    try { el.animate([{ transform: "translateY(0) scale(1)" }, { transform: "translateY(-6px) scale(1.35)", offset: 0.6 }, { transform: "translateY(-5px) scale(1.3)" }], { duration: 300, easing: "ease-out" }); } catch (e) {}
+    setTimeout(go, 300);
+  }
+
+  // a small rose diary, 12 x 18 units at s = 1, standing with its foot at (x, y): the same drawing as the bedroom's
+  function dtDraw(sv, parent, x, y, s, gradId, blue) {
+    const C = blue === "yellow" ? { g: ["#e8b400", "#ffe34d", "#f7c61a"], spine: "#b57f00", rib: "#fff6b0", edge: "#6a4a00" } : blue ? { g: ["#3d5f96", "#7fa8dc", "#5584c0"], spine: "#2f4c7c", rib: "#a9c8f0" } : { g: ["#c2708a", "#e3a0b3", "#d4849b"], spine: "#b8667f", rib: "#f0a9bf" };
+    const defs = parent.ownerSVGElement ? parent.ownerSVGElement.querySelector("defs") : null;
+    if (defs && !defs.querySelector("#" + gradId)) {
+      const g = sv("linearGradient", { id: gradId, x1: 0, y1: 0, x2: 1, y2: 0 }, defs);
+      [[0, C.g[0]], [0.18, C.g[1]], [1, C.g[2]]].forEach(([o, c]) => sv("stop", { offset: o, "stop-color": c }, g));
+    }
+    const root = sv("g", { transform: `translate(${x} ${y}) scale(${s})` }, parent);
+    const d = sv("g", {}, root); d.style.cssText = "transform-box:fill-box;transform-origin:50% 100%;";
+    sv("path", { d: "M8.6 -7 Q9.4 -1 8.6 3.6", fill: "none", stroke: C.rib, "stroke-width": 1.3 }, d);
+    sv("polygon", { points: "12,-18.2 14,-17.2 14,-0.8 12,0", fill: "#f6ecda" }, d);
+    sv("rect", Object.assign({ x: 0, y: -18, width: 12, height: 18, fill: `url(#${gradId})`, rx: 1.4 }, C.edge ? { stroke: C.edge, "stroke-width": 0.5 } : {}), d);
+    sv("rect", { x: 0, y: -18, width: 2.2, height: 18, fill: C.spine, rx: 1.2, opacity: 0.8 }, d);
+    sv("rect", { x: 3.6, y: -16, width: 7, height: 14, fill: "none", stroke: "#e8c882", "stroke-width": 0.45, rx: 0.8, opacity: 0.9 }, d);
+    sv("path", { d: "M7.1 -7.4 C4.6 -9.2 5.2 -11.4 6.6 -11.2 C7 -11.1 7.1 -10.7 7.1 -10.7 C7.1 -10.7 7.2 -11.1 7.6 -11.2 C9 -11.4 9.6 -9.2 7.1 -7.4 Z", fill: "#f0d08c" }, d);
+    sv("rect", { x: 10.6, y: -10, width: 2.6, height: 2.6, fill: "#e1bb70", stroke: "#b08a45", "stroke-width": 0.3, rx: 0.6 }, d);
+    return d;
+  }
+
+  return { dtOpen, dtLift, dtDraw };
+};
+
 // ════════ graveyard.js ════════
 // graveyard.js — 🪦 the fic graveyard: a night-time tribute to abandoned fics (openGraveyard).
 // Part of the keepsake world: see world.js for how the files fit together.
@@ -15071,6 +15121,7 @@
   const openKitchen = (...args) => world.openKitchen(...args);
   const { nsShow } = ctx.lib["night-summary"];
   const { mbShow } = ctx.lib["morning-brief"];
+  const { dtOpen, dtLift, dtDraw } = ctx.lib["diary-tracker"];   // the diary on the nightstand opens your Period Tracker (lib/diary-tracker.js)
   const openWheelersDining = (...args) => world.openWheelersDining(...args);
 
   // ── Mike's room (reached through his window from the front lawn, or up the stairs from the basement) ──
@@ -15478,6 +15529,7 @@
     sv("rect", { x: 83, y: 272, width: 6, height: 17, fill: "#c9482e" }, A);
     const lampShade = sv("polygon", { points: "72,272 100,272 95,240 77,240", fill: "#ffe7ac" }, A);
     const lampRim = sv("path", { d: "M77 240 H95", stroke: "#f0b45a", "stroke-width": 1.2 }, A);
+    const diaryEl = dtDraw(sv, A, 92, 291, 0.85, "mr-diary", true);                                                          // a small rose diary standing on the nightstand, right of the lamp: tap it for your Period Tracker
 
     // ── the closet, on the right: a cream door with a full-length mirror, ties on the rail ──
     const cl = MR.closet;
@@ -15893,6 +15945,12 @@
     hit(62, 212, 18, 56, "The guitar", () => say("A guitar hanging on the wall behind the lamp. Nobody has played it in months."));
     hit(52, 236, 56, 106, "The nightstand and lamp", () => say(asleep ? "A lamp with a red base, switched off for once." : "A lamp with a red base, left on. Nobody here turns it off."));
     hit(74, 238, 28, 54, "The lamp: tap for a blue or yellow glow, again to put them to bed, again to wake them", tapLamp);
+    let diaryBusy = false;                                                                                              // added after the lamp's area so it wins where they overlap
+    hit(90, 274, 16, 20, "Your diary. Opens the Period Tracker.", () => {
+      if (diaryBusy || leaving) return;
+      diaryBusy = true; say("Your diary, on Mike’s nightstand.");
+      dtLift(diaryEl, reduce, () => { diaryBusy = false; if (!dtOpen()) say("The diary won’t open from here. The Period Tracker button on the dashboard still does."); });
+    });
     hit(MR.bed.x - 2, MR.bed.y + 4, MR.bed.w + 4, 212, "The bed", () => say("A big red metal bed under a checked comforter and a striped knit blanket. Plenty of room for two, and a stack of comics."));
     hit(156, 44, 106, 28, "The ONE WAY sign", () => say(["A ONE WAY street sign over the closet. Nobody knows where it came from.", "It points to the closet. Somewhere in there is a lot of mess."][nSign++ % 2]));
     hit(MR.closet.x - 4, MR.closet.y + 8, MR.closet.w + 8, MR.closet.h - 8, "The closet", () => say(["A closet door with a mirror on it and ties hanging from the rail. One of them is very teal.", "In the mirror: a room that looks a lot like this one, but tidier."][nCloset++ % 2]));
@@ -19178,6 +19236,7 @@
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const { nsShow } = ctx.lib["night-summary"];
+  const { dtOpen, dtLift, dtDraw } = ctx.lib["diary-tracker"];   // the diary on the chest of drawers opens your Period Tracker (lib/diary-tracker.js)
   const { mbShow } = ctx.lib["morning-brief"];
   const openHawkins = (...args) => world.openHawkins(...args);
   const openWillsHouse = (...args) => world.openWillsHouse(...args);
@@ -19430,6 +19489,7 @@
     R(15, 148, 34, 3, "#c9a050", { rx: 1.5 }); R(15, 171, 34, 3, "#c9a050", { rx: 1.5 });
     L("M18 161 H46", "#fff3cc", 10, { opacity: 0.35 });
     L("M24 151 V171 M32 151 V171 M40 151 V171", "#c9a050", 0.5, { opacity: 0.45 });
+    const diaryEl = dtDraw(sv, svg, 49, 202, 0.85, "wr-diary", "yellow");                                              // a small yellow diary standing on the chest of drawers, right of the green lamp: tap it for your Period Tracker
 
     // ── the tall bookshelf: a globe and a bowling pin on top, books and bits on every shelf ──
     R(62, 98, 34, 244, "url(#wr-walnut)"); R(65, 101, 28, 238, "#1e1007");
@@ -19929,6 +19989,12 @@
     hit(10, 144, 44, 62, "The green lamp: tap for a blue or yellow glow, again to put them to bed, again to wake them", tapLamp);
     hit(86, 172, 40, 50, "The lamp: tap for a blue or yellow glow, again to put them to bed, again to wake them", tapLamp);
     hit(248, 172, 40, 50, "The lamp: tap for a blue or yellow glow, again to put them to bed, again to wake them", tapLamp);
+    let diaryBusy = false;                                                                                              // added after the lamp's area so it wins where they overlap
+    hit(48, 182, 15, 21, "Your diary. Opens the Period Tracker.", () => {
+      if (diaryBusy || leaving) return;
+      diaryBusy = true; say("Your diary, on Will’s chest of drawers.");
+      dtLift(diaryEl, reduce, () => { diaryBusy = false; if (!dtOpen()) say("The diary won’t open from here. The Period Tracker button on the dashboard still does."); });
+    });
     hit(98, 296, 184, 150, "The bed", () => say("A white metal bed under a navy comforter printed with fish, and a mustard-and-brown afghan over the foot. Plenty of room for two."));
     hit(94, 340, 124, 100, "The afghan", () => say("A crocheted afghan in mustard, brown and cream. Heavy, scratchy, and the warmest thing in the house."));
     hit(14, 430, 332, 100, "The rug", () => say("A blue-grey rag rug. The floor is cold without it."));
@@ -23439,6 +23505,7 @@
   const { hkShell, bfFade, hkArrow } = ctx.lib["hawkins-kit"];
   const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
   const { hsAttach, hsEnter } = ctx.lib["home-sound"];   // the music from the garden carries on up here
+  const { dtOpen } = ctx.lib["diary-tracker"];
   const { trToday, trShow } = ctx.lib["tarot"];   // the tarot cards on the bed (lib/tarot.js)
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
@@ -23457,15 +23524,7 @@
   // The tracker itself is the dashboard's own (never redrawn here): the diary presses the real "Day N" / "Period Tracker" button of the page, so every
   // feature behaves exactly as it does there. The tracker's overlay sits at z-index 999999, under a scene (1000002), so it is lifted above the room
   // while it is open (the dashboard puts it back to 999999 when it closes). Returns false if the button or the overlay can't be found.
-  function openDiaryTracker() {
-    const btn = Array.from(document.querySelectorAll("#header ul.primary.navigation a")).find(a => /^\s*(Period Tracker|Day \d+)\s*$/.test(a.textContent || ""));
-    if (!btn) return false;
-    btn.click();
-    const ov = Array.from(document.body.children).find(el => el.style && el.style.display === "block" && el.style.zIndex === "999999" && /Period Tracker/.test(el.textContent || ""));
-    if (!ov) return false;
-    ov.style.zIndex = "1000010";
-    return true;
-  }
+  const openDiaryTracker = dtOpen;                                   // shared with Mike's room (lib/diary-tracker.js)
 
   function openBedroom() {
     const sh = hkShell("ao3-bedroom", "\u{1F6CF}\uFE0F Bedroom");
