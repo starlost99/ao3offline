@@ -820,7 +820,7 @@
   const hkSleep = {
     at: () => { try { const v = localStorage.getItem(SLEEP_KEY); return v === "1" ? "room" : v === "w" ? "wills" : null; } catch { return null; } },
     get: () => hkSleep.at() !== null,
-    set: (on, where) => { try { if (on) localStorage.setItem(SLEEP_KEY, where === "wills" ? "w" : "1"); else localStorage.removeItem(SLEEP_KEY); } catch {} },
+    set: (on, where) => { try { if (on) { localStorage.setItem(SLEEP_KEY, where === "wills" ? "w" : "1"); hkSchool.end(); } else localStorage.removeItem(SLEEP_KEY); } catch {} },
     up: () => hkSleep.at() === "wills" ? "at Will\u2019s" : "upstairs"                                         // for the empty rooms' captions: where everyone is asleep
   };
 
@@ -828,20 +828,34 @@
   // scene is empty until you find them or call them over (the "call them here" pills). They move on by themselves every 12 to 40 minutes, never to the place
   // they just left (saved under "ao3-hk-where"). Asleep, they are in whichever bedroom they went to bed in (hkSleep.at()). A scene asks once, when it opens: hkWhere.here("basement").
   const WHERE_KEY = "ao3-hk-where", HK_PLACES = ["room", "basement", "fort", "kitchen", "mom", "byers", "byerskitchen", "wills", "dining"];
-  const HK_HINTS = { room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china." };
+  const HK_HINTS = { room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, a school bell rings, and a hallway fills with slamming lockers and two boys who are not looking at each other on purpose." };
   const hkWhere = {
     set(p, lo, hi) { try { const a = lo || 12, b = hi || 40; localStorage.setItem(WHERE_KEY, JSON.stringify({ p, until: Date.now() + (a + Math.random() * (b - a)) * 60000 })); } catch {} },
     get() {
       const sa = hkSleep.at();
       if (sa) return sa;
+      if (hkSchool.on()) return "school";                                                                              // weekday morning: at Hawkins High, in no room at all
       let st = null; try { st = JSON.parse(localStorage.getItem(WHERE_KEY) || "null"); } catch {}
       if (st && HK_PLACES.includes(st.p) && Date.now() < st.until) return st.p;
       const opts = HK_PLACES.filter(x => !st || x !== st.p), p = opts[Math.floor(Math.random() * opts.length)];
       hkWhere.set(p); return p;
     },
     here: place => hkWhere.get() === place,
-    call(place) { hkWhere.set(place, 20, 45); },                                                                      // you called them over: they stay a good while
+    school: () => hkSchool.on(),                                                                                       // true while they are at school: the "call them here" pills hide
+    call(place) { if (hkSchool.on()) return; hkWhere.set(place, 20, 45); },                                                                      // you called them over: they stay a good while
     hint() { const p = hkWhere.get(); return Math.random() < 0.6 ? " " + ((hkSleep.get() && HK_HINTS[p + "Asleep"]) || HK_HINTS[p]) : ""; }   // a faint clue, now and then, for an empty room
+  };
+
+  // School: on weekdays, after the breakfast scene at Will’s house or at the Wheelers’ (dining room), Will and Mike go to Hawkins High and are simply gone (in no room, hkWhere.get() is "school")
+  // until 3 pm Prague time. Saved as the Prague date they left ("ao3-hk-school"), so it ends by itself at 15:00 and never carries over to the next day.
+  // hkSchool.open() says whether school can start now (a weekday, before 3 pm); start() is called when they leave; going to bed ends it.
+  const SCHOOL_KEY = "ao3-hk-school", SCHOOL_END = 15 * 60;
+  const hkSchool = {
+    weekday(date) { const d = String(date || hkPrague().date).split("-").map(Number), w = new Date(d[0], d[1] - 1, d[2]).getDay(); return w >= 1 && w <= 5; },
+    open() { const n = hkPrague(); return hkSchool.weekday(n.date) && n.min < SCHOOL_END; },
+    on() { try { const n = hkPrague(); return localStorage.getItem(SCHOOL_KEY) === n.date && n.min < SCHOOL_END && hkSchool.weekday(n.date); } catch { return false; } },
+    start() { try { localStorage.setItem(SCHOOL_KEY, hkPrague().date); } catch {} },
+    end() { try { localStorage.removeItem(SCHOOL_KEY); } catch {} }
   };
 
   // Visiting your cottage: separate from hkWhere. When you call Will and Mike to the living room they are ALSO there, "outside of reality": hkWhere is not touched,
@@ -865,7 +879,8 @@
     byers: ["openByersLivingRoom", "An afghan rustles. You follow the sound\u2026"],
     byerskitchen: ["openByersKitchen", "Across town, two voices arguing happily about pancakes. You follow them\u2026"],
     wills: ["openWillsRoom", "Across town, a lamp glows in a pine-panelled room. You follow the whispering\u2026"],
-    dining: ["openWheelersDining", "A chandelier tinkles in the next room, and somebody giggles. You follow it\u2026"]
+    dining: ["openWheelersDining", "A chandelier tinkles in the next room, and somebody giggles. You follow it\u2026"],
+    school: ["openHawkinsHigh", "They are in class until three. You go and look at the school\u2026"]
   };
   function hkFindThem(sh, say) {
     const p = hkWhere.get(), t = HK_FIND[p] || HK_FIND.room;
@@ -919,7 +934,7 @@
   }
   hkLiveRefresh();                                                                  // warm the cache as soon as the world loads
 
-  return { hkForecast, hkWxOverlay, hkEnvWatch, hkPrague, hkShell, hkTimeGet, HK_TIMES, hkTimeSet, hkTimeNext, hkSeason, hkWxGet, hkWxNext, hkKnock, hkVoice, HK_WX, HK_SEASON_TAG, hkWxSet, hkCrackle, bfFade, hkWindowSky, hkThunder, hkAmbience, hkBike, hkSoundPill, hkSleep, hkSleepSound, hkWhere, hkVisit, hkFindThem, hkArrow };
+  return { hkForecast, hkWxOverlay, hkEnvWatch, hkPrague, hkShell, hkTimeGet, HK_TIMES, hkTimeSet, hkTimeNext, hkSeason, hkWxGet, hkWxNext, hkKnock, hkVoice, HK_WX, HK_SEASON_TAG, hkWxSet, hkCrackle, bfFade, hkWindowSky, hkThunder, hkAmbience, hkBike, hkSoundPill, hkSleep, hkSleepSound, hkWhere, hkSchool, hkVisit, hkFindThem, hkArrow };
 };
 
 // ════════ lib/figures.js ════════
@@ -13782,7 +13797,7 @@
     const timeBtn = pill("", "Change the time of day (it goes back to the real time until you close the app)", () => { tI = hkTimeNext(tI); hkTimeSet(tI); applyTime(true); });
     const wxBtn = pill(HK_WX[wxI][1], "Change the weather (it goes back to the live weather until you close the app)", () => { wxI = hkWxNext(wxI); hkWxSet(wxI); paintWeather(); applyTime(false); say(wxLine()); });
     hkSoundPill(pill, amb);
-    const callBtn = !asleep && !inRoom ? pill("✦ call up", "Whistle up at Mike’s window to call them to his room", () => {
+    const callBtn = !asleep && !inRoom && !hkWhere.school() ? pill("✦ call up", "Whistle up at Mike’s window to call them to his room", () => {
       if (entering || inRoom) return; hkWhere.call("room"); inRoom = true; downstairs = false; callBtn.style.display = "none";
       say("You whistle up at the window. A shape comes to the glass…"); later(wave, 700);
     }) : null;
@@ -14245,7 +14260,7 @@
     sub.textContent = "hawkins · the basement";
     say(empty ? (asleep ? "Warm, low-ceilinged, smelling of stale popcorn, and completely empty. Everyone is asleep " + hkSleep.up() + "." : "Warm, low-ceilinged, smelling of stale popcorn, and empty. The chairs are pushed back." + hkWhere.hint()) : "Warm, low-ceilinged, smelling of popcorn. " + BS_POSES[pi].say);
     if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
-    if (away) pill("✦ call them here", "Call Will and Mike down to the table", () => { if (leaving) return; leaving = true; hkWhere.call("basement"); say("You call down the stairs. A muffled “coming!”, and feet on the steps…"); bfFade(sh, () => ctx.world.openBasement()); });
+    if (away && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike down to the table", () => { if (leaving) return; leaving = true; hkWhere.call("basement"); say("You call down the stairs. A muffled “coming!”, and feet on the steps…"); bfFade(sh, () => ctx.world.openBasement()); });
     pill("\u{1F9CD} shift", "Make the two of them sit differently", shift);
     pill("\u{1F3B2} roll", "Roll the die", roll);
     pill("\u25C0 fort", "Follow the popcorn trail to the blanket fort", goFort);
@@ -14563,7 +14578,7 @@
     sub.textContent = "hawkins · the basement · the fort";
     say(empty ? (asleep ? "Off to the left of the table: a blanket fort. Every couch cushion is in it, and nobody else is." : "Off to the left of the table: a blanket fort. Every couch cushion is in it, and nobody else is." + hkWhere.hint()) : "Off to the left of the table: a blanket fort. Every couch cushion is in it. So are two shadows.");
     if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
-    if (away) pill("✦ call them here", "Call Will and Mike into the fort", () => { if (leaving) return; leaving = true; hkWhere.call("fort"); say("You whisper at the blanket. Two shapes shuffle in, giggling…"); bfFade(sh, () => ctx.world.openBasementFort(true)); });
+    if (away && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike into the fort", () => { if (leaving) return; leaving = true; hkWhere.call("fort"); say("You whisper at the blanket. Two shapes shuffle in, giggling…"); bfFade(sh, () => ctx.world.openBasementFort(true)); });
     pill("\u{1F3B2} table", "Back to the table", back);
     if (typeof openFortInside === "function") pill("\u{1F3D5}️ peek inside", "Lift the edge of the blanket", peek);
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { sh.close(); openHawkins(false); });
@@ -15108,7 +15123,7 @@
     sub.textContent = "hawkins · the basement · inside the fort";
     const out = () => { if (leaving) return; leaving = true; say("You back out on your hands and knees."); bfFade(sh, () => openBasementFort(true)); };
     if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
-    if (away) pill("✦ call them here", "Call Will and Mike into the fort", () => { if (leaving) return; leaving = true; hkWhere.call("fort"); say("You whisper through the blanket. Two shapes crawl in, giggling…"); bfFade(sh, () => ctx.world.openFortInside(true)); });
+    if (away && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike into the fort", () => { if (leaving) return; leaving = true; hkWhere.call("fort"); say("You whisper through the blanket. Two shapes crawl in, giggling…"); bfFade(sh, () => ctx.world.openFortInside(true)); });
     pill("\u{1F4AC} next", "Hear the next line sooner", next);
     pill("\u{1F501} another", "A different moment", another);
     pill("\u{1F4FB} station", "Change the radio station (paste a YouTube link)", station);
@@ -16203,9 +16218,9 @@
       else say(asleep ? "The window wall in the dark. The fairy lights are the only thing awake." : "The window wall. Fairy lights, the desk, and a chair pushed out in a hurry.");
     };
     if (away) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
-    if (away && !sleptAtWills) pill("✦ call them here", "Call Will and Mike up to the room", () => { if (leaving) return; leaving = true; hkWhere.call("room"); say("You shout down the stairs. Two sets of feet come thumping up…"); bfFade(sh, () => openMikesRoom()); });
-    if (!asleep && !solo && !sleptAtWills) pill("\u{1F469} Mike & Karen", "Send Mike down to the kitchen with his mother (Will stays up here)", () => { if (leaving) return; leaving = true; hkWhere.call("mom"); say("Downstairs, a voice calls: “Michael! A word, please.”"); bfFade(sh, () => openKitchen()); });
-    if (solo) pill("✦ call Mike up", "Bring Mike back up to the room", () => { if (leaving) return; leaving = true; hkWhere.call("room"); say("You shout down the stairs. Mike comes thumping up…"); bfFade(sh, () => openMikesRoom()); });
+    if (away && !sleptAtWills && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike up to the room", () => { if (leaving) return; leaving = true; hkWhere.call("room"); say("You shout down the stairs. Two sets of feet come thumping up…"); bfFade(sh, () => openMikesRoom()); });
+    if (!asleep && !solo && !sleptAtWills && !hkWhere.school()) pill("\u{1F469} Mike & Karen", "Send Mike down to the kitchen with his mother (Will stays up here)", () => { if (leaving) return; leaving = true; hkWhere.call("mom"); say("Downstairs, a voice calls: “Michael! A word, please.”"); bfFade(sh, () => openKitchen()); });
+    if (solo && !hkWhere.school()) pill("✦ call Mike up", "Bring Mike back up to the room", () => { if (leaving) return; leaving = true; hkWhere.call("room"); say("You shout down the stairs. Mike comes thumping up…"); bfFade(sh, () => openMikesRoom()); });
     pill("▦ kitchen", "Down the stairs and into the kitchen", goKitchen);
     pill("\u{1FA9C} downstairs", "Down the stairs to the basement", goDown);
     pill("\u{1F3E1} outside", "Out the front door to the lawn", goOutside);
@@ -16860,9 +16875,9 @@
     pill("\u{1F37D}️ dining room", "Through to the dining room", goDining);
     pill("\u{1F3E1} outside", "Out through the garage to the front lawn", () => { if (leaving) return; leaving = true; close(); openWheelers(); });
     if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
-    if (away) pill("✦ call them here", "Call Will and Mike into the kitchen", () => { if (leaving) return; leaving = true; hkWhere.call("kitchen"); say("You shout down the hall. Two sets of footsteps come thundering in…"); bfFade(sh, () => ctx.world.openKitchen()); });
-    if (!asleep && !mom) pill("\u{1F469} Mike & Karen", "Send Mike to the kitchen with his mother (Will waits upstairs)", () => { if (leaving) return; leaving = true; hkWhere.call("mom"); say("Downstairs, a voice calls: “Michael! A word, please.”"); bfFade(sh, () => ctx.world.openKitchen()); });
-    if (mom) pill("✦ call Will down", "Bring Will down to the kitchen so the two of them are together again", () => { if (leaving) return; leaving = true; hkWhere.call("kitchen"); say("Mike shouts up the stairs. Will comes down, fast…"); bfFade(sh, () => ctx.world.openKitchen()); });
+    if (away && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike into the kitchen", () => { if (leaving) return; leaving = true; hkWhere.call("kitchen"); say("You shout down the hall. Two sets of footsteps come thundering in…"); bfFade(sh, () => ctx.world.openKitchen()); });
+    if (!asleep && !mom && !hkWhere.school()) pill("\u{1F469} Mike & Karen", "Send Mike to the kitchen with his mother (Will waits upstairs)", () => { if (leaving) return; leaving = true; hkWhere.call("mom"); say("Downstairs, a voice calls: “Michael! A word, please.”"); bfFade(sh, () => ctx.world.openKitchen()); });
+    if (mom && !hkWhere.school()) pill("✦ call Will down", "Bring Will down to the kitchen so the two of them are together again", () => { if (leaving) return; leaving = true; hkWhere.call("kitchen"); say("Mike shouts up the stairs. Will comes down, fast…"); bfFade(sh, () => ctx.world.openKitchen()); });
     pill("\u{1F4AC} next", "Hear the next line sooner", next);
     pill("\u{1F501} another", "A different moment", another);
     hkSoundPill(pill, amb);
@@ -16882,7 +16897,7 @@
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["wheelers-dining"] = function (ctx) {
   'use strict';
-  const { hkShell, hkSleep, hkWhere, bfFade, hkFindThem, hkVoice } = ctx.lib["hawkins-kit"];
+  const { hkShell, hkSleep, hkWhere, hkSchool, bfFade, hkFindThem, hkVoice } = ctx.lib["hawkins-kit"];
   const { bsKit } = ctx.lib["figures"];
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
@@ -16981,7 +16996,21 @@
       ["m", "Don’t make it a thing. The other one had pulp.", { b: { mood: "smirk" } }],
       ["w", "They’ve both got pulp.", { a: { mood: "grin" } }],
       ["m", "Then yours has the good pulp.", { b: { mood: "grin" } }],
-      ["n", "Will laughs into his glass. There are plenty of pancakes left, and the whole day to get through them.", { hearts: 2, a: { eyes: "happy", mood: "grin" }, b: { mood: "smile" } }]] }
+      ["n", "Will laughs into his glass. There are plenty of pancakes left, and the whole day to get through them.", { hearts: 2, a: { eyes: "happy", mood: "grin" }, b: { mood: "smile" } }]] },
+    // on a weekday the breakfast scene is followed by this one, and then they leave for school (keep it right after the breakfast scene: it is not in the random pool)
+    { name: "school talk", school: true, intro: "The last pancake, the clock in the hall, and a weekday that is not going to skip itself.", beats: [
+      ["n", "The clock in the hall chimes the quarter. Neither of them has moved, and there is one pancake left between them.", { a: { look: -1 }, b: { look: -1 } }],
+      ["m", "Is it that late? It can’t be that late.", { b: { mood: "o", look: 1 } }],
+      ["w", "Quarter to eight. We have to be on the bikes in ten minutes.", { a: { mood: "smirk", look: 1 } }],
+      ["m", "We could be sick. We could both be sick. Together.", { b: { mood: "smirk" } }],
+      ["w", "You had three helpings of bacon.", { a: { mood: "grin" }, hearts: 1 }],
+      ["m", "Sick people have appetites. It’s a documented thing.", { b: { mood: "grin", R: [12, 22, "plate"] } }],
+      ["n", "From the kitchen, through the wall: Mrs. Wheeler. “Michael! Will! Shoes! Bikes! Now!”", { voice: "karen", a: { look: -1 }, b: { mood: "o", look: 1 } }],
+      ["m", "She’s psychic. I’ve always said it.", { b: { mood: "smirk" } }],
+      ["w", "Take the pancake. I’ll get your backpack.", { a: { mood: "smile", look: 1 } }],
+      ["m", "You’re the best person I know.", { b: { mood: "calm", look: 1, blush: true }, hearts: 1 }],
+      ["w", "I’m the only person who knows where you left it.", { a: { mood: "smirk", blush: true } }],
+      ["n", "Two chairs scrape back at once. Mike takes the last pancake with him, folded in a napkin, and does not look at all sorry.", { hearts: 2, a: { eyes: "happy", mood: "grin" }, b: { mood: "grin", jig: true } }]] }
   ];
 
   function openWheelersDining() {
@@ -16991,8 +17020,8 @@
     const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const asleep = hkSleep.get(), mine = !asleep && hkWhere.here("dining"), away = !asleep && !mine, empty = !mine;   // Will and Mike are at the table only when this is where they are
     const say = t => { caption.textContent = t; };
-    let leaving = false, tid = 0, voice = null;
-    const NR = DN_MOMENTS.length - 1;                                                       // the random moments; the last one is the breakfast scene
+    let leaving = false, tid = 0, voice = null, gone = false, nextPill = null, anotherPill = null;   // gone: they have left for school
+    const NR = DN_MOMENTS.findIndex(m => m.breakfast), SCHOOL = NR + 1;                     // the random moments come first; then the breakfast scene and, on a weekday, the school talk
     const breakfast = !!ctx.world.dnBreakfast && Date.now() - ctx.world.dnBreakfast < 180000; ctx.world.dnBreakfast = 0;
     sub.textContent = "the wheelers’ · chandelier on";
     caption.textContent = "The Wheelers’ dining room. Breakfast is laid out, the chairs are pulled back, and nobody has sat down yet.";
@@ -17452,7 +17481,7 @@
     const step = () => {
       clearTimeout(tid);
       const M = DN_MOMENTS[mi];
-      if (bi >= M.beats.length) { playing = false; hideBubble(); say(M.breakfast ? "Breakfast winds down. Neither of them is in any hurry to leave the table." : "The moment settles. Tap either of them for another."); if (M.breakfast) tid = setTimeout(another, reduce ? 2500 : 7000); return; }
+      if (bi >= M.beats.length) { playing = false; hideBubble(); say(M.school ? "The dining room goes quiet. Two chairs are still pushed back." : M.breakfast ? "Breakfast winds down. Neither of them is in any hurry to leave the table." : "The moment settles. Tap either of them for another."); if (M.breakfast) tid = setTimeout(() => (hkSchool.open() ? play(SCHOOL) : another()), reduce ? 2500 : 7000); else if (M.school) tid = setTimeout(leaveForSchool, reduce ? 2000 : 4500); return; }
       const [who, text, patch] = M.beats[bi++];
       setPose(patch || {});
       if (who === "n") { hideBubble(); say(text); } else speak(who, text);
@@ -17463,8 +17492,15 @@
       : ["Nobody at the table. Two chairs are pulled in at the far end, and the syrup jug is suspiciously low.", "An empty dining room. The chandelier tinkles once, as if somebody just walked out.", "Breakfast is laid out for nobody. A napkin has been folded into a very sad boat."];
     let nEmpty = 0;
     const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(DN_KEY, String(mi)); } catch {} say(DN_MOMENTS[mi].intro || "In the dining room: Will and Mike at the far end of the table, with the whole breakfast to themselves."); tid = setTimeout(step, reduce ? 300 : 1100); };
-    const another = () => { if (empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } const pool = mi < NR ? NR - 1 : NR; let n = Math.floor(Math.random() * pool); if (mi < NR && n >= mi) n++; play(n); };
-    const next = () => { if (empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
+    const leaveForSchool = () => {                                                         // after the school talk they just disappear: no room, Hawkins High until 3 pm Prague
+      if (gone || empty) return; gone = true; playing = false; clearTimeout(tid); hideBubble(); if (voice) voice.stop();
+      hkSchool.start();
+      bodyL.setAttribute("display", "none"); armL.setAttribute("display", "none");
+      if (nextPill) nextPill.style.display = "none"; if (anotherPill) anotherPill.style.display = "none";
+      say("The front door bangs, two bikes rattle down the drive and then nothing. The dining room is empty until after three.");
+    };
+    const another = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } const pool = mi < NR ? NR - 1 : NR; let n = Math.floor(Math.random() * pool); if (mi < NR && n >= mi) n++; play(n); };
+    const next = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
     sh.onClose = () => { clearTimeout(tid); hideBubble(); if (voice) voice.stop(); };
     let first = Math.floor(Math.random() * NR);
     try { const last = parseInt(localStorage.getItem(DN_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < NR) first = (last + 1 + Math.floor(Math.random() * (NR - 1))) % NR; } catch {}
@@ -17488,9 +17524,9 @@
     pill("\u{1F373} kitchen", "Back through to the kitchen", () => { if (leaving) return; leaving = true; close(); openKitchen(); });
     pill("\u{1F3E1} outside", "Out to the front lawn", () => { if (leaving) return; leaving = true; close(); openWheelers(); });
     if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
-    if (away) pill("✦ call them here", "Call Will and Mike to the table", () => { if (leaving) return; leaving = true; hkWhere.call("dining"); say("You call through the doorway. Two chairs scrape, and somebody says “Pancakes?”…"); bfFade(sh, () => ctx.world.openWheelersDining()); });
-    pill("\u{1F4AC} next", "Hear the next line sooner", next);
-    pill("\u{1F501} another", "A different moment", another);
+    if (away && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike to the table", () => { if (leaving) return; leaving = true; hkWhere.call("dining"); say("You call through the doorway. Two chairs scrape, and somebody says “Pancakes?”…"); bfFade(sh, () => ctx.world.openWheelersDining()); });
+    nextPill = pill("\u{1F4AC} next", "Hear the next line sooner", next);
+    anotherPill = pill("\u{1F501} another", "A different moment", another);
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { close(); openHawkins(false); });
     document.body.appendChild(sh.back);
     if (empty) {
@@ -18650,7 +18686,7 @@
     else caption.textContent = "Will and Mike on the sofa, under the alphabet.";
     let finding = false;
     if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (finding) return; finding = true; hkFindThem(sh, say); });
-    if (away) pill("✦ call them here", "Call Will and Mike to the sofa", () => { hkWhere.call("byers"); close(); openByersLivingRoom(); });
+    if (away && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike to the sofa", () => { hkWhere.call("byers"); close(); openByersLivingRoom(); });
     else if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); }
     // ways through: a quiet arrow down the hall to Will's room (left) and one to the kitchen (right)
     let leaving = false;
@@ -18673,7 +18709,7 @@
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["byers-kitchen"] = function (ctx) {
   'use strict';
-  const { hkShell, hkSleep, hkWhere, bfFade, hkFindThem, hkVoice, hkArrow } = ctx.lib["hawkins-kit"];
+  const { hkShell, hkSleep, hkWhere, hkSchool, bfFade, hkFindThem, hkVoice, hkArrow } = ctx.lib["hawkins-kit"];
   const { bsKit } = ctx.lib["figures"];
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
@@ -18786,7 +18822,23 @@
       ["w", "Stay for dinner. Mom said so.", { a: { mood: "smile", look: 1 } }],
       ["m", "Your mom says a lot of things.", { b: { mood: "smirk" } }],
       ["w", "She means every one of them.", { a: { eyes: "happy", mood: "smile" }, hearts: 2 }],
-      ["n", "The front door clicks shut. The lamp hums, the juice goes gold, and there is one more slice of toast and nowhere either of them has to be.", { hearts: 1, b: { mood: "smile", look: -1 } }]] }
+      ["n", "The front door clicks shut. The lamp hums, the juice goes gold, and there is one more slice of toast and nowhere either of them has to be.", { hearts: 1, b: { mood: "smile", look: -1 } }]] },
+    { name: "school talk", school: true, intro: "The last of the toast, the clock over the stove, and a weekday that is not going to skip itself.", props: [["jug", 172, 288, 0.8], ["cup", 194, 287, 0.85], ["jam", 211, 287, 0.85], ["toast", 234, 299, 0.9]], beats: [
+      ["n", "The clock over the stove says ten to eight. Neither of them has moved.", { a: { look: -1 }, b: { look: -1 } }],
+      ["m", "Do we have a test today? Tell me we don’t have a test today.", { b: { mood: "o", look: 1 } }],
+      ["w", "Math. Second period. I told you yesterday.", { a: { mood: "smirk", look: 1 } }],
+      ["m", "You told me while I was explaining a paladin.", { b: { mood: "smirk" } }],
+      ["w", "I wasn’t going to interrupt a paladin.", { a: { mood: "grin" }, hearts: 1 }],
+      ["m", "Okay. Can I copy your notes?", { b: { mood: "calm", look: 1 } }],
+      ["w", "No. But you can sit next to me, and I’ll tilt my paper a little.", { a: { mood: "smirk", eyes: "happy" } }],
+      ["m", "That’s basically copying.", { b: { mood: "grin" } }],
+      ["w", "That’s sitting next to me.", { a: { mood: "smile", blush: true }, b: { blush: true } }],
+      ["n", "Backpacks come off the chair backs. Mike’s is hanging open; Will zips it for him without saying anything about it.", { hearts: 1, a: { R: [248, 290] }, b: { blush: true, look: -1 } }],
+      ["m", "Lucas is going to ask about the campaign. All day. Before first bell, probably.", { b: { mood: "o" } }],
+      ["w", "Dustin will have saved us seats and told the whole bus about it.", { a: { mood: "smile", look: 1 } }],
+      ["m", "If we’re late, it’s your fault.", { b: { mood: "smirk", look: 1 } }],
+      ["w", "It’s always my fault. Come on.", { a: { mood: "grin", eyes: "happy" }, hearts: 2 }],
+      ["n", "The front door shuts behind them. The lamp hums over two empty chairs, and Hawkins High is waiting until three.", { hearts: 1 }]] }
   ];
 
   // ── THE BYERS' KITCHEN ──
@@ -19165,8 +19217,8 @@
       ov.appendChild(bub);
     };
     const PS = { a: null, b: null }, KEYS = ["a", "b"];
-    let voice = null;                                                                       // Joyce calling from the front door in the breakfast scene
-    const NR = BK_MOMENTS.length - 1;                                                       // the random moments; the last one is the breakfast scene, played when they come in from Will’s room
+    let voice = null, gone = false, nextPill = null, anotherPill = null;                     // gone: they have left for school; Joyce calling from the front door in the breakfast scene
+    const NR = BK_MOMENTS.findIndex(m => m.breakfast), SCHOOL = NR + 1;                  // the random moments come first; then the breakfast scene (played when they come in from Will’s room) and, on a weekday, the school talk
     const breakfast = !!ctx.world.byBreakfast && Date.now() - ctx.world.byBreakfast < 180000; ctx.world.byBreakfast = 0;
     const setPose = patch => {
       KEYS.forEach(k => { if (patch[k] && PS[k]) { PS[k] = Object.assign({}, PS[k], patch[k]); drawFig(k, PS[k]); } });
@@ -19186,7 +19238,7 @@
     const step = () => {
       clearTimeout(tid);
       const M = BK_MOMENTS[mi];
-      if (bi >= M.beats.length) { playing = false; hideBubble(); say(M.breakfast ? "Breakfast winds down. The two of them linger over the last of the toast." : "The moment settles. Tap either of them for another."); if (M.breakfast) tid = setTimeout(another, reduce ? 2500 : 7000); return; }
+      if (bi >= M.beats.length) { playing = false; hideBubble(); say(M.school ? "The kitchen goes quiet. Two chairs are still warm." : M.breakfast ? "Breakfast winds down. The two of them linger over the last of the toast." : "The moment settles. Tap either of them for another."); if (M.breakfast) tid = setTimeout(() => (hkSchool.open() ? play(SCHOOL) : another()), reduce ? 2500 : 7000); else if (M.school) tid = setTimeout(leaveForSchool, reduce ? 2000 : 4500); return; }
       const [who, text, patch0] = M.beats[bi++];
       let patch = patch0 || {};
       if (counter && (who === "w" || who === "m")) patch = Object.assign({}, patch, { a: Object.assign({ turn: who === "w" ? 1 : 0 }, patch.a || {}), b: Object.assign({ turn: who === "m" ? -1 : 0 }, patch.b || {}) });   // seen from behind, the speaker turns their head a little towards the other
@@ -19199,8 +19251,15 @@
     const NOBODY = asleep ? ASLEEP_SAY : AWAY_SAY;
     let nEmpty = 0;
     const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(BK_KEY, String(mi)); } catch {} say(BK_MOMENTS[mi].intro || "The Byers’ kitchen: Will and Mike at the round table, with the whole house to themselves."); tid = setTimeout(step, reduce ? 300 : 1100); };
-    const another = () => { if (empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } const pool = mi < NR ? NR - 1 : NR; let n = Math.floor(Math.random() * pool); if (mi < NR && n >= mi) n++; play(n); };
-    const next = () => { if (empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
+    const leaveForSchool = () => {                                                         // after the school talk they just disappear: no room, Hawkins High until 3 pm Prague
+      if (gone || empty) return; gone = true; playing = false; clearTimeout(tid); hideBubble(); if (voice) voice.stop();
+      hkSchool.start(); drawProps([]);
+      bodyL.setAttribute("display", "none"); armL.setAttribute("display", "none"); standL.setAttribute("display", "none"); tableStatic.removeAttribute("display");
+      if (nextPill) nextPill.style.display = "none"; if (anotherPill) anotherPill.style.display = "none";
+      say("The front door shuts. Two backpacks, two sets of footsteps and then nothing. The kitchen is empty until after three.");
+    };
+    const another = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } const pool = mi < NR ? NR - 1 : NR; let n = Math.floor(Math.random() * pool); if (mi < NR && n >= mi) n++; play(n); };
+    const next = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
     sh.onClose = () => { clearTimeout(tid); hideBubble(); if (voice) voice.stop(); };
     let first = Math.floor(Math.random() * NR);
     try { const last = parseInt(localStorage.getItem(BK_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < NR) first = (last + 1 + Math.floor(Math.random() * (NR - 1))) % NR; } catch {}
@@ -19235,9 +19294,9 @@
     pill("\u{1F6CB}️ living room", "Through to the living room", () => { if (leaving) return; leaving = true; close(); openByersLivingRoom(); });
     pill("\u{1F6CF}️ Will’s room", "Down the hall to Will’s room", () => { if (leaving) return; leaving = true; close(); openWillsRoom(); });
     pill("\u{1F3DA}️ outside", "Out to the front of Will’s house", () => { if (leaving) return; leaving = true; close(); openWillsHouse(); });
-    if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); }
+    if (!empty) { nextPill = pill("\u{1F4AC} next", "Hear the next line sooner", next); anotherPill = pill("\u{1F501} another", "A different moment", another); }
     if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
-    if (away) pill("✦ call them here", "Call Will and Mike over to the Byers’ kitchen", () => { if (leaving) return; leaving = true; hkWhere.call("byerskitchen"); say("You knock on the door. Two voices: “It’s open!”"); bfFade(sh, () => ctx.world.openByersKitchen()); });
+    if (away && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike over to the Byers’ kitchen", () => { if (leaving) return; leaving = true; hkWhere.call("byerskitchen"); say("You knock on the door. Two voices: “It’s open!”"); bfFade(sh, () => ctx.world.openByersKitchen()); });
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { if (leaving) return; leaving = true; close(); openHawkins(); });
     document.body.appendChild(sh.back);
     if (empty) {
@@ -20044,7 +20103,7 @@
     tmBtn = pill("◷ timer", "Sleep timer: fades the sound out after 15, 30 or 60 minutes", tapTimer);
     sndBtn.style.display = tmBtn.style.display = zzOn ? "" : "none"; sndLabel(); timerLabel();
     if (away) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
-    if (away && !sleptElsewhere) pill("✦ call them here", "Call Will and Mike to Will’s room", () => { if (leaving) return; leaving = true; hkWhere.call("wills"); say("You knock softly. Two voices: “Come in!”"); bfFade(sh, () => openWillsRoom()); });
+    if (away && !sleptElsewhere && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike to Will’s room", () => { if (leaving) return; leaving = true; hkWhere.call("wills"); say("You knock softly. Two voices: “Come in!”"); bfFade(sh, () => openWillsRoom()); });
     // ways through: the hall to the living room (left) and the kitchen (right)
     const goHall = (line, open) => { if (leaving) return; leaving = true; say(line); bfFade(sh, () => open()); };
     hkArrow(sh, "left", "living room", () => goHall("You slip out into the hall, towards the sofa and the alphabet wall\u2026", openByersLivingRoom), { title: "Down the hall to the living room", at: "62%" });
@@ -20686,10 +20745,11 @@
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["hawkins-high"] = function (ctx) {
   'use strict';
-  const { hkShell, hkSeason, hkTimeGet, hkWxGet, HK_WX, HK_TIMES, HK_SEASON_TAG, hkTimeSet, hkTimeNext, hkWxSet, hkWxNext, hkThunder, hkAmbience, hkSoundPill, hkWxOverlay, hkEnvWatch } = ctx.lib["hawkins-kit"];
+  const { hkShell, hkSeason, hkTimeGet, hkWxGet, HK_WX, HK_TIMES, HK_SEASON_TAG, hkTimeSet, hkTimeNext, hkWxSet, hkWxNext, hkThunder, hkAmbience, hkSoundPill, hkWxOverlay, hkEnvWatch, bfFade } = ctx.lib["hawkins-kit"];
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openHawkins = (...args) => world.openHawkins(...args);
+  const openHawkinsHighHall = (...args) => world.openHawkinsHighHall(...args);
 
   // ── HAWKINS HIGH: THE OUTSIDE ONLY ──
   // The school from the street, no taps, nobody there. **Time of day, weather, season and sound are the live Hawkins environment, the same logic as
@@ -21204,6 +21264,13 @@
     // the live values roll over by themselves if you stay (a new hour, or an override running out)
     hkEnvWatch(box, (t, w) => { if (t !== tI || w !== wxI) { const wc = w !== wxI; tI = t; wxI = w; if (wc) paintWeather(); applyTime(false); } });
 
+    // the main door: an invisible tap area over the glass doors (added last so nothing sits on top of it); it fades through black into the hallway
+    {
+      const hit = R(146, 322, 68, 46, "transparent", { "pointer-events": "all" });
+      hit.style.cursor = "pointer"; hit.setAttribute("role", "button"); hit.setAttribute("aria-label", "Go in through the main door");
+      hit.addEventListener("click", () => bfFade(sh, () => openHawkinsHighHall()));
+    }
+
     field.appendChild(svg);
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
     applyTime(true);
@@ -21212,6 +21279,818 @@
   }
 
   return { openHawkinsHigh };
+};
+
+// ════════ hawkins-high-hall.js ════════
+// hawkins-high-hall.js — 🏫 the main hallway inside Hawkins High (openHawkinsHighHall). The look only: nothing in it is tappable yet.
+// Part of the keepsake world: see world.js for how the files fit together.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["hawkins-high-hall"] = function (ctx) {
+  'use strict';
+  const { hkShell, bfFade } = ctx.lib["hawkins-kit"];
+  // Other scenes are reached through the router, at call time.
+  const world = ctx.world;
+  const openHawkinsHigh = (...args) => world.openHawkinsHigh(...args);
+  const openHawkins = (...args) => world.openHawkins(...args);
+  const openHawkinsHighClassroom = (...args) => world.openHawkinsHighClassroom(...args);
+  const openHawkinsHighDining = (...args) => world.openHawkinsHighDining(...args);
+
+  // ── THE MAIN HALLWAY: THE LOOK ONLY ──
+  // Seen from just inside the front doors, looking down the corridor (one-point perspective, vanishing point 180, 300 in a 360 x 640 view).
+  // Cream-and-sage linoleum with a shine down the middle, a long run of tiger-blue lockers on both walls broken up by classroom doors (with
+  // little windows), a trophy case, a notice board, a water fountain and a few posters, rows of fluorescent tubes in the ceiling (a couple
+  // buzz and flicker), a red exit sign, and at the far end the double doors to the dining hall with a round clock and a banner above them.
+  // Left wall: lockers, classroom door, lockers, trophy case, classroom door, lockers.
+  // Right wall: lockers, notice board over lockers, classroom door, lockers, water fountain, classroom door, lockers.
+  function openHawkinsHighHall() {
+    const sh = hkShell("ao3-hawkins-high-hall", "\u{1F3EB} Hawkins High");
+    const { sv, rnd } = sh.kit;
+    const { box, sub, field, caption, pill, close } = sh;
+    sub.textContent = "hawkins · the high school · main hall";
+    caption.textContent = "The main hall. Lockers, buzzing lights, and nobody about.";
+    caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
+    box.style.background = "#1d2430";
+
+    const VW = 360, VPX = 180, VPY = 300;
+    const svg = sv("svg", { viewBox: `0 51 ${VW} 548`, preserveAspectRatio: "xMidYMid slice" });
+    svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+    const defs = sv("defs", {}, svg);
+    const A = (tag, attrs, parent) => sv(tag, attrs, parent || svg);
+    const r = k => rnd("hhh-" + k);
+    const grad = (id, stops, x2, y2) => {
+      const g = sv("linearGradient", { id, x1: 0, y1: 0, x2: x2 || 0, y2: y2 == null ? 1 : y2 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op == null ? 1 : op }, g));
+    };
+    const rad = (id, stops) => {
+      const g = sv("radialGradient", { id, cx: 0.5, cy: 0.5, r: 0.5 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op }, g));
+    };
+
+    // ── palette ──
+    const WALL = "#d9d2b8", WALL_D = "#b8b098", LOCK = "#2f5f8f", LOCK_D = "#1f4268", LOCK_L = "#4a7fb0", GOLD = "#e0b04a";
+    const TILE_A = "#e8e0c8", TILE_B = "#8fa58a", DOORC = "#8a6a46", DOORC_D = "#5e4630", METAL = "#9aa2ac";
+
+    // ── geometry ──
+    // t runs from 0 (the near edge, right at you) to 1 (the far wall); a point on a side wall is W(side, t, y) with y from -250 (ceiling) to 300 (floor).
+    const sc = t => 1 - 0.66 * t;
+    const W = (side, t, y) => [VPX + side * 190 * sc(t), VPY + y * sc(t)];
+    const FL = (u, t) => [VPX + u * 190 * sc(t), VPY + 300 * sc(t)];
+    const CE = (u, t) => [VPX + u * 190 * sc(t), VPY - 250 * sc(t)];
+    const f1 = n => (Math.round(n * 10) / 10).toString();
+    const pts = list => list.map(p => f1(p[0]) + "," + f1(p[1])).join(" ");
+    const poly = (list, attrs, parent) => A("polygon", Object.assign({ points: pts(list) }, attrs), parent);
+    const line = (a, b, attrs, parent) => A("line", Object.assign({ x1: f1(a[0]), y1: f1(a[1]), x2: f1(b[0]), y2: f1(b[1]) }, attrs), parent);
+    const wq = (side, t0, t1, y0, y1) => [W(side, t0, y0), W(side, t1, y0), W(side, t1, y1), W(side, t0, y1)];
+    const BK = { x0: W(-1, 1, 0)[0], x1: W(1, 1, 0)[0], top: W(-1, 1, -250)[1], bot: W(-1, 1, 300)[1] };   // the far wall: 115 to 245, 215 to 402
+
+    sv("style", {}, svg).textContent =
+      "@keyframes hhhBuzz{0%,100%{opacity:1}46%{opacity:1}48%{opacity:.55}50%{opacity:1}52%{opacity:.7}54%{opacity:1}}" +
+      "@keyframes hhhPulse{0%,100%{opacity:.8}50%{opacity:1}}" +
+      "@media (prefers-reduced-motion: reduce){.hhh-an{animation:none !important}}";
+    const an = (el, css) => { el.setAttribute("class", "hhh-an"); el.style.cssText = css; return el; };
+
+    // ── gradients ──
+    grad("hhh-ceil", [[0, "#cfc8b2"], [1, "#b2ab98"]]);
+    grad("hhh-floor", [[0, "#b8b49c"], [1, "#8c9884"]]);
+    grad("hhh-wallL", [[0, "#a49c86"], [0.5, "#cbc4aa"], [1, "#e0d9bf"]], 1, 0);
+    grad("hhh-wallR", [[0, "#e0d9bf"], [0.5, "#cbc4aa"], [1, "#a49c86"]], 1, 0);
+    grad("hhh-back", [[0, "#e6dfc4"], [1, "#cbc4a8"]]);
+    grad("hhh-tube", [[0, "#fffbe8"], [1, "#e8ecd0"]]);
+    grad("hhh-vig", [[0, "#000", 0.3], [0.2, "#000", 0], [0.8, "#000", 0], [1, "#000", 0.5]]);
+    grad("hhh-side", [[0, "#000", 0.4], [0.25, "#000", 0], [0.75, "#000", 0], [1, "#000", 0.4]], 1, 0);
+    grad("hhh-glass", [[0, "#cfe4e8"], [1, "#9ab8c0"]]);
+    grad("hhh-gym", [[0, "#ffe9b0"], [1, "#e8b866"]]);
+    rad("hhh-pool", [[0, "#fffbe0", 0.5], [0.6, "#f4f0c8", 0.16], [1, "#f4f0c8", 0]]);
+    rad("hhh-spill", [[0, "#ffe6a8", 0.55], [1, "#ffe6a8", 0]]);
+
+    // ── the far wall (flat) ──
+    A("rect", { x: BK.x0, y: BK.top, width: BK.x1 - BK.x0, height: BK.bot - BK.top, fill: "url(#hhh-back)" });
+
+    // ── the ceiling: tiles with fluorescent tubes ──
+    poly([CE(-1, 0), CE(1, 0), CE(1, 1), CE(-1, 1)], { fill: "url(#hhh-ceil)" });
+    for (let i = 1; i < 12; i++) { const t = i / 12; line(CE(-1, t), CE(1, t), { stroke: "#968f7c", "stroke-width": f1(1.4 * sc(t)), opacity: 0.5 }); }
+    for (let i = -3; i <= 3; i++) line(CE(i / 3.2, 0), CE(i / 3.2, 1), { stroke: "#968f7c", "stroke-width": 0.9, opacity: 0.35 });
+
+    // ── the floor: checker linoleum ──
+    poly([FL(-1, 0), FL(1, 0), FL(1, 1), FL(-1, 1)], { fill: "url(#hhh-floor)" });
+    const NT = 18, NU = 8;
+    for (let i = 0; i < NT; i++) {
+      const t0 = i / NT, t1 = (i + 1) / NT;
+      for (let j = 0; j < NU; j++) {
+        if ((i + j) % 2) continue;
+        const u0 = -1 + j * 2 / NU, u1 = -1 + (j + 1) * 2 / NU;
+        poly([FL(u0, t0), FL(u1, t0), FL(u1, t1), FL(u0, t1)], { fill: TILE_A, opacity: 0.8 });
+      }
+    }
+    for (let i = 0; i < NT; i++) if ((i % 2) === 0) { const t = i / NT; line(FL(-1, t), FL(1, t), { stroke: "#6f7a68", "stroke-width": f1(0.6 * sc(t)), opacity: 0.3 }); }
+    poly([FL(-0.18, 0), FL(0.18, 0), FL(0.07, 1), FL(-0.07, 1)], { fill: "#ffffff", opacity: 0.1 });         // the shine down the middle
+    [[-1, 0.04], [1, 0.04]].forEach(([s, t]) => poly(wq(s, 0, 1, 286, 300), { fill: "#5a6a58", opacity: 0.6 }));  // the skirting
+
+    // ── the side walls ──
+    [-1, 1].forEach(side => {
+      const L = side < 0;
+      poly(wq(side, 0, 1, -250, 300), { fill: `url(#${L ? "hhh-wallL" : "hhh-wallR"})` });
+      poly(wq(side, 0, 1, -250, -225), { fill: "#8f8a76", opacity: 0.6 });                                    // the cornice
+      poly(wq(side, 0, 1, 20, 24), { fill: "#a0987f", opacity: 0.55 });                                       // a painted band under the posters
+    });
+
+    // ── lockers: full-height banks. Each door has a dark gap, a raised inner panel, vent slots top and bottom, a latch plate with a handle,
+    //    a small number plate and a lit edge; a cap on top and a dark kick base along the floor ──
+    const lockers = (side, t0, t1) => {
+      const TOP = -30, KICK = 276;
+      const n = Math.max(2, Math.round((t1 - t0) / 0.03));
+      for (let k = 0; k < n; k++) {
+        const a = t0 + (t1 - t0) * k / n, b = t0 + (t1 - t0) * (k + 1) / n, m = (a + b) / 2, sx = sc(m), d = b - a;
+        const tone = (k + Math.round(r("lt" + side + t0) * 3)) % 3;
+        const base = tone === 0 ? LOCK : tone === 1 ? "#2b5987" : "#33689a";
+        poly(wq(side, a, b, TOP, KICK), { fill: LOCK_D });                                                    // the gap between doors
+        poly(wq(side, a + d * 0.04, b - d * 0.04, TOP + 3, KICK - 1), { fill: base });                         // the door
+        poly(wq(side, a + d * 0.04, a + d * 0.2, TOP + 3, KICK - 1), { fill: "#8fc0e8", opacity: 0.22 });      // lit edge
+        poly(wq(side, b - d * 0.2, b - d * 0.04, TOP + 3, KICK - 1), { fill: "#0b1a2c", opacity: 0.28 });      // shaded edge
+        poly(wq(side, a + d * 0.2, b - d * 0.2, TOP + 12, KICK - 9), { fill: "none", stroke: LOCK_D, "stroke-width": f1(1 * sx), opacity: 0.7 });   // the raised panel
+        for (let v = 0; v < 4; v++) {                                                                          // vent slots, top
+          const yy = TOP + 22 + v * 7; poly(wq(side, a + d * 0.3, b - d * 0.3, yy, yy + 3), { fill: "#0b1a2c", opacity: 0.85 });
+        }
+        for (let v = 0; v < 3; v++) {                                                                          // vent slots, bottom
+          const yy = KICK - 40 + v * 7; poly(wq(side, a + d * 0.3, b - d * 0.3, yy, yy + 3), { fill: "#0b1a2c", opacity: 0.85 });
+        }
+        poly(wq(side, a + d * 0.3, b - d * 0.3, 78, 84), { fill: "#d8c07a", opacity: 0.9 });                   // a number plate
+        poly(wq(side, a + d * 0.42, b - d * 0.42, 79.5, 82.5), { fill: "#3a3220", opacity: 0.7 });
+        poly(wq(side, a + d * 0.3, b - d * 0.3, 112, 148), { fill: "#1b3758" });                               // latch plate
+        const hp = W(side, a + d * (side < 0 ? 0.62 : 0.38), 130);
+        A("rect", { x: f1(hp[0] - 1.3 * sx), y: f1(hp[1] - 13 * sx), width: f1(2.6 * sx), height: f1(26 * sx), fill: METAL, rx: f1(1 * sx) });   // the handle
+        A("rect", { x: f1(hp[0] - 0.5 * sx), y: f1(hp[1] - 13 * sx), width: f1(0.9 * sx), height: f1(26 * sx), fill: "#e8edf2", opacity: 0.7 });
+        if (k % 3 === 1) A("circle", { cx: f1(hp[0]), cy: f1(hp[1] + 20 * sx), r: f1(2.2 * sx), fill: "#d8c07a", opacity: 0.9 });            // a padlock on some
+      }
+      poly(wq(side, t0, t1, KICK, 300), { fill: "#141f2c" });                                                  // the kick base
+      poly(wq(side, t0, t1, KICK, KICK + 2.5), { fill: "#2a3d52" });
+      poly(wq(side, t0, t1, TOP - 6, TOP), { fill: LOCK_L });                                                  // the cap on top
+      poly(wq(side, t0, t1, TOP - 8, TOP - 6), { fill: "#8fc0e8", opacity: 0.5 });
+    };
+
+    // ── a classroom door: wood, a narrow window, a number plate ──
+    const classDoor = (side, t0, t1, num) => {
+      poly(wq(side, t0 - 0.012, t1 + 0.012, -62, 300), { fill: "#c9c2a6" });                                    // the frame
+      poly(wq(side, t0, t1, -58, 300), { fill: DOORC, stroke: DOORC_D, "stroke-width": f1(1.2 * sc(t0)) });
+      const w0 = t0 + (t1 - t0) * 0.3, w1 = t1 - (t1 - t0) * 0.3;
+      poly(wq(side, w0, w1, -34, 36), { fill: "#0f1a22" });
+      poly(wq(side, w0 + 0.003, w1 - 0.003, -31, 33), { fill: "url(#hhh-gym)", opacity: 0.85 });                // the lit room behind
+      line(W(side, (w0 + w1) / 2, -31), W(side, (w0 + w1) / 2, 33), { stroke: "#0f1a22", "stroke-width": f1(1 * sc(t0)), opacity: 0.7 });
+      const hp = W(side, t1 - (t1 - t0) * 0.14, 92), s = sc(t1);
+      A("rect", { x: f1(hp[0] - 1.4 * s), y: f1(hp[1] - 1.5 * s), width: f1(2.8 * s), height: f1(8 * s), fill: "#d8c07a" });
+      poly(wq(side, t0 + (t1 - t0) * 0.28, t1 - (t1 - t0) * 0.28, -52, -42), { fill: "#e8e2c8" });               // the number plate
+      const np = W(side, (t0 + t1) / 2, -44);
+      A("text", { x: f1(np[0]), y: f1(np[1]), "font-size": f1(6.5 * sc(t0)), "text-anchor": "middle", fill: "#4a4636", "font-family": "Georgia,serif", opacity: 0.8 }).textContent = num;
+    };
+
+    // left wall
+    lockers(-1, 0.0, 0.31);
+    classDoor(-1, 0.33, 0.44, "104");
+    lockers(-1, 0.46, 0.62);
+    {                                                                                                          // the trophy case
+      const t0 = 0.64, t1 = 0.78;
+      poly(wq(-1, t0 - 0.01, t1 + 0.01, -70, 256), { fill: "#6a5238" });
+      poly(wq(-1, t0, t1, -62, 248), { fill: "#1a2230" });
+      poly(wq(-1, t0, t1, -62, 248), { fill: "url(#hhh-glass)", opacity: 0.22 });
+      [8, 80, 152].forEach(y => poly(wq(-1, t0, t1, y, y + 4), { fill: "#8a6e48" }));                          // shelves
+      [[0.67, 8], [0.725, 8], [0.69, 80], [0.75, 80], [0.675, 152], [0.74, 152]].forEach(([t, y], i) => {     // cups and a ball
+        const p = W(-1, t, y), s = sc(t);
+        if (i === 5) { A("circle", { cx: f1(p[0]), cy: f1(p[1] - 10 * s), r: f1(8 * s), fill: "#b8602a" }); return; }
+        A("rect", { x: f1(p[0] - 2.5 * s), y: f1(p[1] - 22 * s), width: f1(5 * s), height: f1(18 * s), fill: GOLD, rx: 1 });
+        A("rect", { x: f1(p[0] - 6 * s), y: f1(p[1] - 30 * s), width: f1(12 * s), height: f1(10 * s), fill: GOLD, rx: 3 });
+      });
+      const gp = W(-1, 0.71, -80), gs = sc(0.71);
+      poly(wq(-1, 0.66, 0.76, -110, -92), { fill: "#10161f" });
+      A("text", { x: f1(gp[0]), y: f1(gp[1] + 4 * gs), "font-size": f1(8 * gs), "text-anchor": "middle", fill: GOLD, "font-family": "Georgia,serif", "font-weight": 700 }).textContent = "TIGERS";
+      poly(wq(-1, t0, t1, 252, 300), { fill: "#6a5238" });
+    }
+    classDoor(-1, 0.80, 0.9, "106");
+    lockers(-1, 0.92, 1.0);
+
+    // right wall
+    lockers(1, 0.0, 0.2);
+    {                                                                                                          // the notice board over lockers
+      lockers(1, 0.22, 0.4);
+      const t0 = 0.23, t1 = 0.39;
+      poly(wq(1, t0 - 0.008, t1 + 0.008, -150, -42), { fill: "#6a5238" });
+      poly(wq(1, t0, t1, -145, -47), { fill: "#b88c5a" });
+      [[0.25, -138, 0.3, -112, "#f4f0d8"], [0.315, -140, 0.37, -118, "#f2c8c8"], [0.255, -104, 0.305, -78, "#c8e0f2"], [0.32, -108, 0.375, -84, "#f4e8a8"], [0.34, -76, 0.37, -56, "#e8d0f0"]].forEach(([a, ya, b, yb, c]) => {
+        poly(wq(1, a, b, ya, yb), { fill: c });
+      });
+    }
+    classDoor(1, 0.42, 0.53, "105");
+    lockers(1, 0.55, 0.72);
+    {                                                                                                          // a water fountain
+      const t = 0.76, p = W(1, t, 190), s = sc(t);
+      poly(wq(1, 0.725, 0.795, -10, 300), { fill: WALL_D, opacity: 0.4 });
+      A("rect", { x: f1(p[0] - 14 * s), y: f1(p[1] - 8 * s), width: f1(28 * s), height: f1(14 * s), fill: "#b8c0c8", rx: 2 });
+      A("rect", { x: f1(p[0] - 11 * s), y: f1(p[1] + 6 * s), width: f1(22 * s), height: f1(60 * s), fill: "#8e969e" });
+      A("circle", { cx: f1(p[0]), cy: f1(p[1] - 11 * s), r: f1(2.4 * s), fill: "#d6dce2" });
+    }
+    classDoor(1, 0.81, 0.9, "107");
+    lockers(1, 0.92, 1.0);
+
+    // posters on the upper wall, between and above the doors
+    [[-1, 0.07, 0.15, "#e07a5f"], [-1, 0.5, 0.58, "#81b29a"], [-1, 0.83, 0.88, "#f2cc8f"], [1, 0.08, 0.17, "#9d8cc8"], [1, 0.58, 0.67, "#e0b04a"]].forEach(([s, a, b, c], i) => {
+      poly(wq(s, a, b, -170, -75), { fill: c, opacity: 0.9, stroke: "#ffffff", "stroke-width": f1(1.2 * sc(a)) });
+      for (let k = 0; k < 3; k++) poly(wq(s, a + (b - a) * 0.15, b - (b - a) * (0.15 + k * 0.1), -150 + k * 16, -144 + k * 16), { fill: "#ffffff", opacity: 0.6 });
+    });
+
+    // ── the far end: double doors to the dining hall, an exit sign, a round clock, a banner ──
+    {
+      const dx0 = 138, dx1 = 222, dy0 = 270, dy1 = BK.bot;
+      A("rect", { x: dx0 - 5, y: dy0 - 6, width: dx1 - dx0 + 10, height: dy1 - dy0 + 6, fill: "#c9c2a6" });
+      [[dx0, (dx0 + dx1) / 2 - 1], [(dx0 + dx1) / 2 + 1, dx1]].forEach(([a, b]) => {
+        A("rect", { x: a, y: dy0, width: b - a, height: dy1 - dy0, fill: DOORC, stroke: DOORC_D, "stroke-width": 0.8 });
+        A("rect", { x: a + 6, y: dy0 + 10, width: b - a - 12, height: 30, fill: "#0f1a22" });
+        A("rect", { x: a + 7.4, y: dy0 + 11.4, width: b - a - 14.8, height: 27.2, fill: "url(#hhh-gym)" });
+        A("rect", { x: a + 5, y: dy0 + 56, width: b - a - 10, height: 3, fill: METAL, opacity: 0.8 });             // push bars
+      });
+      A("circle", { cx: 180, cy: dy0 + 26, r: 34, fill: "url(#hhh-spill)", style: "mix-blend-mode:screen", "pointer-events": "none" });
+      A("rect", { x: 160, y: 252, width: 40, height: 11, fill: "#2a1416", rx: 1.5 });                           // the exit sign
+      A("rect", { x: 161.5, y: 253.5, width: 37, height: 8, fill: "#ff4a3a", rx: 1, opacity: 0.9 });
+      A("text", { x: 180, y: 260.4, "font-size": 6.4, "text-anchor": "middle", fill: "#fff2e8", "font-family": "Arial,sans-serif", "font-weight": 700, "letter-spacing": 0.8 }).textContent = "EXIT";
+      A("circle", { cx: 180, cy: 236, r: 11, fill: "#f4efe0", stroke: "#4a4636", "stroke-width": 1.6 });         // the round clock (ten past eight)
+      A("circle", { cx: 180, cy: 236, r: 14, fill: "none", stroke: "#8a8268", "stroke-width": 0.8, opacity: 0.5 });
+      line([180, 236], [180, 228.5], { stroke: "#2a2630", "stroke-width": 1.4 });
+      line([180, 236], [186, 238.4], { stroke: "#2a2630", "stroke-width": 1 });
+      for (let h = 0; h < 12; h++) { const a = h / 12 * Math.PI * 2; line([180 + Math.sin(a) * 9, 236 - Math.cos(a) * 9], [180 + Math.sin(a) * 10, 236 - Math.cos(a) * 10], { stroke: "#4a4636", "stroke-width": 0.7 }); }
+      A("rect", { x: 128, y: 221, width: 104, height: 0, fill: "none" });
+    }
+
+    // ── the light: tubes along the ceiling, pools on the floor ──
+    const light = A("g", { "pointer-events": "none" });
+    [0.08, 0.26, 0.44, 0.62, 0.8].forEach((t, i) => {
+      const t1 = t + 0.07, tubes = [[-0.5, -0.38], [0.38, 0.5]];
+      const g = A("g", {}, light);
+      tubes.forEach(([a, b]) => {
+        poly([CE(a, t), CE(b, t), CE(b, t1), CE(a, t1)], { fill: "#8a8570" }, g);
+        poly([CE(a + 0.015, t + 0.005), CE(b - 0.015, t + 0.005), CE(b - 0.015, t1 - 0.005), CE(a + 0.015, t1 - 0.005)], { fill: "url(#hhh-tube)" }, g);
+      });
+      const c = FL(0, t + 0.12), s = sc(t + 0.12);
+      A("ellipse", { cx: f1(c[0]), cy: f1(c[1]), rx: f1(190 * s * 0.95), ry: f1(34 * s), fill: "url(#hhh-pool)", style: "mix-blend-mode:screen" }, g);
+      if (i === 1 || i === 3) an(g, `animation:hhhBuzz ${(5 + i * 1.3).toFixed(1)}s linear infinite;`);        // two tubes buzz
+      else an(g, "");
+    });
+    const spill = A("g", { "pointer-events": "none" });                                                        // warm light coming through the far doors
+    A("ellipse", { cx: 180, cy: BK.bot + 6, rx: 44, ry: 14, fill: "url(#hhh-spill)", style: "mix-blend-mode:screen" }, spill);
+    an(spill, "animation:hhhPulse 6s ease-in-out infinite;");
+
+    // ── a yellow wet-floor sign near you ──
+    {
+      const p = FL(0.42, 0.3), s = sc(0.3) * 1.3;
+      poly([[p[0] - 9 * s, p[1]], [p[0] + 9 * s, p[1]], [p[0] + 5 * s, p[1] - 26 * s], [p[0] - 5 * s, p[1] - 26 * s]], { fill: "#f2c820", stroke: "#a88a10", "stroke-width": 0.8 });
+      A("ellipse", { cx: f1(p[0]), cy: f1(p[1] + 1), rx: f1(10 * s), ry: f1(2.4 * s), fill: "#000", opacity: 0.25 });
+    }
+
+    // ── a soft shade into the corners and down the walls ──
+    A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hhh-side)", "pointer-events": "none" });
+    A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hhh-vig)", "pointer-events": "none" });
+
+    // classroom door 104, the first one on the left wall, leads into the classroom: an invisible tap area over it (added last)
+    {
+      const hit = poly(wq(-1, 0.33 - 0.012, 0.44 + 0.012, -62, 300), { fill: "transparent" });
+      hit.style.cursor = "pointer"; hit.setAttribute("role", "button"); hit.setAttribute("aria-label", "Go into the classroom");
+      hit.addEventListener("click", () => bfFade(sh, () => openHawkinsHighClassroom()));
+    }
+
+    // the double doors at the far end lead into the dining hall: an invisible tap area over them (added last)
+    {
+      const hit = A("rect", { x: 133, y: 264, width: 94, height: BK.bot - 264, fill: "transparent", "pointer-events": "all" });
+      hit.style.cursor = "pointer"; hit.setAttribute("role", "button"); hit.setAttribute("aria-label", "Go into the dining hall");
+      hit.addEventListener("click", () => bfFade(sh, () => openHawkinsHighDining()));
+    }
+
+    field.appendChild(svg);
+    pill("\u{1F3EB} outside", "Back out through the front doors", () => { close(); openHawkinsHigh(); });
+    pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
+    document.body.appendChild(sh.back);
+  }
+
+  return { openHawkinsHighHall };
+};
+
+// ════════ hawkins-high-classroom.js ════════
+// hawkins-high-classroom.js — 🏫 a classroom at Hawkins High (openHawkinsHighClassroom). The look only: nothing in it is tappable yet.
+// Part of the keepsake world: see world.js for how the files fit together.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["hawkins-high-classroom"] = function (ctx) {
+  'use strict';
+  const { hkShell, hkTimeGet, hkWxGet, HK_TIMES, HK_WX, hkWindowSky } = ctx.lib["hawkins-kit"];
+  // Other scenes are reached through the router, at call time.
+  const world = ctx.world;
+  const openHawkinsHighHall = (...args) => world.openHawkinsHighHall(...args);
+
+  // ── THE CLASSROOM: THE LOOK ONLY ──
+  // Seen from the back of the room by the door, looking at the front (one-point perspective, vanishing point 180, 300 in a 360 x 640 view).
+  // A big green chalkboard with a circuit drawn on it, a chalk tray, a round clock and a rolled-up pull-down map above it; the teacher's desk
+  // with a lamp, an apple, a stack of papers and a globe; three columns of four student desks and orange chairs in rows (seen from behind), with
+  // a few notebooks and a dropped pencil; on the left wall three tall windows with half-drawn blinds (the sky in them follows the live time
+  // and weather, and by day sunlight lies across the floor); on the right wall a cork board and a bookcase; ceiling tiles with fluorescent
+  // panels. Nobody there yet.
+  function openHawkinsHighClassroom() {
+    const sh = hkShell("ao3-hawkins-high-classroom", "\u{1F3EB} Hawkins High");
+    const { sv, rnd } = sh.kit;
+    const { box, sub, field, caption, pill, close } = sh;
+    sub.textContent = "hawkins · the high school · classroom";
+    caption.textContent = "A classroom. Chalk dust in the light, chairs pushed in, nobody here.";
+    caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
+    box.style.background = "#222a34";
+
+    const VW = 360, VPX = 180, VPY = 300, HW = 250;
+    const svg = sv("svg", { viewBox: `0 51 ${VW} 548`, preserveAspectRatio: "xMidYMid slice" });
+    svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+    const defs = sv("defs", {}, svg);
+    const A = (tag, attrs, parent) => sv(tag, attrs, parent || svg);
+    const r = k => rnd("hhc-" + k);
+    const grad = (id, stops, x2, y2) => {
+      const g = sv("linearGradient", { id, x1: 0, y1: 0, x2: x2 || 0, y2: y2 == null ? 1 : y2 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op == null ? 1 : op }, g));
+    };
+    const rad = (id, stops) => {
+      const g = sv("radialGradient", { id, cx: 0.5, cy: 0.5, r: 0.5 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op }, g));
+    };
+
+    // ── palette ──
+    const TILE_A = "#cdbf9f", TILE_B = "#c1b190", BOARD = "#2f5a45", BOARD_D = "#244636", FRAME = "#8a6a46", FRAME_D = "#5e4630";
+    const DESK = "#d9c598", DESK_E = "#a8905e", METAL = "#7f8892", CHAIR = "#d08a42", CHAIR_D = "#a96a2c";
+
+    // ── geometry ──
+    // t runs from 0 (right at you) to 1 (the front wall); a point on a side wall is W(side, t, y), y from -250 (ceiling) to 300 (floor).
+    // P(u, t, h) is a point in the room: u from -1 (left wall) to 1 (right wall), h the height above the floor.
+    const sc = t => 1 - 0.55 * t;
+    const W = (side, t, y) => [VPX + side * HW * sc(t), VPY + y * sc(t)];
+    const FL = (u, t) => [VPX + u * HW * sc(t), VPY + 300 * sc(t)];
+    const CE = (u, t) => [VPX + u * HW * sc(t), VPY - 250 * sc(t)];
+    const P = (u, t, h) => [VPX + u * HW * sc(t), VPY + (300 - h) * sc(t)];
+    const f1 = n => (Math.round(n * 10) / 10).toString();
+    const pts = list => list.map(p => f1(p[0]) + "," + f1(p[1])).join(" ");
+    const poly = (list, attrs, parent) => A("polygon", Object.assign({ points: pts(list) }, attrs), parent);
+    const line = (a, b, attrs, parent) => A("line", Object.assign({ x1: f1(a[0]), y1: f1(a[1]), x2: f1(b[0]), y2: f1(b[1]) }, attrs), parent);
+    const wq = (side, t0, t1, y0, y1) => [W(side, t0, y0), W(side, t1, y0), W(side, t1, y1), W(side, t0, y1)];
+    const BK = { x0: W(-1, 1, 0)[0], x1: W(1, 1, 0)[0], top: W(-1, 1, -250)[1], bot: W(-1, 1, 300)[1] };   // the front wall: 67.5 to 292.5, 187.5 to 435
+
+    sv("style", {}, svg).textContent =
+      "@keyframes hhcBuzz{0%,100%{opacity:1}60%{opacity:1}62%{opacity:.6}64%{opacity:1}}" +
+      "@keyframes hhcDust{0%,100%{opacity:.25;transform:translate(0,0)}50%{opacity:.7;transform:translate(3px,-6px)}}" +
+      "@media (prefers-reduced-motion: reduce){.hhc-an{animation:none !important}}";
+    const an = (el, css) => { el.setAttribute("class", "hhc-an"); el.style.cssText = css; return el; };
+
+    const tm = HK_TIMES[hkTimeGet()], kind = HK_WX[hkWxGet()][0], bright = tm.name === "day" || tm.name === "dawn";
+
+    // ── gradients ──
+    grad("hhc-ceil", [[0, "#d6cfba"], [1, "#b6af9c"]]);
+    grad("hhc-floor", [[0, "#cdbf9f"], [1, "#a89a7c"]]);
+    grad("hhc-wallL", [[0, "#b0a88e"], [0.5, "#d2cbb0"], [1, "#e4ddc2"]], 1, 0);
+    grad("hhc-wallR", [[0, "#e4ddc2"], [0.5, "#d2cbb0"], [1, "#b0a88e"]], 1, 0);
+    grad("hhc-back", [[0, "#e8e1c8"], [1, "#cfc8ac"]]);
+    grad("hhc-board", [[0, "#3a6b53"], [1, "#2a523f"]]);
+    grad("hhc-tube", [[0, "#fffbe8"], [1, "#e8ecd0"]]);
+    grad("hhc-vig", [[0, "#000", 0.3], [0.2, "#000", 0], [0.8, "#000", 0], [1, "#000", 0.5]]);
+    grad("hhc-side", [[0, "#000", 0.36], [0.22, "#000", 0], [0.78, "#000", 0], [1, "#000", 0.36]], 1, 0);
+    grad("hhc-cork", [[0, "#c79a62"], [1, "#a97c48"]]);
+    rad("hhc-pool", [[0, "#fffbe0", 0.42], [0.6, "#f4f0c8", 0.12], [1, "#f4f0c8", 0]]);
+    rad("hhc-lamp", [[0, "#ffe2a0", 0.7], [1, "#ffb060", 0]]);
+
+    // ── the front wall ──
+    A("rect", { x: BK.x0, y: BK.top, width: BK.x1 - BK.x0, height: BK.bot - BK.top, fill: "url(#hhc-back)" });
+    // ── the ceiling ──
+    poly([CE(-1, 0), CE(1, 0), CE(1, 1), CE(-1, 1)], { fill: "url(#hhc-ceil)" });
+    for (let i = 1; i < 12; i++) { const t = i / 12; line(CE(-1, t), CE(1, t), { stroke: "#968f7c", "stroke-width": f1(1.3 * sc(t)), opacity: 0.45 }); }
+    for (let i = -4; i <= 4; i++) line(CE(i / 4, 0), CE(i / 4, 1), { stroke: "#968f7c", "stroke-width": 0.9, opacity: 0.32 });
+    // ── the floor: vinyl tiles ──
+    poly([FL(-1, 0), FL(1, 0), FL(1, 1), FL(-1, 1)], { fill: "url(#hhc-floor)" });
+    const NT = 16, NU = 10;
+    for (let i = 0; i < NT; i++) for (let j = 0; j < NU; j++) {
+      if ((i + j) % 2) continue;
+      poly([FL(-1 + j * 2 / NU, i / NT), FL(-1 + (j + 1) * 2 / NU, i / NT), FL(-1 + (j + 1) * 2 / NU, (i + 1) / NT), FL(-1 + j * 2 / NU, (i + 1) / NT)], { fill: TILE_B, opacity: 0.7 });
+    }
+    // ── the side walls ──
+    [-1, 1].forEach(side => {
+      poly(wq(side, 0, 1, -250, 300), { fill: `url(#${side < 0 ? "hhc-wallL" : "hhc-wallR"})` });
+      poly(wq(side, 0, 1, -250, -228), { fill: "#8f8a76", opacity: 0.55 });                                   // the cornice
+      poly(wq(side, 0, 1, 280, 300), { fill: "#5a5444", opacity: 0.7 });                                      // the skirting
+      poly(wq(side, 0, 1, 60, 64), { fill: "#a0987f", opacity: 0.5 });                                        // a painted rail
+    });
+    poly([[BK.x0, BK.bot - 18], [BK.x1, BK.bot - 18], [BK.x1, BK.bot], [BK.x0, BK.bot]], { fill: "#5a5444", opacity: 0.7 });   // the front skirting
+
+    // ── the left wall: three tall windows, blinds half down, a radiator under each ──
+    [[0.55, 0.66], [0.70, 0.81], [0.85, 0.96]].forEach(([t0, t1], i) => {
+      const q = wq(-1, t0, t1, -110, 90), xs = q.map(p => p[0]), ys = q.map(p => p[1]);
+      poly(wq(-1, t0 - 0.012, t1 + 0.012, -118, 98), { fill: "#e8e2c8" });
+      const id = "hhc-win" + i;
+      sv("clipPath", { id }, defs).appendChild(sv("polygon", { points: pts(q) }));
+      const g = A("g", { "clip-path": `url(#${id})` });
+      hkWindowSky(sv, rnd, g, Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), tm, kind);
+      for (let b = 0; b < 8; b++) poly(wq(-1, t0, t1, -110 + b * 8, -106 + b * 8), { fill: "#ece6d0", stroke: "#b8b098", "stroke-width": 0.3 });   // the blinds
+      line(W(-1, (t0 + t1) / 2, -110), W(-1, (t0 + t1) / 2, 90), { stroke: "#e8e2c8", "stroke-width": f1(2 * sc(t0)) });
+      line(W(-1, t0, -24), W(-1, t1, -24), { stroke: "#e8e2c8", "stroke-width": f1(2 * sc(t0)) });
+      poly(wq(-1, t0 - 0.015, t1 + 0.015, 94, 104), { fill: "#d6cfb4" });                                      // the sill
+      poly(wq(-1, t0, t1, 190, 280), { fill: "#c9c6b8", stroke: "#a8a496", "stroke-width": f1(0.8 * sc(t0)) });   // the radiator
+      for (let k = 1; k < 7; k++) { const t = t0 + (t1 - t0) * k / 7; line(W(-1, t, 194), W(-1, t, 276), { stroke: "#a8a496", "stroke-width": f1(0.8 * sc(t)) }); }
+    });
+
+    // ── the right wall: a cork board with notes, and a bookcase ──
+    poly(wq(1, 0.53, 0.82, -118, 2), { fill: "#6a5238" });
+    poly(wq(1, 0.54, 0.81, -112, -4), { fill: "url(#hhc-cork)" });
+    [[0.56, -104, 0.62, -76, "#f4f0d8"], [0.64, -108, 0.70, -80, "#f2c8c8"], [0.72, -100, 0.79, -70, "#c8e0f2"], [0.57, -66, 0.64, -36, "#f4e8a8"], [0.67, -62, 0.78, -22, "#e8d0f0"]].forEach(([a, ya, b, yb, c]) => {
+      poly(wq(1, a, b, ya, yb), { fill: c });
+      poly(wq(1, (a + b) / 2 - 0.003, (a + b) / 2 + 0.003, ya + 1, ya + 5), { fill: "#c0392b" });               // a pin
+    });
+    {
+      const t0 = 0.55, t1 = 0.95;
+      poly(wq(1, t0 - 0.01, t1 + 0.01, 30, 282), { fill: "#6a5238" });
+      poly(wq(1, t0, t1, 36, 276), { fill: "#3a2c1e" });
+      const cols = ["#b8503c", "#3c6e9a", "#d8b04a", "#4a7a58", "#8a5a9a", "#c8c0a8"];
+      [36, 98, 160, 222].forEach((y0, s) => {
+        poly(wq(1, t0, t1, y0 + 56, y0 + 62), { fill: "#8a6e48" });                                            // a shelf
+        let t = t0 + 0.005, k = 0;
+        while (t < t1 - 0.03) {
+          const w = 0.012 + r("bw" + s + k) * 0.014, h = 30 + Math.round(r("bh" + s + k) * 22);
+          poly(wq(1, t, t + w, y0 + 56 - h, y0 + 56), { fill: cols[(s * 3 + k) % cols.length], stroke: "#1f160e", "stroke-width": 0.3 });
+          t += w + 0.002; k++;
+        }
+      });
+    }
+
+    // ── the front: chalkboard, tray, clock, rolled map ──
+    {
+      A("rect", { x: 80, y: 224, width: 200, height: 104, fill: FRAME, rx: 2 });
+      A("rect", { x: 84, y: 228, width: 192, height: 96, fill: "url(#hhc-board)" });
+      A("rect", { x: 84, y: 228, width: 192, height: 96, fill: "#fff", opacity: 0.05 });                       // chalk dust haze
+      for (let i = 0; i < 6; i++) A("ellipse", { cx: f1(100 + r("sm" + i) * 160), cy: f1(240 + r("sn" + i) * 70), rx: f1(14 + r("so" + i) * 18), ry: 4, fill: "#d6e0d8", opacity: 0.07 });
+      A("text", { x: 96, y: 247, "font-size": 11, fill: "#eef2e8", opacity: 0.88, "font-family": "'Comic Sans MS','Bradley Hand',cursive" }).textContent = "Ch. 7 — Circuits";
+      line([96, 252], [168, 252], { stroke: "#eef2e8", "stroke-width": 1, opacity: 0.7 });
+      const cc = { stroke: "#eef2e8", "stroke-width": 1.3, opacity: 0.85, fill: "none" };                       // a circuit diagram
+      A("rect", { x: 100, y: 262, width: 70, height: 38, rx: 2, stroke: cc.stroke, "stroke-width": 1.3, opacity: 0.85, fill: "none" });
+      A("rect", { x: 130, y: 258, width: 12, height: 8, fill: "#2f5a45", stroke: cc.stroke, "stroke-width": 1.2, opacity: 0.85 });
+      A("circle", { cx: 100, cy: 281, r: 5, fill: "#2f5a45", stroke: cc.stroke, "stroke-width": 1.2, opacity: 0.85 });
+      A("path", { d: "M120 300 l3 -5 l4 10 l4 -10 l4 10 l3 -5", stroke: cc.stroke, "stroke-width": 1.2, fill: "none", opacity: 0.85 });
+      A("text", { x: 190, y: 270, "font-size": 9, fill: "#eef2e8", opacity: 0.8, "font-family": "'Comic Sans MS','Bradley Hand',cursive" }).textContent = "V = I × R";
+      A("text", { x: 190, y: 288, "font-size": 8, fill: "#eef2e8", opacity: 0.7, "font-family": "'Comic Sans MS','Bradley Hand',cursive" }).textContent = "quiz friday!";
+      line([190, 292], [236, 292], { stroke: "#eef2e8", "stroke-width": 1, opacity: 0.6 });
+      A("rect", { x: 78, y: 326, width: 204, height: 5, fill: "#6a5238" });                                      // the chalk tray
+      A("rect", { x: 98, y: 323, width: 12, height: 3, fill: "#f4f0e0", rx: 1 }); A("rect", { x: 114, y: 324, width: 8, height: 2.4, fill: "#f2c8c8", rx: 1 });
+      A("rect", { x: 236, y: 321, width: 22, height: 6, fill: "#3a3a42", rx: 1.5 });                           // the eraser
+      A("rect", { x: 236, y: 321, width: 22, height: 2, fill: "#b8b4a0", opacity: 0.6 });
+      A("circle", { cx: 180, cy: 207, r: 10, fill: "#f4efe0", stroke: "#4a4636", "stroke-width": 1.6 });         // the clock
+      line([180, 207], [180, 199.5], { stroke: "#2a2630", "stroke-width": 1.4 }); line([180, 207], [185, 210], { stroke: "#2a2630", "stroke-width": 1 });
+      for (let h = 0; h < 12; h++) { const a = h / 12 * Math.PI * 2; line([180 + Math.sin(a) * 8.2, 207 - Math.cos(a) * 8.2], [180 + Math.sin(a) * 9.2, 207 - Math.cos(a) * 9.2], { stroke: "#4a4636", "stroke-width": 0.6 }); }
+      A("rect", { x: 92, y: 192, width: 176, height: 5, fill: "#efe6c8", rx: 2.5 });                            // the rolled-up map
+      A("rect", { x: 88, y: 193, width: 4, height: 3, fill: "#6a5238" }); A("rect", { x: 268, y: 193, width: 4, height: 3, fill: "#6a5238" });
+      A("rect", { x: 92, y: 192, width: 176, height: 1.6, fill: "#fff", opacity: 0.5 });
+    }
+
+    // ── the teacher's desk, at the front ──
+    {
+      const u = 0.28, hw = 0.4, t = 0.9, tn = t - 0.045, tf = t + 0.045, H = 128;
+      poly([P(u - hw, tn, H), P(u + hw, tn, H), P(u + hw, tn, 0), P(u - hw, tn, 0)], { fill: "#7a5a3a" });       // the front panel
+      poly([P(u - hw * 0.8, tn, H - 12), P(u + hw * 0.8, tn, H - 12), P(u + hw * 0.8, tn, 18), P(u - hw * 0.8, tn, 18)], { fill: "#664a30", stroke: "#4a3422", "stroke-width": 0.6 });
+      poly([P(u - hw, tf, H), P(u + hw, tf, H), P(u + hw, tn, H), P(u - hw, tn, H)], { fill: "#9a7650" });         // the top
+      poly([P(u - hw, tn, H), P(u + hw, tn, H), P(u + hw, tn, H - 6), P(u - hw, tn, H - 6)], { fill: "#5a4228" });
+      const lp = P(u - 0.28, t, H), ls = sc(t);                                                                  // a desk lamp
+      line(lp, [lp[0] + 4 * ls, lp[1] - 24 * ls], { stroke: "#3a3a42", "stroke-width": f1(1.6 * ls) });
+      A("path", { d: `M${f1(lp[0] + 4 * ls - 7 * ls)} ${f1(lp[1] - 24 * ls)} q${f1(7 * ls)} ${f1(-9 * ls)} ${f1(14 * ls)} 0 z`, fill: "#4a7a58" });
+      A("circle", { cx: f1(lp[0] + 4 * ls), cy: f1(lp[1] - 18 * ls), r: f1(15 * ls), fill: "url(#hhc-lamp)", style: "mix-blend-mode:screen", "pointer-events": "none" });
+      const ap = P(u - 0.04, t, H), as = sc(t);                                                                  // an apple
+      A("circle", { cx: f1(ap[0]), cy: f1(ap[1] - 3.4 * as), r: f1(3.6 * as), fill: "#c0392b" }); line([ap[0], ap[1] - 7 * as], [ap[0] + 1 * as, ap[1] - 9.5 * as], { stroke: "#4a3422", "stroke-width": f1(0.8 * as) });
+      const sp = P(u + 0.2, t, H);                                                                               // a stack of papers
+      [0, 1, 2].forEach(k => A("rect", { x: f1(sp[0] - 7 * as), y: f1(sp[1] - (3 + k * 2.4) * as), width: f1(14 * as), height: f1(2.2 * as), fill: k % 2 ? "#f4f0e0" : "#e8e2c8" }));
+      const gp = P(u + 0.34, t, H);                                                                              // a small globe
+      line([gp[0], gp[1]], [gp[0], gp[1] - 6 * as], { stroke: "#3a3a42", "stroke-width": f1(1 * as) });
+      A("circle", { cx: f1(gp[0]), cy: f1(gp[1] - 12 * as), r: f1(7 * as), fill: "#4a82b0" });
+      A("ellipse", { cx: f1(gp[0] - 1.5 * as), cy: f1(gp[1] - 13 * as), rx: f1(3 * as), ry: f1(2.4 * as), fill: "#6a9a5a" });
+      A("ellipse", { cx: f1(gp[0]), cy: f1(gp[1] + 1), rx: f1(14 * as), ry: f1(3 * as), fill: "#000", opacity: 0.18 });
+    }
+
+    // sunlight from the windows, across the floor (day and dawn)
+    if (bright && (kind === "clear" || kind === "leaves")) {
+      const beams = A("g", { "pointer-events": "none" });
+      [[0.55, 0.66], [0.70, 0.81], [0.85, 0.96]].forEach(([t0, t1]) => {
+        poly([FL(-1, t0), FL(-1, t1), FL(-0.2, t1 + 0.04), FL(-0.2, t0 + 0.04)], { fill: "#fff0b8", opacity: 0.2, style: "mix-blend-mode:screen" }, beams);
+      });
+      for (let i = 0; i < 9; i++) {                                                                              // chalk dust floating in it
+        const p = FL(-0.9 + r("dx" + i) * 0.7, 0.45 + r("dy" + i) * 0.5);
+        an(A("circle", { cx: f1(p[0]), cy: f1(p[1] - 20 - r("dz" + i) * 90), r: 0.9, fill: "#fff8d8" }, beams), `animation:hhcDust ${(5 + r("dd" + i) * 5).toFixed(1)}s ease-in-out ${(r("de" + i) * 4).toFixed(1)}s infinite;`);
+      }
+    }
+
+    // ── the student desks and chairs: three columns, four rows, seen from behind (far rows first) ──
+    const deskAt = (u, t, k) => {
+      const hw = 0.19, tn = t - 0.03, tf = t + 0.03, H = 126, s = sc(t);
+      [[-1, tf], [1, tf], [-1, tn], [1, tn]].forEach(([d, tt]) => line(P(u + d * (hw - 0.025), tt, H), P(u + d * (hw - 0.025), tt, 0), { stroke: METAL, "stroke-width": f1(2 * sc(tt)) }));   // the legs
+      poly([P(u - hw, tn, H - 2), P(u + hw, tn, H - 2), P(u + hw, tn, H - 10), P(u - hw, tn, H - 10)], { fill: "#8a7448" });                                      // the apron
+      poly([P(u - hw, tf, H), P(u + hw, tf, H), P(u + hw, tn, H), P(u - hw, tn, H)], { fill: DESK, stroke: DESK_E, "stroke-width": f1(0.9 * s) });                  // the top
+      poly([P(u - hw * 0.9, tf - 0.004, H), P(u - hw * 0.35, tf - 0.004, H), P(u - hw * 0.35, tf - 0.014, H), P(u - hw * 0.9, tf - 0.014, H)], { fill: "#fff", opacity: 0.18 });
+      if (k % 4 === 0) { const b = P(u + 0.05, t, H); poly([[b[0] - 9 * s, b[1] - 1], [b[0] + 7 * s, b[1] - 1.4 * s], [b[0] + 8 * s, b[1] - 6 * s], [b[0] - 8 * s, b[1] - 5 * s]], { fill: k % 8 ? "#3c6e9a" : "#b8503c" }); }   // a notebook
+      if (k === 6) line(P(u - 0.06, t, H), P(u + 0.04, t + 0.012, H), { stroke: "#d8b04a", "stroke-width": f1(1.6 * s) });                                             // a pencil
+      const ct = t - 0.085, cn = ct - 0.012, cf = ct + 0.04, cw = 0.1;                                          // the chair, nearer to you than the desk
+      [[-1, cf], [1, cf], [-1, cn], [1, cn]].forEach(([d, tt]) => line(P(u + d * (cw - 0.015), tt, 78), P(u + d * (cw - 0.015), tt, 0), { stroke: METAL, "stroke-width": f1(1.6 * sc(tt)) }));
+      poly([P(u - cw, cf, 80), P(u + cw, cf, 80), P(u + cw, cn, 80), P(u - cw, cn, 80)], { fill: CHAIR });         // the seat
+      poly([P(u - cw, cn, 80), P(u + cw, cn, 80), P(u + cw, cn, 72), P(u - cw, cn, 72)], { fill: CHAIR_D });
+      line(P(u - cw * 0.75, cn, 72), P(u - cw * 0.75, cn, 90), { stroke: METAL, "stroke-width": f1(1.8 * sc(cn)) });                                                  // the back's two struts
+      line(P(u + cw * 0.75, cn, 72), P(u + cw * 0.75, cn, 90), { stroke: METAL, "stroke-width": f1(1.8 * sc(cn)) });
+      poly([P(u - cw, cn, 150), P(u + cw, cn, 150), P(u + cw, cn, 92), P(u - cw, cn, 92)], { fill: CHAIR, stroke: CHAIR_D, "stroke-width": f1(0.9 * sc(cn)) });     // the back
+      poly([P(u - cw * 0.85, cn, 146), P(u - cw * 0.3, cn, 146), P(u - cw * 0.3, cn, 100), P(u - cw * 0.85, cn, 100)], { fill: "#fff", opacity: 0.14 });
+    };
+    let k = 0;
+    [0.78, 0.60, 0.42, 0.22].forEach(t => [-0.56, 0, 0.56].forEach(u => deskAt(u, t, k++)));
+
+    // ── the light: fluorescent panels, and pools on the floor ──
+    const light = A("g", { "pointer-events": "none" });
+    [0.12, 0.38, 0.62].forEach((t, i) => [-0.5, 0.5].forEach((u, j) => {
+      const g = A("g", {}, light), t1 = t + 0.1;
+      poly([CE(u - 0.3, t), CE(u + 0.3, t), CE(u + 0.3, t1), CE(u - 0.3, t1)], { fill: "#8a8570" }, g);
+      poly([CE(u - 0.27, t + 0.008), CE(u + 0.27, t + 0.008), CE(u + 0.27, t1 - 0.008), CE(u - 0.27, t1 - 0.008)], { fill: "url(#hhc-tube)" }, g);
+      const c = FL(u, t + 0.2), s = sc(t + 0.2);
+      A("ellipse", { cx: f1(c[0]), cy: f1(c[1]), rx: f1(HW * 0.55 * s), ry: f1(26 * s), fill: "url(#hhc-pool)", style: "mix-blend-mode:screen" }, g);
+      if (i === 1 && j === 0) an(g, "animation:hhcBuzz 7s linear infinite;");
+    }));
+
+    // ── a soft shade into the corners and down the walls ──
+    A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hhc-side)", "pointer-events": "none" });
+    A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hhc-vig)", "pointer-events": "none" });
+
+    field.appendChild(svg);
+    pill("\u{1F6AA} hallway", "Back out to the hallway", () => { close(); openHawkinsHighHall(); });
+    pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { close(); world.openHawkins(); });
+    document.body.appendChild(sh.back);
+  }
+
+  return { openHawkinsHighClassroom };
+};
+
+// ════════ hawkins-high-dining.js ════════
+// hawkins-high-dining.js — 🍽️ the dining hall at Hawkins High (openHawkinsHighDining). The look only: nothing in it is tappable yet.
+// Part of the keepsake world: see world.js for how the files fit together.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["hawkins-high-dining"] = function (ctx) {
+  'use strict';
+  const { hkShell, hkTimeGet, hkWxGet, HK_TIMES, HK_WX, hkWindowSky } = ctx.lib["hawkins-kit"];
+  // Other scenes are reached through the router, at call time.
+  const world = ctx.world;
+  const openHawkinsHighHall = (...args) => world.openHawkinsHighHall(...args);
+
+  // ── THE DINING HALL: THE LOOK ONLY ──
+  // Seen from the doors, looking down a big, high room (one-point perspective, vanishing point 180, 300 in a 360 x 640 view). It is made to
+  // feel roomy: a tall ceiling with steel beams, hanging pendant lamps and a string of pennants, wide aisles, only six long tables, three rows of two
+  // facing the front with a wide aisle down the middle, and tall windows down the left wall (the sky follows the live time and weather, and by
+  // day sunlight lies across the floor). Far wall: the serving counter with a sneeze guard, hot pans, a tray rail and stacked trays, a
+  // kitchen pass-through with a half-raised shutter and hanging pots, a chalk menu board and a round clock. Right wall: banners, steel kitchen
+  // doors with round windows, and a recycling station. A big plant in the near corner. Nobody there yet.
+  function openHawkinsHighDining() {
+    const sh = hkShell("ao3-hawkins-high-dining", "\u{1F3EB} Hawkins High");
+    const { sv, rnd } = sh.kit;
+    const { box, sub, field, caption, pill, close } = sh;
+    sub.textContent = "hawkins · the high school · dining hall";
+    caption.textContent = "The dining hall. Long tables, tall windows, and room to spare.";
+    caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
+    box.style.background = "#242b36";
+
+    const VW = 360, VPX = 180, VPY = 300, HW = 250, CH = 330;     // CH: how high the ceiling is (the classroom's is 250)
+    const svg = sv("svg", { viewBox: `0 51 ${VW} 548`, preserveAspectRatio: "xMidYMid slice" });
+    svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+    const defs = sv("defs", {}, svg);
+    const A = (tag, attrs, parent) => sv(tag, attrs, parent || svg);
+    const r = k => rnd("hhd-" + k);
+    const grad = (id, stops, x2, y2) => {
+      const g = sv("linearGradient", { id, x1: 0, y1: 0, x2: x2 || 0, y2: y2 == null ? 1 : y2 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op == null ? 1 : op }, g));
+    };
+    const rad = (id, stops) => {
+      const g = sv("radialGradient", { id, cx: 0.5, cy: 0.5, r: 0.5 }, defs);
+      stops.forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op }, g));
+    };
+
+    // ── palette ──
+    const BLUE = "#3a6a96", BLUE_D = "#27496b", ORANGE = "#d08a42", ORANGE_D = "#a96a2c", STEEL = "#aab2ba", STEEL_D = "#7a828c", TOP = "#e6dbbc";
+
+    // ── geometry ──
+    // t runs from 0 (right at you) to 1 (the far wall); a point on a side wall is W(side, t, y), y from -330 (ceiling) to 300 (floor).
+    // P(u, t, h) is a point in the room: u from -1 (left wall) to 1 (right wall), h the height above the floor.
+    const sc = t => 1 - 0.5 * t;
+    const W = (side, t, y) => [VPX + side * HW * sc(t), VPY + y * sc(t)];
+    const FL = (u, t) => [VPX + u * HW * sc(t), VPY + 300 * sc(t)];
+    const CE = (u, t) => [VPX + u * HW * sc(t), VPY - CH * sc(t)];
+    const P = (u, t, h) => [VPX + u * HW * sc(t), VPY + (300 - h) * sc(t)];
+    const f1 = n => (Math.round(n * 10) / 10).toString();
+    const pts = list => list.map(p => f1(p[0]) + "," + f1(p[1])).join(" ");
+    const poly = (list, attrs, parent) => A("polygon", Object.assign({ points: pts(list) }, attrs), parent);
+    const line = (a, b, attrs, parent) => A("line", Object.assign({ x1: f1(a[0]), y1: f1(a[1]), x2: f1(b[0]), y2: f1(b[1]) }, attrs), parent);
+    const wq = (side, t0, t1, y0, y1) => [W(side, t0, y0), W(side, t1, y0), W(side, t1, y1), W(side, t0, y1)];
+    const BK = { x0: W(-1, 1, 0)[0], x1: W(1, 1, 0)[0], top: W(-1, 1, -CH)[1], bot: W(-1, 1, 300)[1] };   // the far wall: 55 to 305, 135 to 450
+
+    sv("style", {}, svg).textContent =
+      "@keyframes hhdSway{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}" +
+      "@keyframes hhdDust{0%,100%{opacity:.25;transform:translate(0,0)}50%{opacity:.7;transform:translate(3px,-6px)}}" +
+      "@media (prefers-reduced-motion: reduce){.hhd-an{animation:none !important}}";
+    const an = (el, css) => { el.setAttribute("class", "hhd-an"); el.style.cssText = css; return el; };
+
+    const tm = HK_TIMES[hkTimeGet()], kind = HK_WX[hkWxGet()][0], bright = tm.name === "day" || tm.name === "dawn";
+
+    // ── gradients ──
+    grad("hhd-ceil", [[0, "#cfc8b4"], [1, "#a8a18e"]]);
+    grad("hhd-floor", [[0, "#d6c6a2"], [1, "#b4a482"]]);
+    grad("hhd-wallL", [[0, "#aaa288"], [0.5, "#d0c9ae"], [1, "#e6dfc4"]], 1, 0);
+    grad("hhd-wallR", [[0, "#e6dfc4"], [0.5, "#d0c9ae"], [1, "#aaa288"]], 1, 0);
+    grad("hhd-back", [[0, "#ebe4cb"], [1, "#d3ccb0"]]);
+    grad("hhd-steel", [[0, "#d4dae0"], [1, "#98a0aa"]]);
+    grad("hhd-glass", [[0, "#dff0f4", 0.35], [1, "#b8d4dc", 0.15]]);
+    grad("hhd-kitchen", [[0, "#ffe6b0"], [1, "#e8b866"]]);
+    grad("hhd-vig", [[0, "#000", 0.3], [0.2, "#000", 0], [0.8, "#000", 0], [1, "#000", 0.5]]);
+    grad("hhd-side", [[0, "#000", 0.34], [0.22, "#000", 0], [0.78, "#000", 0], [1, "#000", 0.34]], 1, 0);
+    rad("hhd-pool", [[0, "#fff4d0", 0.4], [0.6, "#f4e8c0", 0.12], [1, "#f4e8c0", 0]]);
+    rad("hhd-lamp", [[0, "#ffe6b0", 0.8], [0.5, "#ffc878", 0.25], [1, "#ffb060", 0]]);
+
+    // ── the far wall ──
+    A("rect", { x: BK.x0, y: BK.top, width: BK.x1 - BK.x0, height: BK.bot - BK.top, fill: "url(#hhd-back)" });
+    // ── the high ceiling, with steel beams across it ──
+    poly([CE(-1, 0), CE(1, 0), CE(1, 1), CE(-1, 1)], { fill: "url(#hhd-ceil)" });
+    for (let i = 1; i < 16; i++) { const t = i / 16; line(CE(-1, t), CE(1, t), { stroke: "#8f8874", "stroke-width": f1(1.2 * sc(t)), opacity: 0.4 }); }
+    for (let i = -4; i <= 4; i++) line(CE(i / 4, 0), CE(i / 4, 1), { stroke: "#8f8874", "stroke-width": 0.9, opacity: 0.3 });
+    [0.1, 0.3, 0.5, 0.7, 0.9].forEach(t => {
+      poly([CE(-1, t), CE(1, t), CE(1, t + 0.035), CE(-1, t + 0.035)], { fill: "#5c616a" });
+      line(CE(-1, t + 0.035), CE(1, t + 0.035), { stroke: "#8a909a", "stroke-width": f1(1.2 * sc(t)), opacity: 0.8 });
+    });
+    // ── the floor: big warm tiles ──
+    poly([FL(-1, 0), FL(1, 0), FL(1, 1), FL(-1, 1)], { fill: "url(#hhd-floor)" });
+    const NT = 12, NU = 8;
+    for (let i = 0; i < NT; i++) for (let j = 0; j < NU; j++) {
+      if ((i + j) % 2) continue;
+      poly([FL(-1 + j * 2 / NU, i / NT), FL(-1 + (j + 1) * 2 / NU, i / NT), FL(-1 + (j + 1) * 2 / NU, (i + 1) / NT), FL(-1 + j * 2 / NU, (i + 1) / NT)], { fill: "#c3b28c", opacity: 0.7 });
+    }
+    poly([FL(-0.2, 0), FL(0.2, 0), FL(0.08, 1), FL(-0.08, 1)], { fill: "#fff", opacity: 0.08 });             // a shine down the middle aisle
+
+    // ── the side walls: a blue wainscot below, plaster above ──
+    [-1, 1].forEach(side => {
+      poly(wq(side, 0, 1, -CH, 300), { fill: `url(#${side < 0 ? "hhd-wallL" : "hhd-wallR"})` });
+      poly(wq(side, 0, 1, 140, 300), { fill: BLUE, opacity: 0.9 });
+      poly(wq(side, 0, 1, 136, 144), { fill: "#e8e2c8" });
+      for (let i = 1; i < 30; i++) { const t = i / 30; line(W(side, t, 144), W(side, t, 300), { stroke: BLUE_D, "stroke-width": f1(0.9 * sc(t)), opacity: 0.5 }); }
+      poly(wq(side, 0, 1, 280, 300), { fill: "#2c4a66", opacity: 0.8 });                                      // the skirting
+      poly(wq(side, 0, 1, -CH, -CH + 22), { fill: "#8f8a76", opacity: 0.55 });                                // the cornice
+    });
+
+    // ── the left wall: four tall windows ──
+    const WINS = [[0.5, 0.6], [0.65, 0.75], [0.8, 0.9], [0.94, 1.0]];
+    WINS.forEach(([t0, t1], i) => {
+      const q = wq(-1, t0, t1, -230, 100), xs = q.map(p => p[0]), ys = q.map(p => p[1]);
+      poly(wq(-1, t0 - 0.012, t1 + 0.012, -240, 108), { fill: "#e8e2c8" });
+      const id = "hhd-win" + i;
+      sv("clipPath", { id }, defs).appendChild(sv("polygon", { points: pts(q) }));
+      const g = A("g", { "clip-path": `url(#${id})` });
+      hkWindowSky(sv, rnd, g, Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), tm, kind);
+      line(W(-1, (t0 + t1) / 2, -230), W(-1, (t0 + t1) / 2, 100), { stroke: "#e8e2c8", "stroke-width": f1(2 * sc(t0)) });
+      [-120, -30].forEach(y => line(W(-1, t0, y), W(-1, t1, y), { stroke: "#e8e2c8", "stroke-width": f1(1.8 * sc(t0)) }));
+      poly(wq(-1, t0 - 0.015, t1 + 0.015, 104, 114), { fill: "#d6cfb4" });                                      // the sill
+    });
+
+    // ── the right wall: banners, steel kitchen doors, a recycling station ──
+    [[0.52, 0.58, BLUE], [0.64, 0.70, "#d9a43a"], [0.76, 0.82, BLUE], [0.88, 0.94, "#d9a43a"]].forEach(([a, b, c]) => {
+      poly([W(1, a, -300), W(1, b, -300), W(1, b, -120), [(W(1, a, -120)[0] + W(1, b, -120)[0]) / 2, W(1, (a + b) / 2, -90)[1]], W(1, a, -120)], { fill: c, stroke: "#fff", "stroke-width": f1(0.8 * sc(a)), opacity: 0.95 });
+      poly(wq(1, a + (b - a) * 0.3, b - (b - a) * 0.3, -250, -215), { fill: "#fff", opacity: 0.55 });
+    });
+    {
+      const t0 = 0.56, t1 = 0.72;
+      poly(wq(1, t0 - 0.012, t1 + 0.012, -70, 300), { fill: "#8a929a" });
+      poly(wq(1, t0, t1, -64, 300), { fill: "url(#hhd-steel)", stroke: STEEL_D, "stroke-width": f1(1.2 * sc(t0)) });
+      line(W(1, (t0 + t1) / 2, -64), W(1, (t0 + t1) / 2, 300), { stroke: STEEL_D, "stroke-width": f1(1.6 * sc(t0)) });
+      [[t0, (t0 + t1) / 2], [(t0 + t1) / 2, t1]].forEach(([a, b]) => {
+        const c = W(1, (a + b) / 2, 10), s = sc((a + b) / 2);
+        A("ellipse", { cx: f1(c[0]), cy: f1(c[1]), rx: f1(4 * s), ry: f1(15 * s), fill: "#0f1a22" });
+        A("ellipse", { cx: f1(c[0]), cy: f1(c[1]), rx: f1(2.8 * s), ry: f1(13 * s), fill: "url(#hhd-kitchen)" });
+        poly(wq(1, a + (b - a) * 0.15, b - (b - a) * 0.15, 150, 160), { fill: STEEL_D, opacity: 0.8 });          // push plates
+      });
+    }
+    {
+      [[0.80, 0.84, "#3f7fb0"], [0.855, 0.895, "#4a8a58"], [0.91, 0.95, "#4a4a52"]].forEach(([a, b, c], i) => {  // recycling, compost and trash bins
+        poly(wq(1, a, b, 168, 300), { fill: c, stroke: "#1f1f26", "stroke-width": f1(0.8 * sc(a)) });
+        poly(wq(1, a - 0.004, b + 0.004, 160, 172), { fill: "#2a2a30" });
+        poly(wq(1, a + (b - a) * 0.2, b - (b - a) * 0.2, 190, 206), { fill: "#fff", opacity: 0.55 });
+      });
+      poly(wq(1, 0.795, 0.955, -20, 60), { fill: "#f4f0d8", stroke: "#a8a08a", "stroke-width": f1(1 * sc(0.8)) });   // a sign above them
+      poly(wq(1, 0.82, 0.93, -4, 8), { fill: "#4a8a58", opacity: 0.7 }); poly(wq(1, 0.82, 0.9, 20, 28), { fill: "#8a8468", opacity: 0.6 });
+    }
+
+    // ── the far wall: menu board, clock, pass-through, serving counter ──
+    {
+      A("circle", { cx: 180, cy: 162, r: 11, fill: "#f4efe0", stroke: "#4a4636", "stroke-width": 1.8 });          // the round clock
+      line([180, 162], [180, 154], { stroke: "#2a2630", "stroke-width": 1.5 }); line([180, 162], [186, 165], { stroke: "#2a2630", "stroke-width": 1.1 });
+      for (let h = 0; h < 12; h++) { const a = h / 12 * Math.PI * 2; line([180 + Math.sin(a) * 9, 162 - Math.cos(a) * 9], [180 + Math.sin(a) * 10, 162 - Math.cos(a) * 10], { stroke: "#4a4636", "stroke-width": 0.7 }); }
+      A("rect", { x: 98, y: 184, width: 164, height: 78, fill: "#6a5238", rx: 2 });
+      A("rect", { x: 102, y: 188, width: 156, height: 70, fill: "#262b30" });
+      const chalk = { fill: "#eef2e8", "font-family": "'Comic Sans MS','Bradley Hand',cursive" };
+      A("text", Object.assign({ x: 180, y: 203, "font-size": 10.5, "text-anchor": "middle", opacity: 0.92 }, chalk)).textContent = "TODAY'S LUNCH";
+      line([128, 207], [232, 207], { stroke: "#eef2e8", "stroke-width": 0.9, opacity: 0.6 });
+      A("text", Object.assign({ x: 112, y: 222, "font-size": 8.6, opacity: 0.85 }, chalk)).textContent = "Sloppy Joes";
+      A("text", Object.assign({ x: 112, y: 235, "font-size": 8.6, opacity: 0.85 }, chalk)).textContent = "Tater tots";
+      A("text", Object.assign({ x: 112, y: 248, "font-size": 8.6, opacity: 0.85 }, chalk)).textContent = "Chocolate pudding";
+      A("text", Object.assign({ x: 240, y: 222, "font-size": 8, "text-anchor": "end", opacity: 0.7 }, chalk)).textContent = "$1.25";
+      A("rect", { x: 66, y: 296, width: 228, height: 92, fill: "#2a2018" });                                        // the kitchen pass-through
+      A("rect", { x: 70, y: 300, width: 220, height: 84, fill: "url(#hhd-kitchen)" });
+      for (let i = 0; i < 6; i++) { const x = 84 + i * 36; line([x, 300], [x, 314 + (i % 3) * 5], { stroke: "#5a5a62", "stroke-width": 0.8 }); A("ellipse", { cx: x, cy: 322 + (i % 3) * 5, rx: 7 - (i % 2), ry: 5, fill: i % 2 ? "#8a9098" : "#6a707a" }); }   // hanging pots
+      A("rect", { x: 70, y: 346, width: 220, height: 38, fill: "#c8a068", opacity: 0.55 });                         // shelves at the back
+      [0, 1, 2, 3, 4, 5, 6].forEach(i => A("rect", { x: 80 + i * 30, y: 340, width: 18, height: 12, fill: "#d8d4c4", opacity: 0.8, rx: 1 }));
+      A("rect", { x: 66, y: 292, width: 228, height: 5, fill: "#8a929a" });
+      for (let i = 0; i < 6; i++) A("rect", { x: 70, y: 297 + i * 4.2, width: 220, height: 3.4, fill: "#b8bec6", stroke: "#8a929a", "stroke-width": 0.3 });   // the half-raised shutter
+      A("rect", { x: 66, y: 322, width: 4, height: 66, fill: "#8a929a" }); A("rect", { x: 290, y: 322, width: 4, height: 66, fill: "#8a929a" });
+      A("rect", { x: 70, y: 322, width: 220, height: 62, fill: "url(#hhd-kitchen)", opacity: 0.15 });
+    }
+    {
+      const H = 96, t0 = 0.93, u = 0.88;
+      poly([P(-u, t0, H), P(u, t0, H), P(u, t0, 0), P(-u, t0, 0)], { fill: "url(#hhd-steel)", stroke: STEEL_D, "stroke-width": 0.8 });          // the counter's front
+      for (let i = -3; i <= 3; i++) line(P(i * 0.25, t0, H - 6), P(i * 0.25, t0, 4), { stroke: STEEL_D, "stroke-width": 0.8, opacity: 0.7 });
+      poly([P(-u, t0, H - 4), P(u, t0, H - 4), P(u, t0, 6), P(-u, t0, 6)], { fill: "none", stroke: STEEL_D, "stroke-width": 0.5, opacity: 0.5 });
+      poly([P(-u, 1, H), P(u, 1, H), P(u, t0, H), P(-u, t0, H)], { fill: "#e4e8ec" });                                                              // the top
+      poly([P(-u, t0, H), P(u, t0, H), P(u, t0, H - 5), P(-u, t0, H - 5)], { fill: STEEL_D });
+      line(P(-u, t0 - 0.03, 80), P(u, t0 - 0.03, 80), { stroke: STEEL, "stroke-width": 2.2 });                                                      // the tray rail
+      [-0.8, 0.8].forEach(x => line(P(x, t0 - 0.03, 80), P(x, t0, 70), { stroke: STEEL_D, "stroke-width": 1.4 }));
+      [["#d8a042", -0.5], ["#c8503c", -0.2], ["#7a4a2a", 0.1], ["#6a9a5a", 0.38]].forEach(([c, x]) => {                                              // the hot pans
+        poly([P(x - 0.11, 0.995, H), P(x + 0.11, 0.995, H), P(x + 0.11, 0.945, H), P(x - 0.11, 0.945, H)], { fill: "#9aa2ac", stroke: STEEL_D, "stroke-width": 0.5 });
+        poly([P(x - 0.095, 0.99, H + 1), P(x + 0.095, 0.99, H + 1), P(x + 0.095, 0.95, H + 1), P(x - 0.095, 0.95, H + 1)], { fill: c });
+      });
+      for (let k = 0; k < 6; k++) { const q = P(-0.76, 0.975, H + k * 3.6); A("rect", { x: f1(q[0] - 14), y: f1(q[1] - 3), width: 28, height: 2.8, fill: k % 2 ? "#e8d8b0" : "#d4c498", stroke: "#8a7a58", "stroke-width": 0.3 }); }   // stacked trays
+      [-0.84, -0.3, 0.3, 0.84].forEach(x => line(P(x, 0.95, H), P(x, 0.95, H + 56), { stroke: STEEL, "stroke-width": 1.4 }));                         // the sneeze guard
+      poly([P(-0.84, 0.95, H + 56), P(0.84, 0.95, H + 56), P(0.84, 0.95, H + 30), P(-0.84, 0.95, H + 30)], { fill: "url(#hhd-glass)", stroke: "#e8f2f4", "stroke-width": 0.6 });
+      const rg = P(0.7, 0.98, H); A("rect", { x: f1(rg[0] - 9), y: f1(rg[1] - 8), width: 18, height: 8, fill: "#3a3f46", rx: 1.4 }); A("rect", { x: f1(rg[0] - 7), y: f1(rg[1] - 7), width: 14, height: 3.4, fill: "#8fd0a0", opacity: 0.8 });   // the till
+    }
+
+    // sunlight from the windows, across the floor (day and dawn)
+    if (bright && (kind === "clear" || kind === "leaves")) {
+      const beams = A("g", { "pointer-events": "none" });
+      WINS.forEach(([t0, t1]) => poly([FL(-1, t0), FL(-1, t1), FL(-0.1, t1 + 0.07), FL(-0.1, t0 + 0.07)], { fill: "#fff0b8", opacity: 0.2, style: "mix-blend-mode:screen" }, beams));
+      for (let i = 0; i < 10; i++) {
+        const p = FL(-0.9 + r("dx" + i) * 0.7, 0.45 + r("dy" + i) * 0.5);
+        an(A("circle", { cx: f1(p[0]), cy: f1(p[1] - 20 - r("dz" + i) * 110), r: 0.9, fill: "#fff8d8" }, beams), `animation:hhdDust ${(5 + r("dd" + i) * 5).toFixed(1)}s ease-in-out ${(r("de" + i) * 4).toFixed(1)}s infinite;`);
+      }
+    }
+
+    // ── the long tables, far rows first: they run across the room (facing the front), three rows of two with a wide aisle down the middle.
+    //    A bench sits on each long side, so whoever sits on the near bench faces the serving counter ──
+    const table = (u0, u1, t, k) => {
+      const d = 0.028, H = 108, BH = 62, s = sc(t), left = (u0 + u1) < 0, m = 0.03;
+      const bench = tb => {                                                                                        // a bench along one long side
+        const bd = 0.02;
+        poly([P(u0 + m, tb + bd, BH), P(u1 - m, tb + bd, BH), P(u1 - m, tb - bd, BH), P(u0 + m, tb - bd, BH)], { fill: ORANGE, stroke: ORANGE_D, "stroke-width": f1(0.7 * sc(tb)) });
+        poly([P(u0 + m, tb - bd, BH), P(u1 - m, tb - bd, BH), P(u1 - m, tb - bd, BH - 8), P(u0 + m, tb - bd, BH - 8)], { fill: ORANGE_D });
+        const ex = left ? u1 - m : u0 + m;
+        poly([P(ex, tb + bd, BH), P(ex, tb - bd, BH), P(ex, tb - bd, BH - 8), P(ex, tb + bd, BH - 8)], { fill: ORANGE_D, opacity: 0.85 });
+        [u0 + 0.06, u1 - 0.06].forEach(uu => line(P(uu, tb - bd, BH - 8), P(uu, tb - bd, 0), { stroke: STEEL_D, "stroke-width": f1(1.8 * sc(tb)) }));
+      };
+      bench(t + 0.07);                                                                                             // the far bench, behind the table
+      [u0 + 0.05, u1 - 0.05].forEach(uu => [t - d + 0.008, t + d - 0.008].forEach(tt => line(P(uu, tt, H - 6), P(uu, tt, 0), { stroke: STEEL_D, "stroke-width": f1(2.2 * sc(tt)) })));   // the legs
+      const ex = left ? u1 : u0;
+      poly([P(ex, t + d, H), P(ex, t - d, H), P(ex, t - d, H - 9), P(ex, t + d, H - 9)], { fill: BLUE_D });         // the end edge facing the aisle
+      poly([P(u0, t - d, H), P(u1, t - d, H), P(u1, t - d, H - 9), P(u0, t - d, H - 9)], { fill: BLUE });            // the long edge facing you
+      poly([P(u0, t + d, H), P(u1, t + d, H), P(u1, t - d, H), P(u0, t - d, H)], { fill: TOP, stroke: "#c8bc9a", "stroke-width": f1(0.6 * s) });   // the top
+      poly([P(u0 + 0.03, t + d - 0.006, H), P(u0 + 0.3, t + d - 0.006, H), P(u0 + 0.3, t + d - 0.013, H), P(u0 + 0.03, t + d - 0.013, H)], { fill: "#fff", opacity: 0.22 });
+      if (k % 2 === 0) {                                                                                           // a left-behind tray
+        const uu = (u0 + u1) / 2 + (k % 4 === 0 ? -0.1 : 0.12);
+        poly([P(uu - 0.07, t + 0.02, H), P(uu + 0.07, t + 0.02, H), P(uu + 0.07, t - 0.02, H), P(uu - 0.07, t - 0.02, H)], { fill: k % 4 ? "#c8503c" : "#3c6e9a" });
+        const c = P(uu, t, H); A("circle", { cx: f1(c[0] - 3 * s), cy: f1(c[1] - 1.4 * s), r: f1(2.8 * s), fill: "#d8a042" }); A("rect", { x: f1(c[0] + 3 * s), y: f1(c[1] - 5.6 * s), width: f1(4 * s), height: f1(5 * s), fill: "#f4f0e0", stroke: "#a8a08a", "stroke-width": f1(0.3 * s) });
+      }
+      bench(t - 0.07);                                                                                             // the near bench, in front of the table
+    };
+    let k = 0;
+    [0.72, 0.5, 0.28].forEach(t => [[-0.86, -0.14], [0.14, 0.86]].forEach(([u0, u1]) => table(u0, u1, t, k++)));
+
+    // ── pendant lamps on long cords, and a string of pennants ──
+    const light = A("g", { "pointer-events": "none" });
+    [0.24, 0.5, 0.76].forEach((t, i) => [-0.5, 0.5].forEach(u => {
+      const c = CE(u, t), s = sc(t), g = A("g", {}, light);
+      line(c, [c[0], c[1] + 62 * s], { stroke: "#3a3a42", "stroke-width": f1(1.2 * s) }, g);
+      A("path", { d: `M${f1(c[0] - 12 * s)} ${f1(c[1] + 78 * s)} q${f1(12 * s)} ${f1(-22 * s)} ${f1(24 * s)} 0 z`, fill: "#3a4a58", stroke: "#1f2a34", "stroke-width": f1(0.6 * s) }, g);
+      A("ellipse", { cx: f1(c[0]), cy: f1(c[1] + 78.5 * s), rx: f1(12 * s), ry: f1(2.2 * s), fill: "#ffe6b0" }, g);
+      A("circle", { cx: f1(c[0]), cy: f1(c[1] + 84 * s), r: f1(46 * s), fill: "url(#hhd-lamp)", style: "mix-blend-mode:screen" }, g);
+      const fp = FL(u, t + 0.12), fs = sc(t + 0.12);
+      A("ellipse", { cx: f1(fp[0]), cy: f1(fp[1]), rx: f1(HW * 0.5 * fs), ry: f1(24 * fs), fill: "url(#hhd-pool)", style: "mix-blend-mode:screen" }, g);
+    }));
+    {
+      const a = P(-0.95, 0.35, 330), b = P(0.95, 0.35, 330), mid = [180, a[1] + 26];
+      A("path", { d: `M${f1(a[0])} ${f1(a[1])} Q${f1(mid[0])} ${f1(mid[1] + 14)} ${f1(b[0])} ${f1(b[1])}`, stroke: "#4a4a52", "stroke-width": 0.9, fill: "none" });
+      for (let i = 1; i < 12; i++) {
+        const x = a[0] + (b[0] - a[0]) * i / 12, yy = a[1] + 28 * (i / 12) * (1 - i / 12) * 2;
+        poly([[x - 4, yy], [x + 4, yy], [x, yy + 10]], { fill: ["#3a6a96", "#d9a43a", "#c8503c", "#f4f0d8"][i % 4] });
+      }
+    }
+
+    // ── a big plant in the near right corner ──
+    {
+      const p = P(0.86, 0.04, 0), s = sc(0.04) * 1.6;
+      A("path", { d: `M${f1(p[0] - 14 * s)} ${f1(p[1] - 2 * s)} L${f1(p[0] - 11 * s)} ${f1(p[1] - 30 * s)} L${f1(p[0] + 11 * s)} ${f1(p[1] - 30 * s)} L${f1(p[0] + 14 * s)} ${f1(p[1] - 2 * s)} Z`, fill: "#b8603c", stroke: "#8a4a2c", "stroke-width": 0.6 });
+      A("rect", { x: f1(p[0] - 13 * s), y: f1(p[1] - 33 * s), width: f1(26 * s), height: f1(5 * s), fill: "#a8502c" });
+      for (let i = 0; i < 9; i++) { const ang = -80 + i * 20, a = ang * Math.PI / 180, len = (44 + (i % 3) * 14) * s; A("ellipse", { cx: f1(p[0] + Math.sin(a) * len * 0.55), cy: f1(p[1] - 36 * s - Math.cos(a) * len * 0.8), rx: f1(7 * s), ry: f1(16 * s), fill: i % 2 ? "#4a7a52" : "#5a8a5a", transform: `rotate(${ang} ${f1(p[0] + Math.sin(a) * len * 0.55)} ${f1(p[1] - 36 * s - Math.cos(a) * len * 0.8)})` }); }
+    }
+
+    // ── a soft shade into the corners and down the walls ──
+    A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hhd-side)", "pointer-events": "none" });
+    A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hhd-vig)", "pointer-events": "none" });
+
+    field.appendChild(svg);
+    pill("\u{1F6AA} hallway", "Back out to the hallway", () => { close(); openHawkinsHighHall(); });
+    pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { close(); world.openHawkins(); });
+    document.body.appendChild(sh.back);
+  }
+
+  return { openHawkinsHighDining };
 };
 
 // ════════ home.js ════════
