@@ -24922,6 +24922,37 @@
     const calmMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!calmMotion) dimEl.style.transition = "opacity .6s ease";
 
+    // ── 🌙 THE NIGHT LIGHT: a small plug-in light on the back wall just left of the olive tree, above the skirting (outer room units, not the squeezed groups). Tap it to turn it on or off;
+    //    saved as `ao3-bd-nightlight` ("off" or nothing). On, it gives off a soft amber halo, a small pool on the floor and a very faint wash over the left of the room. The glow layer is drawn
+    //    ABOVE the dimming, so with the lights off it is the one warm corner (full strength); with the lights on it is only a gentle hint (half strength). ──
+    const NL_KEY = "ao3-bd-nightlight";
+    let nlOn = true;
+    try { nlOn = localStorage.getItem(NL_KEY) !== "off"; } catch (e) {}
+    let paintNL = () => {};
+    {
+      rad("bd-nl-halo", [[0, "#ffd9a0", 0.8], [0.4, "#ffc080", 0.3], [1, "#ffb870", 0]]);
+      rad("bd-nl-wash", [[0, "#ffcf8a", 0.3], [0.55, "#ffb870", 0.11], [1, "#ffb870", 0]]);
+      rad("bd-nl-pool", [[0, "#ffcf8a", 0.5], [1, "#ffcf8a", 0]]);
+      grad("bd-nl-shell", [[0, "#fff1d2"], [1, "#ffc98a"]]);
+      const NX = 41, NY = 388;                                                                          // the light's centre
+      const nlG = grp({ "pointer-events": "none" });                                                    // all the glow, one layer
+      nlG.style.mixBlendMode = "screen";
+      if (!calmMotion) nlG.style.transition = "opacity .6s ease";
+      circ(NX + 18, 430, 125, { fill: "url(#bd-nl-wash)" }, nlG);                                       // a faint wash over the left of the room
+      ell(NX + 12, 424, 40, 10, { fill: "url(#bd-nl-pool)" }, nlG);                                     // a small pool on the floor below it
+      an(circ(NX, NY, 30, { fill: "url(#bd-nl-halo)" }, nlG), "animation:bdGlow 7s ease-in-out infinite;");   // the halo on the wall
+      const nlB = grp({});                                                                              // the light itself: an outlet plate, a frosted shell with a tiny moon
+      rect(NX - 5.8, NY - 8.5, 11.6, 16.5, { fill: "#f1e8da", stroke: "#d8c9b3", "stroke-width": 0.6, rx: 2.4 }, nlB);
+      const shell = rect(NX - 4.2, NY - 6.4, 8.4, 11.6, { fill: "url(#bd-nl-shell)", rx: 4.2 }, nlB);
+      const moon = path(`M${NX + 1.8} ${NY - 3.6} C${NX - 2} ${NY - 3.4} ${NX - 2.8} ${NY + 1.6} ${NX + 1.8} ${NY + 2.2} C${NX - 0.6} ${NY + 1} ${NX - 0.6} ${NY - 2.4} ${NX + 1.8} ${NY - 3.6} Z`, { fill: "#e9a063" }, nlB);
+      line([NX - 2.4, NY - 5], [NX - 2.4, NY - 1.5], { stroke: "#fff", "stroke-width": 0.8, "stroke-linecap": "round", opacity: 0.55 }, nlB);   // a little shine
+      paintNL = () => {
+        nlG.style.opacity = nlOn ? (lightsOn ? "0.5" : "1") : "0";
+        shell.setAttribute("fill", nlOn ? "url(#bd-nl-shell)" : "#e6dccd");
+        moon.style.opacity = nlOn ? "0.6" : "0.25";
+      };
+    }
+
     // ── 💡 the lamp switches the lights: tap it and the lamp, the pendant and the fairy lights go out and the room dims (the moon, the stars and the candle stay); tap again for warm light.
     //    Saved as `ao3-bd-lights` ("off" or nothing). The tap area covers the shade and the stem and is added BEFORE the diary's, so the diary (which stands against the lamp's base) still wins where they meet ──
     const LIGHTS_KEY = "ao3-bd-lights";
@@ -24936,6 +24967,7 @@
       });
       dimEl.setAttribute("opacity", lightsOn ? "0" : "0.62");
       dimEl.style.opacity = lightsOn ? "0" : "0.62";
+      paintNL();
     };
     // ── 🌙 THE GOOD NIGHT MESSAGE: turning the lights off (the lamp tap, not reopening the room dark) lays a soft night card over the room: a gold crescent, "good night", one gentle line
     //    (one per night, `GN_LINES`, picked from the date so it changes daily) and a few twinkling stars. It fades in, rests about 6 s, fades out by itself; tap it to send it away sooner;
@@ -25061,6 +25093,18 @@
         const coming = !lightsOn && cat.come();
         if (!lightsOn) pupCome();
         caption.textContent = lightsOn ? "Click. Warm light again." : coming ? "Click. The lights are off. Soft paws on the stairs\u2026" : "Click. The lights are off. The cat sleeps on.";
+      });
+    }
+
+    // ── 🌙 the night light's tap area (invisible): turns it on or off ──
+    {
+      const t = A("rect", { x: 31, y: 376, width: 20, height: 24, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The night light. Turns it on or off." });
+      t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+      t.addEventListener("click", () => {
+        nlOn = !nlOn;
+        try { if (nlOn) localStorage.removeItem(NL_KEY); else localStorage.setItem(NL_KEY, "off"); } catch (e) {}
+        paintNL();
+        caption.textContent = nlOn ? "Click. A tiny night light glows by the plant." : "Click. The night light goes dark.";
       });
     }
 
