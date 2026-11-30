@@ -24923,7 +24923,7 @@
     if (!calmMotion) dimEl.style.transition = "opacity .6s ease";
 
     // ── 🌙 THE NIGHT LIGHT: a small plug-in light on the back wall just left of the olive tree, above the skirting (outer room units, not the squeezed groups). Tap it to turn it on or off;
-    //    saved as `ao3-bd-nightlight` ("off" or nothing). On, it gives off a soft amber halo, a small pool on the floor and a very faint wash over the left of the room. The glow layer is drawn
+    //    saved as `ao3-bd-nightlight` ("off" or nothing). On, it gives off a soft amber halo and a very faint wash over the left of the room. The glow layer is drawn
     //    ABOVE the dimming, so with the lights off it is the one warm corner (full strength); with the lights on it is only a gentle hint (half strength). ──
     const NL_KEY = "ao3-bd-nightlight";
     let nlOn = true;
@@ -24932,14 +24932,12 @@
     {
       rad("bd-nl-halo", [[0, "#ffd9a0", 0.8], [0.4, "#ffc080", 0.3], [1, "#ffb870", 0]]);
       rad("bd-nl-wash", [[0, "#ffcf8a", 0.3], [0.55, "#ffb870", 0.11], [1, "#ffb870", 0]]);
-      rad("bd-nl-pool", [[0, "#ffcf8a", 0.5], [1, "#ffcf8a", 0]]);
       grad("bd-nl-shell", [[0, "#fff1d2"], [1, "#ffc98a"]]);
       const NX = 41, NY = 388;                                                                          // the light's centre
       const nlG = grp({ "pointer-events": "none" });                                                    // all the glow, one layer
       nlG.style.mixBlendMode = "screen";
       if (!calmMotion) nlG.style.transition = "opacity .6s ease";
       circ(NX + 18, 430, 125, { fill: "url(#bd-nl-wash)" }, nlG);                                       // a faint wash over the left of the room
-      ell(NX + 12, 424, 40, 10, { fill: "url(#bd-nl-pool)" }, nlG);                                     // a small pool on the floor below it
       an(circ(NX, NY, 30, { fill: "url(#bd-nl-halo)" }, nlG), "animation:bdGlow 7s ease-in-out infinite;");   // the halo on the wall
       const nlB = grp({});                                                                              // the light itself: an outlet plate, a frosted shell with a tiny moon
       rect(NX - 5.8, NY - 8.5, 11.6, 16.5, { fill: "#f1e8da", stroke: "#d8c9b3", "stroke-width": 0.6, rx: 2.4 }, nlB);
@@ -24950,6 +24948,7 @@
         nlG.style.opacity = nlOn ? (lightsOn ? "0.5" : "1") : "0";
         shell.setAttribute("fill", nlOn ? "url(#bd-nl-shell)" : "#e6dccd");
         moon.style.opacity = nlOn ? "0.6" : "0.25";
+        nlB.style.filter = nlOn || lightsOn ? "" : "brightness(0.42)";                                  // off in a dark room: the plate and shell are dimmed with the room, not glowing
       };
     }
 
