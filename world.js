@@ -5251,7 +5251,9 @@
 // ════════ lib/house-cat.js ════════
 // lib/house-cat.js — the cat that drifts between the rooms of your cottage (hallway, living room, reading nook).
 // Part of the keepsake world: see world.js for how the files fit together.
-//   hcWhere.get()   which room the cat is in right now: "hall", "lr" or "nook". It stays 10 to 35 minutes, then drifts to a different room
+//   Bedroom: while the bedroom lights are off (`ao3-bd-lights` = "off") the cat is always "bed", asleep on your bed. After they come back on it
+//                   sleeps there 10 to 35 more minutes, then drifts downstairs. It never wanders to the bed by itself. `come()` (returned by hcMount) brings it in at once.
+//   hcWhere.get()   which room the cat is in right now: "hall", "lr", "nook" or "bed". It stays 10 to 35 minutes, then drifts to a different room
 //                   (never the one it just left); the move is worked out when anyone asks, saved as `ao3-hc-where` ({ room, until, n }).
 //   hcMount(sh, parent, room, spots)   call it in a room, at the point in the drawing where the cat should sit (before the room's shade and vignette, so the
 //                   light falls on it too). `parent` is the svg (or group) to draw into, `room` is this room's id, `spots` is a list of places the cat may
@@ -5271,17 +5273,22 @@
 
   const KEY = "ao3-hc-where";
   const ROOMS = ["hall", "lr", "nook"];
-  const OPEN = { hall: "openHallway", lr: "openLivingRoom", nook: "openReadingNook" };
-  const NAME = { hall: "the hallway", lr: "the living room", nook: "the reading nook" };
+  const OPEN = { hall: "openHallway", lr: "openLivingRoom", nook: "openReadingNook", bed: "openBedroom" };
+  const NAME = { hall: "the hallway", lr: "the living room", nook: "the reading nook", bed: "your bedroom" };
   const MIN = 60 * 1000;
   const rand = (a, b) => a + Math.random() * (b - a);
 
   let mem = null;   // if storage is unavailable the cat still moves, for the session
-  const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); if (v && ROOMS.includes(v.room)) return v; } catch (e) {} return mem; };
+  const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); if (v && OPEN[v.room]) return v; } catch (e) {} return mem; };
   const save = v => { mem = v; try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} };
+  const lightsOff = () => { try { return localStorage.getItem("ao3-bd-lights") === "off"; } catch (e) { return false; } };   // saved by bedroom.js
   const hcWhere = {
     get() {
       let st = load();
+      if (lightsOff()) {                                                                             // lights out upstairs: it sleeps on the bed
+        const n = st ? (st.n || 0) + (st.room === "bed" ? 0 : 1) : 0;
+        save({ room: "bed", until: Date.now() + rand(10, 35) * MIN, n }); return "bed";
+      }
       if (!st) { st = { room: ROOMS[Math.floor(Math.random() * ROOMS.length)], until: Date.now() + rand(10, 35) * MIN, n: 0 }; save(st); return st.room; }
       if (Date.now() >= st.until) {                                                                  // time to drift on: a different room
         const others = ROOMS.filter(r => r !== st.room);
@@ -5370,7 +5377,7 @@
     const place = () => {
       const n = hcWhere.n();
       spot = spots[n % spots.length];
-      asleep = hour >= 23 || hour < 8 || n % 3 === 0;                       // asleep at night, and now and then by day
+      asleep = room === "bed" || hour >= 23 || hour < 8 || n % 3 === 0;     // always on the bed; else asleep at night, and now and then by day
       g = sv("g", { transform: `translate(${spot.x} ${spot.y}) scale(${spot.s || 1})` }, parent);
       drawCat(sv, g, asleep ? "curl" : "sit", reduce);
       const hit = sv("rect", { x: -24, y: asleep ? -30 : -46, width: 48, height: asleep ? 34 : 50, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The cat" }, g);
@@ -5472,16 +5479,33 @@
       if (pillBtn) { pillBtn.remove(); pillBtn = null; }
       scheduleJump();
     };
+    // called by the bedroom as the lights go out: it hops up onto the bed a moment later (false if it is there already)
+    let coming = false;
+    const come = () => {
+      if (pillBtn) { pillBtn.remove(); pillBtn = null; }
+      if (g || hcWhere.get() !== room) return false;
+      const e = ++epoch; coming = true;
+      sh.later(() => {
+        if (e !== epoch) return;
+        coming = false;
+        if (g || hcWhere.get() !== room) return;
+        place();
+        const k = spot.s || 1, at = (dy, sx, sy) => `translate(${spot.x}px,${spot.y + dy}px) scale(${k * sx},${k * sy})`;
+        if (!reduce && g.animate) { try { g.animate([{ opacity: 0, transform: at(-18, 1, 1) }, { opacity: 1, transform: at(1, 1.06, 0.92), offset: 0.6 }, { opacity: 1, transform: at(0, 1, 1) }], { duration: 620, easing: "ease-out" }); } catch (err) {} }
+        say(`The cat pads in, hops up and curls up ${where()}, fast asleep.`);
+      }, reduce ? 0 : 900);
+      return true;
+    };
     const tick = () => {
       if (frozen) return;
       const now = hcWhere.get();
-      if (now === room && !present()) arrive(); else if (now !== room && present()) leave(now);
+      if (now === room && !present() && !coming) arrive(); else if (now !== room && present()) leave(now);
       sh.later(tick, 12000);
     };
 
     if (hcWhere.get() === room) { place(); intro(); scheduleJump(); }
     sh.later(tick, 12000);
-    return { menu, lapDown };
+    return { menu, lapDown, come };
   }
 
   return { hcWhere, hcMount };
@@ -5517,7 +5541,7 @@
   // a small rose diary, 12 x 18 units at s = 1, standing with its foot at (x, y): the same drawing as the bedroom's
   function dtDraw(sv, parent, x, y, s, gradId, blue) {
     const C = blue === "yellow" ? { g: ["#e8b400", "#ffe34d", "#f7c61a"], spine: "#b57f00", rib: "#fff6b0", edge: "#6a4a00" } : blue ? { g: ["#3d5f96", "#7fa8dc", "#5584c0"], spine: "#2f4c7c", rib: "#a9c8f0" } : { g: ["#c2708a", "#e3a0b3", "#d4849b"], spine: "#b8667f", rib: "#f0a9bf" };
-    const defs = parent.ownerSVGElement ? parent.ownerSVGElement.querySelector("defs") : null;
+    const defs = (parent.ownerSVGElement || parent).querySelector("defs");   // parent may be the <svg> itself (Will's room)
     if (defs && !defs.querySelector("#" + gradId)) {
       const g = sv("linearGradient", { id: gradId, x1: 0, y1: 0, x2: 1, y2: 0 }, defs);
       [[0, C.g[0]], [0.18, C.g[1]], [1, C.g[2]]].forEach(([o, c]) => sv("stop", { offset: o, "stop-color": c }, g));
@@ -15522,14 +15546,13 @@
     sv("rect", { x: 56, y: 298, width: 46, height: 42, fill: "#4a2f1e" }, A);
     sv("rect", { x: 60, y: 306, width: 38, height: 14, fill: "#5a3a26", stroke: "#3a2418", "stroke-width": 1 }, A);
     sv("circle", { cx: 79, cy: 313, r: 1.6, fill: "#d9c3a0" }, A);
-    sv("rect", { x: 56, y: 276, width: 14, height: 16, fill: "#c9b08a" }, A);                                          // a little radio or a box of tissues
     const lampGlowEl = sv("circle", { cx: 86, cy: 258, r: 60, fill: "url(#mr-lampglow)", opacity: 0.62 }, A);
     anim(lampGlowEl, "animation:hkFlicker 4s ease-in-out infinite;");
     sv("ellipse", { cx: 86, cy: 289, rx: 11, ry: 4, fill: "#c9482e" }, A);
     sv("rect", { x: 83, y: 272, width: 6, height: 17, fill: "#c9482e" }, A);
     const lampShade = sv("polygon", { points: "72,272 100,272 95,240 77,240", fill: "#ffe7ac" }, A);
     const lampRim = sv("path", { d: "M77 240 H95", stroke: "#f0b45a", "stroke-width": 1.2 }, A);
-    const diaryEl = dtDraw(sv, A, 92, 291, 0.85, "mr-diary", true);                                                          // a small rose diary standing on the nightstand, right of the lamp: tap it for your Period Tracker
+    const diaryEl = dtDraw(sv, A, 57, 291.5, 0.85, "mr-diary", true);                                                      // a small blue diary standing on the nightstand, left of the lamp (where the little box was): tap it for your Period Tracker
 
     // ── the closet, on the right: a cream door with a full-length mirror, ties on the rail ──
     const cl = MR.closet;
@@ -15946,7 +15969,7 @@
     hit(52, 236, 56, 106, "The nightstand and lamp", () => say(asleep ? "A lamp with a red base, switched off for once." : "A lamp with a red base, left on. Nobody here turns it off."));
     hit(74, 238, 28, 54, "The lamp: tap for a blue or yellow glow, again to put them to bed, again to wake them", tapLamp);
     let diaryBusy = false;                                                                                              // added after the lamp's area so it wins where they overlap
-    hit(90, 274, 16, 20, "Your diary. Opens the Period Tracker.", () => {
+    hit(55, 274, 16, 19, "Your diary. Opens the Period Tracker.", () => {
       if (diaryBusy || leaving) return;
       diaryBusy = true; say("Your diary, on Mike’s nightstand.");
       dtLift(diaryEl, reduce, () => { diaryBusy = false; if (!dtOpen()) say("The diary won’t open from here. The Period Tracker button on the dashboard still does."); });
@@ -21204,6 +21227,7 @@
   const { bfFade } = ctx.lib["hawkins-kit"];
 
   // ── background sound: the YouTube link (hold the sound pill to set it) is played by lib/home-sound.js, shared with the hallway and the rooms, so the music carries through the whole cottage ──
+  const { hcWhere } = ctx.lib["house-cat"];   // the puppy is upstairs in the bedroom basket while the cat is on the bed
   const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
   const { hsAttach, hsEnter } = ctx.lib["home-sound"];
 
@@ -21679,8 +21703,17 @@
       return { mood: "sad", line: togo + "The puppy is a little sad, but it will wait for you." };
     }
     let shownMood = null;
+    let puppyHit = null;
     const refreshPuppy = () => {
+      const away = hcWhere.get() === "bed";                         // lights out upstairs: no puppy on the lawn
+      if (puppyHit) puppyHit.style.display = away ? "none" : "";
       let s; try { s = puppyMood(); } catch { s = { mood: "happy", line: "" }; }
+      if (away) {
+        shownMood = null; puppyG.textContent = ""; petFx.textContent = "";
+        const togo = /^[\d,]+ words to go today\. /.exec(s.line);
+        caption.textContent = (togo ? togo[0] : "") + "The puppy is asleep upstairs in its basket.";
+        return;
+      }
       if (s.mood !== shownMood) { shownMood = s.mood; drawPuppy(s.mood); }
       caption.textContent = s.line || CAPTION;
     };
@@ -21756,7 +21789,7 @@
       }
     });
 
-    { const hit = A("rect", { x: 240, y: 512, width: 56, height: 66, fill: "transparent" }); hit.style.cursor = "pointer"; hit.addEventListener("click", petPuppy); }   // the invisible tap area over the puppy (on top of the petals)
+    { const hit = A("rect", { x: 240, y: 512, width: 56, height: 66, fill: "transparent" }); hit.style.cursor = "pointer"; hit.addEventListener("click", petPuppy); puppyHit = hit; if (hcWhere.get() === "bed") hit.style.display = "none"; }   // the invisible tap area over the puppy (on top of the petals)
     { const door = A("rect", { x: 160, y: 392, width: 40, height: 56, fill: "transparent" }); door.style.cursor = "pointer"; door.setAttribute("role", "button"); door.setAttribute("aria-label", "Go in through the front door"); door.addEventListener("click", () => bfFade(sh, () => openHallway())); }   // the front door leads into the hallway
     A("rect", { x: X0, y: 0, width: XW, height: VH, fill: "url(#hm-vig)", "pointer-events": "none" });
 
@@ -23498,7 +23531,7 @@
 };
 
 // ════════ bedroom.js ════════
-// bedroom.js — 🛏️ your bedroom upstairs in the cottage (openBedroom). A rough first version, the look plus two taps: the diary on the side table opens your Period Tracker, and the tarot cards on the bed give you a card a day.
+// bedroom.js — 🛏️ your bedroom upstairs in the cottage (openBedroom). A rough first version, the look plus a few taps (the lamp's lights-off also shows a good night message): the diary on the side table opens your Period Tracker, and the tarot cards on the bed give you a card a day.
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["bedroom"] = function (ctx) {
   'use strict';
@@ -23506,6 +23539,7 @@
   const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
   const { hsAttach, hsEnter } = ctx.lib["home-sound"];   // the music from the garden carries on up here
   const { dtOpen } = ctx.lib["diary-tracker"];
+  const { hcMount, hcWhere } = ctx.lib["house-cat"];   // lights out brings the cat to the bed and the puppy to the basket
   const { trToday, trShow } = ctx.lib["tarot"];   // the tarot cards on the bed (lib/tarot.js)
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
@@ -23514,9 +23548,9 @@
   // ── THE BEDROOM: THE LOOK ONLY (rough) ──
   // Up the stairs from the hallway. A zen, cosy, spacious room at dusk: warm plaster walls in sand and cream, pale oak boards under a big round jute rug, a light
   // ceiling with an oak beam and a woven rattan pendant. On the far wall: a tall window on the right (dusk sky, trees, a moon) with a linen drape and sheer lace
-  // curtains, and on the left THE NEST: a huge low platform bed (short oak feet, a channel-quilted bouclé frame, a thick rounded bouclé roll round the foot and sides,
+  // curtains (tap the drapes to close them or open them again; saved as `ao3-bd-curtains`), and on the left THE NEST: a huge low platform bed (short oak feet, a channel-quilted bouclé frame, a thick rounded bouclé roll round the foot and sides,
   // a heaped white faux-fur duvet, a fluffy light pink blanket across the foot with a flap over the front) with a tall channel-quilted headboard, floral and plain pink pillows,
-  // a simple heart pillow and a plush bunny. Above the headboard two soft arch pictures; one continuous string of warm lights across the whole back wall (in front of the curtain). Beside the bed a round oak side table with a square glowing lamp, a candle, books and a small rose diary (tap it: the dashboard's own Period Tracker opens); an olive tree in a cream pot in the back
+  // a simple heart pillow and a plush bunny. Above the headboard two framed pictures (a moon and a butterfly); one continuous string of warm lights across the whole back wall (in front of the curtain). Beside the bed a round oak side table with a square glowing lamp, a candle, books and a small rose diary (tap it: the dashboard's own Period Tracker opens); an olive tree in a cream pot in the back
   // left corner (pot clear of the bed, every leaf on a twig); a rattan basket with a throw and a vase of pampas grass on the right; slippers on the rug.
   // The lamp, candle, lights and stars breathe (still under reduced motion).
   // Drawn in its own units (360 x 640; a phone shows about y 51 to 599). The far wall is x 24 to 336, y 190 to 410 (the floor line): to move something, give it those numbers.
@@ -23566,11 +23600,16 @@
     // ── animation ──
     sv("style", {}, svg).textContent =
       "@keyframes bdGlow{0%,100%{opacity:.8}50%{opacity:1}}" +
+      "@keyframes bdBreathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.06)}}" +
       "@keyframes bdTwinkle{0%,100%{opacity:.35}50%{opacity:1}}" +
       "@keyframes bdFlame{0%,100%{transform:scale(1,1)}30%{transform:scale(.88,1.12)}60%{transform:scale(1.06,.94)}}" +
       "@keyframes bdMote{0%,100%{opacity:0;transform:translate(0,0)}30%{opacity:.7}60%{opacity:.5;transform:translate(6px,-12px)}}" +
       "@media (prefers-reduced-motion: reduce){.bd-an{animation:none !important}}";
     const an = (el, css) => { el.setAttribute("class", "bd-an"); el.style.cssText = css; return el; };
+    // ── the lights: everything the lamp switches registers here. `glows` are hidden when the lights are off; `shades` (the lamp shade, the fairy-light bulbs) go dull and stop breathing ──
+    const glows = [], shades = [];
+    const glow = el => { glows.push(el); return el; };
+    const shade = (el, offFill) => { shades.push({ el, on: el.getAttribute("fill"), off: offFill, css: el.style.cssText }); return el; };
 
     // ── gradients and patterns ──
     grad("bd-ceil", [[0, "#f7efe4"], [1, "#e6d6c4"]]);
@@ -23651,6 +23690,36 @@
     { const p = sv("pattern", { id: "bd-lace", width: 7, height: 7, patternUnits: "userSpaceOnUse" }, defs); circ(3.5, 3.5, 1.3, { fill: "#fff", opacity: 0.8 }, p); rect(WX + 4, WY - 10, 26, WH + 20, { fill: "url(#bd-lace)", opacity: 0.7 }); }
     rect(WX + WW - 8, WY - 11, 14, WH + 26, { fill: "url(#bd-drape)", rx: 3 });                                                   // a slim drape on the right
 
+    // ── 🪟 the curtains close: two linen panels slide in from the edges and meet over the window (open, only 22 and 14 units of each show, exactly where the old drapes stand).
+    //    Saved as `ao3-bd-curtains` ("closed" or nothing). Their tap areas are added in the tap section, BEFORE the lamp's, so the lamp still wins where they meet ──
+    const CURT_KEY = "ao3-bd-curtains";
+    const CL_X = WX - 20, CL_W = 58, CR_X = WX + 36, CR_W = 42, CR_END = WX + WW + 6;       // left panel x 230 to 288, right panel x 286 to 328
+    let curtainsClosed = false;
+    try { curtainsClosed = localStorage.getItem(CURT_KEY) === "closed"; } catch (e) {}
+    const curtL = grp(), curtR = grp();
+    {
+      const cp = sv("clipPath", { id: "bd-curtclip" }, defs); sv("rect", { x: CL_X, y: WY - 14, width: CR_END - CL_X, height: WH + 34 }, cp);
+      const wrap = grp({ "clip-path": "url(#bd-curtclip)" });
+      wrap.appendChild(curtL); wrap.appendChild(curtR);
+      rect(CL_X, WY - 11, CL_W, WH + 26, { fill: "url(#bd-drape)", rx: 3 }, curtL);
+      for (let i = 1; i < 12; i++) line([CL_X + i * 5, WY - 9], [CL_X + i * 5, WY + WH + 14], { stroke: "#a99278", "stroke-width": 0.9, opacity: 0.5 }, curtL);
+      rect(CL_X, WY + WH + 11, CL_W, 4, { fill: "#a99278", opacity: 0.35, rx: 2 }, curtL);
+      rect(CR_X, WY - 11, CR_W, WH + 26, { fill: "url(#bd-drape)", rx: 3 }, curtR);
+      for (let i = 1; i < 9; i++) line([CR_X + i * 5, WY - 9], [CR_X + i * 5, WY + WH + 14], { stroke: "#a99278", "stroke-width": 0.9, opacity: 0.5 }, curtR);
+      rect(CR_X, WY + WH + 11, CR_W, 4, { fill: "#a99278", opacity: 0.35, rx: 2 }, curtR);
+      line([CR_X, WY - 9], [CR_X, WY + WH + 14], { stroke: "#8f7a62", "stroke-width": 1.4, opacity: 0.45 }, curtR);   // the seam where the two panels meet
+    }
+    const curtOpenL = -(CL_W - 22), curtOpenR = CR_END - CR_X - 14;                      // how far each panel is pushed out of the way when open
+    const paintCurtains = () => {
+      curtL.style.transform = "translateX(" + (curtainsClosed ? 0 : curtOpenL) + "px)";
+      curtR.style.transform = "translateX(" + (curtainsClosed ? 0 : curtOpenR) + "px)";
+    };
+    paintCurtains();
+    {
+      const calmC = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!calmC) setTimeout(() => { curtL.style.transition = curtR.style.transition = "transform .8s ease-in-out"; }, 50);   // not on the first paint, so a saved closed state doesn't slide in on opening
+    }
+
     // ── the fairy lights: ONE continuous string across the whole back wall, x 26 to 334: a single smooth curve (one quadratic, so no joins or corners) that hangs from a hook
     //    at each end and sags 13 at its middle. It is drawn after the window and drape, so it passes in front of the curtain; every bulb hangs from the string on a tiny stem ──
     {
@@ -23660,12 +23729,12 @@
       for (let i = 1; i < N; i++) {
         const u = i / N, x = X0 + (X1 - X0) * u, y = HY + 4 * SAG * u * (1 - u);
         line([x, y], [x, y + 2.6], { stroke: "#8c765c", "stroke-width": 0.8 });
-        circ(x, y + 4.4, 4.5, { fill: "url(#bd-lamp)", opacity: 0.6 });
-        an(ell(x, y + 4.6, 1.7, 2.1, { fill: "#ffd78f" }), `animation:bdTwinkle ${3 + (i % 4)}s ease-in-out ${(i % 5) * 0.4}s infinite;`);
+        glow(circ(x, y + 4.4, 4.5, { fill: "url(#bd-lamp)", opacity: 0.6 }));
+        shade(an(ell(x, y + 4.6, 1.7, 2.1, { fill: "#ffd78f" }), `animation:bdTwinkle ${3 + (i % 4)}s ease-in-out ${(i % 5) * 0.4}s infinite;`), "#b39a74");
       }
     }
 
-    // ── the headboard, arches and the nest are drawn in one group squeezed sideways (x * 0.895 + 22.8) so the whole bed fits a phone (it shows about x 24 to 336) ──
+    // ── the headboard, pictures and the nest are drawn in one group squeezed sideways (x * 0.895 + 22.8) so the whole bed fits a phone (it shows about x 24 to 336) ──
     const nest = grp({ transform: "translate(22.8 0) scale(0.895 1)" });
     cur = nest;
     // ── the headboard: ONE tall channel-quilted bouclé panel that stays inside the bed's rim, so it never overhangs the bed. Careful: the nest group is created INSIDE this
@@ -23677,27 +23746,26 @@
       line([62, 306], [229, 306], { stroke: "#cdb99d", "stroke-width": 1.4, opacity: 0.95 });                                   // the horizontal seam
       line([62, 307.6], [229, 307.6], { stroke: "#fff", "stroke-width": 0.8, opacity: 0.5 });                                    // its soft highlight
     }
-    // two soft pink arch pictures above it: a boho rainbow in pinks on a cloud, and a little vase with three pink flowers
-    {
-      const arch = (x, y, w, h) => `M${x} ${y + h} V${y + w / 2} A${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2} V${y + h} Z`;
-      [[66, 212, 28, 40], [102, 218, 34, 36]].forEach(([x, y, w, h], i) => {
-        path(arch(x, y, w, h), { fill: "#fbf1ee", stroke: "#d4aea2", "stroke-width": 1.2 });
-        const cp = sv("clipPath", { id: "bd-pic" + i }, defs); sv("path", { d: arch(x + 3, y + 3, w - 6, h - 6) }, cp);
-        const g = grp({ "clip-path": `url(#bd-pic${i})` });
-        rect(x + 3, y + 3, w - 6, h - 6, { fill: i ? "#f8dfe5" : "#fadde0" }, g);
-        if (i === 0) {                                                                                                  // a boho rainbow in pinks on a little cloud
-          [[11, "#f0a6b8"], [7.5, "#f8cdd6"], [4, "#e99db1"]].forEach(([rr, c]) => path(`M${80 - rr} 244 A${rr} ${rr} 0 0 1 ${80 + rr} 244`, { fill: "none", stroke: c, "stroke-width": 3.2 }, g));
-          [[73, 247, 4], [79, 245.5, 4.6], [86, 247, 4]].forEach(([cx, cy, rr]) => circ(cx, cy, rr, { fill: "#fff7f6", opacity: 0.95 }, g));
-        } else {                                                                                                        // a little vase with three pink flowers (line-art feel)
-          circ(119, 237, 11, { fill: "#fcecef", opacity: 0.9 }, g);
-          [["M119 235 Q117 231 114 229", "M119 235 Q119 230 119 226", "M119 235 Q121 231 124 229"]].forEach(a2 => a2.forEach(d => path(d, { fill: "none", stroke: "#9c7f78", "stroke-width": 0.9, "stroke-linecap": "round" }, g)));
-          path("M117 233 Q113 234 112 238 Q116 237 117.5 234 Z", { fill: "#b9c9ae", opacity: 0.9 }, g);
-          [[114, 228.5], [119, 225], [124, 228.5]].forEach(([fx, fy]) => { circ(fx, fy, 2.8, { fill: "#f1aabd" }, g); circ(fx, fy, 0.9, { fill: "#d1738e" }, g); });
-          path("M115 251 Q111.5 243 116 238.5 Q117 237 117 235 H121 Q121 237 122 238.5 Q126.5 243 123 251 Z", { fill: "#f8cdd6", stroke: "#dc96a9", "stroke-width": 0.8 }, g);
-        }
-        path(arch(x + 3, y + 3, w - 6, h - 6), { fill: "none", stroke: "#fff", "stroke-width": 0.6, opacity: 0.5 });
-      });
-    }
+    // two matching framed pictures, centred over the headboard (its middle is x 145.5): a crescent moon with stars, and a pink butterfly
+    [108.5, 150.5].forEach((x, i) => {
+      const y = 219, w = 32, h = 37, cx = x + w / 2, cy = y + h / 2;
+      rect(x + 1, y + 2, w, h, { fill: "#8a6a52", opacity: 0.16, rx: 1.5 });                                     // soft shadow on the wall
+      rect(x, y, w, h, { fill: OAK, stroke: OAK_D, "stroke-width": 0.8, rx: 1.5 });                              // thin oak frame
+      rect(x + 2.2, y + 2.2, w - 4.4, h - 4.4, { fill: "#fbf5ee" });                                             // cream mount
+      rect(x + 5.5, y + 5.5, w - 11, h - 11, { fill: i ? "#fbe4e9" : "#d9a3b8" });
+      if (i === 0) {                                                                                             // the moon and stars
+        path(`M${cx + 2} ${cy - 9} A9.5 9.5 0 1 0 ${cx + 7} ${cy + 7} A8 8 0 0 1 ${cx + 2} ${cy - 9} Z`, { fill: "#fff3dc" });
+        [[cx + 5, cy - 4, 2.6], [cx - 6.5, cy - 9, 1.6], [cx + 6.5, cy + 10, 1.4]].forEach(([sx, sy, k]) => path(`M${sx} ${sy - k} Q${sx} ${sy} ${sx + k} ${sy} Q${sx} ${sy} ${sx} ${sy + k} Q${sx} ${sy} ${sx - k} ${sy} Q${sx} ${sy} ${sx} ${sy - k} Z`, { fill: "#fff9ec" }));
+      } else {                                                                                                   // the butterfly
+        [-1, 1].forEach(d => {
+          path(`M${cx} ${cy - 1} C${cx + d * 4} ${cy - 11} ${cx + d * 12} ${cy - 11} ${cx + d * 9.5} ${cy - 3} Q${cx + d * 8} ${cy + 1} ${cx} ${cy} Z`, { fill: "#e58fa8", stroke: "#c96f8a", "stroke-width": 0.6 });
+          path(`M${cx} ${cy} C${cx + d * 9} ${cy} ${cx + d * 10} ${cy + 9} ${cx + d * 4.5} ${cy + 8} Q${cx + d * 1.5} ${cy + 6} ${cx} ${cy + 2} Z`, { fill: "#f3b6c5", stroke: "#c96f8a", "stroke-width": 0.6 });
+          circ(cx + d * 6, cy - 5, 1.5, { fill: "#fff4f6" });
+          path(`M${cx} ${cy - 4} Q${cx + d * 1} ${cy - 9} ${cx + d * 4} ${cy - 10}`, { fill: "none", stroke: "#7d5560", "stroke-width": 0.6, "stroke-linecap": "round" });
+        });
+        ell(cx, cy + 1, 1, 5.5, { fill: "#7d5560" });
+      }
+    });
 
     // ── the olive tree in a cream pot: it stands in the back left corner, the pot clear of the bed's edge, and every leaf grows on a twig ──
     {
@@ -23744,8 +23812,8 @@
       an(path("M258.5 362 Q256.5 366 258.5 368.5 Q260.5 366 258.5 362 Z", { fill: "#ffd37a" }, g), "transform-box:fill-box;transform-origin:50% 100%;animation:bdFlame 2.4s ease-in-out infinite;");
       // the lamp: slim stem, a square cream shade that glows
       rect(277.4, 368, 1.8, 20, { fill: "#8c765c" }, g); ell(278.3, 388, 5, 1.6, { fill: "#8c765c" }, g);
-      an(rect(266, 340, 25, 29, { fill: "#fbe2b4", rx: 2 }, g), "animation:bdGlow 6s ease-in-out infinite;");
-      rect(266, 340, 25, 4, { fill: "#fff2d6", rx: 2, opacity: 0.8 }, g); rect(266, 366, 25, 3, { fill: "#e3b97c", opacity: 0.7 }, g);
+      shade(an(rect(266, 340, 25, 29, { fill: "#fbe2b4", rx: 2 }, g), "animation:bdGlow 6s ease-in-out infinite;"), "#c9b79b");
+      glow(rect(266, 340, 25, 4, { fill: "#fff2d6", rx: 2, opacity: 0.8 }, g)); rect(266, 366, 25, 3, { fill: "#e3b97c", opacity: 0.7 }, g);
       // the diary: a small rose leather diary standing on the right of the top, its foot against the lamp's base (drawn in its own units, foot at 0,0)
       grad("bd-diary", [[0, "#c2708a"], [0.18, "#e3a0b3"], [1, "#d4849b"]], 1, 0);
       const dr = grp({ transform: "translate(279.5 389) rotate(-3)" }, g);
@@ -23891,14 +23959,176 @@
       path("M150 150 Q150 124 180 122 Q210 124 210 150 Z", { fill: RATTAN }, g);
       for (let i = 0; i < 5; i++) path(`M${153 + i * 1} ${146 - i * 5} Q180 ${140 - i * 5} ${207 - i * 1} ${146 - i * 5}`, { fill: "none", stroke: "#a98650", "stroke-width": 0.8, opacity: 0.6 }, g);
       for (let i = 0; i < 7; i++) line([180, 122], [153 + i * 9, 150], { stroke: "#b8935a", "stroke-width": 0.6, opacity: 0.5 }, g);
-      an(ell(180, 152, 34, 14, { fill: "url(#bd-lamp)", opacity: 0.5 }, g), "animation:bdGlow 6s ease-in-out infinite;");
+      glow(an(ell(180, 152, 34, 14, { fill: "url(#bd-lamp)", opacity: 0.5 }, g), "animation:bdGlow 6s ease-in-out infinite;"));
     }
 
     // ── light: the bedside lamp's glow and floor pool, dust motes, a soft shade into the corners ──
-    an(circ(279, 356, 52, { fill: "url(#bd-lamp)", opacity: 0.5, "pointer-events": "none" }), "animation:bdGlow 6s ease-in-out infinite;");
-    ell(280, 470, 80, 20, { fill: "url(#bd-pool)", "pointer-events": "none" });
+    glow(an(circ(279, 356, 52, { fill: "url(#bd-lamp)", opacity: 0.5, "pointer-events": "none" }), "animation:bdGlow 6s ease-in-out infinite;"));
+    glow(ell(280, 470, 80, 20, { fill: "url(#bd-pool)", "pointer-events": "none" }));
     [[262, 420], [290, 400], [310, 440], [236, 440]].forEach(([x, y], i) => an(circ(x, y, 1.2, { fill: "#fff2d0" }), `animation:bdMote ${7 + i}s ease-in-out ${i * 1.1}s infinite;`));
+    const catL = grp({});                                             // the cat's layer: on the duvet, under the vignette and the dimming
+    // ── 🐶 THE PUPPY IN THE BASKET: here exactly while the cat is on the bed (`hcWhere.get() === "bed"`), so they come up and leave together. Drawn around the
+    //    middle of the basket's rim (300, 500): body inside, the basket's front drawn again over it, then the head and paws resting on the edge ──
+    const pupL = grp({});
+    let pup = null, pupTaps = 0;
+    const calmPup = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const PUP_LINES = ["The puppy sighs and tucks its nose in deeper.", "One paw twitches. It is chasing something in a dream, and winning.", "The tail thumps once against the basket. It knows it’s you.", "Warm, fluffy and completely asleep."];
+    const pupHearts = () => {
+      if (calmPup || !pup) return;
+      [-8, 2, 10].forEach((x, i) => {
+        const h = grp({ transform: `translate(${x} -18)`, "pointer-events": "none" }, pup);
+        const p = path("M0 2.6 C-7 -2.4 -3.4 -7.6 0 -3.8 C3.4 -7.6 7 -2.4 0 2.6 Z", { fill: "#ff8fb1" }, h);
+        p.style.opacity = "0";
+        try { p.animate([{ opacity: 1, transform: "translate(0,0)" }, { opacity: 0, transform: `translate(${x / 3}px,-22px)` }], { duration: 1900, delay: i * 170, easing: "ease-out", fill: "both" }).onfinish = () => h.remove(); } catch (e) { h.remove(); }
+      });
+    };
+    const drawPup = () => {
+      const WHITE = "#fdfbf9", SH = "#ddd4e6";
+      pup = grp({ transform: "translate(300 500)" }, pupL);
+      const puffs = (g, list) => [[SH, 1.3], [WHITE, 0]].forEach(([c, dy]) => list.forEach(([x, y, rr]) => circ(x, y + dy, rr, { fill: c }, g)));
+      const body = grp({}, pup);
+      puffs(body, [[-6, -6, 8], [2, -9, 9], [11, -8, 8.5], [17, -4, 7], [8, -1, 9], [-3, 0, 8], [21, -9, 4], [23, -13, 3.2]]);
+      path("M3 -12 Q13 -14 18 -5", { fill: "none", stroke: SH, "stroke-width": 1.1, "stroke-linecap": "round" }, body);   // the haunch
+      an(body, "transform-box:fill-box;transform-origin:50% 100%;animation:bdBreathe 4.2s ease-in-out infinite;");
+      path("M-30 0 Q0 17 30 0 L24 28 Q0 36 -24 28 Z", { fill: RATTAN }, pup);                                  // the basket's front, over the body
+      for (let i = 1; i < 5; i++) path(`M${-26 + i * 1.5} ${4 + i * 5} Q0 ${12 + i * 5} ${26 - i * 1.5} ${4 + i * 5}`, { fill: "none", stroke: "#a98650", "stroke-width": 0.9, opacity: 0.6 }, pup);
+      path("M-30 0 Q0 17 30 0", { fill: "none", stroke: "#a98650", "stroke-width": 2.4, "stroke-linecap": "round" }, pup);
+      const head = grp({ transform: "translate(-8 -2) rotate(-8)" }, pup);
+      puffs(head, [[0, 0, 9], [-6, 2, 5], [6, 2, 5], [-4, -5, 5], [4, -5, 5], [0, -9, 3]]);
+      [-1, 1].forEach(s => path(`M${s * 5} -8 Q${s * 15} -7 ${s * 13} 4 Q${s * 10} 9 ${s * 7} 2 Z`, { fill: "#f1eaf4", stroke: "#d2c6da", "stroke-width": 0.6 }, head));   // soft drop ears
+      ell(0, 4, 4.8, 3.6, { fill: "#fffefc" }, head);
+      path("M-6.5 -0.5 q2.2 2.2 4.4 0 M2.1 -0.5 q2.2 2.2 4.4 0", { fill: "none", stroke: "#4a3a48", "stroke-width": 1, "stroke-linecap": "round" }, head);   // closed eyes
+      ell(0, 2.6, 1.9, 1.4, { fill: "#3a3038" }, head);
+      [-7, 7].forEach(x => ell(x, 3, 2.2, 1.3, { fill: "#f4a3b8", opacity: 0.6 }, head));
+      [-15, -1].forEach(x => ell(x, 8, 3.6, 2.4, { fill: WHITE, stroke: "#d2c6da", "stroke-width": 0.5 }, pup));   // paws over the edge
+      [[6, -19, 0], [13, -26, 1.6]].forEach(([x, y, d]) => {                                                       // little z's
+        const z = A("text", { x, y, fill: "#f4e8ff", "font-size": 8, "font-family": "Georgia,serif", "font-style": "italic" }, pup); z.textContent = "z";
+        an(z, `opacity:.7;animation:bdMote 4.2s ease-in-out ${d}s infinite;`);
+      });
+      const hit = rect(-27, -22, 54, 38, { fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The puppy, asleep in the basket" }, pup);
+      hit.style.cursor = "pointer"; hit.style.webkitTapHighlightColor = "transparent";
+      hit.addEventListener("click", () => { caption.textContent = PUP_LINES[pupTaps++ % PUP_LINES.length]; pupHearts(); });
+    };
+    let pupComing = false;
+    const pupCome = () => {                                             // a little after the cat
+      if (pup || pupComing) return;
+      pupComing = true;
+      sh.later(() => {
+        pupComing = false;
+        if (pup || hcWhere.get() !== "bed") return;
+        drawPup();
+        if (!calmPup && pup.animate) { try { pup.animate([{ opacity: 0, transform: "translate(300px,480px)" }, { opacity: 1, transform: "translate(300px,502px)", offset: 0.65 }, { opacity: 1, transform: "translate(300px,500px)" }], { duration: 650, easing: "ease-out" }); } catch (e) {} }
+        caption.textContent = "The puppy trots in too, turns round twice and falls asleep in the basket.";
+      }, calmPup ? 0 : 2200);
+    };
+    const pupTick = () => {                                             // woken: back out to the garden (runs after the cat's own check)
+      if (pup && hcWhere.get() !== "bed") { pup.remove(); pup = null; caption.textContent = "They wake up. The cat pads off downstairs and the puppy trots back out to the garden."; }
+      sh.later(pupTick, 12000);
+    };
     A("rect", { x: 0, y: 51, width: 360, height: 548, fill: "url(#bd-vig)", "pointer-events": "none" });
+    const dimEl = A("rect", { x: 0, y: 51, width: 360, height: 548, fill: "#140d28", opacity: 0, "pointer-events": "none" });   // the room dims when the lights go off
+    const calmMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!calmMotion) dimEl.style.transition = "opacity .6s ease";
+
+    // ── 💡 the lamp switches the lights: tap it and the lamp, the pendant and the fairy lights go out and the room dims (the moon, the stars and the candle stay); tap again for warm light.
+    //    Saved as `ao3-bd-lights` ("off" or nothing). The tap area covers the shade and the stem and is added BEFORE the diary's, so the diary (which stands against the lamp's base) still wins where they meet ──
+    const LIGHTS_KEY = "ao3-bd-lights";
+    let lightsOn = true;
+    try { lightsOn = localStorage.getItem(LIGHTS_KEY) !== "off"; } catch (e) {}
+    const paintLights = () => {
+      glows.forEach(el => { el.style.display = lightsOn ? "" : "none"; });
+      shades.forEach(o => {
+        o.el.setAttribute("fill", lightsOn ? o.on : o.off);
+        o.el.style.cssText = lightsOn ? o.css : "animation:none;";
+        o.el.style.opacity = lightsOn ? "" : "1";
+      });
+      dimEl.setAttribute("opacity", lightsOn ? "0" : "0.62");
+      dimEl.style.opacity = lightsOn ? "0" : "0.62";
+    };
+    // ── 🌙 THE GOOD NIGHT MESSAGE: turning the lights off (the lamp tap, not reopening the room dark) lays a soft night card over the room: a gold crescent, "good night", one gentle line
+    //    (one per night, `GN_LINES`, picked from the date so it changes daily) and a few twinkling stars. It fades in, rests about 6 s, fades out by itself; tap it to send it away sooner;
+    //    turning the lights back on removes it. Nothing is saved or read from the logs. Still under reduced motion (no animation, quick fades). ──
+    const GN_LINES = [
+      "The day is folded away. Rest now.",
+      "Whatever is unfinished will keep until morning.",
+      "Soft light, soft blankets, soft breathing.",
+      "You did enough today.",
+      "The stars have the night shift. Sleep well.",
+      "Everything can wait. You are safe and warm.",
+      "Let the quiet hold you. Tomorrow is a fresh page."
+    ];
+    let gnVeil = null;
+    const gnHide = (v, quick) => {
+      if (!v) return;
+      if (gnVeil === v) gnVeil = null;
+      if (!v.parentNode) return;
+      if (quick || calmMotion) { v.remove(); return; }
+      v.style.opacity = "0"; v.style.pointerEvents = "none";
+      setTimeout(() => { if (v.parentNode) v.remove(); }, 1000);
+    };
+    const goodNight = () => {
+      if (gnVeil) gnHide(gnVeil, true);
+      const el = sh.kit.el, SERIF = "Georgia,'Times New Roman',serif", GOLD = "#ffe2a8";
+      const d = new Date(), day = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+      const line = GN_LINES[day % GN_LINES.length];
+      const v = el("div", "position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;box-sizing:border-box;text-align:center;cursor:pointer;" +
+        "background:radial-gradient(circle at 50% 38%,rgba(92,66,128,0.88),rgba(22,14,44,0.94) 70%);font-family:" + SERIF + ";opacity:0;transition:opacity " + (calmMotion ? "0s" : "1s") + " ease;-webkit-tap-highlight-color:transparent;");
+      v.setAttribute("role", "button"); v.setAttribute("aria-label", "Good night. Tap to close.");
+      const st = document.createElement("style");
+      st.textContent = "@keyframes gnTw{0%,100%{opacity:.25}50%{opacity:1}}@keyframes gnRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes gnBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}" +
+        "@media (prefers-reduced-motion:reduce){[data-gn] *{animation:none !important}}";
+      v.appendChild(st); v.setAttribute("data-gn", "");
+      [[12,14,2],[26,30,1.5],[80,12,2.5],[90,34,1.5],[18,62,1.5],[84,66,2],[8,82,2],[70,88,1.5],[40,8,1.5],[56,20,1],[94,52,1],[30,90,2]].forEach((q, i) => {
+        v.appendChild(el("div", "position:absolute;left:" + q[0] + "%;top:" + q[1] + "%;width:" + q[2] + "px;height:" + q[2] + "px;border-radius:50%;background:#fff3d6;box-shadow:0 0 6px rgba(255,236,190,0.8);animation:gnTw " + (2.6 + (i % 4) * 0.7) + "s ease-in-out " + (i * 0.3) + "s infinite;pointer-events:none;"));
+      });
+      const moon = el("div", "width:64px;height:64px;filter:drop-shadow(0 0 14px rgba(255,226,168,0.55));animation:gnBob 6s ease-in-out infinite,gnRise .9s ease .2s both;pointer-events:none;");
+      moon.innerHTML = '<svg viewBox="0 0 60 60" width="64" height="64" aria-hidden="true"><defs><mask id="gn-m"><rect width="60" height="60" fill="#fff"/><circle cx="40" cy="24" r="22" fill="#000"/></mask></defs><circle cx="28" cy="31" r="22" fill="' + GOLD + '" mask="url(#gn-m)"/></svg>';
+      v.appendChild(moon);
+      v.appendChild(el("div", "font-size:27px;letter-spacing:0.34em;padding-left:0.34em;color:" + GOLD + ";text-shadow:0 0 18px rgba(255,226,168,0.35);animation:gnRise .9s ease .5s both;pointer-events:none;", "good night"));
+      v.appendChild(el("div", "width:46px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,226,168,0.6),transparent);animation:gnRise .9s ease .8s both;pointer-events:none;"));
+      v.appendChild(el("div", "max-width:250px;font-size:15px;line-height:1.55;font-style:italic;color:rgba(228,222,248,0.9);animation:gnRise .9s ease 1.1s both;pointer-events:none;", line));
+      v.addEventListener("click", () => gnHide(v));
+      sh.back.appendChild(v); gnVeil = v;
+      requestAnimationFrame(() => requestAnimationFrame(() => { v.style.opacity = "1"; }));
+      setTimeout(() => { if (gnVeil === v) gnHide(v); }, 6500);
+    };
+    paintLights();
+    const cat = hcMount(sh, catL, "bed", [{ x: 186, y: 443, s: 1.2, where: "on your bed" }]);
+    if (hcWhere.get() === "bed") drawPup();
+    sh.later(pupTick, 12000);
+    if (!lightsOn) caption.textContent = "Lights off. The cat is asleep on your bed, the puppy in the basket.";
+    // ── 🪟 the curtains' tap areas (invisible; open: one over each drape, closed: over each panel; added BEFORE the lamp's and the diary's so they win where they meet) ──
+    {
+      const tl = A("rect", { x: CL_X, y: WY - 11, width: 22, height: 132, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The curtains. Opens or closes them." });
+      const tr = A("rect", { x: CR_END - 14, y: WY - 11, width: 14, height: 132, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The curtains. Opens or closes them." });
+      const fit = () => {
+        tl.setAttribute("width", curtainsClosed ? CL_W : 22);
+        tr.setAttribute("x", curtainsClosed ? CR_X : CR_END - 14); tr.setAttribute("width", curtainsClosed ? CR_W : 14);
+      };
+      fit();
+      const toggle = () => {
+        curtainsClosed = !curtainsClosed;
+        try { if (curtainsClosed) localStorage.setItem(CURT_KEY, "closed"); else localStorage.removeItem(CURT_KEY); } catch (e) {}
+        paintCurtains(); fit();
+        caption.textContent = curtainsClosed ? "You draw the curtains. The night stays outside." : "You pull the curtains open. Dusk and blossom again.";
+      };
+      [tl, tr].forEach(t => { t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent"; t.addEventListener("click", toggle); });
+      if (curtainsClosed) caption.textContent = "The curtains are drawn. Tap them to open.";
+    }
+
+    {
+      const t = A("rect", { x: 262, y: 336, width: 32, height: 56, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The bedside lamp. Turns the lights off or on." });
+      t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+      t.addEventListener("click", () => {
+        lightsOn = !lightsOn;
+        try { if (lightsOn) localStorage.removeItem(LIGHTS_KEY); else localStorage.setItem(LIGHTS_KEY, "off"); } catch (e) {}
+        paintLights();
+        if (lightsOn) gnHide(gnVeil, true); else goodNight();
+        const coming = !lightsOn && cat.come();
+        if (!lightsOn) pupCome();
+        caption.textContent = lightsOn ? "Click. Warm light again." : coming ? "Click. The lights are off. Soft paws on the stairs\u2026" : "Click. The lights are off. The cat sleeps on.";
+      });
+    }
 
     // ── 📔 the diary's tap area (invisible, added last so nothing sits on top of it) ──
     {
@@ -23930,6 +24160,7 @@
 
     field.appendChild(svg);
     hmLead(sh);
+    cat.menu();
     pill("\u{1FA9C} downstairs", "Back down to the hallway", () => { close(); openHallway(); });
     hkArrow(sh, "bottom", "downstairs", () => bfFade(sh, () => openHallway()), { title: "Back down the stairs to the hallway", at: "50%" });
     hmTail(sh);
