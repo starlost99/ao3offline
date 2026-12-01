@@ -17499,7 +17499,7 @@
       if (nextPill) nextPill.style.display = "none"; if (anotherPill) anotherPill.style.display = "none";
       say("The front door bangs, two bikes rattle down the drive and then nothing. The dining room is empty until after three.");
     };
-    const another = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } const pool = mi < NR ? NR - 1 : NR; let n = Math.floor(Math.random() * pool); if (mi < NR && n >= mi) n++; play(n); };
+    const another = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (mi >= NR && (mi === SCHOOL || hkSchool.open())) { if (playing) step(); else if (mi === SCHOOL) leaveForSchool(); else play(SCHOOL); return; } const pool = mi < NR ? NR - 1 : NR; let n = Math.floor(Math.random() * pool); if (mi < NR && n >= mi) n++; play(n); };
     const next = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
     sh.onClose = () => { clearTimeout(tid); hideBubble(); if (voice) voice.stop(); };
     let first = Math.floor(Math.random() * NR);
@@ -19258,7 +19258,7 @@
       if (nextPill) nextPill.style.display = "none"; if (anotherPill) anotherPill.style.display = "none";
       say("The front door shuts. Two backpacks, two sets of footsteps and then nothing. The kitchen is empty until after three.");
     };
-    const another = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } const pool = mi < NR ? NR - 1 : NR; let n = Math.floor(Math.random() * pool); if (mi < NR && n >= mi) n++; play(n); };
+    const another = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (mi >= NR && (mi === SCHOOL || hkSchool.open())) { if (playing) step(); else if (mi === SCHOOL) leaveForSchool(); else play(SCHOOL); return; } const pool = mi < NR ? NR - 1 : NR; let n = Math.floor(Math.random() * pool); if (mi < NR && n >= mi) n++; play(n); };
     const next = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
     sh.onClose = () => { clearTimeout(tid); hideBubble(); if (voice) voice.stop(); };
     let first = Math.floor(Math.random() * NR);
@@ -24818,6 +24818,25 @@
     drawTarot();
 
     cur = svg;
+    // ── 🎒 a small soft drawstring pouch (tan) on the floor in front of the bedside table (the look only; crystals go in later). Drawn after the bed so nothing sits over it,
+    //    before the dimming overlay so it dims with the room. Foot at about x 273.5, y 447; width about 30. ──
+    {
+      const g = grp({ transform: "translate(273.5 447) scale(0.68) translate(-273.5 -447)" });   // scaled down about its foot
+      const CORD = "#7a5238";
+      ell(274, 447.5, 19, 3.6, { fill: "#1b1230", opacity: 0.24 }, g);                                                        // contact shadow on the boards
+      path("M259 445 Q255.5 434 262.5 428 Q266 426 267 424 H280 Q281 426 284.5 428 Q291.5 434 288 445 Q273.5 450.6 259 445 Z", { fill: "#b98a68" }, g);   // the soft round body
+      path("M278 425 Q281 426.5 284.5 428 Q291.5 434 288 445 Q283 447.6 277 448.2 Q283 440 278 425 Z", { fill: "#9a6f52", opacity: 0.55 }, g);          // shade on the right
+      path("M262 431 Q258.6 438 261.5 444", { fill: "none", stroke: "#e8c9a8", "stroke-width": 1.6, "stroke-linecap": "round", opacity: 0.4 }, g);     // soft light on the left
+      [[267, 425, 263, 442], [270.5, 426, 268, 447], [276.5, 426, 279, 447], [280, 425, 284.5, 442]].forEach(([x1, y1, x2, y2]) => path(`M${x1} ${y1} Q${(x1 + x2) / 2 + (x2 > x1 ? -1.5 : 1.5)} ${(y1 + y2) / 2} ${x2} ${y2}`, { fill: "none", stroke: "#9a6f52", "stroke-width": 0.7, opacity: 0.6 }, g));   // gathers falling from the neck
+      path("M265.2 425 Q262.8 419.5 266.6 417.4 Q270 421.4 273.5 417.2 Q277 421.4 280.4 417.4 Q284.2 419.5 281.8 425 Z", { fill: "#cda17c" }, g);        // the ruffled top
+      path("M266.6 417.4 Q270 421.4 273.5 417.2 Q277 421.4 280.4 417.4 Q277 419.6 273.5 419 Q270 419.6 266.6 417.4 Z", { fill: "#6f4a36", opacity: 0.75 }, g);   // the dark opening
+      path("M268 419.4 Q268.6 422 267.6 424.6 M273.5 419.6 V424.6 M279 419.4 Q278.4 422 279.4 424.6", { fill: "none", stroke: "#9a6f52", "stroke-width": 0.5, opacity: 0.6 }, g);
+      path("M264.8 427 Q273.5 431.4 282.2 427", { fill: "none", stroke: CORD, "stroke-width": 1.7, "stroke-linecap": "round" }, g);                    // the drawstring round the neck
+      path("M273.5 430 Q271 437 266.5 440.5 M273.5 430 Q277 436 281.5 441.5", { fill: "none", stroke: CORD, "stroke-width": 1.1, "stroke-linecap": "round" }, g);   // the two loose cords
+      circ(273.5, 429.6, 1.7, { fill: CORD }, g); circ(266.5, 440.8, 1.2, { fill: CORD }, g); circ(281.5, 441.8, 1.2, { fill: CORD }, g);              // the knot and the cord ends
+      line([281.5, 442.4], [281.5, 446.4], { stroke: "#d9b86e", "stroke-width": 0.5 }, g);                                     // a charm on a thread: a tiny amethyst
+      an(poly([[281.5, 445.8], [283.1, 448.3], [281.5, 451.2], [279.9, 448.3]], { fill: "#b79adf", stroke: "#8c70bb", "stroke-width": 0.35 }, g), "transform-box:fill-box;transform-origin:50% 0;animation:bdTwinkle 3.6s ease-in-out infinite;");
+    }
     // ── a rattan basket with a throw, and a vase of pampas grass (right, on the floor) ──
     {
       const g = grp({ transform: "translate(-16 0)" });
@@ -24918,6 +24937,9 @@
       sh.later(pupTick, 12000);
     };
     A("rect", { x: 0, y: 51, width: 360, height: 548, fill: "url(#bd-vig)", "pointer-events": "none" });
+    // the night light when it is switched OFF: just a plain unlit crescent moon on the wall, drawn here (before the dimming) so the dark room dims it like everything else; the lit one is drawn after the dimming
+    const nlOff = grp({});
+    path("M43.5 382 A6.5 6.5 0 1 0 43.5 394 A6.25 6.25 0 0 1 43.5 382 Z", { fill: "#e3d9c9" }, nlOff);
     const dimEl = A("rect", { x: 0, y: 51, width: 360, height: 548, fill: "#140d28", opacity: 0, "pointer-events": "none" });   // the room dims when the lights go off
     const calmMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!calmMotion) dimEl.style.transition = "opacity .6s ease";
@@ -24933,22 +24955,18 @@
       rad("bd-nl-halo", [[0, "#ffd9a0", 0.8], [0.4, "#ffc080", 0.3], [1, "#ffb870", 0]]);
       rad("bd-nl-wash", [[0, "#ffcf8a", 0.3], [0.55, "#ffb870", 0.11], [1, "#ffb870", 0]]);
       grad("bd-nl-shell", [[0, "#fff1d2"], [1, "#ffc98a"]]);
-      const NX = 41, NY = 388;                                                                          // the light's centre
+      const NX = 39.5, NY = 388;                                                                          // the light's centre
       const nlG = grp({ "pointer-events": "none" });                                                    // all the glow, one layer
       nlG.style.mixBlendMode = "screen";
       if (!calmMotion) nlG.style.transition = "opacity .6s ease";
       circ(NX + 18, 430, 125, { fill: "url(#bd-nl-wash)" }, nlG);                                       // a faint wash over the left of the room
-      an(circ(NX, NY, 30, { fill: "url(#bd-nl-halo)" }, nlG), "animation:bdGlow 7s ease-in-out infinite;");   // the halo on the wall
-      const nlB = grp({});                                                                              // the light itself: an outlet plate, a frosted shell with a tiny moon
-      rect(NX - 5.8, NY - 8.5, 11.6, 16.5, { fill: "#f1e8da", stroke: "#d8c9b3", "stroke-width": 0.6, rx: 2.4 }, nlB);
-      const shell = rect(NX - 4.2, NY - 6.4, 8.4, 11.6, { fill: "url(#bd-nl-shell)", rx: 4.2 }, nlB);
-      const moon = path(`M${NX + 1.8} ${NY - 3.6} C${NX - 2} ${NY - 3.4} ${NX - 2.8} ${NY + 1.6} ${NX + 1.8} ${NY + 2.2} C${NX - 0.6} ${NY + 1} ${NX - 0.6} ${NY - 2.4} ${NX + 1.8} ${NY - 3.6} Z`, { fill: "#e9a063" }, nlB);
-      line([NX - 2.4, NY - 5], [NX - 2.4, NY - 1.5], { stroke: "#fff", "stroke-width": 0.8, "stroke-linecap": "round", opacity: 0.55 }, nlB);   // a little shine
+      an(circ(NX, NY, 30, { fill: "url(#bd-nl-halo)" }, nlG), "animation:bdGlow 7s ease-in-out infinite;");
+      circ(NX, NY, 13, { fill: "url(#bd-nl-halo)" }, nlG);                                              // a tighter glow right around the moon   // the halo on the wall
+      const nlB = grp({});                                                                              // the light itself: just a glowing crescent moon, no outline (and no plate)
+      path("M43.5 382 A6.5 6.5 0 1 0 43.5 394 A6.25 6.25 0 0 1 43.5 382 Z", { fill: "url(#bd-nl-shell)" }, nlB);
       paintNL = () => {
         nlG.style.opacity = nlOn ? (lightsOn ? "0.5" : "1") : "0";
-        shell.setAttribute("fill", nlOn ? "url(#bd-nl-shell)" : "#e6dccd");
-        moon.style.opacity = nlOn ? "0.6" : "0.25";
-        nlB.style.filter = nlOn || lightsOn ? "" : "brightness(0.42)";                                  // off in a dark room: the plate and shell are dimmed with the room, not glowing
+        nlB.style.display = nlOn ? "" : "none";                                                          // off: nothing lit is drawn at all, only the unlit plate under the dimming
       };
     }
 
@@ -25097,7 +25115,7 @@
 
     // ── 🌙 the night light's tap area (invisible): turns it on or off ──
     {
-      const t = A("rect", { x: 31, y: 376, width: 20, height: 24, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The night light. Turns it on or off." });
+      const t = A("rect", { x: 29, y: 377, width: 21, height: 22, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The night light. Turns it on or off." });
       t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
       t.addEventListener("click", () => {
         nlOn = !nlOn;
@@ -25132,6 +25150,36 @@
         const had = trToday();
         caption.textContent = had ? "Today’s card: " + had.name + "." : "Three cards on the duvet, face down. One a day.";
         trShow(sh, card => { drawTarot(); caption.textContent = "Today’s card: " + card.name + ". It’s lying on your bed."; });
+      });
+    }
+
+    // ── 💎 the pouch's tap area (invisible, added last): a popup with one of three crystals at random. The pouch is scaled 0.68 about its foot, so it covers about x 261 to 286, y 424 to 451 ──
+    {
+      const CRYSTALS = [
+        { name: "Amethyst", note: "A calm purple stone, said to soothe a busy mind and help you rest.", svg: '<polygon points="50,10 63,30 60,82 40,82 37,30" fill="#a97bd8"/><polygon points="50,10 63,30 60,82 50,82" fill="#c9a6ee"/><polygon points="26,36 36,50 34,84 18,84 16,52" fill="#8d62c2"/><polygon points="26,36 36,50 34,84 26,84" fill="#a97bd8"/><polygon points="74,40 84,54 82,84 66,84 64,56" fill="#9b70cf"/><polygon points="74,40 84,54 82,84 74,84" fill="#b88ce2"/><polygon points="40,82 60,82 66,92 34,92" fill="#6d4a9c"/>' },
+        { name: "Rose quartz", note: "A soft pink stone of gentle love, said to bring kindness, to others and to yourself.", svg: '<polygon points="22,48 40,22 68,24 84,48 74,78 40,84 20,68" fill="#f0b3c9"/><polygon points="40,22 68,24 84,48 52,50" fill="#f9d3e0"/><polygon points="22,48 40,22 52,50 20,68" fill="#e59db9"/><polygon points="52,50 84,48 74,78 40,84" fill="#e8a4be"/><polygon points="20,68 52,50 40,84" fill="#d98aa8"/>' },
+        { name: "Citrine", note: "A sunny golden stone, said to carry warmth, joy and a little courage.", svg: '<polygon points="50,8 64,28 61,82 39,82 36,28" fill="#f0b23c"/><polygon points="50,8 64,28 61,82 50,82" fill="#fbd477"/><polygon points="25,38 35,52 33,84 17,84 15,54" fill="#d9952a"/><polygon points="25,38 35,52 33,84 25,84" fill="#efb447"/><polygon points="75,42 85,56 83,84 67,84 65,58" fill="#e3a232"/><polygon points="75,42 85,56 83,84 75,84" fill="#f6c660"/><polygon points="39,82 61,82 67,92 33,92" fill="#a86f1c"/>' }
+      ];
+      const t = A("rect", { x: 261, y: 424, width: 25, height: 27, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The pouch. Tap for a crystal." });
+      t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+      t.addEventListener("click", () => {
+        if (!sh.back.isConnected || sh.back.querySelector("[data-crystal]")) return;
+        const c = CRYSTALS[Math.floor(Math.random() * CRYSTALS.length)];
+        const el = sh.kit.el;
+        const veil = el("div", "position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;background:rgba(10,7,24,0.72);font-family:Georgia,'Times New Roman',serif;animation:bdCrV .3s ease both;cursor:pointer;");
+        veil.setAttribute("data-crystal", "");
+        const css = document.createElement("style");
+        css.textContent = "@keyframes bdCrV{from{opacity:0}to{opacity:1}}@keyframes bdCrP{0%{opacity:0;transform:scale(.6) translateY(14px)}100%{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){[data-crystal],[data-crystal] *{animation:none!important}}";
+        veil.appendChild(css);
+        const card = el("div", "width:100%;max-width:260px;padding:26px 22px 24px;box-sizing:border-box;text-align:center;border-radius:26px;background:radial-gradient(circle at 50% 0%,rgba(150,110,190,0.3),transparent 60%),linear-gradient(180deg,#2a1d40,#1a1230);border:1px solid rgba(255,226,168,0.22);box-shadow:0 18px 50px rgba(0,0,0,0.55);color:#ffe2a8;animation:bdCrP .4s ease both;");
+        const pic = el("div", "width:120px;height:120px;margin:0 auto 12px;");
+        pic.innerHTML = '<svg viewBox="0 0 100 100" width="120" height="120" aria-hidden="true">' + c.svg + '</svg>';
+        card.appendChild(pic);
+        card.appendChild(el("div", "font-size:20px;letter-spacing:0.08em;", c.name));
+        card.appendChild(el("div", "margin-top:10px;font-size:14px;line-height:1.5;color:#e4def8;font-style:italic;", c.note));
+        veil.appendChild(card);
+        veil.addEventListener("click", () => veil.remove());
+        sh.back.appendChild(veil);
       });
     }
 
