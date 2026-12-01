@@ -25158,13 +25158,52 @@
       const CRYSTALS = [
         { name: "Amethyst", note: "A calm purple stone, said to soothe a busy mind and help you rest.", svg: '<polygon points="50,10 63,30 60,82 40,82 37,30" fill="#a97bd8"/><polygon points="50,10 63,30 60,82 50,82" fill="#c9a6ee"/><polygon points="26,36 36,50 34,84 18,84 16,52" fill="#8d62c2"/><polygon points="26,36 36,50 34,84 26,84" fill="#a97bd8"/><polygon points="74,40 84,54 82,84 66,84 64,56" fill="#9b70cf"/><polygon points="74,40 84,54 82,84 74,84" fill="#b88ce2"/><polygon points="40,82 60,82 66,92 34,92" fill="#6d4a9c"/>' },
         { name: "Rose quartz", note: "A soft pink stone of gentle love, said to bring kindness, to others and to yourself.", svg: '<polygon points="22,48 40,22 68,24 84,48 74,78 40,84 20,68" fill="#f0b3c9"/><polygon points="40,22 68,24 84,48 52,50" fill="#f9d3e0"/><polygon points="22,48 40,22 52,50 20,68" fill="#e59db9"/><polygon points="52,50 84,48 74,78 40,84" fill="#e8a4be"/><polygon points="20,68 52,50 40,84" fill="#d98aa8"/>' },
-        { name: "Citrine", note: "A sunny golden stone, said to carry warmth, joy and a little courage.", svg: '<polygon points="50,8 64,28 61,82 39,82 36,28" fill="#f0b23c"/><polygon points="50,8 64,28 61,82 50,82" fill="#fbd477"/><polygon points="25,38 35,52 33,84 17,84 15,54" fill="#d9952a"/><polygon points="25,38 35,52 33,84 25,84" fill="#efb447"/><polygon points="75,42 85,56 83,84 67,84 65,58" fill="#e3a232"/><polygon points="75,42 85,56 83,84 75,84" fill="#f6c660"/><polygon points="39,82 61,82 67,92 33,92" fill="#a86f1c"/>' }
+        { name: "Citrine", note: "A sunny golden stone, said to carry warmth, joy and a little courage.", svg: '<polygon points="50,8 64,28 61,82 39,82 36,28" fill="#f0b23c"/><polygon points="50,8 64,28 61,82 50,82" fill="#fbd477"/><polygon points="25,38 35,52 33,84 17,84 15,54" fill="#d9952a"/><polygon points="25,38 35,52 33,84 25,84" fill="#efb447"/><polygon points="75,42 85,56 83,84 67,84 65,58" fill="#e3a232"/><polygon points="75,42 85,56 83,84 75,84" fill="#f6c660"/><polygon points="39,82 61,82 67,92 33,92" fill="#a86f1c"/>' },
+        { name: "Aquamarine", note: "A cool sea-blue stone, said to bring clear thoughts, calm waters and easy words.", svg: '<polygon points="50,10 74,26 80,58 62,86 38,86 20,58 26,26" fill="#6cc3d5"/><polygon points="50,10 74,26 50,44 26,26" fill="#a8e4ee"/><polygon points="26,26 50,44 20,58" fill="#7fd0e0"/><polygon points="74,26 80,58 50,44" fill="#58b0c6"/><polygon points="20,58 50,44 38,86" fill="#4fa3ba"/><polygon points="50,44 80,58 62,86 38,86" fill="#63bad0"/>' },
+        { name: "Moonstone", note: "A milky, glowing stone, said to hold soft intuition and carry you gently through change.", svg: '<polygon points="50,12 78,30 82,62 58,88 30,84 16,56 24,28" fill="#d9dcf0"/><polygon points="50,12 78,30 50,46 24,28" fill="#f1f3fc"/><polygon points="24,28 50,46 16,56" fill="#c4c9e6"/><polygon points="78,30 82,62 50,46" fill="#bcc7ec"/><polygon points="16,56 50,46 30,84" fill="#b3b9dc"/><polygon points="50,46 82,62 58,88 30,84" fill="#cdd2ee"/><polygon points="40,34 54,30 50,42" fill="#ffffff" opacity="0.7"/>' }
       ];
+      // Which crystal comes out: the one that fits what you usually log TOMORROW (cycle day + 1, the same day the dashboard's "tomorrow" card uses, from lib/day-stats.js).
+      // Each logged symptom leans towards a crystal (weights below, coarse on purpose); the symptoms you log most on that day count most, and a low typical mood, energy
+      // or sleep adds a little. Highest total wins; ties and "nothing to go on" fall back to a pick seeded by the date. No period logged yet: a random crystal, as before.
+      const CR_LEAN = {
+        "Amethyst":   { "Anxiety": 1, "Overthinking": 1, "Irritable": 0.6, "Fatigue": 0.6, "Vivid dreams": 0.5, "PMDD": 0.5, "Spasms": 0.2 },
+        "Rose quartz": { "Self critical": 1, "Hopelessness": 0.8, "Emotional": 0.8, "Taking it personally": 0.8, "Sad": 0.8, "Hating men": 0.4, "PMDD": 0.4, "Flirty": 0.5, "Over it": 0.3, "Solitary": 0.2, "Sociable": 0.2 },
+        "Citrine":    { "Confident": 0.8, "Sociable": 0.6, "Feeling okay": 0.5, "Fatigue": 0.6, "Sad": 0.4, "Hopelessness": 0.4, "Small appetite": 0.2, "Nesting": 0.3 },
+        "Aquamarine": { "Headache": 0.9, "Eye strain": 1, "Dry eyes": 0.8, "Overthinking": 0.6, "Irritable": 0.5, "Sweating": 0.5, "Hot flashes": 0.7, "Calm": 0.6, "Watery discharge": 0.6, "Bloating": 0.4 },
+        "Moonstone":  { "Cramps": 1, "Pre-period cramps": 1, "Ovulation pain": 1, "Spasms": 0.8, "Muscle aches": 0.6, "PMS flu": 0.6, "Tender breasts": 0.6, "Spotting": 0.8, "Bloating": 0.5, "Cravings": 0.5, "Craving chocolate": 0.5, "Hungry": 0.4, "Vivid dreams": 0.5, "Emotional": 0.4, "Acne": 0.3, "Oily hair": 0.3, "Nesting": 0.4, "Low libido": 0.2, "High libido": 0.3 },
+      };
+      function pickCrystal() {
+        const rnd = () => ({ c: CRYSTALS[Math.floor(Math.random() * CRYSTALS.length)], why: "" });
+        let p = null;
+        try {
+          const D = ctx.lib["day-stats"], st = D.getPeriodStats();
+          if (!st || st.currentCycleDay == null) return rnd();
+          p = D.getDayPrediction(st.currentCycleDay + 1, st);
+        } catch (e) { return rnd(); }
+        if (!p || !p.ready) return rnd();
+        const syms = [...(p.repeatingSymptoms || []), ...(p.otherSymptoms || [])];
+        const top = Math.max(1, ...syms.map(x => x.count));
+        const score = {}, parts = {};   // parts: per crystal, what pushed it (for the one-line reason)
+        CRYSTALS.forEach(k => { score[k.name] = 0; parts[k.name] = []; });
+        const add = (name, v, label) => { if (v <= 0) return; score[name] += v; parts[name].push([v, label]); };
+        syms.forEach(x => CRYSTALS.forEach(k => add(k.name, (CR_LEAN[k.name][x.name] || 0) * (x.count / top), x.name.toLowerCase())));
+        if (p.avgMood != null && p.avgMood <= 2) { add("Rose quartz", 0.8, "a low mood"); add("Citrine", 0.4, "a low mood"); }
+        if (p.avgEnergy != null && p.avgEnergy <= 2) add("Citrine", 0.8, "low energy");
+        if (p.avgSleep != null && p.avgSleep <= 2) add("Amethyst", 0.8, "poor sleep");
+        if (p.avgMood != null && p.avgEnergy != null && p.avgMood >= 4 && p.avgEnergy >= 4) add("Citrine", 0.6, "a bright, energetic day");
+        const best = Math.max(...CRYSTALS.map(k => score[k.name]));
+        const day = new Date(), seed = day.getFullYear() * 400 + day.getMonth() * 31 + day.getDate();
+        if (best <= 0) return { c: CRYSTALS[seed % CRYSTALS.length], why: "" };
+        const tied = CRYSTALS.filter(k => score[k.name] >= best - 1e-9);
+        const c = tied[seed % tied.length];
+        const why = parts[c.name].sort((a, b) => b[0] - a[0]).slice(0, 2).map(x => x[1]);
+        return { c, why: why.length ? "For tomorrow: " + why.join(" and ") + "." : "" };
+      }
       const t = A("rect", { x: 261, y: 424, width: 25, height: 27, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The pouch. Tap for a crystal." });
       t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
       t.addEventListener("click", () => {
         if (!sh.back.isConnected || sh.back.querySelector("[data-crystal]")) return;
-        const c = CRYSTALS[Math.floor(Math.random() * CRYSTALS.length)];
+        const pick = pickCrystal(), c = pick.c;
         const el = sh.kit.el;
         const veil = el("div", "position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;background:rgba(10,7,24,0.72);font-family:Georgia,'Times New Roman',serif;animation:bdCrV .3s ease both;cursor:pointer;");
         veil.setAttribute("data-crystal", "");
@@ -25177,6 +25216,7 @@
         card.appendChild(pic);
         card.appendChild(el("div", "font-size:20px;letter-spacing:0.08em;", c.name));
         card.appendChild(el("div", "margin-top:10px;font-size:14px;line-height:1.5;color:#e4def8;font-style:italic;", c.note));
+        if (pick.why) card.appendChild(el("div", "margin-top:12px;font-size:12px;line-height:1.4;letter-spacing:0.04em;color:rgba(255,226,168,0.7);", pick.why));
         veil.appendChild(card);
         veil.addEventListener("click", () => veil.remove());
         sh.back.appendChild(veil);
