@@ -880,7 +880,7 @@
     byerskitchen: ["openByersKitchen", "Across town, two voices arguing happily about pancakes. You follow them\u2026"],
     wills: ["openWillsRoom", "Across town, a lamp glows in a pine-panelled room. You follow the whispering\u2026"],
     dining: ["openWheelersDining", "A chandelier tinkles in the next room, and somebody giggles. You follow it\u2026"],
-    school: ["openHawkinsHigh", "They are in class until three. You go and look at the school\u2026"]
+    school: ["openHawkinsHighHall", "A bell rings across town. You follow the slamming lockers into the main hall\u2026"]
   };
   function hkFindThem(sh, say) {
     const p = hkWhere.get(), t = HK_FIND[p] || HK_FIND.room;
@@ -21282,11 +21282,13 @@
 };
 
 // ════════ hawkins-high-hall.js ════════
-// hawkins-high-hall.js — 🏫 the main hallway inside Hawkins High (openHawkinsHighHall). The look only: nothing in it is tappable yet.
+// hawkins-high-hall.js — 🏫 the main hallway inside Hawkins High (openHawkinsHighHall). On a school day Will and Mike are here (seen from behind, eight moments); otherwise the hall is empty.
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["hawkins-high-hall"] = function (ctx) {
   'use strict';
-  const { hkShell, bfFade } = ctx.lib["hawkins-kit"];
+  const { hkShell, bfFade, hkWhere, hkSleep, hkFindThem } = ctx.lib["hawkins-kit"];
+  const { bsKit } = ctx.lib["figures"];
+  const { hmSteadyCaption } = ctx.lib["house-menu"];
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openHawkinsHigh = (...args) => world.openHawkinsHigh(...args);
@@ -21294,7 +21296,88 @@
   const openHawkinsHighClassroom = (...args) => world.openHawkinsHighClassroom(...args);
   const openHawkinsHighDining = (...args) => world.openHawkinsHighDining(...args);
 
-  // ── THE MAIN HALLWAY: THE LOOK ONLY ──
+  // ── Will and Mike in the main hall (the school day: hkWhere.school(), a weekday before 3 pm after breakfast) ──
+  // Seen from behind, standing on the right of the aisle (the same back view as the Byers' kitchen counter: arms hidden, the speaker turns their head a little towards the other).
+  // Each moment: beats [who, text, patch?]. who: "w" Will, "m" Mike, "n" the caption only. A patch can carry { hearts: n, jig: true, a: { sx }, b: { sx } }; sx slides that boy sideways
+  // (a = Will, b = Mike, in picture units, 0 = where they started). The last moment played is saved (`ao3-hh-moment`).
+  const HH_KEY = "ao3-hh-moment";
+  const HH_MOMENTS = [
+    { name: "between bells", beats: [
+      ["n", "The bell goes and the main hall fills with slamming lockers and squeaking sneakers. Will and Mike stand perfectly still in the middle of it, like two rocks in a stream."],
+      ["w", "You can’t just stand in the hallway, Mike."],
+      ["m", "I’m not standing. I’m waiting for the crowd to thin out."],
+      ["w", "That’s what standing is."],
+      ["m", "It’s strategic standing."],
+      ["n", "A kid with a trombone case clips Mike’s backpack and apologises to the wall."],
+      ["m", "See? Strategy."],
+      ["w", "Strategy got you bumped by a trombone.", { jig: true }]] },
+    { name: "quiz friday", beats: [
+      ["n", "Chapter 7 is circuits, the quiz is Friday, and Mike has decided to teach it out loud, in a corridor, to somebody who is trying to walk."],
+      ["m", "Okay. Voltage is how hard the electricity pushes. Current is how much actually gets through."],
+      ["w", "And resistance is Mr. Clarke’s face when you ask a question."],
+      ["m", "Resistance is what slows it down. V equals I times R. Write that on your hand."],
+      ["w", "I know V equals I times R. I just like hearing you do the voice."],
+      ["m", "I don’t have a voice."],
+      ["w", "You have a teacher voice. It goes up at the end."],
+      ["n", "Mike says the formula again, flat as a board. It still goes up at the end.", { hearts: 1 }]] },
+    { name: "the combination", beats: [
+      ["n", "They have just walked away from Mike’s locker, which took four tries and one kick."],
+      ["w", "Thirty-two, eight, eleven."],
+      ["m", "What?"],
+      ["w", "Your combination. You mutter it every morning. Like a spell."],
+      ["m", "Nobody can hear that."],
+      ["w", "I can hear that."],
+      ["m", "Okay. I’m getting a new combination."],
+      ["w", "I’ll still hear it.", { hearts: 1 }],
+      ["n", "Mike says nothing for four whole steps. For Mike that is a speech."]] },
+    { name: "the lights", beats: [
+      ["n", "One of the long tubes in the ceiling buzzes and stutters, and Will looks up at it a beat too long."],
+      ["m", "It’s the ballast. Mr. Clarke said."],
+      ["w", "I know."],
+      ["m", "It’s been doing that since September."],
+      ["w", "I know. It’s just loud today."],
+      ["n", "Mike steps a little closer, until their shoulders almost touch. The tube settles back into a hum.", { b: { sx: -8 } }],
+      ["m", "Better?"],
+      ["w", "Better.", { hearts: 1 }]] },
+    { name: "tater tots", beats: [
+      ["n", "Somewhere behind the double doors at the far end, somebody is frying tater tots, and the whole corridor smells like it."],
+      ["m", "Is it sloppy joes today?"],
+      ["w", "Sloppy joes, tots and the chocolate pudding."],
+      ["m", "The pudding that is chocolate, or the one that is mostly brown?"],
+      ["w", "Mostly brown."],
+      ["m", "I’ll take the brown one. The brown one has never lied to me."],
+      ["w", "That’s the saddest thing you’ve ever said."],
+      ["m", "I’ll eat the tots first. The tots have never hurt anybody.", { jig: true }]] },
+    { name: "the trophy case", beats: [
+      ["n", "Down the hall, on the left, the trophy case glows like a shop window. Tigers, gold cups and one very small ball."],
+      ["m", "State champions. Nineteen seventy-four."],
+      ["w", "You’ve read that plaque a hundred times."],
+      ["m", "Somebody should put something in there from this decade."],
+      ["w", "Like what?"],
+      ["m", "Us. Best attendance."],
+      ["w", "Nobody gets a trophy for attendance, Mike."],
+      ["m", "That’s what they want you to think."],
+      ["n", "Will laughs once, through his nose, and Mike counts it as a win.", { jig: true }]] },
+    { name: "wet floor", beats: [
+      ["n", "Behind them, a yellow sign says the floor is wet. The floor is not wet. It has not been wet since September."],
+      ["m", "I’m starting a petition."],
+      ["w", "For what?"],
+      ["m", "Either wet the floor or take the sign away. Pick one. This is how kids stop trusting institutions."],
+      ["w", "You’re the one who walks around it every single morning."],
+      ["m", "Because it says wet!"],
+      ["w", "Because it says wet.", { jig: true }]] },
+    { name: "the late bell", beats: [
+      ["n", "The hall has emptied. The last locker slams somewhere, and then the late bell rings, one long flat note. Neither of them moves."],
+      ["w", "That was the late bell."],
+      ["m", "I heard it."],
+      ["w", "Mike."],
+      ["m", "Five more seconds. It’s so quiet. I never get to see it quiet."],
+      ["n", "It’s true. Without the crowd the corridor looks like another place: the tubes hum, the floor shines, the doors at the end glow gold. They stand in it.", { hearts: 1 }],
+      ["w", "…Okay. Five."],
+      ["n", "They count to five. It takes about thirty seconds.", { hearts: 2, b: { sx: -8 } }]] }
+  ];
+
+  // ── THE MAIN HALLWAY ──
   // Seen from just inside the front doors, looking down the corridor (one-point perspective, vanishing point 180, 300 in a 360 x 640 view).
   // Cream-and-sage linoleum with a shine down the middle, a long run of tiger-blue lockers on both walls broken up by classroom doors (with
   // little windows), a trophy case, a notice board, a water fountain and a few posters, rows of fluorescent tubes in the ceiling (a couple
@@ -21303,11 +21386,16 @@
   // Right wall: lockers, notice board over lockers, classroom door, lockers, water fountain, classroom door, lockers.
   function openHawkinsHighHall() {
     const sh = hkShell("ao3-hawkins-high-hall", "\u{1F3EB} Hawkins High");
-    const { sv, rnd } = sh.kit;
-    const { box, sub, field, caption, pill, close } = sh;
+    const { sv, rnd, anim, el } = sh.kit;
+    const { box, sub, field, caption, pill, close, later } = sh;
+    const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const asleep = hkSleep.get(), here = !asleep && hkWhere.school(), empty = !here;      // Will and Mike are in the hall only on a school day, between breakfast and three
+    const say = t => { caption.textContent = t; };
+    let leaving = false, tid = 0;
     sub.textContent = "hawkins · the high school · main hall";
-    caption.textContent = "The main hall. Lockers, buzzing lights, and nobody about.";
+    say("The main hall. Lockers, buzzing lights, and nobody about.");
     caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
+    hmSteadyCaption(sh);                                                                    // a longer line grows upward over the floor instead of resizing the picture
     box.style.background = "#1d2430";
 
     const VW = 360, VPX = 180, VPY = 300;
@@ -21361,6 +21449,11 @@
     grad("hhh-gym", [[0, "#ffe9b0"], [1, "#e8b866"]]);
     rad("hhh-pool", [[0, "#fffbe0", 0.5], [0.6, "#f4f0c8", 0.16], [1, "#f4f0c8", 0]]);
     rad("hhh-spill", [[0, "#ffe6a8", 0.55], [1, "#ffe6a8", 0]]);
+    const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);   // Will's striped sweater (bsKit asks for this id)
+    sv("rect", { width: 16, height: 16, fill: "#d8c9b0" }, plaid); sv("rect", { y: 0, width: 16, height: 1.1, fill: "#8a2c44" }, plaid); sv("rect", { y: 2.1, width: 16, height: 3, fill: "#2b3862" }, plaid); sv("rect", { y: 5.9, width: 16, height: 1, fill: "#8a2c44" }, plaid);
+    const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
+    sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
+    sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit);
 
     // ── the far wall (flat) ──
     A("rect", { x: BK.x0, y: BK.top, width: BK.x1 - BK.x0, height: BK.bot - BK.top, fill: "url(#hhh-back)" });
@@ -21535,6 +21628,94 @@
     A("ellipse", { cx: 180, cy: BK.bot + 6, rx: 44, ry: 14, fill: "url(#hhh-spill)", style: "mix-blend-mode:screen" }, spill);
     an(spill, "animation:hhhPulse 6s ease-in-out infinite;");
 
+    // ── Will and Mike, seen from behind, standing on the right of the aisle (only on a school day) ──
+    // Same back view as the Byers' kitchen counter (lib/figures.js torsoBackA/B, headBackA/B); the boys are layered above the floor and the light pools, below the wet-floor sign.
+    const figL = A("g", {}), heartsG = A("g", { "pointer-events": "none" });
+    const FLOOR_Y = 501;                                                                                   // the floor at the depth they stand (t = 0.5)
+    const FIG = { a: { cx: 230, s: 0.86, len: 145, u: 21, f: 20, sl: [-21, 5], sr: [21, 5] }, b: { cx: 286, s: 0.88, len: 142, u: 23, f: 22, sl: [-24, 5], sr: [24, 5] } };
+    const KEYS = ["a", "b"], PS = { a: null, b: null };
+    const clear = n => { while (n.firstChild) n.removeChild(n.firstChild); };
+    KEYS.forEach(k => {
+      const F = FIG[k]; F.sy = FLOOR_Y - F.len * F.s;
+      A("ellipse", { cx: F.cx, cy: FLOOR_Y + 1, rx: 27 * F.s, ry: 4.6 * F.s, fill: "#000", opacity: 0.26 }, figL);   // contact shadow
+      F.g1 = A("g", {}, figL); F.g2 = A("g", {}, figL); F.r1 = A("g", {}, F.g1);
+      F.b1 = anim(A("g", {}, F.r1), `animation:hkBreathe ${k === "a" ? 4.2 : 4.8}s ease-in-out infinite;`);
+    });
+    const { drawArm, torsoBackA, torsoBackB, headBackA, headBackB } = bsKit(sv, anim, FIG);
+    const HH_BASE = { a: { sx: 0, head: [0, 1, 0], mood: "smile", look: 1, L: "lap", R: "lap", turn: 0 }, b: { sx: 0, head: [0, 1, 0], mood: "smile", look: -1, L: "lap", R: "lap", turn: 0 } };
+    const trans = (k, sx) => { const F = FIG[k]; F.g1.setAttribute("transform", `translate(${(F.cx + (sx || 0)).toFixed(1)} ${F.sy.toFixed(1)}) scale(${F.s})`); };
+    const drawFig = (k, p) => {
+      const F = FIG[k], isA = k === "a";
+      clear(F.b1); trans(k, p.sx);
+      const ag = sv("g", {}, F.b1), tg = sv("g", {}, F.b1);                                                // arms first (the forearms vanish behind the body), then body and legs, then the back of the head
+      drawArm(ag, k, false, [isA ? 7 : 8, 40], 0, 0, 0, F.sr); drawArm(ag, k, true, [-(isA ? 7 : 8), 40], 0, 0, 0, F.sl);
+      (isA ? torsoBackA : torsoBackB)(tg, (FLOOR_Y - F.sy) / F.s);
+      (isA ? headBackA : headBackB)(tg, p);
+    };
+    const slide = (k, to, ms) => {                                                                          // walk a boy sideways to a new offset
+      const from = PS[k].sx || 0;
+      if (reduce || ms <= 0 || from === to) { PS[k].sx = to; trans(k, to); return; }
+      const t0 = performance.now();
+      const tick = now => { const u = Math.min(1, (now - t0) / ms), e = u * u * (3 - 2 * u); PS[k].sx = from + (to - from) * e; trans(k, PS[k].sx); if (u < 1 && !leaving && figL.isConnected) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    };
+    // hearts, the speech bubble and the director
+    const HEART = "M0 2.6 C-7 -2.4 -3.4 -7.6 0 -3.8 C3.4 -7.6 7 -2.4 0 2.6 Z", HCOL = ["#ff8fb1", "#ff6f91", "#ffc0d6", "#ff7a9a", "#ffd0e0"];
+    if (!document.getElementById("ao3-bf-css")) { const st = document.createElement("style"); st.id = "ao3-bf-css"; st.textContent = "@keyframes bfHeart{0%{opacity:0;transform:translate(0,0) scale(.4)}15%{opacity:.95}70%{opacity:.8}100%{opacity:0;transform:translate(var(--dx,0px),-92px) scale(1.15)}}@keyframes bfPop{0%{opacity:0;transform:translate(-50%,-100%) scale(.85)}100%{opacity:1;transform:translate(-50%,-100%) scale(1)}}"; (document.head || document.documentElement).appendChild(st); }
+    const puff = n => {
+      if (reduce) return;
+      for (let i = 0; i < n; i++) later(() => {
+        const w = A("g", { transform: `translate(${(258 + (Math.random() - 0.5) * 50).toFixed(1)} ${(318 + Math.random() * 10).toFixed(1)}) scale(${(1.1 + Math.random() * 0.6).toFixed(2)})` }, heartsG);
+        anim(sv("path", { d: HEART, fill: HCOL[Math.floor(Math.random() * HCOL.length)] }, w), `--dx:${((Math.random() - 0.5) * 30).toFixed(0)}px;animation:bfHeart 2.4s ease-out forwards;`);
+        later(() => w.remove(), 2600);
+      }, i * 380);
+    };
+    const ov = el("div", "position:absolute;inset:0;pointer-events:none;overflow:hidden;");
+    let bub = null;
+    const hideBubble = () => { if (bub) { bub.remove(); bub = null; } };
+    const speak = (who, text) => {                                                                          // the bubble sits over whoever speaks; ask the browser where their head is on screen
+      hideBubble();
+      const k = who === "m" ? "b" : "a", F = FIG[k], pt = svg.createSVGPoint(); pt.x = F.cx + (PS[k] ? PS[k].sx || 0 : 0); pt.y = F.sy - 58 * F.s;
+      const m = svg.getScreenCTM(), r = ov.getBoundingClientRect(), sp = m ? pt.matrixTransform(m) : { x: r.left + r.width * 0.7, y: r.top + r.height * 0.45 };
+      const rawX = sp.x - r.left, w = r.width || 360, lo = w * 0.3, hi = w * 0.68, ax = Math.max(lo, Math.min(hi, rawX));
+      bub = el("div", `position:absolute;left:${ax.toFixed(0)}px;top:${Math.max(40, sp.y - r.top).toFixed(0)}px;transform:translate(-50%,-100%);max-width:56%;box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,'Times New Roman',serif;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,0.35);pointer-events:none;z-index:5;animation:bfPop .25s ease-out both;`, text);
+      bub.appendChild(el("div", `position:absolute;bottom:-5px;left:calc(50% + ${(rawX - ax).toFixed(0)}px);width:10px;height:10px;margin-left:-5px;background:#fff6e0;transform:rotate(45deg);`));
+      ov.appendChild(bub);
+    };
+    const setPose = patch => {
+      KEYS.forEach(k => { if (!patch[k] || !PS[k]) return; const q = Object.assign({}, patch[k]); if (q.sx != null) { slide(k, q.sx, 900); delete q.sx; } PS[k] = Object.assign({}, PS[k], q); drawFig(k, PS[k]); });
+      if (patch.jig && !reduce) KEYS.forEach(k => { try { FIG[k].r1.animate([{ transform: "translateY(0)" }, { transform: "translateY(-4px)" }, { transform: "translateY(0)" }, { transform: "translateY(-2px)" }, { transform: "translateY(0)" }], { duration: 520, easing: "ease-out" }); } catch {} });
+      if (patch.hearts) puff(patch.hearts);
+    };
+    let mi = 0, bi = 0, playing = false;
+    const readTime = t => 2600 + t.length * 48;
+    const start = () => { KEYS.forEach(k => { PS[k] = Object.assign({}, HH_BASE[k]); drawFig(k, PS[k]); }); };
+    const step = () => {
+      clearTimeout(tid);
+      const M = HH_MOMENTS[mi];
+      if (bi >= M.beats.length) { playing = false; hideBubble(); say("The moment settles. Tap either of them for another."); tid = setTimeout(another, reduce ? 6000 : 13000); return; }
+      const [who, text, patch0] = M.beats[bi++];
+      let patch = patch0 || {};
+      if (who === "w" || who === "m") patch = Object.assign({}, patch, { a: Object.assign({ turn: who === "w" ? 1 : 0 }, patch.a || {}), b: Object.assign({ turn: who === "m" ? -1 : 0 }, patch.b || {}) });   // seen from behind, the speaker turns their head a little towards the other
+      setPose(patch);
+      if (who === "n") { hideBubble(); say(text); } else speak(who, text);
+      tid = setTimeout(step, readTime(text));
+    };
+    const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(HH_KEY, String(mi)); } catch {} say("The main hall: Will and Mike by the lockers, backs to you, in no hurry at all."); tid = setTimeout(step, reduce ? 300 : 1100); };
+    const NOBODY = asleep
+      ? ["The main hall. Nobody about: Will and Mike are fast asleep " + hkSleep.up() + ".", "Lockers, buzzing lights, and an empty corridor. Both boys are asleep."]
+      : ["The main hall. Lockers, buzzing lights, and nobody about.", "An empty corridor. Somewhere a locker door ticks as it cools down."];
+    let nEmpty = 0;
+    const another = () => {
+      if (empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; }
+      const n = HH_MOMENTS.length; let k = Math.floor(Math.random() * (n - 1)); if (k >= mi) k++; play(k);
+    };
+    const next = () => { if (empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
+    sh.onClose = () => { clearTimeout(tid); hideBubble(); };
+    let first = Math.floor(Math.random() * HH_MOMENTS.length);
+    try { const last = parseInt(localStorage.getItem(HH_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < HH_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (HH_MOMENTS.length - 1))) % HH_MOMENTS.length; } catch {}
+    if (empty) { figL.setAttribute("display", "none"); heartsG.setAttribute("display", "none"); }
+
     // ── a yellow wet-floor sign near you ──
     {
       const p = FL(0.42, 0.3), s = sc(0.3) * 1.3;
@@ -21560,10 +21741,22 @@
       hit.addEventListener("click", () => bfFade(sh, () => openHawkinsHighDining()));
     }
 
-    field.appendChild(svg);
+    // Will and Mike: tap either for the next line (invisible areas added after the doors' so they win where they overlap)
+    if (!empty) KEYS.forEach(k => {
+      const F = FIG[k], top = F.sy - 62 * F.s;
+      const hit = A("rect", { x: (F.cx - 27 * F.s).toFixed(1), y: top.toFixed(1), width: (54 * F.s).toFixed(1), height: (FLOOR_Y - top).toFixed(1), fill: "transparent", "pointer-events": "all" });
+      hit.style.cursor = "pointer"; hit.setAttribute("role", "button"); hit.setAttribute("aria-label", k === "a" ? "Will" : "Mike");
+      hit.addEventListener("click", next);
+    });
+
+    field.appendChild(svg); field.appendChild(ov);
+    if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", () => { if (empty) { next(); return; } another(); }); }
+    if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
     pill("\u{1F3EB} outside", "Back out through the front doors", () => { close(); openHawkinsHigh(); });
     pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
     document.body.appendChild(sh.back);
+    if (empty) say(asleep ? "The main hall. Lockers, buzzing lights, and nobody about: Will and Mike are fast asleep " + hkSleep.up() + "." : "The main hall. Lockers, buzzing lights, and nobody about." + hkWhere.hint());
+    else play(first);
   }
 
   return { openHawkinsHighHall };
