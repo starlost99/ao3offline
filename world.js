@@ -24656,11 +24656,11 @@
       const x = 91.5, y = 220, w = 108, h = 40;
       const cp = sv("clipPath", { id: "bd-artclip" }, defs); sv("rect", { x: x + 2.2, y: y + 2.2, width: w - 4.4, height: h - 4.4 }, cp);
       const wash = (id, c) => { const g = sv("radialGradient", { id, cx: 0.5, cy: 0.5, r: 0.5 }, defs); sv("stop", { offset: 0, "stop-color": c, "stop-opacity": 0.85 }, g); sv("stop", { offset: 1, "stop-color": c, "stop-opacity": 0 }, g); };
-      wash("bd-art-r", "#eda9b8"); wash("bd-art-p", "#f5c6d1"); wash("bd-art-w", "#fff6f4");
-      rect(x + 1, y + 2, w, h, { fill: "#8a6a52", opacity: 0.08, rx: 1.5 });                                     // soft shadow on the wall
-      rect(x, y, w, h, { fill: "#d3b898", stroke: "#bda282", "stroke-width": 0.6, rx: 1.5 });                              // thin oak frame
-      rect(x + 2.2, y + 2.2, w - 4.4, h - 4.4, { fill: "#fbeaed" });                                             // blush paper
-      const art = grp({ "clip-path": "url(#bd-artclip)", opacity: 0.85 });
+      wash("bd-art-r", "#e98fa5"); wash("bd-art-p", "#f2b3c3"); wash("bd-art-w", "#fff6f4");
+      rect(x + 1, y + 2, w, h, { fill: "#8a6a52", opacity: 0.16, rx: 1.5 });                                     // soft shadow on the wall
+      rect(x, y, w, h, { fill: OAK, stroke: OAK_D, "stroke-width": 0.8, rx: 1.5 });                              // thin oak frame
+      rect(x + 2.2, y + 2.2, w - 4.4, h - 4.4, { fill: "#f9e3e8" });                                             // blush paper
+      const art = grp({ "clip-path": "url(#bd-artclip)" });
       ell(x + 14, y + 26, 22, 11, { fill: "url(#bd-art-r)" }, art);                                              // deeper rose cloud, left
       ell(x + 30, y + 12, 24, 9, { fill: "url(#bd-art-p)" }, art);
       ell(x + 62, y + 20, 26, 12, { fill: "url(#bd-art-p)", opacity: 0.8 }, art);
@@ -24670,7 +24670,7 @@
       ell(x + 20, y + 36, 24, 6, { fill: "url(#bd-art-w)", opacity: 0.9 }, art);
       [[38, 11, 2.4], [74, 17, 2.2], [88, 9, 3.2], [56, 27, 1.8], [18, 22, 2.4], [100, 19, 1.5]].forEach(([sx, sy, k]) => {   // small gold stars
         const X = x + sx, Y = y + sy;
-        path(`M${X} ${Y - k} L${f1(X + k * 0.32)} ${f1(Y - k * 0.32)} L${X + k} ${Y} L${f1(X + k * 0.32)} ${f1(Y + k * 0.32)} L${X} ${Y + k} L${f1(X - k * 0.32)} ${f1(Y + k * 0.32)} L${X - k} ${Y} L${f1(X - k * 0.32)} ${f1(Y - k * 0.32)} Z`, { fill: "#e6bd6a", opacity: 0.75 }, art);
+        path(`M${X} ${Y - k} L${f1(X + k * 0.32)} ${f1(Y - k * 0.32)} L${X + k} ${Y} L${f1(X + k * 0.32)} ${f1(Y + k * 0.32)} L${X} ${Y + k} L${f1(X - k * 0.32)} ${f1(Y + k * 0.32)} L${X - k} ${Y} L${f1(X - k * 0.32)} ${f1(Y - k * 0.32)} Z`, { fill: "#e6bd6a" }, art);
       });
       [[48, 14], [66, 9], [80, 24], [28, 30], [94, 30]].forEach(([sx, sy]) => circ(x + sx, y + sy, 0.55, { fill: "#fffaf0" }, art));   // tiny white specks
     }
