@@ -24430,7 +24430,7 @@
   // ceiling with an oak beam and a woven rattan pendant. On the far wall: a tall window on the right (dusk sky, trees, a moon) with a linen drape and sheer lace
   // curtains (tap the drapes to close them or open them again; saved as `ao3-bd-curtains`), and on the left THE NEST: a huge low platform bed (short oak feet, a channel-quilted bouclé frame, a thick rounded bouclé roll round the foot and sides,
   // a heaped white faux-fur duvet, a fluffy light pink blanket across the foot with a flap over the front) with a tall channel-quilted headboard, floral and plain pink pillows,
-  // a simple heart pillow and a plush bunny. Above the headboard two framed pictures (a moon and a butterfly); one continuous string of warm lights across the whole back wall (in front of the curtain). Beside the bed a round oak side table with a square glowing lamp, a candle, books and a small rose diary (tap it: the dashboard's own Period Tracker opens); an olive tree in a cream pot in the back
+  // a simple heart pillow and a plush bunny. Above the headboard one wide framed pink watercolour with gold stars; one continuous string of warm lights across the whole back wall (in front of the curtain). Beside the bed a round oak side table with a square glowing lamp, a candle, books and a small rose diary (tap it: the dashboard's own Period Tracker opens); an olive tree in a cream pot in the back
   // left corner (pot clear of the bed, every leaf on a twig); a rattan basket with a throw and a vase of pampas grass on the right; slippers on the rug.
   // The lamp, candle, lights and stars breathe (still under reduced motion).
   // Drawn in its own units (360 x 640; a phone shows about y 51 to 599). The far wall is x 24 to 336, y 190 to 410 (the floor line): to move something, give it those numbers.
@@ -24503,6 +24503,7 @@
     grad("bd-blank", [[0, "#fbf6ee"], [1, "#efe3d2"]]);
     grad("bd-drape", [[0, "#d6c4ac"], [1, "#c3ad92"]], 1, 0);
     rad("bd-lamp", [[0, "#ffd9a0", 0.85], [0.5, "#ffc477", 0.3], [1, "#ffc477", 0]]);
+    rad("bd-fairy", [[0, "#f8e6c4", 1], [0.5, "#f3dcb4", 0.5], [1, "#f3dcb4", 0]]);   // the fairy lights' own glow, the duvet's warm white
     rad("bd-pool", [[0, "#ffcf8a", 0.4], [1, "#ffcf8a", 0]]);
     rad("bd-vig", [[0.55, "#1b1230", 0], [1, "#1b1230", 0.5]]);
     rad("bd-moon", [[0, "#fff5d6", 0.9], [1, "#fff5d6", 0]]);
@@ -24566,9 +24567,32 @@
     for (let i = 0; i < 6; i++) circ(WX - 14 + i * 8, WY - 12, 1.8, { fill: "none", stroke: "#b5a18a", "stroke-width": 1 });
     rect(WX - 20, WY - 11, 22, WH + 26, { fill: "url(#bd-drape)", rx: 3 });
     for (let i = 0; i < 4; i++) line([WX - 15 + i * 5, WY - 9], [WX - 15 + i * 5, WY + WH + 14], { stroke: "#a99278", "stroke-width": 0.9, opacity: 0.5 });
-    rect(WX + 4, WY - 10, 26, WH + 20, { fill: "#fffaf2", opacity: 0.5, rx: 2 });
-    { const p = sv("pattern", { id: "bd-lace", width: 7, height: 7, patternUnits: "userSpaceOnUse" }, defs); circ(3.5, 3.5, 1.3, { fill: "#fff", opacity: 0.8 }, p); rect(WX + 4, WY - 10, 26, WH + 20, { fill: "url(#bd-lace)", opacity: 0.7 }); }
+    rect(WX, WY - 10, 30, WH + 20, { fill: "#fffaf2", opacity: 0.5, rx: 2 });   // starts at x WX (not WX + 4) so it tucks under the open left drape with no gap
+    { const p = sv("pattern", { id: "bd-lace", width: 7, height: 7, patternUnits: "userSpaceOnUse" }, defs); circ(3.5, 3.5, 1.3, { fill: "#fff", opacity: 0.8 }, p); rect(WX, WY - 10, 30, WH + 20, { fill: "url(#bd-lace)", opacity: 0.7 }); }
     rect(WX + WW - 8, WY - 11, 14, WH + 26, { fill: "url(#bd-drape)", rx: 3 });                                                   // a slim drape on the right
+
+    // the pouch's crystals (name, one-line note, little faceted drawing in a 100 x 100 box); used by the pouch popup below and by the one on the window sill
+    const CRYSTALS = [
+      { name: "Amethyst", note: "A calm purple stone, said to soothe a busy mind and help you rest.", svg: '<polygon points="50,10 63,30 60,82 40,82 37,30" fill="#a97bd8"/><polygon points="50,10 63,30 60,82 50,82" fill="#c9a6ee"/><polygon points="26,36 36,50 34,84 18,84 16,52" fill="#8d62c2"/><polygon points="26,36 36,50 34,84 26,84" fill="#a97bd8"/><polygon points="74,40 84,54 82,84 66,84 64,56" fill="#9b70cf"/><polygon points="74,40 84,54 82,84 74,84" fill="#b88ce2"/><polygon points="40,82 60,82 66,92 34,92" fill="#6d4a9c"/>' },
+      { name: "Rose quartz", note: "A soft pink stone of gentle love, said to bring kindness, to others and to yourself.", svg: '<polygon points="22,48 40,22 68,24 84,48 74,78 40,84 20,68" fill="#f0b3c9"/><polygon points="40,22 68,24 84,48 52,50" fill="#f9d3e0"/><polygon points="22,48 40,22 52,50 20,68" fill="#e59db9"/><polygon points="52,50 84,48 74,78 40,84" fill="#e8a4be"/><polygon points="20,68 52,50 40,84" fill="#d98aa8"/>' },
+      { name: "Citrine", note: "A sunny golden stone, said to carry warmth, joy and a little courage.", svg: '<polygon points="50,8 64,28 61,82 39,82 36,28" fill="#f0b23c"/><polygon points="50,8 64,28 61,82 50,82" fill="#fbd477"/><polygon points="25,38 35,52 33,84 17,84 15,54" fill="#d9952a"/><polygon points="25,38 35,52 33,84 25,84" fill="#efb447"/><polygon points="75,42 85,56 83,84 67,84 65,58" fill="#e3a232"/><polygon points="75,42 85,56 83,84 75,84" fill="#f6c660"/><polygon points="39,82 61,82 67,92 33,92" fill="#a86f1c"/>' },
+      { name: "Aquamarine", note: "A cool sea-blue stone, said to bring clear thoughts, calm waters and easy words.", svg: '<polygon points="50,10 74,26 80,58 62,86 38,86 20,58 26,26" fill="#6cc3d5"/><polygon points="50,10 74,26 50,44 26,26" fill="#a8e4ee"/><polygon points="26,26 50,44 20,58" fill="#7fd0e0"/><polygon points="74,26 80,58 50,44" fill="#58b0c6"/><polygon points="20,58 50,44 38,86" fill="#4fa3ba"/><polygon points="50,44 80,58 62,86 38,86" fill="#63bad0"/>' },
+      { name: "Moonstone", note: "A milky, glowing stone, said to hold soft intuition and carry you gently through change.", svg: '<polygon points="50,12 78,30 82,62 58,88 30,84 16,56 24,28" fill="#d9dcf0"/><polygon points="50,12 78,30 50,46 24,28" fill="#f1f3fc"/><polygon points="24,28 50,46 16,56" fill="#c4c9e6"/><polygon points="78,30 82,62 50,46" fill="#bcc7ec"/><polygon points="16,56 50,46 30,84" fill="#b3b9dc"/><polygon points="50,46 82,62 58,88 30,84" fill="#cdd2ee"/><polygon points="40,34 54,30 50,42" fill="#ffffff" opacity="0.7"/>' }
+    ];
+    // ── 💎 the crystal you last took from the pouch sits on the window sill (small, on the sill's top edge at y 370, x about 296). Saved as `ao3-bd-crystal` (its name) until you take another.
+    //    Drawn BEFORE the curtain panels, so closed curtains cover it, and paintCurtains also fades it out while they are closed ──
+    const CRY_KEY = "ao3-bd-crystal";
+    const sillG = grp();
+    sillG.style.transition = "opacity .45s ease";
+    const placeCrystal = (name) => {
+      while (sillG.firstChild) sillG.removeChild(sillG.firstChild);
+      const k = CRYSTALS.find(x => x.name === name);
+      if (!k) return;
+      const sc = 0.13, cx = 296;
+      ell(cx, 370.6, 5.8, 1.1, { fill: "#cdbba5", opacity: 0.7 }, sillG);   // a soft shadow on the sill
+      A("g", { transform: "translate(" + f1(cx - 50 * sc) + " " + f1(370.6 - 86 * sc) + ") scale(" + sc + ")" }, sillG).innerHTML = k.svg;
+    };
+    try { placeCrystal(localStorage.getItem(CRY_KEY)); } catch (e) {}
 
     // ── 🪟 the curtains close: two linen panels slide in from the edges and meet over the window (open, only 22 and 14 units of each show, exactly where the old drapes stand).
     //    Saved as `ao3-bd-curtains` ("closed" or nothing). Their tap areas are added in the tap section, BEFORE the lamp's, so the lamp still wins where they meet ──
@@ -24593,6 +24617,7 @@
     const paintCurtains = () => {
       curtL.style.transform = "translateX(" + (curtainsClosed ? 0 : curtOpenL) + "px)";
       curtR.style.transform = "translateX(" + (curtainsClosed ? 0 : curtOpenR) + "px)";
+      sillG.style.opacity = curtainsClosed ? "0" : "1";
     };
     paintCurtains();
     {
@@ -24609,8 +24634,8 @@
       for (let i = 1; i < N; i++) {
         const u = i / N, x = X0 + (X1 - X0) * u, y = HY + 4 * SAG * u * (1 - u);
         line([x, y], [x, y + 2.6], { stroke: "#8c765c", "stroke-width": 0.8 });
-        glow(circ(x, y + 4.4, 4.5, { fill: "url(#bd-lamp)", opacity: 0.6 }));
-        shade(an(ell(x, y + 4.6, 1.7, 2.1, { fill: "#ffd78f" }), `animation:bdTwinkle ${3 + (i % 4)}s ease-in-out ${(i % 5) * 0.4}s infinite;`), "#b39a74");
+        glow(circ(x, y + 4.4, 6.5, { fill: "url(#bd-fairy)", opacity: 0.85 }));
+        shade(an(ell(x, y + 4.6, 1.7, 2.1, { fill: "#f1e0c3", stroke: "#cdb698", "stroke-width": 0.35 }), `animation:bdTwinkle ${3 + (i % 4)}s ease-in-out ${(i % 5) * 0.4}s infinite;`), "#b9ad9c");   // bulbs are the duvet's #fbf6ee
       }
     }
 
@@ -24621,31 +24646,34 @@
     //    group, so the bed is squeezed twice (screen x = 0.801 x + 43.2) and its rim at the head is x 74 to 234 on screen, which is x 57 to 236 in this group's units; the panel is
     //    x 62 to 229 here (screen 78 to 228), centred on the bed. One stitched horizontal seam across it at y 306 ──
     {
-      path("M62 388 V276 Q62 264 74 264 H217 Q229 264 229 276 V388 Z", { fill: "url(#bd-head)", stroke: "#d2bfa5", "stroke-width": 1, "stroke-linejoin": "round" });   // rounded top, square bottom (hidden behind the bed)
-      for (let i = 1; i < 8; i++) { const x = 62 + 20.875 * i; line([x, 274], [x, 372], { stroke: "#d6c4ac", "stroke-width": 1.3, opacity: 0.8 }); }
+      path("M62 388 V296 Q62 284 74 284 H217 Q229 284 229 296 V388 Z", { fill: "url(#bd-head)", stroke: "#d2bfa5", "stroke-width": 1, "stroke-linejoin": "round" });   // rounded top, square bottom (hidden behind the bed)
+      for (let i = 1; i < 8; i++) { const x = 62 + 20.875 * i; line([x, 294], [x, 372], { stroke: "#d6c4ac", "stroke-width": 1.3, opacity: 0.8 }); }
       line([62, 306], [229, 306], { stroke: "#cdb99d", "stroke-width": 1.4, opacity: 0.95 });                                   // the horizontal seam
       line([62, 307.6], [229, 307.6], { stroke: "#fff", "stroke-width": 0.8, opacity: 0.5 });                                    // its soft highlight
     }
-    // two matching framed pictures, centred over the headboard (its middle is x 145.5): a crescent moon with stars, and a pink butterfly
-    [108.5, 150.5].forEach((x, i) => {
-      const y = 219, w = 32, h = 37, cx = x + w / 2, cy = y + h / 2;
-      rect(x + 1, y + 2, w, h, { fill: "#8a6a52", opacity: 0.16, rx: 1.5 });                                     // soft shadow on the wall
-      rect(x, y, w, h, { fill: OAK, stroke: OAK_D, "stroke-width": 0.8, rx: 1.5 });                              // thin oak frame
-      rect(x + 2.2, y + 2.2, w - 4.4, h - 4.4, { fill: "#fbf5ee" });                                             // cream mount
-      rect(x + 5.5, y + 5.5, w - 11, h - 11, { fill: i ? "#fbe4e9" : "#d9a3b8" });
-      if (i === 0) {                                                                                             // the moon and stars
-        path(`M${cx + 2} ${cy - 9} A9.5 9.5 0 1 0 ${cx + 7} ${cy + 7} A8 8 0 0 1 ${cx + 2} ${cy - 9} Z`, { fill: "#fff3dc" });
-        [[cx + 5, cy - 4, 2.6], [cx - 6.5, cy - 9, 1.6], [cx + 6.5, cy + 10, 1.4]].forEach(([sx, sy, k]) => path(`M${sx} ${sy - k} Q${sx} ${sy} ${sx + k} ${sy} Q${sx} ${sy} ${sx} ${sy + k} Q${sx} ${sy} ${sx - k} ${sy} Q${sx} ${sy} ${sx} ${sy - k} Z`, { fill: "#fff9ec" }));
-      } else {                                                                                                   // the butterfly
-        [-1, 1].forEach(d => {
-          path(`M${cx} ${cy - 1} C${cx + d * 4} ${cy - 11} ${cx + d * 12} ${cy - 11} ${cx + d * 9.5} ${cy - 3} Q${cx + d * 8} ${cy + 1} ${cx} ${cy} Z`, { fill: "#e58fa8", stroke: "#c96f8a", "stroke-width": 0.6 });
-          path(`M${cx} ${cy} C${cx + d * 9} ${cy} ${cx + d * 10} ${cy + 9} ${cx + d * 4.5} ${cy + 8} Q${cx + d * 1.5} ${cy + 6} ${cx} ${cy + 2} Z`, { fill: "#f3b6c5", stroke: "#c96f8a", "stroke-width": 0.6 });
-          circ(cx + d * 6, cy - 5, 1.5, { fill: "#fff4f6" });
-          path(`M${cx} ${cy - 4} Q${cx + d * 1} ${cy - 9} ${cx + d * 4} ${cy - 10}`, { fill: "none", stroke: "#7d5560", "stroke-width": 0.6, "stroke-linecap": "round" });
-        });
-        ell(cx, cy + 1, 1, 5.5, { fill: "#7d5560" });
-      }
-    });
+    // one wide framed watercolour over the headboard (its middle is x 145.5): soft pink clouds washing from rose to blush, a few small gold stars, no moon
+    {
+      const x = 91.5, y = 220, w = 108, h = 40;
+      const cp = sv("clipPath", { id: "bd-artclip" }, defs); sv("rect", { x: x + 2.2, y: y + 2.2, width: w - 4.4, height: h - 4.4 }, cp);
+      const wash = (id, c) => { const g = sv("radialGradient", { id, cx: 0.5, cy: 0.5, r: 0.5 }, defs); sv("stop", { offset: 0, "stop-color": c, "stop-opacity": 0.85 }, g); sv("stop", { offset: 1, "stop-color": c, "stop-opacity": 0 }, g); };
+      wash("bd-art-r", "#eda9b8"); wash("bd-art-p", "#f5c6d1"); wash("bd-art-w", "#fff6f4");
+      rect(x + 1, y + 2, w, h, { fill: "#8a6a52", opacity: 0.08, rx: 1.5 });                                     // soft shadow on the wall
+      rect(x, y, w, h, { fill: "#d3b898", stroke: "#bda282", "stroke-width": 0.6, rx: 1.5 });                              // thin oak frame
+      rect(x + 2.2, y + 2.2, w - 4.4, h - 4.4, { fill: "#fbeaed" });                                             // blush paper
+      const art = grp({ "clip-path": "url(#bd-artclip)", opacity: 0.85 });
+      ell(x + 14, y + 26, 22, 11, { fill: "url(#bd-art-r)" }, art);                                              // deeper rose cloud, left
+      ell(x + 30, y + 12, 24, 9, { fill: "url(#bd-art-p)" }, art);
+      ell(x + 62, y + 20, 26, 12, { fill: "url(#bd-art-p)", opacity: 0.8 }, art);
+      ell(x + 92, y + 11, 18, 10, { fill: "url(#bd-art-r)", opacity: 0.8 }, art);                                 // rose cloud, top right
+      ell(x + 98, y + 28, 14, 9, { fill: "url(#bd-art-r)", opacity: 0.7 }, art);
+      ell(x + 54, y + 36, 40, 7, { fill: "url(#bd-art-w)" }, art);                                               // pale mist along the bottom
+      ell(x + 20, y + 36, 24, 6, { fill: "url(#bd-art-w)", opacity: 0.9 }, art);
+      [[38, 11, 2.4], [74, 17, 2.2], [88, 9, 3.2], [56, 27, 1.8], [18, 22, 2.4], [100, 19, 1.5]].forEach(([sx, sy, k]) => {   // small gold stars
+        const X = x + sx, Y = y + sy;
+        path(`M${X} ${Y - k} L${f1(X + k * 0.32)} ${f1(Y - k * 0.32)} L${X + k} ${Y} L${f1(X + k * 0.32)} ${f1(Y + k * 0.32)} L${X} ${Y + k} L${f1(X - k * 0.32)} ${f1(Y + k * 0.32)} L${X - k} ${Y} L${f1(X - k * 0.32)} ${f1(Y - k * 0.32)} Z`, { fill: "#e6bd6a", opacity: 0.75 }, art);
+      });
+      [[48, 14], [66, 9], [80, 24], [28, 30], [94, 30]].forEach(([sx, sy]) => circ(x + sx, y + sy, 0.55, { fill: "#fffaf0" }, art));   // tiny white specks
+    }
 
     // ── the olive tree in a cream pot: it stands in the back left corner, the pot clear of the bed's edge, and every leaf grows on a twig ──
     {
@@ -25155,13 +25183,6 @@
 
     // ── 💎 the pouch's tap area (invisible, added last): a popup with one of three crystals at random. The pouch is scaled 0.68 about its foot, so it covers about x 261 to 286, y 424 to 451 ──
     {
-      const CRYSTALS = [
-        { name: "Amethyst", note: "A calm purple stone, said to soothe a busy mind and help you rest.", svg: '<polygon points="50,10 63,30 60,82 40,82 37,30" fill="#a97bd8"/><polygon points="50,10 63,30 60,82 50,82" fill="#c9a6ee"/><polygon points="26,36 36,50 34,84 18,84 16,52" fill="#8d62c2"/><polygon points="26,36 36,50 34,84 26,84" fill="#a97bd8"/><polygon points="74,40 84,54 82,84 66,84 64,56" fill="#9b70cf"/><polygon points="74,40 84,54 82,84 74,84" fill="#b88ce2"/><polygon points="40,82 60,82 66,92 34,92" fill="#6d4a9c"/>' },
-        { name: "Rose quartz", note: "A soft pink stone of gentle love, said to bring kindness, to others and to yourself.", svg: '<polygon points="22,48 40,22 68,24 84,48 74,78 40,84 20,68" fill="#f0b3c9"/><polygon points="40,22 68,24 84,48 52,50" fill="#f9d3e0"/><polygon points="22,48 40,22 52,50 20,68" fill="#e59db9"/><polygon points="52,50 84,48 74,78 40,84" fill="#e8a4be"/><polygon points="20,68 52,50 40,84" fill="#d98aa8"/>' },
-        { name: "Citrine", note: "A sunny golden stone, said to carry warmth, joy and a little courage.", svg: '<polygon points="50,8 64,28 61,82 39,82 36,28" fill="#f0b23c"/><polygon points="50,8 64,28 61,82 50,82" fill="#fbd477"/><polygon points="25,38 35,52 33,84 17,84 15,54" fill="#d9952a"/><polygon points="25,38 35,52 33,84 25,84" fill="#efb447"/><polygon points="75,42 85,56 83,84 67,84 65,58" fill="#e3a232"/><polygon points="75,42 85,56 83,84 75,84" fill="#f6c660"/><polygon points="39,82 61,82 67,92 33,92" fill="#a86f1c"/>' },
-        { name: "Aquamarine", note: "A cool sea-blue stone, said to bring clear thoughts, calm waters and easy words.", svg: '<polygon points="50,10 74,26 80,58 62,86 38,86 20,58 26,26" fill="#6cc3d5"/><polygon points="50,10 74,26 50,44 26,26" fill="#a8e4ee"/><polygon points="26,26 50,44 20,58" fill="#7fd0e0"/><polygon points="74,26 80,58 50,44" fill="#58b0c6"/><polygon points="20,58 50,44 38,86" fill="#4fa3ba"/><polygon points="50,44 80,58 62,86 38,86" fill="#63bad0"/>' },
-        { name: "Moonstone", note: "A milky, glowing stone, said to hold soft intuition and carry you gently through change.", svg: '<polygon points="50,12 78,30 82,62 58,88 30,84 16,56 24,28" fill="#d9dcf0"/><polygon points="50,12 78,30 50,46 24,28" fill="#f1f3fc"/><polygon points="24,28 50,46 16,56" fill="#c4c9e6"/><polygon points="78,30 82,62 50,46" fill="#bcc7ec"/><polygon points="16,56 50,46 30,84" fill="#b3b9dc"/><polygon points="50,46 82,62 58,88 30,84" fill="#cdd2ee"/><polygon points="40,34 54,30 50,42" fill="#ffffff" opacity="0.7"/>' }
-      ];
       // Which crystal comes out: the one that fits what you usually log TOMORROW (cycle day + 1, the same day the dashboard's "tomorrow" card uses, from lib/day-stats.js).
       // Each logged symptom leans towards a crystal (weights below, coarse on purpose); the symptoms you log most on that day count most, and a low typical mood, energy
       // or sleep adds a little. Highest total wins; ties and "nothing to go on" fall back to a pick seeded by the date. No period logged yet: a random crystal, as before.
@@ -25204,6 +25225,9 @@
       t.addEventListener("click", () => {
         if (!sh.back.isConnected || sh.back.querySelector("[data-crystal]")) return;
         const pick = pickCrystal(), c = pick.c;
+        try { localStorage.setItem(CRY_KEY, c.name); } catch (e) {}
+        placeCrystal(c.name);
+        caption.textContent = "You set the " + c.name.toLowerCase() + " on the window sill." + (curtainsClosed ? " The curtains hide it for now." : "");
         const el = sh.kit.el;
         const veil = el("div", "position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;background:rgba(10,7,24,0.72);font-family:Georgia,'Times New Roman',serif;animation:bdCrV .3s ease both;cursor:pointer;");
         veil.setAttribute("data-crystal", "");
