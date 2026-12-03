@@ -21282,7 +21282,7 @@
 };
 
 // ════════ hawkins-high-hall.js ════════
-// hawkins-high-hall.js — 🏫 the main hallway inside Hawkins High (openHawkinsHighHall). On a school day Will and Mike are here (seen from behind, eight moments); otherwise the hall is empty.
+// hawkins-high-hall.js — 🏫 the main hallway inside Hawkins High (openHawkinsHighHall). On a school day Will and Mike stand here facing you (eight moments); otherwise the hall is empty.
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["hawkins-high-hall"] = function (ctx) {
   'use strict';
@@ -21297,75 +21297,76 @@
   const openHawkinsHighDining = (...args) => world.openHawkinsHighDining(...args);
 
   // ── Will and Mike in the main hall (the school day: hkWhere.school(), a weekday before 3 pm after breakfast) ──
-  // Seen from behind, standing on the right of the aisle (the same back view as the Byers' kitchen counter: arms hidden, the speaker turns their head a little towards the other).
-  // Each moment: beats [who, text, patch?]. who: "w" Will, "m" Mike, "n" the caption only. A patch can carry { hearts: n, jig: true, a: { sx }, b: { sx } }; sx slides that boy sideways
-  // (a = Will, b = Mike, in picture units, 0 = where they started). The last moment played is saved (`ao3-hh-moment`).
+  // They stand side by side in the aisle, facing you (the front view with legs: the seated models' torsos and heads, trousers and shoes drawn in this file).
+  // Each moment: beats [who, text, patch?]. who: "w" Will, "m" Mike, "n" the caption only. A patch can carry { hearts: n, jig: true } and poses { a: Will's, b: Mike's }: mood, eyes, look, blush,
+  // sx (slides that boy sideways over 0.9 s), and R / L hands: "side" (hanging) or [dx, dy, held] measured in screen units from that boy's neck, held: "book".
+  // The last moment played is saved (`ao3-hh-moment`).
   const HH_KEY = "ao3-hh-moment";
   const HH_MOMENTS = [
     { name: "between bells", beats: [
       ["n", "The bell goes and the main hall fills with slamming lockers and squeaking sneakers. Will and Mike stand perfectly still in the middle of it, like two rocks in a stream."],
       ["w", "You can’t just stand in the hallway, Mike."],
-      ["m", "I’m not standing. I’m waiting for the crowd to thin out."],
+      ["m", "I’m not standing. I’m waiting for the crowd to thin out.", { b: { mood: "smirk" } }],
       ["w", "That’s what standing is."],
       ["m", "It’s strategic standing."],
       ["n", "A kid with a trombone case clips Mike’s backpack and apologises to the wall."],
-      ["m", "See? Strategy."],
-      ["w", "Strategy got you bumped by a trombone.", { jig: true }]] },
+      ["m", "See? Strategy.", { b: { mood: "grin" } }],
+      ["w", "Strategy got you bumped by a trombone.", { a: { mood: "grin" }, jig: true }]] },
     { name: "quiz friday", beats: [
-      ["n", "Chapter 7 is circuits, the quiz is Friday, and Mike has decided to teach it out loud, in a corridor, to somebody who is trying to walk."],
+      ["n", "Chapter 7 is circuits, the quiz is Friday, and Mike has decided to teach it out loud, in a corridor, to somebody who is trying to walk.", { b: { L: [-12, 27, "book"] } }],
       ["m", "Okay. Voltage is how hard the electricity pushes. Current is how much actually gets through."],
-      ["w", "And resistance is Mr. Clarke’s face when you ask a question."],
+      ["w", "And resistance is Mr. Clarke’s face when you ask a question.", { a: { mood: "smirk" } }],
       ["m", "Resistance is what slows it down. V equals I times R. Write that on your hand."],
-      ["w", "I know V equals I times R. I just like hearing you do the voice."],
+      ["w", "I know V equals I times R. I just like hearing you do the voice.", { a: { mood: "grin" } }],
       ["m", "I don’t have a voice."],
       ["w", "You have a teacher voice. It goes up at the end."],
-      ["n", "Mike says the formula again, flat as a board. It still goes up at the end.", { hearts: 1 }]] },
+      ["n", "Mike says the formula again, flat as a board. It still goes up at the end.", { hearts: 1, b: { mood: "o", blush: true } }]] },
     { name: "the combination", beats: [
       ["n", "They have just walked away from Mike’s locker, which took four tries and one kick."],
       ["w", "Thirty-two, eight, eleven."],
-      ["m", "What?"],
-      ["w", "Your combination. You mutter it every morning. Like a spell."],
+      ["m", "What?", { b: { mood: "o" } }],
+      ["w", "Your combination. You mutter it every morning. Like a spell.", { a: { mood: "smirk" } }],
       ["m", "Nobody can hear that."],
       ["w", "I can hear that."],
-      ["m", "Okay. I’m getting a new combination."],
-      ["w", "I’ll still hear it.", { hearts: 1 }],
-      ["n", "Mike says nothing for four whole steps. For Mike that is a speech."]] },
+      ["m", "Okay. I’m getting a new combination.", { b: { mood: "smirk" } }],
+      ["w", "I’ll still hear it.", { hearts: 1, a: { blush: true, mood: "smile" } }],
+      ["n", "Mike says nothing for four whole steps. For Mike that is a speech.", { b: { blush: true } }]] },
     { name: "the lights", beats: [
-      ["n", "One of the long tubes in the ceiling buzzes and stutters, and Will looks up at it a beat too long."],
+      ["n", "One of the long tubes in the ceiling buzzes and stutters, and Will looks up at it a beat too long.", { a: { look: 0, mood: "calm" } }],
       ["m", "It’s the ballast. Mr. Clarke said."],
       ["w", "I know."],
       ["m", "It’s been doing that since September."],
       ["w", "I know. It’s just loud today."],
-      ["n", "Mike steps a little closer, until their shoulders almost touch. The tube settles back into a hum.", { b: { sx: -8 } }],
+      ["n", "Mike steps a little closer, until their shoulders almost touch. The tube settles back into a hum.", { b: { sx: -9, mood: "calm" } }],
       ["m", "Better?"],
-      ["w", "Better.", { hearts: 1 }]] },
+      ["w", "Better.", { hearts: 1, a: { mood: "smile", look: 1 } }]] },
     { name: "tater tots", beats: [
       ["n", "Somewhere behind the double doors at the far end, somebody is frying tater tots, and the whole corridor smells like it."],
       ["m", "Is it sloppy joes today?"],
       ["w", "Sloppy joes, tots and the chocolate pudding."],
-      ["m", "The pudding that is chocolate, or the one that is mostly brown?"],
+      ["m", "The pudding that is chocolate, or the one that is mostly brown?", { b: { mood: "smirk" } }],
       ["w", "Mostly brown."],
       ["m", "I’ll take the brown one. The brown one has never lied to me."],
-      ["w", "That’s the saddest thing you’ve ever said."],
-      ["m", "I’ll eat the tots first. The tots have never hurt anybody.", { jig: true }]] },
+      ["w", "That’s the saddest thing you’ve ever said.", { a: { mood: "grin" } }],
+      ["m", "I’ll eat the tots first. The tots have never hurt anybody.", { b: { mood: "grin" }, jig: true }]] },
     { name: "the trophy case", beats: [
-      ["n", "Down the hall, on the left, the trophy case glows like a shop window. Tigers, gold cups and one very small ball."],
+      ["n", "Across the hall the trophy case glows like a shop window. Tigers, gold cups and one very small ball."],
       ["m", "State champions. Nineteen seventy-four."],
       ["w", "You’ve read that plaque a hundred times."],
       ["m", "Somebody should put something in there from this decade."],
       ["w", "Like what?"],
-      ["m", "Us. Best attendance."],
+      ["m", "Us. Best attendance.", { b: { mood: "smirk" } }],
       ["w", "Nobody gets a trophy for attendance, Mike."],
-      ["m", "That’s what they want you to think."],
-      ["n", "Will laughs once, through his nose, and Mike counts it as a win.", { jig: true }]] },
+      ["m", "That’s what they want you to think.", { b: { mood: "grin" } }],
+      ["n", "Will laughs once, through his nose, and Mike counts it as a win.", { jig: true, a: { mood: "grin" } }]] },
     { name: "wet floor", beats: [
-      ["n", "Behind them, a yellow sign says the floor is wet. The floor is not wet. It has not been wet since September."],
+      ["n", "Behind them a yellow sign says the floor is wet. The floor is not wet. It has not been wet since September."],
       ["m", "I’m starting a petition."],
       ["w", "For what?"],
-      ["m", "Either wet the floor or take the sign away. Pick one. This is how kids stop trusting institutions."],
+      ["m", "Either wet the floor or take the sign away. Pick one. This is how kids stop trusting institutions.", { b: { mood: "smirk" } }],
       ["w", "You’re the one who walks around it every single morning."],
-      ["m", "Because it says wet!"],
-      ["w", "Because it says wet.", { jig: true }]] },
+      ["m", "Because it says wet!", { b: { mood: "o" } }],
+      ["w", "Because it says wet.", { a: { mood: "grin" }, jig: true }]] },
     { name: "the late bell", beats: [
       ["n", "The hall has emptied. The last locker slams somewhere, and then the late bell rings, one long flat note. Neither of them moves."],
       ["w", "That was the late bell."],
@@ -21374,7 +21375,7 @@
       ["m", "Five more seconds. It’s so quiet. I never get to see it quiet."],
       ["n", "It’s true. Without the crowd the corridor looks like another place: the tubes hum, the floor shines, the doors at the end glow gold. They stand in it.", { hearts: 1 }],
       ["w", "…Okay. Five."],
-      ["n", "They count to five. It takes about thirty seconds.", { hearts: 2, b: { sx: -8 } }]] }
+      ["n", "They count to five. It takes about thirty seconds.", { hearts: 2, b: { sx: -9 } }]] }
   ];
 
   // ── THE MAIN HALLWAY ──
@@ -21628,35 +21629,64 @@
     A("ellipse", { cx: 180, cy: BK.bot + 6, rx: 44, ry: 14, fill: "url(#hhh-spill)", style: "mix-blend-mode:screen" }, spill);
     an(spill, "animation:hhhPulse 6s ease-in-out infinite;");
 
-    // ── Will and Mike, seen from behind, standing on the right of the aisle (only on a school day) ──
-    // Same back view as the Byers' kitchen counter (lib/figures.js torsoBackA/B, headBackA/B); the boys are layered above the floor and the light pools, below the wet-floor sign.
-    const figL = A("g", {}), heartsG = A("g", { "pointer-events": "none" });
+    // ── Will and Mike, standing in the aisle facing you (only on a school day) ──
+    // The seated models' torsos and heads, with trousers and shoes drawn here (legsFront) so they can stand: legs outside the breathing group so the feet stay on the floor,
+    // arms drawn above in their own layer. Mike's chunky knit is squeezed a little narrower so he does not look as wide as he is tall.
     const FLOOR_Y = 501;                                                                                   // the floor at the depth they stand (t = 0.5)
-    const FIG = { a: { cx: 230, s: 0.86, len: 145, u: 21, f: 20, sl: [-21, 5], sr: [21, 5] }, b: { cx: 286, s: 0.88, len: 142, u: 23, f: 22, sl: [-24, 5], sr: [24, 5] } };
+    const FIG = { a: { cx: 232, s: 0.84, len: 146, u: 21, f: 20, sl: [-21, 5], sr: [21, 5] }, b: { cx: 285, s: 0.84, len: 149, u: 23, f: 22, sl: [-22.5, 5], sr: [22.5, 5], tw: 0.92 } };
     const KEYS = ["a", "b"], PS = { a: null, b: null };
     const clear = n => { while (n.firstChild) n.removeChild(n.firstChild); };
+    const LEGS = {                                                                                          // top (under the sweater hem), hip / knee / ankle outer and inner edges, shoe width, colours
+      a: { top: 54, hO: 22.5, kO: 21, aO: 17.2, hI: 0.9, kI: 1.9, aI: 5.6, sw: 17, pants: "#3f5878", pantsD: "#2c4058", pantsL: "#4d6a8c", shoe: "#e9e4d6", shoeD: "#a89f8a", sole: "#f8f6ee" },
+      b: { top: 57, hO: 24, kO: 22.4, aO: 18.6, hI: 0.9, kI: 2.0, aI: 6.0, sw: 18, pants: "#2c3140", pantsD: "#1c2030", pantsL: "#3a4052", shoe: "#2a2a30", shoeD: "#101014", sole: "#6a6a72" }
+    };
+    const legsFront = (g, k) => {
+      const F = FIG[k], C = LEGS[k], ank = F.len - 11, kn = C.top + (ank - C.top) * 0.52;
+      [-1, 1].forEach(sd => {
+        const X = v => (sd * v).toFixed(1);
+        sv("path", { d: `M${X(C.hI)} ${C.top} L${X(C.hO)} ${C.top} L${X(C.kO)} ${kn.toFixed(1)} L${X(C.aO)} ${ank} L${X(C.aI)} ${ank} L${X(C.kI)} ${kn.toFixed(1)} Z`, fill: C.pants, stroke: C.pantsD, "stroke-width": 0.7, "stroke-linejoin": "round" }, g);
+        sv("path", { d: `M${X((C.hO + C.hI) / 2 + 2)} ${C.top + 8} L${X((C.kO + C.kI) / 2 + 1.5)} ${(kn - 2).toFixed(1)} L${X((C.aO + C.aI) / 2 + 1)} ${ank - 4}`, stroke: C.pantsL, "stroke-width": 2.2, fill: "none", opacity: 0.35, "stroke-linecap": "round" }, g);   // a soft highlight down each leg
+        sv("path", { d: `M${X(C.kI + 2)} ${(kn - 1.5).toFixed(1)} Q${X((C.kO + C.kI) / 2)} ${(kn + 1.5).toFixed(1)} ${X(C.kO - 2)} ${(kn - 1.5).toFixed(1)}`, stroke: C.pantsD, "stroke-width": 0.6, fill: "none", opacity: 0.6 }, g);                                   // the knee crease
+        sv("path", { d: `M${X(C.aI)} ${ank - 2.2} L${X(C.aO)} ${ank - 2.2}`, stroke: C.pantsD, "stroke-width": 0.5, opacity: 0.7 }, g);                                                                                                                    // the hem stitching
+        const cx = sd * (C.aO + C.aI) / 2, w = C.sw / 2, sh = sv("g", { transform: `rotate(${sd * 7} ${cx.toFixed(1)} ${ank})` }, g);                                // each shoe toes out a little
+        sv("path", { d: `M${(cx - w + 1.4).toFixed(1)} ${ank - 2} L${(cx + w - 1.4).toFixed(1)} ${ank - 2} L${(cx + w).toFixed(1)} ${F.len - 5} Q${(cx + w).toFixed(1)} ${F.len} ${(cx + w - 4).toFixed(1)} ${F.len} L${(cx - w + 4).toFixed(1)} ${F.len} Q${(cx - w).toFixed(1)} ${F.len} ${(cx - w).toFixed(1)} ${F.len - 5} Z`, fill: C.shoe, stroke: C.shoeD, "stroke-width": 0.7, "stroke-linejoin": "round" }, sh);
+        sv("path", { d: `M${(cx - w + 0.4).toFixed(1)} ${F.len - 2.4} L${(cx + w - 0.4).toFixed(1)} ${F.len - 2.4}`, stroke: C.sole, "stroke-width": 2.2, "stroke-linecap": "round" }, sh);                                          // the sole
+        sv("path", { d: `M${(cx - w * 0.55).toFixed(1)} ${F.len - 7} Q${cx.toFixed(1)} ${F.len - 9.4} ${(cx + w * 0.55).toFixed(1)} ${F.len - 7}`, stroke: C.shoeD, "stroke-width": 0.5, fill: "none", opacity: 0.7 }, sh);                       // the toe cap
+        [0, 1, 2].forEach(i => sv("path", { d: `M${(cx - 2.4).toFixed(1)} ${(ank + 0.8 + i * 2.1).toFixed(1)} H${(cx + 2.4).toFixed(1)}`, stroke: C.shoeD, "stroke-width": 0.5, opacity: 0.75 }, sh));                                      // laces
+      });
+    };
+    const bodyL = A("g", {});
     KEYS.forEach(k => {
       const F = FIG[k]; F.sy = FLOOR_Y - F.len * F.s;
-      A("ellipse", { cx: F.cx, cy: FLOOR_Y + 1, rx: 27 * F.s, ry: 4.6 * F.s, fill: "#000", opacity: 0.26 }, figL);   // contact shadow
-      F.g1 = A("g", {}, figL); F.g2 = A("g", {}, figL); F.r1 = A("g", {}, F.g1);
-      F.b1 = anim(A("g", {}, F.r1), `animation:hkBreathe ${k === "a" ? 4.2 : 4.8}s ease-in-out infinite;`);
+      A("ellipse", { cx: F.cx, cy: FLOOR_Y + 1, rx: 24 * F.s, ry: 4.4 * F.s, fill: "#000", opacity: 0.26 }, bodyL);   // contact shadow
+      F.g1 = A("g", {}, bodyL); F.lg = A("g", {}, F.g1); legsFront(F.lg, k);
+      F.r1 = A("g", {}, F.g1); F.b1 = anim(A("g", {}, F.r1), `animation:hkBreathe ${k === "a" ? 4.2 : 4.8}s ease-in-out infinite;`);
     });
-    const { drawArm, torsoBackA, torsoBackB, headBackA, headBackB } = bsKit(sv, anim, FIG);
-    const HH_BASE = { a: { sx: 0, head: [0, 1, 0], mood: "smile", look: 1, L: "lap", R: "lap", turn: 0 }, b: { sx: 0, head: [0, 1, 0], mood: "smile", look: -1, L: "lap", R: "lap", turn: 0 } };
-    const trans = (k, sx) => { const F = FIG[k]; F.g1.setAttribute("transform", `translate(${(F.cx + (sx || 0)).toFixed(1)} ${F.sy.toFixed(1)}) scale(${F.s})`); };
+    const { drawArm, torsoA, torsoB, headA, headB } = bsKit(sv, anim, FIG);
+    const armL = A("g", {}), heartsG = A("g", { "pointer-events": "none" });
+    KEYS.forEach(k => { const F = FIG[k]; F.g2 = A("g", {}, armL); F.r2 = A("g", {}, F.g2); F.b2 = anim(A("g", {}, F.r2), `animation:hkBreathe ${k === "a" ? 4.2 : 4.8}s ease-in-out infinite;`); });
+    const HH_BASE = { a: { sx: 0, head: [1, 1, 3], mood: "smile", look: 1, L: "side", R: "side" }, b: { sx: 0, head: [-1, 1, -3], mood: "smile", look: -1, L: "side", R: "side" } };
+    const trans = (k, sx) => { const F = FIG[k], tr = `translate(${(F.cx + (sx || 0)).toFixed(1)} ${F.sy.toFixed(1)}) scale(${F.s})`; F.g1.setAttribute("transform", tr); F.g2.setAttribute("transform", tr); F.sx = sx || 0; };
+    const prop = (g, kind, x, y) => { if (kind === "book") { const b = sv("g", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(-8)` }, g); sv("rect", { x: -7, y: -12, width: 14, height: 18, rx: 0.8, fill: "#7a3a3a", stroke: "#4a2020", "stroke-width": 0.6 }, b); sv("rect", { x: -5.4, y: -10.4, width: 1.6, height: 15, fill: "#e8d8a0", opacity: 0.8 }, b); sv("rect", { x: -2, y: -8, width: 7, height: 4, fill: "#e0c070", opacity: 0.8 }, b); } };
     const drawFig = (k, p) => {
-      const F = FIG[k], isA = k === "a";
-      clear(F.b1); trans(k, p.sx);
-      const ag = sv("g", {}, F.b1), tg = sv("g", {}, F.b1);                                                // arms first (the forearms vanish behind the body), then body and legs, then the back of the head
-      drawArm(ag, k, false, [isA ? 7 : 8, 40], 0, 0, 0, F.sr); drawArm(ag, k, true, [-(isA ? 7 : 8), 40], 0, 0, 0, F.sl);
-      (isA ? torsoBackA : torsoBackB)(tg, (FLOOR_Y - F.sy) / F.s);
-      (isA ? headBackA : headBackB)(tg, p);
+      const F = FIG[k];
+      clear(F.b1); clear(F.b2); trans(k, p.sx);
+      const tg = sv("g", {}, F.b1);
+      (k === "a" ? torsoA : torsoB)(F.tw ? sv("g", { transform: `scale(${F.tw} 1)` }, tg) : tg);
+      const hand = (left, t) => {
+        const S = left ? F.sl : F.sr, sd = left ? -1 : 1;
+        const tl = t === "side" ? [S[0] + sd * 1.6, S[1] + F.u + F.f - 0.8] : t === "mouth" ? [0, k === "a" ? -10.6 : -14.4] : [t[0] / F.s, t[1] / F.s];
+        const Hd = drawArm(F.b2, k, left, tl, 0, 0, 0, S);
+        if (t[2]) prop(F.b2, t[2], Hd[0], Hd[1]);
+      };
+      hand(false, p.R || "side"); hand(true, p.L || "side");
+      (k === "a" ? headA : headB)(tg, p);
     };
-    const slide = (k, to, ms) => {                                                                          // walk a boy sideways to a new offset
+    const slide = (k, to, ms) => {                                                                          // shuffle a boy's chair sideways to a new offset
       const from = PS[k].sx || 0;
       if (reduce || ms <= 0 || from === to) { PS[k].sx = to; trans(k, to); return; }
       const t0 = performance.now();
-      const tick = now => { const u = Math.min(1, (now - t0) / ms), e = u * u * (3 - 2 * u); PS[k].sx = from + (to - from) * e; trans(k, PS[k].sx); if (u < 1 && !leaving && figL.isConnected) requestAnimationFrame(tick); };
+      const tick = now => { const u = Math.min(1, (now - t0) / ms), e = u * u * (3 - 2 * u); PS[k].sx = from + (to - from) * e; trans(k, PS[k].sx); if (u < 1 && !leaving && bodyL.isConnected) requestAnimationFrame(tick); };
       requestAnimationFrame(tick);
     };
     // hearts, the speech bubble and the director
@@ -21665,7 +21695,7 @@
     const puff = n => {
       if (reduce) return;
       for (let i = 0; i < n; i++) later(() => {
-        const w = A("g", { transform: `translate(${(258 + (Math.random() - 0.5) * 50).toFixed(1)} ${(318 + Math.random() * 10).toFixed(1)}) scale(${(1.1 + Math.random() * 0.6).toFixed(2)})` }, heartsG);
+        const w = A("g", { transform: `translate(${(250 + (Math.random() - 0.5) * 36).toFixed(1)} ${(330 + Math.random() * 8).toFixed(1)}) scale(${(1.0 + Math.random() * 0.5).toFixed(2)})` }, heartsG);
         anim(sv("path", { d: HEART, fill: HCOL[Math.floor(Math.random() * HCOL.length)] }, w), `--dx:${((Math.random() - 0.5) * 30).toFixed(0)}px;animation:bfHeart 2.4s ease-out forwards;`);
         later(() => w.remove(), 2600);
       }, i * 380);
@@ -21675,7 +21705,7 @@
     const hideBubble = () => { if (bub) { bub.remove(); bub = null; } };
     const speak = (who, text) => {                                                                          // the bubble sits over whoever speaks; ask the browser where their head is on screen
       hideBubble();
-      const k = who === "m" ? "b" : "a", F = FIG[k], pt = svg.createSVGPoint(); pt.x = F.cx + (PS[k] ? PS[k].sx || 0 : 0); pt.y = F.sy - 58 * F.s;
+      const k = who === "m" ? "b" : "a", F = FIG[k], pt = svg.createSVGPoint(); pt.x = F.cx + (PS[k] ? PS[k].sx || 0 : 0); pt.y = F.sy - 55 * F.s;
       const m = svg.getScreenCTM(), r = ov.getBoundingClientRect(), sp = m ? pt.matrixTransform(m) : { x: r.left + r.width * 0.7, y: r.top + r.height * 0.45 };
       const rawX = sp.x - r.left, w = r.width || 360, lo = w * 0.3, hi = w * 0.68, ax = Math.max(lo, Math.min(hi, rawX));
       bub = el("div", `position:absolute;left:${ax.toFixed(0)}px;top:${Math.max(40, sp.y - r.top).toFixed(0)}px;transform:translate(-50%,-100%);max-width:56%;box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,'Times New Roman',serif;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,0.35);pointer-events:none;z-index:5;animation:bfPop .25s ease-out both;`, text);
@@ -21684,7 +21714,7 @@
     };
     const setPose = patch => {
       KEYS.forEach(k => { if (!patch[k] || !PS[k]) return; const q = Object.assign({}, patch[k]); if (q.sx != null) { slide(k, q.sx, 900); delete q.sx; } PS[k] = Object.assign({}, PS[k], q); drawFig(k, PS[k]); });
-      if (patch.jig && !reduce) KEYS.forEach(k => { try { FIG[k].r1.animate([{ transform: "translateY(0)" }, { transform: "translateY(-4px)" }, { transform: "translateY(0)" }, { transform: "translateY(-2px)" }, { transform: "translateY(0)" }], { duration: 520, easing: "ease-out" }); } catch {} });
+      if (patch.jig && !reduce) KEYS.forEach(k => [FIG[k].r1, FIG[k].r2].forEach(n => { try { n.animate([{ transform: "translateY(0)" }, { transform: "translateY(-4px)" }, { transform: "translateY(0)" }, { transform: "translateY(-2px)" }, { transform: "translateY(0)" }], { duration: 520, easing: "ease-out" }); } catch {} }));
       if (patch.hearts) puff(patch.hearts);
     };
     let mi = 0, bi = 0, playing = false;
@@ -21695,13 +21725,11 @@
       const M = HH_MOMENTS[mi];
       if (bi >= M.beats.length) { playing = false; hideBubble(); say("The moment settles. Tap either of them for another."); tid = setTimeout(another, reduce ? 6000 : 13000); return; }
       const [who, text, patch0] = M.beats[bi++];
-      let patch = patch0 || {};
-      if (who === "w" || who === "m") patch = Object.assign({}, patch, { a: Object.assign({ turn: who === "w" ? 1 : 0 }, patch.a || {}), b: Object.assign({ turn: who === "m" ? -1 : 0 }, patch.b || {}) });   // seen from behind, the speaker turns their head a little towards the other
-      setPose(patch);
+      setPose(patch0 || {});
       if (who === "n") { hideBubble(); say(text); } else speak(who, text);
       tid = setTimeout(step, readTime(text));
     };
-    const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(HH_KEY, String(mi)); } catch {} say("The main hall: Will and Mike by the lockers, backs to you, in no hurry at all."); tid = setTimeout(step, reduce ? 300 : 1100); };
+    const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(HH_KEY, String(mi)); } catch {} say("The main hall: Will and Mike in the aisle, in no hurry at all."); tid = setTimeout(step, reduce ? 300 : 1100); };
     const NOBODY = asleep
       ? ["The main hall. Nobody about: Will and Mike are fast asleep " + hkSleep.up() + ".", "Lockers, buzzing lights, and an empty corridor. Both boys are asleep."]
       : ["The main hall. Lockers, buzzing lights, and nobody about.", "An empty corridor. Somewhere a locker door ticks as it cools down."];
@@ -21714,7 +21742,7 @@
     sh.onClose = () => { clearTimeout(tid); hideBubble(); };
     let first = Math.floor(Math.random() * HH_MOMENTS.length);
     try { const last = parseInt(localStorage.getItem(HH_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < HH_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (HH_MOMENTS.length - 1))) % HH_MOMENTS.length; } catch {}
-    if (empty) { figL.setAttribute("display", "none"); heartsG.setAttribute("display", "none"); }
+    if (empty) [bodyL, armL, heartsG].forEach(n => n.setAttribute("display", "none"));
 
     // ── a yellow wet-floor sign near you ──
     {
@@ -21743,8 +21771,8 @@
 
     // Will and Mike: tap either for the next line (invisible areas added after the doors' so they win where they overlap)
     if (!empty) KEYS.forEach(k => {
-      const F = FIG[k], top = F.sy - 62 * F.s;
-      const hit = A("rect", { x: (F.cx - 27 * F.s).toFixed(1), y: top.toFixed(1), width: (54 * F.s).toFixed(1), height: (FLOOR_Y - top).toFixed(1), fill: "transparent", "pointer-events": "all" });
+      const F = FIG[k], top = F.sy - 52 * F.s;
+      const hit = A("rect", { x: (F.cx - 27 * F.s).toFixed(1), y: top.toFixed(1), width: (54 * F.s).toFixed(1), height: (FLOOR_Y + 2 - top).toFixed(1), fill: "transparent", "pointer-events": "all" });
       hit.style.cursor = "pointer"; hit.setAttribute("role", "button"); hit.setAttribute("aria-label", k === "a" ? "Will" : "Mike");
       hit.addEventListener("click", next);
     });
