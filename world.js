@@ -19313,7 +19313,7 @@
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["wills-room"] = function (ctx) {
   'use strict';
-  const { hkShell, HK_WX, HK_TIMES, hkTimeGet, hkEnvWatch, hkWindowSky, hkWxGet, bfFade, hkAmbience, hkSoundPill, hkSleep, hkSleepSound, hkVoice, hkWhere, hkFindThem, hkArrow } = ctx.lib["hawkins-kit"];
+  const { hkShell, HK_WX, HK_TIMES, hkTimeGet, hkEnvWatch, hkWindowSky, hkWxGet, bfFade, hkAmbience, hkSoundPill, hkSleep, hkSleepSound, hkVoice, hkWhere, hkFindThem } = ctx.lib["hawkins-kit"];
   const { bsKit } = ctx.lib["figures"];
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
@@ -19545,39 +19545,27 @@
     R(126, 66, 50, 4, "#000", { opacity: 0.12 });
     R(119, 178, 64, 7, "#9a6a38"); R(119, 178, 64, 1.6, "#d8a468", { opacity: 0.7 }); R(121, 185, 60, 3, "#3a200c", { opacity: 0.55 });   // the sill
     L("M112 58 H190", "#2e1a0c", 3.4); C(111, 58, 3, "#c9a24a"); C(191, 58, 3, "#c9a24a");   // the rod, with its finials
-    [0, 1].forEach(k => {                                                         // curtain panels, straight, pinched at a tie-back and flaring below
-      const m = x => k ? 302 - x : x;
-      const sd = k ? 1 : 0;
-      P(`M${m(113)} 60 H${m(129)} L${m(128)} 150 Q${m(131)} 157 ${m(128)} 164 L${m(131)} 198 H${m(113)} Z`, "url(#wr-curt)", { stroke: "#b8ac90", "stroke-width": 0.6 });
-      for (let f = 1; f < 4; f++) L(`M${m(113 + f * 4)} 62 L${m(113 + f * 4 + (f > 2 ? 0.6 : 0))} 196`, "#a89c80", 0.8, { opacity: 0.5 });
-      R(Math.min(m(113), m(131)) - 0, 150, 18, 5, "#c9a24a", { opacity: 0.9 });                        // the tie-back band
-      L(`M${m(113)} 152 v8 M${m(131)} 152 v8`, "#8a6a2a", 0.8, { opacity: 0.6 });
-    });
-
-    // ── 🪟 the curtains close, like the ones in your room: two straight panels slide in from the edges and meet over the window; open, they slide out of sight and the tied-back ones show.
-    //    Saved as `ao3-wr-curtains` ("closed" or nothing). Their tap areas are added after the window's, see the taps ──
-    const CURT_KEY = "ao3-wr-curtains";
+    // ── the curtains: the same two panels as ever, tied back at each side. Tap them and they are untied and drawn across the window (each panel stretches from its outer edge until the two meet);
+    //    tap again and they gather back to the tie-backs. Saved as `ao3-wr-curtains` ("closed" or nothing). Their tap areas are added after the window's, see the taps ──
+    const CURT_KEY = "ao3-wr-curtains", CURT_SCALE = 2.5;
     let curtainsClosed = false;
     try { curtainsClosed = localStorage.getItem(CURT_KEY) === "closed"; } catch {}
-    const curtL = G(), curtR = G();
-    {
-      const cc = clip("wr-curtclip", c => R(110, 56, 82, 146, "#000", {}, c));
-      const wrapC = G({ "clip-path": cc });
-      wrapC.appendChild(curtL); wrapC.appendChild(curtR);
-      [[111, 42, curtL], [150, 41, curtR]].forEach(([x0, w, g]) => {
-        R(x0, 60, w, 138, "url(#wr-curt)", { stroke: "#b8ac90", "stroke-width": 0.6 }, g);
-        for (let f = 1; f < 9; f++) L(`M${x0 + f * (w / 9)} 62 V196`, "#a89c80", 0.8, { opacity: 0.5 }, g);
-        R(x0, 191, w, 7, "#a89c80", { opacity: 0.3 }, g);                                          // the hem
-        for (let r = 0; r < 4; r++) C(x0 + 5 + r * ((w - 10) / 3), 59.5, 1.7, "none", { stroke: "#c9a24a", "stroke-width": 1 }, g);   // rings on the rod
-      });
-      L("M151 61 V197", "#8f7a62", 1.2, { opacity: 0.45 }, curtR);                                 // the seam where they meet
-    }
+    const panels = [0, 1].map(k => {
+      const m = x => k ? 302 - x : x;
+      const g = G({}), tie = G({}, g);                                                                       // g: the panel (stretches); tie: the tie-back, which fades out when they are drawn
+      g.style.transformBox = "view-box"; g.style.transformOrigin = m(113) + "px 0px";
+      P(`M${m(113)} 60 H${m(129)} L${m(128)} 150 Q${m(131)} 157 ${m(128)} 164 L${m(131)} 198 H${m(113)} Z`, "url(#wr-curt)", { stroke: "#b8ac90", "stroke-width": 0.6, "vector-effect": "non-scaling-stroke" }, g);
+      for (let f = 1; f < 4; f++) L(`M${m(113 + f * 4)} 62 L${m(113 + f * 4 + (f > 2 ? 0.6 : 0))} 196`, "#a89c80", 0.8, { opacity: 0.5, "vector-effect": "non-scaling-stroke" }, g);
+      g.insertBefore(tie, null);
+      R(Math.min(m(113), m(131)) - 0, 150, 18, 5, "#c9a24a", { opacity: 0.9 }, tie);                        // the tie-back band
+      L(`M${m(113)} 152 v8 M${m(131)} 152 v8`, "#8a6a2a", 0.8, { opacity: 0.6 }, tie);
+      return { g, tie };
+    });
     const paintCurtains = () => {
-      curtL.style.transform = "translateX(" + (curtainsClosed ? 0 : -46) + "px)";
-      curtR.style.transform = "translateX(" + (curtainsClosed ? 0 : 46) + "px)";
+      panels.forEach(q => { q.g.style.transform = "scaleX(" + (curtainsClosed ? CURT_SCALE : 1) + ")"; q.tie.style.opacity = curtainsClosed ? 0 : 1; });
     };
     paintCurtains();
-    if (!reduce) setTimeout(() => { curtL.style.transition = curtR.style.transition = "transform .8s ease-in-out"; }, 50);   // not on the first paint, so a saved closed state doesn't slide in on opening
+    if (!reduce) setTimeout(() => { panels.forEach(q => { q.g.style.transition = "transform .8s ease-in-out"; q.tie.style.transition = "opacity .5s"; }); }, 50);   // not on the first paint, so a saved closed state doesn't slide in on opening
 
     // ── a shark poster over the chest of drawers (no lettering) ──
     PG("9,60 59,58 60,136 10,138", "#efe8d6", { stroke: "#4a2a10", "stroke-width": 0.8 });
@@ -20141,7 +20129,7 @@
     hits.forEach(([x, y, w, h, label, fn]) => { const r = sv("rect", { x, y, width: w, height: h, fill: "transparent" }, hg); r.style.cursor = "pointer"; r.setAttribute("role", "button"); r.setAttribute("aria-label", label); r.addEventListener("click", fn); });
     const curtHits = [...hg.querySelectorAll('[aria-label^="The curtains"]')];
     function fitCurtainHits() {                                                                                           // open: over each tied-back panel; closed: over each closed panel
-      const xs = curtainsClosed ? [[111, 42], [150, 41]] : [[113, 18], [171, 18]];
+      const xs = curtainsClosed ? [[113, 38], [151, 38]] : [[113, 18], [171, 18]];
       curtHits.forEach((r, i) => { r.setAttribute("x", xs[i][0]); r.setAttribute("width", xs[i][1]); });
     }
     fitCurtainHits();
@@ -20163,10 +20151,7 @@
     sndBtn.style.display = tmBtn.style.display = zzOn ? "" : "none"; sndLabel(); timerLabel();
     if (away) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
     if (away && !sleptElsewhere && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike to Will’s room", () => { if (leaving) return; leaving = true; hkWhere.call("wills"); say("You knock softly. Two voices: “Come in!”"); bfFade(sh, () => openWillsRoom()); });
-    // ways through: the hall to the living room (left) and the kitchen (right)
-    const goHall = (line, open) => { if (leaving) return; leaving = true; say(line); bfFade(sh, () => open()); };
-    hkArrow(sh, "left", "living room", () => goHall("You slip out into the hall, towards the sofa and the alphabet wall\u2026", openByersLivingRoom), { title: "Down the hall to the living room", at: "62%" });
-    hkArrow(sh, "right", "kitchen", () => goHall("Down the hall and round the corner, to the kitchen\u2026", openByersKitchen), { title: "Down the hall to the kitchen", at: "62%" });
+    // ways through: the living room and the kitchen (pills only, no arrows)
     pill("\u{1F6CB}️ living room", "Back to the living room", () => { close(); openByersLivingRoom(); });
     pill("\u{1F373} kitchen", "Through to the kitchen", () => { close(); openByersKitchen(); });
     pill("\u{1F3DA}️ outside", "Out to the front of Will’s house", () => { close(); openWillsHouse(); });
