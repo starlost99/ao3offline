@@ -24800,9 +24800,14 @@
       { name: "Aquamarine", note: "A cool sea-blue stone, said to bring clear thoughts, calm waters and easy words.", svg: '<polygon points="50,10 74,26 80,58 62,86 38,86 20,58 26,26" fill="#6cc3d5"/><polygon points="50,10 74,26 50,44 26,26" fill="#a8e4ee"/><polygon points="26,26 50,44 20,58" fill="#7fd0e0"/><polygon points="74,26 80,58 50,44" fill="#58b0c6"/><polygon points="20,58 50,44 38,86" fill="#4fa3ba"/><polygon points="50,44 80,58 62,86 38,86" fill="#63bad0"/>' },
       { name: "Moonstone", note: "A milky, glowing stone, said to hold soft intuition and carry you gently through change.", svg: '<polygon points="50,12 78,30 82,62 58,88 30,84 16,56 24,28" fill="#d9dcf0"/><polygon points="50,12 78,30 50,46 24,28" fill="#f1f3fc"/><polygon points="24,28 50,46 16,56" fill="#c4c9e6"/><polygon points="78,30 82,62 50,46" fill="#bcc7ec"/><polygon points="16,56 50,46 30,84" fill="#b3b9dc"/><polygon points="50,46 82,62 58,88 30,84" fill="#cdd2ee"/><polygon points="40,34 54,30 50,42" fill="#ffffff" opacity="0.7"/>' }
     ];
-    // ── 💎 the crystal you last took from the pouch sits on the window sill (small, on the sill's top edge at y 370, x about 296). Saved as `ao3-bd-crystal` (its name) until you take another.
+    // ── 💎 the crystals from the pouch. One is given per day, for the NEXT day: taking it today files it under tomorrow's date, and tomorrow it is "today's crystal". The window sill always shows the one you took last.
+    //    Saved as `ao3-bd-crystals` ({ "YYYY-MM-DD" (the day it is for): { name, r: [reasons], given: day it was taken } }, last 8 days; day = Prague, turning over at 2 am like the tarot).
     //    Drawn BEFORE the curtain panels, so closed curtains cover it, and paintCurtains also fades it out while they are closed ──
-    const CRY_KEY = "ao3-bd-crystal";
+    const CRY_KEY = "ao3-bd-crystals";
+    const cryDay = () => { try { return ctx.lib["day-stats"].getPragueTodayIso(); } catch (e) { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); } };
+    const cryNext = (iso) => { const q = iso.split("-").map(Number), n = new Date(q[0], q[1] - 1, q[2] + 1); return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0"); };
+    const readCry = () => { try { const o = JSON.parse(localStorage.getItem(CRY_KEY)); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+    const saveCry = (o) => { const keep = {}; Object.keys(o).sort().slice(-8).forEach(k => { keep[k] = o[k]; }); try { localStorage.setItem(CRY_KEY, JSON.stringify(keep)); } catch (e) {} };
     const sillG = grp();
     sillG.style.transition = "opacity .45s ease";
     const placeCrystal = (name) => {
@@ -24813,7 +24818,7 @@
       ell(cx, 370.6, 5.8, 1.1, { fill: "#cdbba5", opacity: 0.7 }, sillG);   // a soft shadow on the sill
       A("g", { transform: "translate(" + f1(cx - 50 * sc) + " " + f1(370.6 - 86 * sc) + ") scale(" + sc + ")" }, sillG).innerHTML = k.svg;
     };
-    try { placeCrystal(localStorage.getItem(CRY_KEY)); } catch (e) {}
+    try { const all = readCry(), ks = Object.keys(all).sort(); placeCrystal(ks.length ? all[ks[ks.length - 1]].name : null); } catch (e) {}   // the one you took last, whatever the day
 
     // ── 🪟 the curtains close: two linen panels slide in from the edges and meet over the window (open, only 22 and 14 units of each show, exactly where the old drapes stand).
     //    Saved as `ao3-bd-curtains` ("closed" or nothing). Their tap areas are added in the tap section, BEFORE the lamp's, so the lamp still wins where they meet ──
@@ -25402,7 +25407,7 @@
       });
     }
 
-    // ── 💎 the pouch's tap area (invisible, added last): a popup with one of three crystals at random. The pouch is scaled 0.68 about its foot, so it covers about x 261 to 286, y 424 to 451 ──
+    // ── 💎 the pouch's tap area (invisible, added last): a small choice (choose tomorrow's crystal, once a day / view today's). The pouch is scaled 0.68 about its foot, so it covers about x 261 to 286, y 424 to 451 ──
     {
       // Which crystal comes out: the one that fits what you usually log TOMORROW (cycle day + 1, the same day the dashboard's "tomorrow" card uses, from lib/day-stats.js).
       // Each logged symptom leans towards a crystal (weights below, coarse on purpose); the symptoms you log most on that day count most, and a low typical mood, energy
@@ -25415,7 +25420,7 @@
         "Moonstone":  { "Cramps": 1, "Pre-period cramps": 1, "Ovulation pain": 1, "Spasms": 0.8, "Muscle aches": 0.6, "PMS flu": 0.6, "Tender breasts": 0.6, "Spotting": 0.8, "Bloating": 0.5, "Cravings": 0.5, "Craving chocolate": 0.5, "Hungry": 0.4, "Vivid dreams": 0.5, "Emotional": 0.4, "Acne": 0.3, "Oily hair": 0.3, "Nesting": 0.4, "Low libido": 0.2, "High libido": 0.3 },
       };
       function pickCrystal() {
-        const rnd = () => ({ c: CRYSTALS[Math.floor(Math.random() * CRYSTALS.length)], why: "" });
+        const rnd = () => ({ c: CRYSTALS[Math.floor(Math.random() * CRYSTALS.length)], why: "", parts: [] });
         let p = null;
         try {
           const D = ctx.lib["day-stats"], st = D.getPeriodStats();
@@ -25435,34 +25440,77 @@
         if (p.avgMood != null && p.avgEnergy != null && p.avgMood >= 4 && p.avgEnergy >= 4) add("Citrine", 0.6, "a bright, energetic day");
         const best = Math.max(...CRYSTALS.map(k => score[k.name]));
         const day = new Date(), seed = day.getFullYear() * 400 + day.getMonth() * 31 + day.getDate();
-        if (best <= 0) return { c: CRYSTALS[seed % CRYSTALS.length], why: "" };
+        if (best <= 0) return { c: CRYSTALS[seed % CRYSTALS.length], why: "", parts: [] };
         const tied = CRYSTALS.filter(k => score[k.name] >= best - 1e-9);
         const c = tied[seed % tied.length];
         const why = parts[c.name].sort((a, b) => b[0] - a[0]).slice(0, 2).map(x => x[1]);
-        return { c, why: why.length ? "For tomorrow: " + why.join(" and ") + "." : "" };
+        return { c, why: why.length ? "For tomorrow: " + why.join(" and ") + "." : "", parts: why };
       }
-      const t = A("rect", { x: 261, y: 424, width: 25, height: 27, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The pouch. Tap for a crystal." });
+      const t = A("rect", { x: 261, y: 424, width: 25, height: 27, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The pouch. Tap to choose tomorrow's crystal or see today's." });
       t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
       t.addEventListener("click", () => {
         if (!sh.back.isConnected || sh.back.querySelector("[data-crystal]")) return;
-        const pick = pickCrystal(), c = pick.c;
-        try { localStorage.setItem(CRY_KEY, c.name); } catch (e) {}
-        placeCrystal(c.name);
-        caption.textContent = "You set the " + c.name.toLowerCase() + " on the window sill." + (curtainsClosed ? " The curtains hide it for now." : "");
         const el = sh.kit.el;
         const veil = el("div", "position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;background:rgba(10,7,24,0.72);font-family:Georgia,'Times New Roman',serif;animation:bdCrV .3s ease both;cursor:pointer;");
         veil.setAttribute("data-crystal", "");
         const css = document.createElement("style");
         css.textContent = "@keyframes bdCrV{from{opacity:0}to{opacity:1}}@keyframes bdCrP{0%{opacity:0;transform:scale(.6) translateY(14px)}100%{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){[data-crystal],[data-crystal] *{animation:none!important}}";
         veil.appendChild(css);
-        const card = el("div", "width:100%;max-width:260px;padding:26px 22px 24px;box-sizing:border-box;text-align:center;border-radius:26px;background:radial-gradient(circle at 50% 0%,rgba(150,110,190,0.3),transparent 60%),linear-gradient(180deg,#2a1d40,#1a1230);border:1px solid rgba(255,226,168,0.22);box-shadow:0 18px 50px rgba(0,0,0,0.55);color:#ffe2a8;animation:bdCrP .4s ease both;");
-        const pic = el("div", "width:120px;height:120px;margin:0 auto 12px;");
-        pic.innerHTML = '<svg viewBox="0 0 100 100" width="120" height="120" aria-hidden="true">' + c.svg + '</svg>';
-        card.appendChild(pic);
-        card.appendChild(el("div", "font-size:20px;letter-spacing:0.08em;", c.name));
-        card.appendChild(el("div", "margin-top:10px;font-size:14px;line-height:1.5;color:#e4def8;font-style:italic;", c.note));
-        if (pick.why) card.appendChild(el("div", "margin-top:12px;font-size:12px;line-height:1.4;letter-spacing:0.04em;color:rgba(255,226,168,0.7);", pick.why));
-        veil.appendChild(card);
+        const CARD = "width:100%;max-width:260px;padding:26px 22px 24px;box-sizing:border-box;text-align:center;border-radius:26px;background:radial-gradient(circle at 50% 0%,rgba(150,110,190,0.3),transparent 60%),linear-gradient(180deg,#2a1d40,#1a1230);border:1px solid rgba(255,226,168,0.22);box-shadow:0 18px 50px rgba(0,0,0,0.55);color:#ffe2a8;animation:bdCrP .4s ease both;";
+        const show = (card) => { while (veil.childNodes.length > 1) veil.removeChild(veil.lastChild); veil.appendChild(card); };
+        // a crystal card: little gems, name, note, the reason, and a closing line. Tap anywhere to close.
+        const gem = (c, head, why, foot) => {
+          const card = el("div", CARD);
+          card.appendChild(el("div", "margin-bottom:10px;font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:rgba(255,226,168,0.6);", head));
+          const pic = el("div", "width:120px;height:120px;margin:0 auto 12px;");
+          pic.innerHTML = '<svg viewBox="0 0 100 100" width="120" height="120" aria-hidden="true">' + c.svg + '</svg>';
+          card.appendChild(pic);
+          card.appendChild(el("div", "font-size:20px;letter-spacing:0.08em;", c.name));
+          card.appendChild(el("div", "margin-top:10px;font-size:14px;line-height:1.5;color:#e4def8;font-style:italic;", c.note));
+          if (why) card.appendChild(el("div", "margin-top:12px;font-size:12px;line-height:1.4;letter-spacing:0.04em;color:rgba(255,226,168,0.7);", why));
+          if (foot) card.appendChild(el("div", "margin-top:14px;font-size:12px;line-height:1.4;color:rgba(228,222,248,0.65);", foot));
+          return card;
+        };
+        const nap = (title, line) => { const card = el("div", CARD); card.appendChild(el("div", "font-size:19px;letter-spacing:0.08em;", title)); card.appendChild(el("div", "margin-top:12px;font-size:14px;line-height:1.5;color:#e4def8;font-style:italic;", line)); return card; };
+        const reasonOf = (e, when) => (e.r && e.r.length) ? when + e.r.join(" and ") + "." : "";
+        const takenToday = !!readCry()[cryNext(cryDay())];
+        // the choice
+        const menu = el("div", CARD);
+        menu.addEventListener("click", ev => ev.stopPropagation());
+        menu.appendChild(el("div", "font-size:20px;letter-spacing:0.08em;", "The pouch"));
+        menu.appendChild(el("div", "margin:8px 0 18px;font-size:13px;line-height:1.5;color:#e4def8;font-style:italic;", "One crystal a day."));
+        const BTN = "display:block;width:100%;margin-top:10px;padding:13px 12px;box-sizing:border-box;border-radius:16px;border:1px solid rgba(255,226,168,0.35);background:rgba(255,226,168,0.08);color:#ffe2a8;font-family:inherit;font-size:15px;letter-spacing:0.04em;cursor:pointer;-webkit-tap-highlight-color:transparent;";
+        const b1 = el("button", BTN, takenToday ? "✦ Tomorrow’s crystal" : "✦ Choose tomorrow’s crystal");
+        const b2 = el("button", BTN, "◇ View today’s crystal");
+        menu.appendChild(b1);
+        if (takenToday) menu.appendChild(el("div", "margin-top:6px;font-size:11px;letter-spacing:0.04em;color:rgba(255,226,168,0.55);", "already taken today"));
+        menu.appendChild(b2);
+        b1.addEventListener("click", ev => {
+          ev.stopPropagation();
+          const all = readCry(), tm = cryNext(cryDay());
+          let e = all[tm], fresh = false;
+          if (!e) {
+            const pick = pickCrystal(), c0 = pick.c;
+            e = { name: pick.c.name, r: pick.parts || [], given: cryDay() };
+            all[tm] = e; saveCry(all); fresh = true; placeCrystal(c0.name);
+          }
+          const c = CRYSTALS.find(k => k.name === e.name) || CRYSTALS[0];
+          caption.textContent = fresh ? "You take the " + c.name.toLowerCase() + " from the pouch for tomorrow and set it on the window sill." + (curtainsClosed ? " The curtains hide it for now." : "") : "You already took tomorrow’s crystal today. One crystal a day.";
+          show(gem(c, "for tomorrow", reasonOf(e, "For tomorrow: "), fresh ? "It’s on your window sill now." : "You have already taken one today. One crystal a day."));
+        });
+        b2.addEventListener("click", ev => {
+          ev.stopPropagation();
+          const e = readCry()[cryDay()];
+          const c = e && CRYSTALS.find(k => k.name === e.name);
+          if (!c) {
+            caption.textContent = "There is no crystal for today.";
+            show(nap("No crystal today", "You didn’t take one yesterday. Choose tomorrow’s crystal today and it will be waiting for you."));
+            return;
+          }
+          caption.textContent = "Today’s crystal is the " + c.name.toLowerCase() + ".";
+          show(gem(c, "today’s crystal", reasonOf(e, "For today: "), ""));
+        });
+        veil.appendChild(menu);
         veil.addEventListener("click", () => veil.remove());
         sh.back.appendChild(veil);
       });
