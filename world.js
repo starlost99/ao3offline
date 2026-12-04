@@ -19313,7 +19313,7 @@
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["wills-room"] = function (ctx) {
   'use strict';
-  const { hkShell, HK_WX, hkWxGet, bfFade, hkAmbience, hkSoundPill, hkSleep, hkSleepSound, hkVoice, hkWhere, hkFindThem, hkArrow } = ctx.lib["hawkins-kit"];
+  const { hkShell, HK_WX, HK_TIMES, hkTimeGet, hkEnvWatch, hkWindowSky, hkWxGet, bfFade, hkAmbience, hkSoundPill, hkSleep, hkSleepSound, hkVoice, hkWhere, hkFindThem, hkArrow } = ctx.lib["hawkins-kit"];
   const { bsKit } = ctx.lib["figures"];
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
@@ -19519,9 +19519,29 @@
 
     // ── the window, in the middle, with its white curtains (between the tall bookshelf and the tiger) ──
     R(122, 62, 58, 130, "#4a2e18");                                              // frame
-    R(126, 66, 50, 112, "url(#wr-pane)");
+    const skyG = G();                                                            // the live sky behind the glass (filled in by paintSky, below)
     R(150, 66, 2.4, 112, "#d8d2b8"); R(126, 118, 50, 2.4, "#d8d2b8");             // the cross of the sash
-    PG("126,66 176,66 176,90 126,122", "#fff", { opacity: 0.4 });                  // a slant of light on the glass
+    const glint = PG("126,66 176,66 176,90 126,122", "#fff", { opacity: 0.4 });    // a slant of light on the glass (strong by day, gone at night)
+    // ── the window view follows the real time of day and weather (the same live sky as Mike's room and the kitchen), and refreshes every minute ──
+    let skyKey = "";
+    const paintSky = () => {
+      const ti = hkTimeGet(), wi = hkWxGet(), key = ti + "|" + wi;
+      if (key === skyKey) return;
+      skyKey = key;
+      const tm = HK_TIMES[ti], kind = HK_WX[wi][0];
+      while (skyG.firstChild) skyG.removeChild(skyG.firstChild);
+      hkWindowSky(sv, rnd, skyG, 126, 66, 50, 112, tm, kind);
+      const bright = tm.name === "day" ? ((kind === "clear" || kind === "leaves") ? 0.4 : 0.14) : (tm.name === "night" ? 0 : 0.12);
+      glint.setAttribute("opacity", bright);
+    };
+    paintSky();
+    hkEnvWatch(box, paintSky);
+    const skyLine = () => {
+      const tm = HK_TIMES[hkTimeGet()].name, kind = HK_WX[hkWxGet()][0];
+      const t = { night: "in the dark", dusk: "in the last of the light", dawn: "in the first grey light", day: "in daylight" }[tm] || "";
+      const w = { clear: "", rain: " Rain runs down the glass.", storm: " A storm is throwing rain at the glass.", fog: " Fog presses up against it.", snow: " Snow is coming down past it.", leaves: " Leaves blow past." }[kind] || "";
+      return "A window with white curtains tied back. Out there is the yard, and the woods, " + t + "." + w;
+    };
     R(126, 66, 50, 4, "#000", { opacity: 0.12 });
     R(119, 178, 64, 7, "#9a6a38"); R(119, 178, 64, 1.6, "#d8a468", { opacity: 0.7 }); R(121, 185, 60, 3, "#3a200c", { opacity: 0.55 });   // the sill
     L("M112 58 H190", "#2e1a0c", 3.4); C(111, 58, 3, "#c9a24a"); C(191, 58, 3, "#c9a24a");   // the rod, with its finials
@@ -19533,6 +19553,31 @@
       R(Math.min(m(113), m(131)) - 0, 150, 18, 5, "#c9a24a", { opacity: 0.9 });                        // the tie-back band
       L(`M${m(113)} 152 v8 M${m(131)} 152 v8`, "#8a6a2a", 0.8, { opacity: 0.6 });
     });
+
+    // ── 🪟 the curtains close, like the ones in your room: two straight panels slide in from the edges and meet over the window; open, they slide out of sight and the tied-back ones show.
+    //    Saved as `ao3-wr-curtains` ("closed" or nothing). Their tap areas are added after the window's, see the taps ──
+    const CURT_KEY = "ao3-wr-curtains";
+    let curtainsClosed = false;
+    try { curtainsClosed = localStorage.getItem(CURT_KEY) === "closed"; } catch {}
+    const curtL = G(), curtR = G();
+    {
+      const cc = clip("wr-curtclip", c => R(110, 56, 82, 146, "#000", {}, c));
+      const wrapC = G({ "clip-path": cc });
+      wrapC.appendChild(curtL); wrapC.appendChild(curtR);
+      [[111, 42, curtL], [150, 41, curtR]].forEach(([x0, w, g]) => {
+        R(x0, 60, w, 138, "url(#wr-curt)", { stroke: "#b8ac90", "stroke-width": 0.6 }, g);
+        for (let f = 1; f < 9; f++) L(`M${x0 + f * (w / 9)} 62 V196`, "#a89c80", 0.8, { opacity: 0.5 }, g);
+        R(x0, 191, w, 7, "#a89c80", { opacity: 0.3 }, g);                                          // the hem
+        for (let r = 0; r < 4; r++) C(x0 + 5 + r * ((w - 10) / 3), 59.5, 1.7, "none", { stroke: "#c9a24a", "stroke-width": 1 }, g);   // rings on the rod
+      });
+      L("M151 61 V197", "#8f7a62", 1.2, { opacity: 0.45 }, curtR);                                 // the seam where they meet
+    }
+    const paintCurtains = () => {
+      curtL.style.transform = "translateX(" + (curtainsClosed ? 0 : -46) + "px)";
+      curtR.style.transform = "translateX(" + (curtainsClosed ? 0 : 46) + "px)";
+    };
+    paintCurtains();
+    if (!reduce) setTimeout(() => { curtL.style.transition = curtR.style.transition = "transform .8s ease-in-out"; }, 50);   // not on the first paint, so a saved closed state doesn't slide in on opening
 
     // ── a shark poster over the chest of drawers (no lettering) ──
     PG("9,60 59,58 60,136 10,138", "#efe8d6", { stroke: "#4a2a10", "stroke-width": 0.8 });
@@ -20062,7 +20107,15 @@
     hit(9, 58, 52, 82, "The shark poster", () => say("A shark rising out of dark water over the chest of drawers. It looks a good deal more cheerful than it should."));
     hit(0, 198, 64, 142, "The chest of drawers", () => say("A pine chest of drawers. The bottom drawer sticks, and everybody in the house knows it."));
     hit(62, 60, 36, 282, "The tall bookshelf", () => say("A tall bookshelf: a globe, a bowling pin on top, a clock, and books going in every direction."));
-    hit(112, 56, 80, 144, "The window", () => say("A window with white curtains tied back. Out there is the yard, and the dark, and the woods."));
+    hit(112, 56, 80, 144, "The window", () => say(skyLine()));
+    const toggleCurtains = () => {
+      curtainsClosed = !curtainsClosed;
+      try { if (curtainsClosed) localStorage.setItem(CURT_KEY, "closed"); else localStorage.removeItem(CURT_KEY); } catch {}
+      paintCurtains(); fitCurtainHits();
+      say(curtainsClosed ? "You draw the curtains. The yard and the dark stay outside." : "You pull the curtains open, and tie them back. The yard, and the dark, and the woods.");
+    };
+    hit(113, 58, 18, 142, "The curtains. Opens or closes them.", toggleCurtains);
+    hit(171, 58, 18, 142, "The curtains. Opens or closes them.", toggleCurtains);
     hit(194, 68, 96, 84, "The tiger painting", () => say("A painting of a tiger, prowling through long grass. It has been watching this room for a very long time."));
     hit(290, 74, 50, 56, "The pinned notes", () => say("Notes pinned up beside the painting, in several different handwritings. Some of them are reminders. Some are not."));
     hit(306, 134, 52, 62, "The oval portrait", () => say("A small oval portrait, and a little figure perched on a nail beside it. Both have been there forever."));
@@ -20086,6 +20139,12 @@
     hit(170, 324, 40, 30, "Their hands", () => { if (asleep) { say("Still holding hands, even in their sleep."); return; } if (away) { say(WR_AWAY_SAY[nAway++ % WR_AWAY_SAY.length]); return; } say(WR_HANDS[nHand++ % WR_HANDS.length]); puff(3); });
     const hg = sv("g", {}, svg);
     hits.forEach(([x, y, w, h, label, fn]) => { const r = sv("rect", { x, y, width: w, height: h, fill: "transparent" }, hg); r.style.cursor = "pointer"; r.setAttribute("role", "button"); r.setAttribute("aria-label", label); r.addEventListener("click", fn); });
+    const curtHits = [...hg.querySelectorAll('[aria-label^="The curtains"]')];
+    function fitCurtainHits() {                                                                                           // open: over each tied-back panel; closed: over each closed panel
+      const xs = curtainsClosed ? [[111, 42], [150, 41]] : [[113, 18], [171, 18]];
+      curtHits.forEach((r, i) => { r.setAttribute("x", xs[i][0]); r.setAttribute("width", xs[i][1]); });
+    }
+    fitCurtainHits();
 
     wrap.appendChild(svg); wrap.appendChild(ov); field.appendChild(wrap);
     sh.onClose = () => { clearTimeout(tid); clearTimeout(tmTick); clearTimeout(tmDone); hideBubble(); if (voice) voice.stop(); amb.stop(); snd.stop(); };
