@@ -25138,7 +25138,7 @@
     const { sv, rnd } = sh.kit;
     const { box, sub, field, caption, pill, close } = sh;
     sub.textContent = "the kitchen \u00B7 evening";
-    caption.textContent = "The kitchen. The kettle is on: tap it to make tea. Tap the moon to learn about its phase.";
+    caption.textContent = "The kitchen. The kettle is on: tap it for tea, or the cupboard for cookies. Tap the moon to learn about its phase.";
     caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
     box.style.background = "#3a2c30";
 
@@ -25190,23 +25190,26 @@
       "@keyframes kcSteam{0%{opacity:0;transform:translate(0,4px) scale(.7)}25%{opacity:.7}100%{opacity:0;transform:translate(3px,-26px) scale(1.5)}}" +
       "@keyframes kcRattle{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-.7px,-.4px) rotate(-1.4deg)}75%{transform:translate(.7px,-.3px) rotate(1.4deg)}}" +
       "@keyframes kcDrop{0%{transform:translateY(-14px);opacity:0}60%{transform:translateY(1.5px);opacity:1}100%{transform:translateY(0);opacity:1}}" +
+      "@keyframes kcCrumb{0%{opacity:1;transform:translateY(-2px)}100%{opacity:0;transform:translateY(6px)}}" +
+      "@keyframes kcBubble{0%{opacity:0;transform:translate(0,2px) scale(.6)}30%{opacity:.95}100%{opacity:0;transform:translate(2px,-11px) scale(1.1)}}" +
       "@keyframes kcMote{0%,100%{opacity:0;transform:translate(0,0)}30%{opacity:.7}60%{opacity:.5;transform:translate(6px,-12px)}}" +
       "@media (prefers-reduced-motion: reduce){.kc-an{animation:none !important}}";
     const an = (el, css) => { el.setAttribute("class", "kc-an"); el.style.cssText = css; return el; };
 
     // ── gradients and patterns ──
-    grad("kc-ceil", [[0, "#f8eedc"], [1, "#e8d3bc"]]);
-    grad("kc-floor", [[0, "#d9bfa4"], [1, "#e8cfb8"]]);
-    grad("kc-back", [[0, "#f8ebc9"], [1, "#f1dcae"]]);
-    grad("kc-wallL", [[0, "#d9b890"], [1, "#efd6a8"]], 1, 0);
-    grad("kc-wallR", [[0, "#efd6a8"], [1, "#d9b890"]], 1, 0);
+    grad("kc-ceil", [[0, "#ead8c4"], [1, "#d0b098"]]);
+    grad("kc-floor", [[0, "#c4a28c"], [1, "#d4b49c"]]);
+    grad("kc-back", [[0, "#ecd5bf"], [1, "#e0c3a8"]]);
+    grad("kc-wallL", [[0, "#a98170"], [1, "#d3b49b"]], 1, 0);
+    grad("kc-wallR", [[0, "#d3b49b"], [1, "#a98170"]], 1, 0);
     grad("kc-sky", [[0, "#2a2760"], [0.5, "#6f4a86"], [0.68, "#d98aa0"], [0.88, "#f6b890"]]);
     grad("kc-shade", [[0, "#f6b9cb"], [1, "#e58fab"]]);
     grad("kc-wood", [[0, WOOD_L], [1, WOOD]]);
-    rad("kc-glow", [[0, "#ffe6a8", 0.75], [0.5, "#ffd592", 0.28], [1, "#ffd592", 0]]);
-    rad("kc-pool", [[0, "#ffe2a0", 0.4], [1, "#ffe2a0", 0]]);
+    rad("kc-glow", [[0, "#ffd6ac", 0.65], [0.35, "#ffc29a", 0.32], [0.7, "#ffb890", 0.1], [1, "#ffb890", 0]]);
+    rad("kc-pool", [[0, "#ffd2ac", 0.42], [0.6, "#ffd2ac", 0.14], [1, "#ffd2ac", 0]]);
+    rad("kc-wash", [[0, "#ffbc96", 0.05], [0.45, "#b8704c", 0.16], [1, "#34181a", 0.5]]);   // a warm amber wash, darker towards the corners
     rad("kc-cool", [[0, "#c8b4ff", 0.28], [1, "#c8b4ff", 0]]);
-    rad("kc-vig", [[0.68, "#3a2c30", 0], [1, "#3a2c30", 0.22]]);
+    rad("kc-vig", [[0.5, "#2a1608", 0], [1, "#2a1608", 0.4]]);
     {
       const g = sv("pattern", { id: "kc-ging", width: 12, height: 12, patternUnits: "userSpaceOnUse" }, defs);   // a faint gingham
       sv("rect", { x: 0, y: 0, width: 6, height: 12, fill: PINK, opacity: 0.22 }, g);
@@ -25216,8 +25219,8 @@
       sv("rect", { x: 0, y: 0, width: 5, height: 10, fill: ROSE, opacity: 0.55 }, c);
       sv("rect", { x: 0, y: 0, width: 10, height: 5, fill: ROSE, opacity: 0.55 }, c);
       const t = sv("pattern", { id: "kc-tile", width: 20, height: 12, patternUnits: "userSpaceOnUse" }, defs);       // white subway tiles
-      sv("rect", { x: 0, y: 0, width: 20, height: 12, fill: "#fbf6ee" }, t);
-      sv("path", { d: "M0 0.5 H20 M0 6.5 H20 M0.5 0 V6 M10.5 6 V12", stroke: "#dccdbb", "stroke-width": 0.9, fill: "none" }, t);
+      sv("rect", { x: 0, y: 0, width: 20, height: 12, fill: "#ebdfd2" }, t);
+      sv("path", { d: "M0 0.5 H20 M0 6.5 H20 M0.5 0 V6 M10.5 6 V12", stroke: "#c9b296", "stroke-width": 0.9, fill: "none" }, t);
     }
 
     // ── the room box ──
@@ -25240,7 +25243,7 @@
         for (let i = 0; i < N; i++) {
           if ((i + j) % 2) continue;
           const u0 = -1 + 2 * i / N, u1 = -1 + 2 * (i + 1) / N;
-          poly([[180 + u0 * h0, y0], [180 + u1 * h0, y0], [180 + u1 * h1, y1], [180 + u0 * h1, y1]], { fill: "#f3d4d8", opacity: 0.75 });
+          poly([[180 + u0 * h0, y0], [180 + u1 * h0, y0], [180 + u1 * h1, y1], [180 + u0 * h1, y1]], { fill: "#dfb2b0", opacity: 0.55 });
         }
       }
     }
@@ -25373,7 +25376,7 @@
       line([184, 336], [190, 336], { stroke: BRASS, "stroke-width": 2 }); circ(190, 336, 2, { fill: ROSE });
       // a crock of wooden spoons (left)
       path("M126 348 L128 332 H142 L144 348 Z", { fill: "#e9d4b8", stroke: "#cdb08c", "stroke-width": 0.6 });
-      [[-4, 20, 0], [0, 24, -5], [4, 19, 4]].forEach(([dx, h, a]) => { line([135 + dx, 333], [135 + dx + a, 333 - h], { stroke: WOOD, "stroke-width": 2, "stroke-linecap": "round" }); ell(135 + dx + a, 333 - h - 2, 2.4, 3, { fill: WOOD_L }); });
+      [[-4, 10, 0], [0, 13, -3], [4, 9, 3]].forEach(([dx, h, a]) => { line([135 + dx, 333], [135 + dx + a, 333 - h], { stroke: WOOD, "stroke-width": 2, "stroke-linecap": "round" }); ell(135 + dx + a, 333 - h - 2, 2.4, 3, { fill: WOOD_L }); });
       rect(129, 338, 12, 1.2, { fill: ROSE, opacity: 0.8 });
       // a soap bottle and a sponge (right)
       rect(214, 334, 9, 14, { fill: "#f6c4d2", stroke: "#e1a0b4", "stroke-width": 0.5, rx: 2 }); rect(217, 330, 3, 5, { fill: BRASS });
@@ -25421,14 +25424,16 @@
       rect(HX - 3, 300, HW + 6, 5, { fill: "url(#kc-wood)", stroke: WOOD_D, "stroke-width": 0.6, rx: 1.5 });
     }
 
-    // ── fairy lights across the top of the far wall ──
+    // ── fairy lights across the top of the far wall (like the reading nook's, but ONE string: a single drooping curve, cream and pink bulbs that twinkle) ──
     {
-      const sag = x => 152 + 9 * (1 - Math.pow((x - 180) / 150, 2));
-      path("M30 152 " + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(i => { const x = 30 + i * 25; return `L${x} ${f1(sag(x))}`; }).join(" "), { fill: "none", stroke: "#8a7458", "stroke-width": 0.9 });
-      for (let i = 0; i < 13; i++) {
-        const x = 30 + i * 25, y = sag(x) + 3;
-        an(circ(x, y + 1, 5.5, { fill: "url(#kc-glow)", opacity: 0.8 }), `animation:kcGlow ${4 + (i % 3)}s ease-in-out ${i * 0.3}s infinite;`);
-        circ(x, y + 1, 2, { fill: "#fff3cf", stroke: "#f0d9a8", "stroke-width": 0.4 });
+      const q = (t, a, c, b) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * c + t * t * b;
+      path("M32 154 Q180 186 328 154", { fill: "none", stroke: "#6f5a48", "stroke-width": 0.9, opacity: 0.8 });
+      for (let i = 1; i < 18; i++) {
+        if (i === 9) continue;                                                    // the middle one would sit on the pendant's cord
+        const t = i / 18, x = q(t, 32, 180, 328), y = q(t, 154, 186, 154);
+        const col = i % 2 ? "#ffe6a8" : "#f6a8c0";
+        an(circ(x, y + 2, 4.2, { fill: col, opacity: 0.28 }), `animation:kcTwinkle ${2.6 + (i % 4) * 0.7}s ease-in-out ${(i % 5) * 0.5}s infinite;`);
+        circ(x, y + 2, 1.5, { fill: col });
       }
     }
 
@@ -25436,7 +25441,7 @@
     {
       const LX = 180;
       line([LX, SW], [LX, 112], { stroke: "#7a6552", "stroke-width": 1 });
-      an(circ(LX, 144, 60, { fill: "url(#kc-glow)" }), "animation:kcGlow 6s ease-in-out infinite;");
+      an(circ(LX, 150, 105, { fill: "url(#kc-glow)" }), "animation:kcGlow 6s ease-in-out infinite;");
       rect(LX - 3, 108, 6, 5, { fill: BRASS, rx: 1 });
       path(`M${LX - 24} 140 Q${LX - 24} 114 ${LX} 114 Q${LX + 24} 114 ${LX + 24} 140 Q${LX + 20} 144 ${LX + 16} 140 Q${LX + 12} 144 ${LX + 8} 140 Q${LX + 4} 144 ${LX} 140 Q${LX - 4} 144 ${LX - 8} 140 Q${LX - 12} 144 ${LX - 16} 140 Q${LX - 20} 144 ${LX - 24} 140 Z`, { fill: "url(#kc-shade)", stroke: ENAMEL_D, "stroke-width": 0.6 });
       ell(LX - 9, 126, 3, 8, { fill: "#fff", opacity: 0.25 });
@@ -25444,6 +25449,7 @@
     }
 
     // ── the floor in front: a warm pool of light, a braided rug under the table ──
+    ell(190, 470, 130, 60, { fill: "url(#kc-pool)", opacity: 0.8, "pointer-events": "none" });   // the lamp's warm pool on the table
     ell(190, 526, 120, 34, { fill: "url(#kc-pool)", opacity: 0.9, "pointer-events": "none" });
     ell(190, 530, 102, 29, { fill: "#e6b4a4", stroke: "#cf8f84", "stroke-width": 1.4 });
     ell(190, 530, 88, 23, { fill: "none", stroke: "#f6dcc8", "stroke-width": 3, opacity: 0.8, "stroke-dasharray": "5 3" });
@@ -25490,9 +25496,10 @@
       const things = grp({ transform: "translate(0 -38)" });
       ell(160, 491, 14, 3.6, { fill: "#fbf4ea", stroke: PINK, "stroke-width": 0.9 }, things);
       [[154, 489], [160, 487.6], [166, 489]].forEach(([x, y]) => { ell(x, y, 4.4, 2.2, { fill: "#e8c28a", stroke: "#c9a060", "stroke-width": 0.4 }, things); circ(x - 1, y - 0.4, 0.5, { fill: "#a98040" }, things); });
-      path("M184 481 Q185 495 200 495 Q215 495 216 481 Z", { fill: "#fbf4ea", stroke: PINK, "stroke-width": 0.9 }, things);               // a cream bowl with a pink rim
-      ell(200, 481, 16, 3.4, { fill: "#f3e6d0", stroke: PINK, "stroke-width": 0.9 }, things);
-      [[192, 477, 0], [204, 475.5, 1], [210, 479, 0], [198, 472.5, 1], [187.5, 479.5, 1]].forEach(([x, y, r]) => { ell(x, y, 5.6, 4.4, { fill: "#f4d94a", stroke: "#d9b92a", "stroke-width": 0.5 }, things); ell(x - 1.4, y - 1.4, 1.5, 1, { fill: "#fff", opacity: 0.5 }, things); if (r) circ(x + 4.8, y, 0.9, { fill: "#d9b92a" }, things); });   // lemons from the tree
+      path("M184 481 Q185 495 200 495 Q215 495 216 481 Z", { fill: "#fbf4ea", stroke: PINK, "stroke-width": 0.9 }, things);               // a cream bowl with a pink rim: its back and body
+      ell(200, 481, 16, 3.4, { fill: "#e6d3b4", stroke: PINK, "stroke-width": 0.9 }, things);                                                  // the opening, a little darker inside
+      [[192, 480, 0], [208, 480, 1], [200, 478.5, 0], [196.5, 474, 1], [204, 473.5, 0]].forEach(([x, y, r]) => { ell(x, y, 5.6, 4.4, { fill: "#f4d94a", stroke: "#d9b92a", "stroke-width": 0.5 }, things); ell(x - 1.4, y - 1.4, 1.5, 1, { fill: "#fff", opacity: 0.5 }, things); if (r) circ(x + 4.8, y, 0.9, { fill: "#d9b92a" }, things); });   // lemons from the tree, nestled in the bowl
+      path("M184 481 A16 3.4 0 0 0 216 481 Q215 495 200 495 Q185 495 184 481 Z", { fill: "#fbf4ea", stroke: PINK, "stroke-width": 0.9, "stroke-linejoin": "round" }, things);   // the front of the bowl, over the lemons so they sit IN it
       path("M205 471 Q208 466 213 468 Q210 473 205 471 Z", { fill: "#5f8a5c" }, things);                                                      // a leaf
       heart(things, 200, 489, 2.2, ROSE, 0.7);
       [[226, 0], [240, 1]].forEach(([x, i]) => {
@@ -25600,10 +25607,8 @@
       const t = teaOf(cur.id); cur.sips++; saveTea(cur); paintCup();
       say((warm() || cur.sips > 1 ? "" : "A little lukewarm now, but still kind. ") + t.sips[cur.sips - 1]);
       if (cur.sips >= 3) {
-        phase = "finishing"; steamG.style.display = "none";
-        later(() => say(t.done), 3000);
-        later(() => { mug.style.transition = "opacity .9s"; mug.style.opacity = 0; }, 5200);
-        later(() => { mug.style.display = "none"; mug.style.transition = ""; mug.style.opacity = 1; phase = "idle"; cur = null; saveTea(null); say("The cup is washed and put away. The kettle is waiting, if you want more."); }, 6300);
+        phase = "empty"; steamG.style.display = "none";                              // the empty cup stays on the table until you wash up at the tap
+        later(() => say(t.done + " The cup stays on the table until you wash up at the tap."), 3000);
       }
     };
 
@@ -25629,12 +25634,188 @@
     // if you left a cup on the table, it is still there
     {
       const rec = readTea();
-      if (rec && rec.sips < 3 && Date.now() - rec.at < 3 * 3600000) {
-        const t = teaOf(rec.id); cur = rec; phase = "ready";
+      if (rec && rec.sips <= 3 && Date.now() - rec.at < 3 * 3600000) {
+        const t = teaOf(rec.id); cur = rec; phase = rec.sips >= 3 ? "empty" : "ready";
         tea.style.fill = t.color; tagR.setAttribute("fill", t.tag); mug.style.display = ""; paintCup();
-        say(warm() ? "Your tea is on the table, still steaming. Tap the cup." : "Your tea is on the table, a little lukewarm by now. Tap the cup.");
+        say(rec.sips >= 3 ? "Your empty cup is still on the table. Wash up at the tap when you like." : warm() ? "Your tea is on the table, still steaming. Tap the cup." : "Your tea is on the table, a little lukewarm by now. Tap the cup.");
       } else if (rec) saveTea(null);
     }
+
+    // ── COOKIES (the second cosy routine, 12-05): tap the cupboard in the hutch, choose a cookie, the doors swing open, you take out the tin and carry it to the table, the lid pops and a plate of three warm cookies lands beside your cup; tap the plate to eat them one by one ──
+    const CK_KEY = "ao3-ck-cookie";                                              // { id, at (when the plate landed), left (0 to 3) }; the plate stays on the table up to 3 hours or until it is finished
+    const COOKIES = [
+      { id: "choc", name: "chocolate chip", emoji: "\u{1F36B}", note: "gooey, dark chips", base: "#dcab6a", edge: "#b8864a",
+        ready: "Still warm, and the chips are properly melty.", bites: ["Crisp at the edge, soft in the middle. Exactly right.", "A little chocolate on your thumb. Worth it.", "The last one. You break it in half to make it last."], done: "Just crumbs and a happy kitchen." },
+      { id: "oat", name: "oatmeal raisin", emoji: "\u{1F33E}", note: "chewy, with raisins", base: "#cfa062", edge: "#a97c42",
+        ready: "Chewy and warm, and it smells of cinnamon.", bites: ["Chewy, with a little cinnamon.", "The raisins are the best part, and you are not sorry.", "The last one, eaten slowly."], done: "A plate of crumbs. The oats did their job." },
+      { id: "ginger", name: "gingerbread", emoji: "\u{1F384}", note: "spiced, with icing dots", base: "#ad6e40", edge: "#8a5230",
+        ready: "Spiced and warm, with little icing dots. The kitchen smells like winter.", bites: ["Warm ginger, then a sweet dot of icing.", "A hint of clove at the end. It feels like a snowy window.", "The last one, nibbled round the edges."], done: "Only crumbs and a spicy smell left behind." },
+      { id: "jam", name: "jam thumbprint", emoji: "\u{1F353}", note: "buttery, a dab of jam", base: "#efd49c", edge: "#d2b070",
+        ready: "Buttery and warm, with a bright dab of jam in the middle.", bites: ["It melts. The jam is still a little warm.", "Sweet, and a bit tart at the end.", "The last one, jam first."], done: "A crumb or two and one sticky thumb. Lovely." }
+    ];
+    const readCk = () => { try { const v = JSON.parse(localStorage.getItem(CK_KEY) || "null"); return v && COOKIES.some(c => c.id === v.id) ? v : null; } catch (e) { return null; } };
+    const saveCk = v => { try { if (v) localStorage.setItem(CK_KEY, JSON.stringify(v)); else localStorage.removeItem(CK_KEY); } catch (e) {} };
+    const ckOf = id => COOKIES.find(c => c.id === id);
+    const calm = (() => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } })();
+
+    // the cupboard (the lower doors of the hutch, x 246 to 326), drawn again over its own doors so they can swing open: a dark shelved inside with the tin, then the two doors
+    const CX = 246;
+    const cb = grp({});
+    const inside = grp({}, cb); inside.style.display = "none";
+    rect(CX + 4, 322, 72, 84, { fill: "#5a3e32" }, inside);
+    ell(CX + 40, 362, 34, 40, { fill: "url(#kc-glow)", opacity: 0.6 }, inside);                                            // a warm light inside
+    rect(CX + 4, 358, 72, 3, { fill: WOOD }, inside); rect(CX + 4, 399, 72, 4, { fill: WOOD }, inside);                      // two shelves
+    rect(CX + 12, 340, 12, 18, { fill: "#f4e0b8", stroke: "#c9a060", "stroke-width": 0.5, rx: 2 }, inside); rect(CX + 11, 337, 14, 4, { fill: GOLD, rx: 1 }, inside);   // a jar
+    rect(CX + 50, 346, 20, 12, { fill: "url(#kc-cloth)", stroke: ROSE, "stroke-width": 0.4, rx: 1.5 }, inside);                 // a folded tea towel
+    const tin = grp({}, inside); tin.style.cssText = "transform-box:fill-box;transform-origin:50% 100%;";
+    rect(CX + 26, 374, 30, 24, { fill: "#f6c4d2", stroke: ROSE, "stroke-width": 0.8, rx: 3 }, tin);
+    rect(CX + 24, 369, 34, 6, { fill: "#e58fab", stroke: ROSE, "stroke-width": 0.6, rx: 2 }, tin);
+    heart(tin, CX + 41, 387, 3.2, ROSE, 0.9);
+    const door = (x, w, knobX, origin) => {
+      const g = grp({}, cb); g.style.cssText = "transform-box:fill-box;transform-origin:" + origin + " 50%;transition:" + (calm ? "none" : "transform .7s ease-in-out") + ";";
+      rect(x, 322, w, 84, { fill: CREAM_L, stroke: CREAM_D, "stroke-width": 1.2, rx: 1.5 }, g); rect(x + 5, 328, w - 10, 72, { fill: "none", stroke: CREAM_D, "stroke-width": 0.7 }, g);
+      circ(knobX, 364, 2.2, { fill: GOLD, stroke: "#a98650", "stroke-width": 0.5 }, g);
+      return g;
+    };
+    const dl = door(CX + 4, 36, CX + 34, "0%"), dr = door(CX + 42, 34, CX + 48, "100%");
+    const openDoors = on => { dl.style.transform = dr.style.transform = on ? "scaleX(.12)" : "scaleX(1)"; if (on) inside.style.display = ""; };
+
+    // the plate on the table, to the right of your cup: three cookies, a wisp of steam and a few crumbs
+    const PX = 221, PY = 464;
+    const plate = grp({}); plate.style.display = "none";
+    ell(PX, PY + 1.6, 15, 3.8, { fill: "#2a1e22", opacity: 0.18 }, plate);
+    ell(PX, PY, 14, 4, { fill: "#fbf4ea", stroke: PINK, "stroke-width": 0.8 }, plate);
+    ell(PX, PY, 10.5, 2.7, { fill: "none", stroke: "#f6c4d2", "stroke-width": 0.6 }, plate);
+    const CPOS = [[-6.5, -1.6], [6.5, -1.2], [0, 1.4]];
+    const cookieEls = CPOS.map(([dx, dy]) => {
+      const x = PX + dx, y = PY + dy - 1.4, g = grp({}, plate);
+      const edge = ell(x, y + 1.1, 6, 3, {}, g), top = ell(x, y, 6, 3, {}, g);
+      ell(x - 1.6, y - 1, 2, 0.8, { fill: "#fff", opacity: 0.3 }, g);
+      const a = { choc: grp({}, g), oat: grp({}, g), ginger: grp({}, g), jam: grp({}, g) };
+      [[-2.5, -0.5], [1, -1.1], [2.8, 0.5], [-0.4, 0.9]].forEach(([ax, ay]) => circ(x + ax, y + ay, 0.9, { fill: "#4a2c1e" }, a.choc));
+      [[-2.2, -0.4], [2.4, 0.5]].forEach(([ax, ay]) => ell(x + ax, y + ay, 1, 0.7, { fill: "#5a3a4a" }, a.oat));
+      [[0, -1], [-3.6, 0.8], [3.6, -0.8], [0.8, 1.3]].forEach(([ax, ay]) => circ(x + ax, y + ay, 0.5, { fill: "#efd9a8" }, a.oat));
+      [[-2.7, 0], [0, -1], [2.7, 0.1]].forEach(([ax, ay]) => circ(x + ax, y + ay, 0.8, { fill: "#fbf4ea" }, a.ginger));
+      ell(x, y, 2.3, 1.1, { fill: "#b8283c" }, a.jam); ell(x - 0.6, y - 0.3, 0.8, 0.4, { fill: "#fff", opacity: 0.5 }, a.jam);
+      g._edge = edge; g._top = top; g._a = a;
+      return g;
+    });
+    const dress = c => cookieEls.forEach(g => { g._top.setAttribute("fill", c.base); g._edge.setAttribute("fill", c.edge); Object.keys(g._a).forEach(k => { g._a[k].style.display = k === c.id ? "" : "none"; }); });
+    const plateCrumbs = grp({}, plate);                                          // what is left on the plate once the cookies are gone
+    [[-6, -1], [-2, 1.2], [3, -0.8], [7, 0.8], [0, -1.6], [-8.5, 0.9]].forEach(([dx, dy], i) => circ(PX + dx, PY + dy, 0.6 + (i % 2) * 0.25, { fill: "#c9a060" }, plateCrumbs));
+    const cSteam = grp({}, plate);
+    [[PX - 4, 0], [PX + 4, 1.1]].forEach(([x, d]) => an(ell(x, PY - 6, 2.6, 2, { fill: "#fff", opacity: 0 }, cSteam), `animation:kcSteam 3.2s ease-out ${d}s infinite;transform-box:fill-box;transform-origin:50% 50%;`));
+    plate.setAttribute("class", "kc-an");
+    const crumbs = grp({}); crumbs.style.opacity = 0;
+    [[-3, 0], [0, 1.2], [3, 0.2], [1.4, -1]].forEach(([dx, dy]) => circ(PX + dx, PY + dy, 0.7, { fill: "#c9a060" }, crumbs));
+
+    let cph = "idle", ccur = null, ctimers = [];                                   // idle | choosing | fetching | ready | finishing
+    const clater = (fn, ms) => { ctimers.push(setTimeout(fn, ms)); };
+    const cclear = () => { ctimers.forEach(clearTimeout); ctimers = []; };
+    const cwarm = () => !!ccur && Date.now() - ccur.at < 20 * 60000;
+    const paintPlate = () => {
+      cookieEls.forEach((g, i) => { g.style.display = ccur && i < ccur.left ? "" : "none"; });
+      cSteam.style.display = cph === "ready" && cwarm() && ccur.left === 3 ? "" : "none";
+      plateCrumbs.style.display = ccur && ccur.left === 0 ? "" : "none";
+    };
+    const creak = () => audio((ac, t0) => {                                         // a soft wooden creak as the doors open
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(120, t0); o.frequency.linearRampToValueAtTime(175, t0 + 0.5); o.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.025, t0 + 0.1); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6); o.start(t0); o.stop(t0 + 0.65);
+    });
+    const popSound = () => audio((ac, t0) => {                                       // the tin lid popping off
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; o.frequency.setValueAtTime(320, t0); o.frequency.exponentialRampToValueAtTime(820, t0 + 0.07); o.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.07, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16); o.start(t0); o.stop(t0 + 0.2);
+    });
+    const startCookies = c => {
+      cclear(); ccur = { id: c.id, at: Date.now(), left: 3 }; cph = "fetching"; dress(c);
+      say("You open the cupboard."); openDoors(true); creak();
+      clater(() => say("The cookie tin is right where you left it."), 1000);
+      clater(() => { say("You take it out and carry it to the table."); tin.style.transition = calm ? "none" : "opacity .6s, transform .6s"; tin.style.opacity = 0; tin.style.transform = "translateY(-12px)"; }, 2400);
+      clater(() => openDoors(false), 3100);
+      clater(() => { popSound(); plate.style.display = ""; plate.style.animation = calm ? "" : "kcDrop .5s ease-out"; paintPlate(); saveCk(ccur); say("The lid pops, and the kitchen smells of warm cookies."); }, 4000);
+      clater(() => { inside.style.display = "none"; tin.style.transition = ""; tin.style.opacity = 1; tin.style.transform = ""; }, 4200);
+      clater(() => { cph = "ready"; paintPlate(); say(c.ready + " Tap the plate."); }, 5600);
+    };
+    const eat = () => {
+      const c = ckOf(ccur.id);
+      ccur.left--; saveCk(ccur);
+      const i = ccur.left, n = 3 - ccur.left, ex = CPOS[i];                          // the front cookie goes first
+      crumbs.setAttribute("transform", `translate(${f1(ex[0] * 0.5)} 0)`); crumbs.style.animation = "none"; void crumbs.getBoundingClientRect(); crumbs.style.animation = calm ? "" : "kcCrumb .7s ease-out forwards";
+      paintPlate();
+      say((n === 2 && phase === "ready" ? "You dunk it in your tea first. " : "") + c.bites[n - 1]);
+      if (ccur.left <= 0) {
+        cph = "empty"; paintPlate();                                                 // the plate of crumbs stays on the table until you wash up at the tap
+        clater(() => say(c.done + " The plate stays on the table until you wash up at the tap."), 3000);
+      }
+    };
+
+    // the cookie sheet: choose a cookie (tap outside it to leave it)
+    const csheet = document.createElement("div"); csheet.style.cssText = sheet.style.cssText;
+    const ccard = document.createElement("div"); ccard.style.cssText = card.style.cssText;
+    ccard.innerHTML = '<div style="text-align:center;font-style:italic;font-size:15px;margin-bottom:10px;">Which cookies tonight?</div>';
+    const cgrid = document.createElement("div"); cgrid.style.cssText = grid.style.cssText; ccard.appendChild(cgrid);
+    const closeCsheet = () => { csheet.style.display = "none"; if (cph === "choosing") cph = "idle"; };
+    COOKIES.forEach(c => {
+      const b = document.createElement("button"); b.type = "button";
+      b.style.cssText = "padding:10px 8px;border-radius:14px;border:1px solid rgba(217,138,162,.5);background:rgba(246,196,210,.12);color:#fbf4ea;font-family:inherit;font-size:14px;line-height:1.25;cursor:pointer;-webkit-tap-highlight-color:transparent;";
+      b.innerHTML = '<div style="font-size:20px;">' + c.emoji + '</div><div>' + c.name + '</div><div style="font-size:11px;opacity:.7;font-style:italic;">' + c.note + '</div>';
+      b.addEventListener("click", () => { csheet.style.display = "none"; startCookies(c); });
+      cgrid.appendChild(b);
+    });
+    csheet.appendChild(ccard); csheet.addEventListener("click", e => { if (e.target === csheet) closeCsheet(); });
+    field.appendChild(csheet);
+    { const prevClose2 = sh.onClose; sh.onClose = () => { cclear(); if (prevClose2) prevClose2(); }; }
+
+    // if you left a plate on the table, it is still there
+    {
+      const rec = readCk();
+      if (rec && rec.left >= 0 && Date.now() - rec.at < 3 * 3600000) {
+        ccur = rec; cph = rec.left > 0 ? "ready" : "empty"; dress(ckOf(rec.id)); plate.style.display = ""; paintPlate();
+        if (!cur) say(rec.left > 0 ? "Your cookies are on the table. Tap the plate." : "Your plate of crumbs is still on the table. Wash up at the tap when you like.");
+      } else if (rec) saveCk(null);
+    }
+
+    // ── WASH UP (12-05): the cup and the plate stay on the table (up to 3 hours) until you wash up at the tap: carry them to a little pink basin by the tap, warm water, bubbles, then they are put away ──
+    const basin = grp({}); basin.style.display = "none";
+    ell(198, 354, 15, 3, { fill: "#2a1e22", opacity: 0.16 }, basin);
+    path("M184 346 Q185 354 198 354 Q211 354 212 346 Z", { fill: "#fbf4ea", stroke: PINK, "stroke-width": 0.8 }, basin);
+    ell(198, 346, 14, 3, { fill: "#f3e6d0", stroke: PINK, "stroke-width": 0.8 }, basin);
+    ell(198, 346.4, 12.2, 2.4, { fill: "#cfe6ee" }, basin);                                                              // the water
+    ell(193, 345.6, 3.6, 1.3, { fill: "#fbf4ea", stroke: PINK, "stroke-width": 0.4 }, basin); ell(203.5, 345.4, 4.6, 1.2, { fill: "#fbf4ea", stroke: PINK, "stroke-width": 0.4 }, basin);   // the rim of a cup and the edge of a plate
+    [[190, 0], [196, 0.7], [201, 1.4], [206, 0.3], [193, 1.9], [204, 2.2]].forEach(([x, d], i) => an(circ(x, 345, 1.1 + (i % 3) * 0.4, { fill: "#fff", stroke: "#cfe6ee", "stroke-width": 0.3, opacity: 0 }, basin), `animation:kcBubble 2.4s ease-out ${d}s infinite;transform-box:fill-box;transform-origin:50% 50%;`));   // soap bubbles
+    const stream = rect(196.2, 334, 1.8, 12, { fill: "#e4f4fa", opacity: 0.8, rx: 0.9 }); stream.style.display = "none";    // the water from the tap
+    an(stream, "animation:kcGlow .5s ease-in-out infinite;");
+    let wtimers = [], washing = false;
+    const wlater = (fn, ms) => { wtimers.push(setTimeout(fn, ms)); };
+    const runSound = () => audio((ac, t0) => {                                       // water from a tap: a longer, softer band of noise
+      const n = Math.floor(ac.sampleRate * 3.2), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
+      src.buffer = buf; bp.type = "bandpass"; bp.frequency.value = 2200; bp.Q.value = 0.8;
+      src.connect(bp); bp.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.03, t0 + 0.3); g.gain.setValueAtTime(0.03, t0 + 2.6); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.1);
+      src.start(t0);
+    });
+    const washUp = () => {
+      if (washing) { say("Nearly done."); return; }
+      const cup = phase === "empty", pl = cph === "empty";
+      if (!cup && !pl) { say(phase === "idle" && cph === "idle" ? "Nothing to wash up. The tap gives one soft drip." : "Nothing to wash yet. There is still something to enjoy on the table."); return; }
+      washing = true;
+      if (cup) saveTea(null);
+      if (pl) saveCk(null);                                                          // washed for good, even if you leave in the middle
+      say(cup && pl ? "You carry the cup and the plate to the sink." : cup ? "You carry the cup to the sink." : "You carry the plate to the sink.");
+      if (cup) { mug.style.transition = "opacity .8s"; mug.style.opacity = 0; }
+      if (pl) { plate.style.transition = "opacity .8s"; plate.style.opacity = 0; }
+      wlater(() => { basin.style.display = ""; stream.style.display = ""; runSound(); say("The water runs, warm, with plenty of bubbles."); }, 900);
+      wlater(() => { stream.style.display = "none"; clink(); say("Rinsed, dried and put away. The kitchen feels tidy and calm."); }, 4200);
+      wlater(() => {
+        basin.style.display = "none";
+        if (cup) { mug.style.display = "none"; mug.style.transition = ""; mug.style.opacity = 1; phase = "idle"; cur = null; }
+        if (pl) { plate.style.display = "none"; plate.style.transition = ""; plate.style.opacity = 1; cph = "idle"; ccur = null; }
+        washing = false;
+      }, 5600);
+    };
+    { const prevClose3 = sh.onClose; sh.onClose = () => { wtimers.forEach(clearTimeout); wtimers = []; if (prevClose3) prevClose3(); }; }
 
     // ── front left: a lemon tree in a terracotta pot ──
     {
@@ -25659,7 +25840,8 @@
     // ── the cat (lib/house-cat.js): on the knitted stool, or on the braided rug ──
     const cat = hcMount(sh, svg, "kit", [{ x: SX, y: SY - 1, s: 0.95, where: "on the stool" }, { x: 190, y: 556, s: 1.1, where: "on the rug" }]);
 
-    // ── a soft shade into the corners ──
+    // ── a warm amber wash over the whole room, then a soft shade into the corners ──
+    A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#kc-wash)", style: "mix-blend-mode:multiply", "pointer-events": "none" });
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#kc-vig)", "pointer-events": "none" });
 
     // the moon in the window: tap for the moon card (an invisible tap area, added last)
@@ -25676,15 +25858,26 @@
         else if (phase === "brewing") say("The kettle is on its way. Nearly there.");
         else if (phase === "steeping") say("The tea is steeping. Tap the cup to skip ahead.");
         else if (phase === "ready") say("Your tea is waiting on the table. Tap the cup.");
+        else if (phase === "empty") say("Your empty cup is still on the table. Wash up at the tap first.");
         else if (phase === "finishing") say("One moment. The cup is being put away.");
       });
+      tapArea(CX, 304, 80, 108, "The cupboard: cookies", () => {
+        if (cph === "idle") { cph = "choosing"; csheet.style.display = "flex"; }
+        else if (cph === "fetching") say("The cupboard is open. One moment.");
+        else if (cph === "ready") say("Your cookies are on the table. Tap the plate.");
+        else if (cph === "empty") say("The plate is still on the table. Wash up at the tap first.");
+        else if (cph === "finishing") say("One moment. The plate is being cleared.");
+      });
+      tapArea(PX - 18, PY - 16, 36, 22, "Your plate of cookies", () => { if (cph === "ready") eat(); else if (cph === "empty") say("Just crumbs. Wash up at the tap when you like."); });
+      tapArea(166, 316, 40, 36, "The tap: wash up", washUp);
       tapArea(MX - 22, MB - 28, 44, 34, "Your cup of tea", () => {
         if (phase === "steeping") { clearTimers(); KT.g.style.opacity = ""; kettleSings(false); const t = teaOf(cur.id); tea.style.transition = "fill .6s"; tea.style.fill = t.color; ready(t); }
         else if (phase === "ready") sip();
+        else if (phase === "empty") say("The cup is empty. Wash up at the tap when you like.");
       });
     }
 
-    hlApply(svg, { glow: ["kc-glow"], shade: "kc-vig" });   // the bedroom lights are off: the glows go out and the kitchen dims
+    hlApply(svg, { glow: ["kc-glow", "kc-pool", "kc-wash"], shade: "kc-vig" });   // the bedroom lights are off: the glows go out and the kitchen dims
     field.appendChild(svg);
     hmLead(sh);
     cat.menu();
