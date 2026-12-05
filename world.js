@@ -21347,9 +21347,11 @@
       const stripe = sv("pattern", { id: "hh-ws", width: 10, height: 6, patternUnits: "userSpaceOnUse" }, defs);
       R(0, 0, 10, 6, "#efe3c8", {}, stripe); R(0, 1, 10, 1.6, "#26345a", {}, stripe); R(0, 4, 10, 1.4, "#7a2a36", {}, stripe);
       const BOYS = [
-        { sweater: "url(#hh-ws)", hair: "#5d4132", bag: "#c9a23a", jeans: "#3f5f86", bike: "#b04a3a" },
-        { sweater: "#2f3a52", hair: "#3b2b27", bag: "#2b5f9e", jeans: "#2d3040", bike: "#3a5f7a" }
+        { sweater: "url(#hh-ws)", hair: "#5d4132", bag: "#c9a23a", jeans: "#3f5f86", bike: "#b04a3a", scarf: "#a83a30" },
+        { sweater: "#2f3a52", hair: "#3b2b27", bag: "#2b5f9e", jeans: "#2d3040", bike: "#3a5f7a", scarf: "#c4c8d0" }
       ];
+      if (season === "winter") { BOYS[0].sweater = "#66763f"; BOYS[1].sweater = "#8a2f34"; }                        // winter: the same padded jackets and scarves as in the ride
+      const COLD = season === "winter";
       const rider = (B, parent) => {                                                                       // a boy on a bike, side view, riding right; feet on the ground at y 0
         const g = A("g", {}, parent);
         [0, 22].forEach(cx => { const w = A("g", { transform: `translate(${cx} -6)` }, g), sp = A("g", {}, w); A("circle", { r: 5.6, fill: "none", stroke: "#0f1220", "stroke-width": 1.2 }, sp); [0, 60, 120].forEach(a => A("line", { x1: -5, y1: 0, x2: 5, y2: 0, stroke: "#aab0b8", "stroke-width": 0.5, transform: `rotate(${a})` }, sp)); sp.style.cssText = "transform-box:fill-box;transform-origin:center;"; sp.animate([{ transform: "rotate(0)" }, { transform: "rotate(360deg)" }], { duration: 420, iterations: Infinity }); });
@@ -21358,6 +21360,7 @@
         A("rect", { x: 5, y: -35, width: 6, height: 9, rx: 1.6, fill: B.bag, transform: "rotate(14 8 -30)" }, g);
         A("path", { d: "M8 -17 Q9 -30 16 -35 Q21 -31 19 -24 Q16 -19 13 -17 Z", fill: B.sweater }, g);
         A("path", { d: "M17 -31 L24 -22", stroke: B.sweater === "url(#hh-ws)" ? "#efe3c8" : B.sweater, "stroke-width": 2.6, "stroke-linecap": "round" }, g);
+        if (COLD) A("path", { d: "M12 -32 Q17 -29 22 -33 L21 -29 Q16 -26 12 -28 Z", fill: B.scarf }, g);
         A("circle", { cx: 18.5, cy: -38.5, r: 4.3, fill: "#f3caa6" }, g); A("path", { d: "M14 -39 Q15 -45 20 -43.5 Q24 -42 22.5 -38 Q19 -41.6 14 -39 Z", fill: B.hair }, g); A("circle", { cx: 15, cy: -38, r: 3.2, fill: B.hair }, g);
         return g;
       };
@@ -21365,6 +21368,7 @@
         const g = A("g", {}, parent), legs = [-2.4, 2.4].map(x => { const l = A("rect", { x: x - 1.7, y: -14, width: 3.4, height: 14, rx: 1.6, fill: B.jeans }, g); l.style.cssText = "transform-box:fill-box;transform-origin:50% 0;"; return l; });
         A("rect", { x: -6, y: -27, width: 12, height: 14, rx: 4, fill: B.sweater }, g);
         A("rect", { x: -4.2, y: -26, width: 8.4, height: 11, rx: 2.4, fill: B.bag }, g);
+        if (COLD) A("rect", { x: -5.6, y: -29.5, width: 11.2, height: 3.4, rx: 1.6, fill: B.scarf }, g);
         A("circle", { cx: 0, cy: -32, r: 5, fill: B.hair }, g); A("rect", { x: -1.8, y: -28, width: 3.6, height: 2, fill: "#e8b896" }, g);
         legs.forEach((l, i) => l.animate([{ transform: `rotate(${i ? 18 : -18}deg)` }, { transform: `rotate(${i ? -18 : 18}deg)` }], { duration: 380, direction: "alternate", iterations: Infinity, easing: "ease-in-out" }));
         return g;
@@ -26019,6 +26023,13 @@
       for (let i = 0; i < 22; i++) { const x = x0 + r("gx" + i) * VW, y = 580 + r("gy" + i) * 50; A("path", { d: `M${x.toFixed(1)} ${y.toFixed(1)} l-2 -7 M${x.toFixed(1)} ${y.toFixed(1)} l1 -8 M${x.toFixed(1)} ${y.toFixed(1)} l4 -6`, stroke: GRASS2, "stroke-width": 1.3, "stroke-linecap": "round", fill: "none" }, g); }
     });
 
+    // ── the weather, the colour of the hour and the snow, laid over the street and the background only (the riders go on top, so they stay solid) ──
+    if (SNOWY) { A("rect", { y: 452, width: VW, height: 111, fill: "#d8dde6", opacity: 0.35, "pointer-events": "none" }); A("rect", { y: 418, width: VW, height: 34, fill: "#f2f5fa", opacity: 0.55, "pointer-events": "none" }); }
+    if (KIND === "rain" || KIND === "storm") A("rect", { y: 455, width: VW, height: 108, fill: "#aab4c8", opacity: 0.18, "pointer-events": "none" });                  // a wet road
+    if (GREY) A("rect", { width: VW, height: VH, fill: KIND === "fog" ? "#d4d0e0" : "#7d8a99", opacity: GREY, "pointer-events": "none" });                                 // cloud, rain, fog or snow light over everything
+    if (KIND === "fog") A("rect", { y: 300, width: VW, height: 240, fill: "#ece8f4", opacity: 0.22, "pointer-events": "none" });
+    if (TINT[1]) A("rect", { width: VW, height: VH, fill: TINT[0], opacity: TINT[1], "pointer-events": "none" });                                                                // the colour of the hour
+
     // ── the two riders ──
     const R = 30, L = 84, BB = [40, -R + 4], SEAT = [32, -60], HEAD = [72, -62], HIP = [30, -64], SHO = [46, -98], HAND = [82, -73], CRANK = 11;
     const ik = (a, b, l1, l2, bend) => {                                                                                       // two bones from a to b; the joint bends by `bend` (+1 clockwise on screen, -1 the other way)
@@ -26044,8 +26055,12 @@
       h.insertBefore(sv("ellipse", { cx: F.earAt[0] + 2.2, cy: F.earAt[1] - 11, rx: 6.2, ry: 9.5, fill: H.skin }), g);                      // skin behind the ear, so the bay round the ear never shows the street through it
       ["base", "dark", "light"].forEach((tone, i) => A("path", { d: D[tone], fill: D.fill[i], "fill-opacity": i ? 0.6 : 1, "fill-rule": "evenodd" }, g));            // the strands are soft in the picture, so they sit lightly on the base
     };
+    const COATS = { will: { coat: "#66763f", coatD: "#4a5830", scarf: "#a83a30", glove: "#3a3028" }, mike: { coat: "#8a2f34", coatD: "#6a2226", scarf: "#c4c8d0", glove: "#26242c" } };
     const makeRider = (who, x, y, s, C) => {
+      const WC = SEASON === "winter" ? COATS[C.who] : null;                                                                // in winter they wear padded jackets, gloves and scarves
+      if (WC) C = Object.assign({}, C, { sweater: WC.coat, sleeve: WC.coat, foreCol: WC.coat, cuff: WC.coatD, hem: WC.coatD, collar: WC.scarf, knit: false, glove: WC.glove });
       const g = A("g", { transform: `translate(${x} ${y}) scale(${s})` });
+      g.style.filter = `brightness(${{ night: 0.62, dusk: 0.86, dawn: 0.96, day: 1 }[TN]}) saturate(${GREY > 0.3 ? 0.85 : 1})`;                       // the hour dims them a little, the weather does not wash them out
       const body = A("g", {}, g);
       const ln = (parent, col, w) => A("path", { d: "M0 0", fill: "none", stroke: col, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, parent);
       const limb = (parent, col) => A("path", { d: "M0 0", fill: col, stroke: col, "stroke-width": 1.6, "stroke-linejoin": "round" }, parent);
@@ -26076,12 +26091,14 @@
       A("path", { d: torso, fill: C.sweater, stroke: C.knit ? "#232b40" : "#5a4a3a", "stroke-width": 0.8 }, rider);
       if (C.knit) { for (let k = 0; k < 4; k++) A("path", { d: `M${HIP[0] - 8 + k * 4} ${HIP[1] + 2} L${SHO[0] - 8 + k * 4} ${SHO[1] + 4}`, stroke: "#46527a", "stroke-width": 1, opacity: 0.6, fill: "none" }, rider); }
       A("path", { d: `M${HIP[0] - 11.5} ${HIP[1] + 3} L${HIP[0] + 9.5} ${HIP[1] + 4} L${HIP[0] + 9} ${HIP[1] + 8} L${HIP[0] - 11} ${HIP[1] + 8} Z`, fill: C.hem }, rider);                       // ribbed hem
+      if (WC) [0.3, 0.55, 0.78].forEach(f => A("path", { d: `M${HIP[0] - 12 + (SHO[0] - HIP[0]) * f} ${HIP[1] + 4 + (SHO[1] - HIP[1]) * f} q9 -3 22 -1`, stroke: WC.coatD, "stroke-width": 1, fill: "none", opacity: 0.55, "stroke-linecap": "round" }, rider));   // the quilted seams of the puffer
       const arm = limb(rider, C.sleeve), fore = limb(rider, C.foreCol || C.skin), cuff = C.cuff ? limb(rider, C.cuff) : null;
-      A("circle", { cx: HAND[0], cy: HAND[1], r: 4, fill: C.skin }, rider);
+      A("circle", { cx: HAND[0], cy: HAND[1], r: 4, fill: C.glove || C.skin }, rider);
       // the head is the real Will / Mike head (lib/figures.js, same traced hair and face as the kitchens), turned three-quarters to the right and tipped forward a little
       const HS = 0.88, hk = bsKit(sv, anim, {}), hg = A("g", { transform: `translate(${SHO[0] + 6} ${(SHO[1] + 24 * HS - 21).toFixed(1)}) scale(${HS})` }, rider);
       (C.who === "will" ? hk.headA : hk.headB)(hg, { head: [3, 0, 7], turn: 1, hairFn: drawHair(C.who), turnAmt: 0.4, turnW: 0.74, mood: "neutral", look: 1.2, eyes: "open" });
-      A("ellipse", { cx: SHO[0] + 4.5, cy: SHO[1] - 4.4, rx: 6.2, ry: 2.4, fill: C.collar || C.hem }, rider);                                     // crew collar
+      A("ellipse", { cx: SHO[0] + 4.5, cy: SHO[1] - 4.4, rx: WC ? 7.6 : 6.2, ry: WC ? 3.6 : 2.4, fill: C.collar || C.hem }, rider);
+      if (WC) { A("path", { d: `M${SHO[0] - 1} ${SHO[1] - 3} q-9 1 -14 9 q4 2 7 -1 q3 -4 9 -5 Z`, fill: C.collar }, rider); A("path", { d: `M${SHO[0] - 3} ${SHO[1] - 2} q-5 3 -8 8`, stroke: "#00000033", "stroke-width": 0.8, fill: "none" }, rider); }   // the scarf, with a tail blowing back                                     // crew collar
       rigs.push({ g, body, rider, crank, farLeg, farShin, farFoot, nearLeg, nearShin, nearFoot, arm, fore, cuff, ph: C.ph, rate: C.rate, bob: C.bob });
     };
     const WILL = { who: "will", jeans: "#3f5f86", jeansD: "#2f4a6c", shoe: "#efe8d8", shoeD: "#cfc7b4", sweater: "url(#br-stripe)", sleeve: "url(#br-stripe)", foreCol: "url(#br-stripe)", cuff: "#26345a", hem: "#26345a", bag: "#c9a23a", skin: "#f3caa6", neck: "#dfb391", bike: "#b04a3a", ph: 0, rate: 1.12, bob: 0.9,
@@ -26135,11 +26152,7 @@
       });
       A("rect", { x: x0 + 128, y: 604, width: 9, height: 20, rx: 3, fill: "#c8453a" }, g); A("rect", { x: x0 + 125, y: 604, width: 15, height: 5, rx: 2, fill: "#c8453a" }, g);
     });
-    if (SNOWY) { A("rect", { y: 452, width: VW, height: 111, fill: "#d8dde6", opacity: 0.35, "pointer-events": "none" }); A("rect", { y: 418, width: VW, height: 34, fill: "#f2f5fa", opacity: 0.55, "pointer-events": "none" }); }
-    if (KIND === "rain" || KIND === "storm") A("rect", { y: 455, width: VW, height: 108, fill: "#aab4c8", opacity: 0.18, "pointer-events": "none" });                  // a wet road
-    if (GREY) A("rect", { width: VW, height: VH, fill: KIND === "fog" ? "#d4d0e0" : "#7d8a99", opacity: GREY, "pointer-events": "none" });                                 // cloud, rain, fog or snow light over everything
-    if (KIND === "fog") A("rect", { y: 300, width: VW, height: 240, fill: "#ece8f4", opacity: 0.22, "pointer-events": "none" });
-    if (TINT[1]) A("rect", { width: VW, height: VH, fill: TINT[0], opacity: TINT[1], "pointer-events": "none" });                                                                // the colour of the hour
+    if (KIND === "fog") A("rect", { width: VW, height: VH, fill: "#d4d0e0", opacity: 0.1, "pointer-events": "none" });                                                    // a little haze in front of the riders too
     if (TN === "day" || TN === "dawn") A("rect", { width: VW, height: VH, fill: "#ffd9a0", opacity: 0.08, "pointer-events": "none" });
 
     field.appendChild(svg);
