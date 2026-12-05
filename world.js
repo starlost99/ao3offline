@@ -21355,13 +21355,30 @@
       const rider = (B, parent) => {                                                                       // a boy on a bike, side view, riding right; feet on the ground at y 0
         const g = A("g", {}, parent);
         [0, 22].forEach(cx => { const w = A("g", { transform: `translate(${cx} -6)` }, g), sp = A("g", {}, w); A("circle", { r: 5.6, fill: "none", stroke: "#0f1220", "stroke-width": 1.2 }, sp); [0, 60, 120].forEach(a => A("line", { x1: -5, y1: 0, x2: 5, y2: 0, stroke: "#aab0b8", "stroke-width": 0.5, transform: `rotate(${a})` }, sp)); sp.style.cssText = "transform-box:fill-box;transform-origin:center;"; sp.animate([{ transform: "rotate(0)" }, { transform: "rotate(360deg)" }], { duration: 420, iterations: Infinity }); });
-        A("path", { d: "M0 -6 L9 -16 L22 -6 M9 -16 L21 -16 M11 -6 L9 -16 M21 -16 L22 -6", fill: "none", stroke: B.bike, "stroke-width": 1.3, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
-        A("path", { d: "M8 -17 L11 -29 L19 -17", fill: "none", stroke: B.jeans, "stroke-width": 3.2, "stroke-linecap": "round", transform: "translate(0 0)" }, g);   // legs
-        A("rect", { x: 5, y: -35, width: 6, height: 9, rx: 1.6, fill: B.bag, transform: "rotate(14 8 -30)" }, g);
-        A("path", { d: "M8 -17 Q9 -30 16 -35 Q21 -31 19 -24 Q16 -19 13 -17 Z", fill: B.sweater }, g);
-        A("path", { d: "M17 -31 L24 -22", stroke: B.sweater === "url(#hh-ws)" ? "#efe3c8" : B.sweater, "stroke-width": 2.6, "stroke-linecap": "round" }, g);
-        if (COLD) A("path", { d: "M12 -32 Q17 -29 22 -33 L21 -29 Q16 -26 12 -28 Z", fill: B.scarf }, g);
-        A("circle", { cx: 18.5, cy: -38.5, r: 4.3, fill: "#f3caa6" }, g); A("path", { d: "M14 -39 Q15 -45 20 -43.5 Q24 -42 22.5 -38 Q19 -41.6 14 -39 Z", fill: B.hair }, g); A("circle", { cx: 15, cy: -38, r: 3.2, fill: B.hair }, g);
+        const lim = (d, col, w, p) => A("path", { d, fill: "none", stroke: col, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, p || g);
+        const skin = "#f3caa6", sleeve = B.sweater === "url(#hh-ws)" ? "#efe3c8" : B.sweater;
+        lim("M10 -20 L16 -13 L12.5 -6.5", B.jeans, 3, g).style.opacity = 0.7;                                // far leg, a little darker
+        A("path", { d: "M0 -6 L9 -16 L22 -6 M9 -16 L21 -17 M11 -6 L9 -16 M21 -17 L22 -6 M20 -17 L19.5 -20.5 M17.5 -21 L22 -20.5", fill: "none", stroke: B.bike, "stroke-width": 1.3, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+        A("rect", { x: 5.5, y: -18.4, width: 6.5, height: 1.7, rx: 0.8, fill: "#1b1b24" }, g);              // saddle
+        A("rect", { x: 3.6, y: -33, width: 6.4, height: 9, rx: 2, fill: B.bag, transform: "rotate(-14 7 -29)" }, g);   // backpack on the back
+        A("path", { d: "M8.5 -18.5 Q8 -28 13.5 -33 Q19 -33.5 19.5 -29 Q18 -23 13.5 -18.5 Z", fill: B.sweater }, g);   // body, leaning forward
+        if (COLD) A("path", { d: "M13 -33 Q18 -31 22 -33.4 L21.6 -30 Q17 -28.5 13 -30 Z", fill: B.scarf }, g);
+        lim("M10.5 -19.5 L16.5 -12.5 L12 -6.6", B.jeans, 3.2, g);                                            // near leg
+        A("ellipse", { cx: 12.6, cy: -5.6, rx: 2.6, ry: 1.2, fill: "#16161e" }, g);                          // shoe
+        lim("M16.5 -31 L19.5 -25 L21 -19.2", sleeve, 2.6, g);                                                // arm to the handlebar
+        A("circle", { cx: 21, cy: -19, r: 1.5, fill: skin }, g);                                             // hand
+        A("rect", { x: 17, y: -35.5, width: 3, height: 3, rx: 1, fill: skin }, g);                           // neck
+        A("circle", { cx: 19.4, cy: -39, r: 4.4, fill: skin }, g);                                           // head
+        const hl = B.hair === "#5d4132" ? "#7a5842" : "#54413a";
+        if (B.hair === "#5d4132") {                                                                          // Will: a soft brown mop, fringe swept over the brow, tapering at the nape
+          A("path", { d: "M23.7 -39.6 Q24.2 -45.2 19.6 -45 Q13.8 -44.8 14.2 -39 Q14 -36.4 15.2 -34.8 Q16.6 -36.2 17.4 -37.8 Q17 -40.6 19.4 -41.4 Q22 -41.6 23.7 -39.6 Z", fill: B.hair }, g);
+          A("path", { d: "M16.6 -42.6 Q19.6 -44.2 22.4 -42.6 M15.8 -39.6 Q16.2 -42 17.4 -43", fill: "none", stroke: hl, "stroke-width": 0.7, "stroke-linecap": "round" }, g);
+        } else {                                                                                             // Mike: dark curls piled on top, a few over the forehead, longer at the back
+          A("path", { d: "M23.9 -40 Q25 -42.4 23 -43.6 Q23.2 -46 20.6 -45.6 Q19.2 -47.4 17 -46 Q14.6 -46 14.4 -43.4 Q12.6 -41.6 14 -39.4 Q12.8 -36.6 14.6 -35.2 Q16.8 -35 17.4 -37.6 Q17 -40.2 19.4 -41.2 Q21.8 -41.2 23.9 -40 Z", fill: B.hair }, g);
+          [[17.4, -44.2], [20.8, -43.8], [14.8, -40.6]].forEach(([x, y]) => A("circle", { cx: x, cy: y, r: 1.1, fill: "none", stroke: hl, "stroke-width": 0.5 }, g));
+        }
+        A("ellipse", { cx: 17.9, cy: -37.4, rx: 1.1, ry: 1.5, fill: "#e3b08c" }, g);                        // ear, on skin in front of the hair
+        A("circle", { cx: 21.6, cy: -38.6, r: 0.55, fill: "#2a1c16" }, g);                                  // eye
         return g;
       };
       const walker = (B, parent) => {                                                                      // a boy walking away from you, feet at y 0, about 30 tall
@@ -21374,7 +21391,7 @@
         return g;
       };
       const move = (g, frames, o) => g.animate(frames.map(([x, y, k, op]) => ({ transform: `translate(${x}px, ${y}px) scale(${k})`, opacity: op == null ? 1 : op })), Object.assign({ fill: "both" }, o));
-      const SPOT = [[16, 468], [38, 474]], WALK = [[[34, 470], [104, 480], [162, 472], [166, 424], [170, 376]], [[52, 475], [120, 488], [192, 476], [194, 426], [190, 376]]];
+      const SPOT = [[8, 466], [48, 474]], WALK = [[[22, 468], [104, 480], [162, 472], [166, 424], [170, 376]], [[62, 475], [120, 488], [192, 476], [194, 426], [190, 376]]];
       const riders = BOYS.map((B, i) => { const g = A("g", {}, ag); rider(B, g); move(g, [[-90, SPOT[i][1], 1.15], [SPOT[i][0], SPOT[i][1], 1.15]], { duration: 2900, delay: i * 450, easing: "cubic-bezier(.2,.6,.3,1)" }); return g; });
       const walkers = BOYS.map((B, i) => { const g = A("g", {}, ag); walker(B, g); move(g, [[WALK[i][0][0], WALK[i][0][1], 1.1, 0], [WALK[i][0][0], WALK[i][0][1], 1.1, 0]], { duration: 10, iterations: 1 }); return g; });
       sh.later(() => say("They roll up to the bike rack, jump off and let the kickstands drop."), 200);
@@ -21904,14 +21921,124 @@
 };
 
 // ════════ hawkins-high-classroom.js ════════
-// hawkins-high-classroom.js — 🏫 a classroom at Hawkins High (openHawkinsHighClassroom). The look only: nothing in it is tappable yet.
+// hawkins-high-classroom.js — 🏫 a classroom at Hawkins High (openHawkinsHighClassroom). On a school day Will and Mike sit at their desks here (eight moments); otherwise the room is empty.
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["hawkins-high-classroom"] = function (ctx) {
   'use strict';
-  const { hkShell, hkTimeGet, hkWxGet, HK_TIMES, HK_WX, hkWindowSky } = ctx.lib["hawkins-kit"];
+  const { hkShell, hkTimeGet, hkWxGet, HK_TIMES, HK_WX, hkWindowSky, hkWhere, hkSleep, hkFindThem } = ctx.lib["hawkins-kit"];
+  const { bsKit } = ctx.lib["figures"];
+  const { hmSteadyCaption } = ctx.lib["house-menu"];
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openHawkinsHighHall = (...args) => world.openHawkinsHighHall(...args);
+
+  // ── Will and Mike at their desks (the school day: hkWhere.school(), a weekday before 3 pm after breakfast) ──
+  // They sit side by side in the second row, seen from behind (the back-view torsos and heads from bsKit, as at the Byers' counter), Will on the left, Mike on the right.
+  // Each moment: beats [who, text, patch?]. who: "w" Will, "m" Mike, "n" the caption only; text may be a function of the weather kind (clear, rain, fog, snow, leaves, storm).
+  // A patch can carry { hearts: n, jig: true, prop: [...], fly: "ba" | "ab" } and poses { a: Will's, b: Mike's }: head [dx, dy, tilt], turn (-1 / 0 / 1: a sliver of cheek),
+  // busy (writing: the arms jiggle) and sx (slides that boy sideways over 0.9 s). prop lists what lies on the desks: noteA, noteB, sheetA, sheetB, pencilA, pencilB;
+  // fly sends the note across the aisle first ('ba': from Mike to Will's desk, 'ab': back again; the note in prop is the one that lands). The last moment played is saved (`ao3-hc-moment`).
+  const HC_KEY = "ao3-hc-moment";
+  const HC_WX = {
+    rain: "Rain ticks on the glass in a long, lazy row. Half the room has stopped pretending to listen.",
+    storm: "Thunder rolls somewhere over the football field, and every head in the room lifts at once.",
+    snow: "Snow is coming down past the blinds, the big slow kind. Half the room has stopped pretending to listen.",
+    fog: "The fog has swallowed the football field and half the parking lot. The windows are just soft grey squares.",
+    leaves: "A gust lifts the leaves off the lawn and flings them past the glass. Will watches every one go.",
+    clear: "Sun slants through the blinds in stripes, and a fat bit of chalk dust turns in it. Will is watching that instead of the board."
+  };
+  const HC_MOMENTS = [
+    { name: "the note", beats: [
+      ["n", "Mr. Clarke is drawing a resistor on the board with great tenderness, back to the class. A folded square of paper skids across the aisle and onto Will’s desk.", { prop: ["noteA"], fly: "ba", b: { head: [0, 1, 0] } }],
+      ["w", "You could just say it out loud, you know.", { a: { head: [1, 1, 5], turn: 1 } }],
+      ["m", "He hears everything. Mr. Clarke has bat ears.", { b: { head: [-1, 1, -4], turn: -1 } }],
+      ["n", "Will opens it under the desk. It says: “campaign tonight? i made a map.” There is a very small dragon in the corner.", { prop: [], a: { head: [0, 3, 0], turn: 0 } }],
+      ["w", "You made a map. During quiz review."],
+      ["m", "It’s a working map. It’s multitasking."],
+      ["n", "Will writes something, folds it twice and flicks it back with two fingers. Mike reads it and sits up as if he’d been handed a medal.", { prop: ["noteB"], fly: "ab", hearts: 1, jig: true, a: { busy: true } }],
+      ["m", "You wrote “obviously.” With a little star."],
+      ["w", "Watch the board, Mike. Resistors.", { a: { busy: false, head: [0, 1, 0] }, hearts: 1 }]] },
+    { name: "series and parallel", beats: [
+      ["n", "Mr. Clarke is on resistors in series. Mike has been copying everything down in two colours, with a small sigh at every formula.", { prop: ["sheetA", "sheetB"], b: { busy: true, head: [0, 3, 0] }, a: { head: [0, 2, 0] } }],
+      ["m", "Series is one road. Parallel is a highway with exits.", { b: { busy: false, head: [-1, 1, -5], turn: -1 } }],
+      ["w", "…That’s actually good.", { a: { turn: 1 } }],
+      ["m", "I know. I’m saving it for Friday."],
+      ["w", "You can’t save an analogy."],
+      ["m", "Watch me."],
+      ["n", "Mr. Clarke asks why the second bulb is dimmer than the first. No hand goes up. Will’s pencil goes very, very still.", { a: { busy: false, head: [0, 2, 0], turn: 0 }, b: { turn: 0, head: [0, 1, 0] } }],
+      ["m", "Because they’re sharing."],
+      ["n", "Will raises his hand about an inch, thinks better of it, and writes it on his paper. It is correct. Mike pretends not to be proud of him.", { hearts: 1, a: { busy: true } }]] },
+    { name: "the window", beats: [
+      ["n", wx => HC_WX[wx] || HC_WX.clear, { a: { head: [1, 0, 4], turn: 1 } }],
+      ["w", "The sky has no idea it’s a school day.", { a: { head: [1, 0, 5], turn: 1 } }],
+      ["m", "Lucky sky. No quiz Friday.", { b: { head: [-1, 1, -4], turn: -1 } }],
+      ["w", "No lockers either."],
+      ["m", "No Mr. Clarke asking why you’re looking out of the window."],
+      ["n", "At the front of the room the chalk stops squeaking. “Something out there more interesting than Ohm’s law, Mr. Byers?”", { a: { head: [0, 2, 0], turn: 0 }, b: { head: [0, 1, 0], turn: 0 } }],
+      ["w", "No, sir."],
+      ["m", "The sky’s a little more interesting.", { b: { head: [-1, 1, -5], turn: -1 } }],
+      ["n", "Will puts a hand over his mouth. He keeps it there for the whole of one resistor.", { hearts: 1, jig: true }]] },
+    { name: "pop quiz", beats: [
+      ["n", "Mr. Clarke lifts a stack of papers off his desk. Twenty-two people stop breathing at once."],
+      ["m", "Please be a handout. Please be a handout."],
+      ["w", "It’s not a handout.", { a: { turn: 1 } }],
+      ["n", "It is a quiz. Ten questions, ten minutes. Mike picks up his pencil as if it might bite.", { prop: ["sheetA", "sheetB"], a: { turn: 0, head: [0, 2, 0], busy: true }, b: { turn: 0, head: [0, 3, 0] } }],
+      ["m", "The board says Friday! The board has been lying to me!", { b: { head: [-1, 1, -4], turn: -1 } }],
+      ["w", "Shh. Eyes on your own paper.", { a: { turn: 1 } }],
+      ["n", "Ten minutes of scratching pencils. Neither of them looks at the other’s paper, which might be the most honest thing that has ever happened in room 104.", { a: { turn: 0 }, b: { turn: 0, busy: true, head: [0, 3, 0] } }],
+      ["m", "Question seven. Is it, um…", { b: { head: [-1, 2, -4], turn: -1 } }],
+      ["w", "I can feel you thinking at me.", { a: { turn: 1 } }],
+      ["m", "Is it working?"],
+      ["w", "It’s not."],
+      ["n", "Mike hands his paper in last and tucks the pencil behind his ear. It falls out. Will catches it without looking up.", { prop: [], hearts: 1, jig: true, a: { busy: false, turn: 0, head: [0, 1, 0] }, b: { busy: false, turn: 0, head: [0, 1, 0] } }]] },
+    { name: "the clock", beats: [
+      ["n", "The round clock over the board says eleven minutes are left in the period. It said that a very long time ago."],
+      ["m", "Is it broken?", { b: { head: [-1, 0, -4], turn: -1 } }],
+      ["w", "It isn’t broken. It’s being slow on purpose.", { a: { head: [1, 1, 5], turn: 1 } }],
+      ["m", "I can feel the minute hand. It’s wading."],
+      ["w", "Stop looking at it. It knows."],
+      ["n", "They both look at it. The second hand makes one whole lap. The minute hand does not move.", { a: { head: [0, 0, 0], turn: 0 }, b: { head: [0, 0, 0], turn: 0 } }],
+      ["m", "I’m going to write the clock company a letter."],
+      ["w", "“Dear clock. You are cruel.”", { a: { turn: 1 } }],
+      ["m", "“Yours sincerely, Mike Wheeler, concerned student.”", { hearts: 1, jig: true }],
+      ["n", "Eleven minutes later it is ten minutes later. Neither of them says a word. It is almost companionable.", { a: { head: [0, 1, 0], turn: 0 }, b: { head: [0, 1, 0], turn: 0 } }]] },
+    { name: "the margin", beats: [
+      ["n", "Will’s notes have a margin. In Will’s margin a small, careful wyvern is curled round the words “Ohm’s law.”", { prop: ["sheetA"], a: { busy: true, head: [0, 3, 0] } }],
+      ["m", "Is that a dragon?", { b: { head: [-1, 1, -5], turn: -1 } }],
+      ["w", "It’s a wyvern.", { a: { head: [0, 3, 0] } }],
+      ["m", "What’s the difference?"],
+      ["w", "Two legs instead of four. Everything matters."],
+      ["n", "Mike leans over until his shoulder is well across the aisle. Will lets him.", { b: { sx: -24, head: [-1, 2, -7], turn: -1 } }],
+      ["m", "It needs a hat."],
+      ["w", "It does not need a hat.", { a: { head: [1, 2, 4], turn: 1 } }],
+      ["m", "A tiny one. A top hat."],
+      ["n", "A very small top hat appears on the wyvern. It is not in Will’s handwriting.", { prop: ["sheetA", "pencilB"], a: { busy: false } }],
+      ["w", "…It does look better."],
+      ["m", "Told you.", { hearts: 1, b: { sx: 0, head: [0, 1, 0], turn: 0 }, a: { head: [0, 1, 0], turn: 0 }, jig: true }]] },
+    { name: "borrowed pencil", beats: [
+      ["n", "Mike’s pencil has died. It was a good pencil, it lived a full life, and it is now the length of a thumb.", { b: { head: [0, 3, 0] } }],
+      ["m", "Will. Psst. Pencil.", { b: { head: [-1, 1, -5], turn: -1 } }],
+      ["w", "You have eleven pencils.", { a: { turn: 1 } }],
+      ["m", "I have eleven pencils at home. Here I have this."],
+      ["w", "That’s a stub."],
+      ["m", "It has history."],
+      ["n", "Will rummages in his pencil case, comes up with a yellow one with a perfect point, and holds it out sideways without looking.", { a: { head: [1, 1, 4], turn: 1 }, prop: ["pencilB"] }],
+      ["m", "Is this your good one?"],
+      ["w", "It’s the one I don’t need."],
+      ["m", "It has teeth marks."],
+      ["w", "Don’t."],
+      ["n", "At the bell Mike hands it back, sharper than it came. Will says nothing. He puts it in the pocket of his bag where he keeps the good things.", { hearts: 1, prop: [], a: { head: [0, 1, 0], turn: 0 }, b: { head: [0, 1, 0], turn: 0 } }]] },
+    { name: "the bell", beats: [
+      ["n", "The bell goes and the room explodes: zips, scraping chairs, twenty-two people discovering that they can talk again. Will and Mike stay exactly where they are.", { a: { head: [0, 1, 0] }, b: { head: [0, 1, 0] } }],
+      ["m", "That was four pages of circuits. I’m so tired.", { b: { head: [-1, 1, -4], turn: -1 } }],
+      ["w", "You wrote four lines.", { a: { head: [1, 1, 4], turn: 1 } }],
+      ["m", "Four lines of V equals I times R. It’s a lot of times."],
+      ["n", "Mr. Clarke, to the room: “Page two thirty-one. And somebody please tell that ceiling tube it is not a disco.” Nobody laughs except Will."],
+      ["w", "Lunch?", { a: { turn: 1 } }],
+      ["m", "Tater tots."],
+      ["w", "Tater tots."],
+      ["n", "They pack up slowly, the way you do when you would rather not be the first to leave. A chair scrapes. The tubes hum. They go together.", { hearts: 2, a: { sx: 12 }, b: { sx: -12 } }]] }
+  ];
 
   // ── THE CLASSROOM: THE LOOK ONLY ──
   // Seen from the back of the room by the door, looking at the front (one-point perspective, vanishing point 180, 300 in a 360 x 640 view).
@@ -21919,14 +22046,19 @@
   // with a lamp, an apple, a stack of papers and a globe; three columns of four student desks and orange chairs in rows (seen from behind), with
   // a few notebooks and a dropped pencil; on the left wall three tall windows with half-drawn blinds (the sky in them follows the live time
   // and weather, and by day sunlight lies across the floor); on the right wall a cork board and a bookcase; ceiling tiles with fluorescent
-  // panels. Nobody there yet.
+  // panels. On a school day Will and Mike sit in the second row, seen from behind (see the moments above); otherwise nobody is there.
   function openHawkinsHighClassroom() {
     const sh = hkShell("ao3-hawkins-high-classroom", "\u{1F3EB} Hawkins High");
-    const { sv, rnd } = sh.kit;
-    const { box, sub, field, caption, pill, close } = sh;
+    const { sv, rnd, anim, el } = sh.kit;
+    const { box, sub, field, caption, pill, close, later } = sh;
+    const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const asleep = hkSleep.get(), here = !asleep && hkWhere.school(), empty = !here;      // Will and Mike are in class only on a school day, between breakfast and three
+    const say = t => { caption.textContent = t; };
+    let leaving = false, tid = 0;
     sub.textContent = "hawkins · the high school · classroom";
-    caption.textContent = "A classroom. Chalk dust in the light, chairs pushed in, nobody here.";
+    say("A classroom. Chalk dust in the light, chairs pushed in, nobody here.");
     caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
+    hmSteadyCaption(sh);                                                                    // a longer line grows upward over the floor instead of resizing the picture
     box.style.background = "#222a34";
 
     const VW = 360, VPX = 180, VPY = 300, HW = 250;
@@ -21947,6 +22079,11 @@
     // ── palette ──
     const TILE_A = "#cdbf9f", TILE_B = "#c1b190", BOARD = "#2f5a45", BOARD_D = "#244636", FRAME = "#8a6a46", FRAME_D = "#5e4630";
     const DESK = "#d9c598", DESK_E = "#a8905e", METAL = "#7f8892", CHAIR = "#d08a42", CHAIR_D = "#a96a2c";
+    const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);   // Will's striped sweater (bsKit asks for this id)
+    sv("rect", { width: 16, height: 16, fill: "#d8c9b0" }, plaid); sv("rect", { y: 0, width: 16, height: 1.1, fill: "#8a2c44" }, plaid); sv("rect", { y: 2.1, width: 16, height: 3, fill: "#2b3862" }, plaid); sv("rect", { y: 5.9, width: 16, height: 1, fill: "#8a2c44" }, plaid);
+    const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
+    sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
+    sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit);
 
     // ── geometry ──
     // t runs from 0 (right at you) to 1 (the front wall); a point on a side wall is W(side, t, y), y from -250 (ceiling) to 300 (floor).
@@ -22109,7 +22246,7 @@
     }
 
     // ── the student desks and chairs: three columns, four rows, seen from behind (far rows first) ──
-    const deskAt = (u, t, k) => {
+    const deskAt = (u, t, k, mid, chairQ) => {
       const hw = 0.19, tn = t - 0.03, tf = t + 0.03, H = 126, s = sc(t);
       [[-1, tf], [1, tf], [-1, tn], [1, tn]].forEach(([d, tt]) => line(P(u + d * (hw - 0.025), tt, H), P(u + d * (hw - 0.025), tt, 0), { stroke: METAL, "stroke-width": f1(2 * sc(tt)) }));   // the legs
       poly([P(u - hw, tn, H - 2), P(u + hw, tn, H - 2), P(u + hw, tn, H - 10), P(u - hw, tn, H - 10)], { fill: "#8a7448" });                                      // the apron
@@ -22117,17 +22254,107 @@
       poly([P(u - hw * 0.9, tf - 0.004, H), P(u - hw * 0.35, tf - 0.004, H), P(u - hw * 0.35, tf - 0.014, H), P(u - hw * 0.9, tf - 0.014, H)], { fill: "#fff", opacity: 0.18 });
       if (k % 4 === 0) { const b = P(u + 0.05, t, H); poly([[b[0] - 9 * s, b[1] - 1], [b[0] + 7 * s, b[1] - 1.4 * s], [b[0] + 8 * s, b[1] - 6 * s], [b[0] - 8 * s, b[1] - 5 * s]], { fill: k % 8 ? "#3c6e9a" : "#b8503c" }); }   // a notebook
       if (k === 6) line(P(u - 0.06, t, H), P(u + 0.04, t + 0.012, H), { stroke: "#d8b04a", "stroke-width": f1(1.6 * s) });                                             // a pencil
+      if (mid) mid();                                                                                           // whoever sits here has their shins under the desk, behind the chair
       const ct = t - 0.085, cn = ct - 0.012, cf = ct + 0.04, cw = 0.1;                                          // the chair, nearer to you than the desk
-      [[-1, cf], [1, cf], [-1, cn], [1, cn]].forEach(([d, tt]) => line(P(u + d * (cw - 0.015), tt, 78), P(u + d * (cw - 0.015), tt, 0), { stroke: METAL, "stroke-width": f1(1.6 * sc(tt)) }));
-      poly([P(u - cw, cf, 80), P(u + cw, cf, 80), P(u + cw, cn, 80), P(u - cw, cn, 80)], { fill: CHAIR });         // the seat
-      poly([P(u - cw, cn, 80), P(u + cw, cn, 80), P(u + cw, cn, 72), P(u - cw, cn, 72)], { fill: CHAIR_D });
-      line(P(u - cw * 0.75, cn, 72), P(u - cw * 0.75, cn, 90), { stroke: METAL, "stroke-width": f1(1.8 * sc(cn)) });                                                  // the back's two struts
-      line(P(u + cw * 0.75, cn, 72), P(u + cw * 0.75, cn, 90), { stroke: METAL, "stroke-width": f1(1.8 * sc(cn)) });
-      poly([P(u - cw, cn, 150), P(u + cw, cn, 150), P(u + cw, cn, 92), P(u - cw, cn, 92)], { fill: CHAIR, stroke: CHAIR_D, "stroke-width": f1(0.9 * sc(cn)) });     // the back
-      poly([P(u - cw * 0.85, cn, 146), P(u - cw * 0.3, cn, 146), P(u - cw * 0.3, cn, 100), P(u - cw * 0.85, cn, 100)], { fill: "#fff", opacity: 0.14 });
+      const drawChair = cp => {                                                                                 // (`cp` is the parent: a seated boy's chair goes in his layer, over his back)
+        [[-1, cf], [1, cf], [-1, cn], [1, cn]].forEach(([d, tt]) => line(P(u + d * (cw - 0.015), tt, 78), P(u + d * (cw - 0.015), tt, 0), { stroke: METAL, "stroke-width": f1(1.6 * sc(tt)) }, cp));
+        poly([P(u - cw, cf, 80), P(u + cw, cf, 80), P(u + cw, cn, 80), P(u - cw, cn, 80)], { fill: CHAIR }, cp);         // the seat
+        poly([P(u - cw, cn, 80), P(u + cw, cn, 80), P(u + cw, cn, 72), P(u - cw, cn, 72)], { fill: CHAIR_D }, cp);
+        line(P(u - cw * 0.75, cn, 72), P(u - cw * 0.75, cn, 90), { stroke: METAL, "stroke-width": f1(1.8 * sc(cn)) }, cp);                                                  // the back's two struts
+        line(P(u + cw * 0.75, cn, 72), P(u + cw * 0.75, cn, 90), { stroke: METAL, "stroke-width": f1(1.8 * sc(cn)) }, cp);
+        poly([P(u - cw, cn, 150), P(u + cw, cn, 150), P(u + cw, cn, 92), P(u - cw, cn, 92)], { fill: CHAIR, stroke: CHAIR_D, "stroke-width": f1(0.9 * sc(cn)) }, cp);     // the back
+        poly([P(u - cw * 0.85, cn, 146), P(u - cw * 0.3, cn, 146), P(u - cw * 0.3, cn, 100), P(u - cw * 0.85, cn, 100)], { fill: "#fff", opacity: 0.14 }, cp);
+      };
+      if (chairQ) chairQ.push(drawChair); else drawChair();                                                     // a seated boy's chair is drawn after him, so its back covers his lower back
     };
-    let k = 0;
-    [0.78, 0.60, 0.42, 0.22].forEach(t => [-0.56, 0, 0.56].forEach(u => deskAt(u, t, k++)));
+    // Will and Mike sit in the second row from the board (t 0.60): Will in the middle column, Mike in the right one. Their layer (`seatG`) is made right after that row,
+    // so the rows nearer to you are drawn over it. Whoever sits there has shins and shoes under the desk, drawn before the chair so the chair covers them.
+    const SEAT_T = 0.60, SEAT_U = { a: 0, b: 0.56 }, SEAT_CT = SEAT_T - 0.085 - 0.012;
+    const LEGC = { a: { pants: "#3f5878", pantsD: "#2c4058", shoe: "#e9e4d6", shoeD: "#a89f8a" }, b: { pants: "#2c3140", pantsD: "#1c2030", shoe: "#2a2a30", shoeD: "#101014" } };
+    const shins = u => {
+      const C = LEGC[u === SEAT_U.a ? "a" : "b"], ts = SEAT_T - 0.02;
+      [-1, 1].forEach(sd => {
+        const x = u + sd * 0.05, w = 0.034;
+        poly([P(x - w, ts, 74), P(x + w, ts, 74), P(x + w * 0.8, ts, 12), P(x - w * 0.8, ts, 12)], { fill: C.pants, stroke: C.pantsD, "stroke-width": 0.5 });
+        poly([P(x - w * 0.9, ts, 12), P(x + w * 0.9, ts, 12), P(x + w * 0.9, ts - 0.03, 0), P(x - w * 0.9, ts - 0.03, 0)], { fill: C.shoe, stroke: C.shoeD, "stroke-width": 0.5 });
+      });
+    };
+    let k = 0, seatG = null;
+    const seatChairs = [];                                                                                    // the two seated boys' chairs, drawn into `seatG` once the boys are in it
+    [0.78, 0.60, 0.42, 0.22].forEach(t => {
+      [-0.56, 0, 0.56].forEach(u => { const sit = t === SEAT_T && (u === SEAT_U.a || u === SEAT_U.b); deskAt(u, t, k++, sit ? () => shins(u) : null, sit ? seatChairs : null); });
+      if (t === SEAT_T) seatG = A("g", {});
+    });
+
+    // ── Will and Mike, seen from behind in their chairs (only on a school day) ──
+    // The back-view torsos and heads from bsKit with no legs (they are under the desk); arms are drawn first so the forearms vanish behind the body, with a small busy
+    // jiggle while they write. Each boy has one breathing group; `trans` places and scales it with the room's own perspective (`FS` is the size against the chair).
+    const FS = 0.98, SHO_H = 166;                                                                          // figure scale against the room, and the shoulder line's height above the floor
+    const FIG = { a: { u: 21, f: 20, sl: [-21, 5], sr: [21, 5] }, b: { u: 23, f: 22, sl: [-22.5, 5], sr: [22.5, 5] } };
+    const KEYS = ["a", "b"], PS = { a: null, b: null };
+    const clear = n => { while (n.firstChild) n.removeChild(n.firstChild); };
+    KEYS.forEach(key => {
+      const F = FIG[key]; F.cx = P(SEAT_U[key], SEAT_CT, 0)[0]; F.sy = P(SEAT_U[key], SEAT_CT, SHO_H)[1]; F.s = FS * sc(SEAT_CT);
+      F.g1 = A("g", {}, seatG); F.r1 = A("g", {}, F.g1); F.b1 = anim(A("g", {}, F.r1), `animation:hkBreathe ${key === "a" ? 4.2 : 4.8}s ease-in-out infinite;`);
+    });
+    const { drawArm, torsoBackA, torsoBackB, headBackA, headBackB } = bsKit(sv, anim, FIG);
+    const propG = A("g", { "pointer-events": "none" }, seatG);
+    const chairG = A("g", { "pointer-events": "none" }, seatG);                                              // their chairs, over their backs: the back and seat tell you they are sitting
+    seatChairs.forEach(fn => fn(chairG));
+    const BASE = { a: { sx: 0, head: [0, 1, 0], turn: 0, busy: false }, b: { sx: 0, head: [0, 1, 0], turn: 0, busy: false } };
+    const trans = (key, sx) => { const F = FIG[key]; F.g1.setAttribute("transform", `translate(${(F.cx + (sx || 0)).toFixed(1)} ${F.sy.toFixed(1)}) scale(${F.s.toFixed(3)})`); };
+    const drawFig = (key, p) => {
+      const F = FIG[key], isA = key === "a";
+      clear(F.b1); trans(key, p.sx);
+      const ag = sv("g", {}, F.b1), tg = sv("g", {}, F.b1);
+      drawArm(ag, key, false, [isA ? 7 : 8, 40], 0, 0, 0, F.sr); drawArm(ag, key, true, [-(isA ? 7 : 8), 40], 0, 0, 0, F.sl);
+      if (p.busy && !reduce) { try { ag.animate([{ transform: "translate(0,0)" }, { transform: "translate(2.2px,-1px)" }, { transform: "translate(-1px,0.6px)" }, { transform: "translate(0,0)" }], { duration: isA ? 760 : 940, iterations: Infinity }); } catch {} }
+      (isA ? torsoBackA : torsoBackB)(tg);
+      (isA ? headBackA : headBackB)(tg, p);
+    };
+    const slide = (key, to, ms) => {                                                                        // shuffle a boy's chair sideways to a new offset
+      const from = PS[key].sx || 0;
+      if (reduce || ms <= 0 || from === to) { PS[key].sx = to; trans(key, to); return; }
+      const t0 = performance.now();
+      const tick = now => { const u = Math.min(1, (now - t0) / ms), e = u * u * (3 - 2 * u); PS[key].sx = from + (to - from) * e; trans(key, PS[key].sx); if (u < 1 && !leaving && svg.isConnected) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    };
+
+    // ── what lies on the desks: a folded note, a quiz sheet, a pencil (drawn on the visible strips either side of the torso) ──
+    const NOTE_AT = { a: P(SEAT_U.a + 0.14, SEAT_T - 0.01, 126), b: P(SEAT_U.b - 0.14, SEAT_T - 0.01, 126) };
+    const SHEET_AT = { a: P(SEAT_U.a - 0.13, SEAT_T - 0.01, 126), b: P(SEAT_U.b + 0.13, SEAT_T - 0.01, 126) };
+    const PENCIL_AT = { a: P(SEAT_U.a + 0.15, SEAT_T - 0.02, 126), b: P(SEAT_U.b - 0.15, SEAT_T - 0.02, 126) };
+    const PS_SC = sc(SEAT_T) * 1.35;
+    const drawNote = (g, x, y, rot) => {
+      const n = sv("g", { transform: `translate(${f1(x)} ${f1(y)}) rotate(${rot || -6}) scale(${f1(PS_SC)})` }, g);
+      sv("rect", { x: -5, y: -3.6, width: 10, height: 7.2, fill: "#f6f1e0", stroke: "#b8ad92", "stroke-width": 0.5, rx: 0.5 }, n);
+      sv("path", { d: "M-5 -3.6 L0 0.4 L5 -3.6", fill: "none", stroke: "#cfc6ad", "stroke-width": 0.5 }, n);
+      return n;
+    };
+    const drawProps = list => {
+      clear(propG);
+      list.forEach(name => {
+        const key = name.slice(-1) === "A" ? "a" : "b";
+        if (name.indexOf("note") === 0) drawNote(propG, NOTE_AT[key][0], NOTE_AT[key][1]);
+        else if (name.indexOf("sheet") === 0) {
+          const q = SHEET_AT[key], n = sv("g", { transform: `translate(${f1(q[0])} ${f1(q[1])}) rotate(${key === "a" ? -4 : 5}) scale(${f1(PS_SC)})` }, propG);
+          sv("rect", { x: -7, y: -4.6, width: 14, height: 9.2, fill: "#f4efe0", stroke: "#b8ad92", "stroke-width": 0.5 }, n);
+          sv("path", { d: "M-5 -2.4 h10 M-5 -0.2 h9 M-5 2 h7", stroke: "#7a7468", "stroke-width": 0.5, opacity: 0.7 }, n);
+        } else if (name.indexOf("pencil") === 0) {
+          const q = PENCIL_AT[key], n = sv("g", { transform: `translate(${f1(q[0])} ${f1(q[1])}) rotate(-18) scale(${f1(PS_SC)})` }, propG);
+          sv("rect", { x: -7, y: -0.9, width: 12, height: 1.8, fill: "#e8b82a", stroke: "#a8801a", "stroke-width": 0.3 }, n);
+          sv("path", { d: "M5 -0.9 L8.4 0 L5 0.9 Z", fill: "#e8cfa0" }, n); sv("rect", { x: -8.2, y: -0.9, width: 1.4, height: 1.8, fill: "#d8838c" }, n);
+        }
+      });
+    };
+    let PROPS = [];
+    const flyNote = (from, to, list, dest) => {                                                             // the note crosses the aisle in a little arc, then lands for good
+      if (reduce) { drawProps(list); return; }
+      drawProps(list.filter(n => n !== dest));
+      const g = sv("g", {}, propG), n = drawNote(g, 0, 0, 12); void n;
+      try { g.animate([{ transform: `translate(${f1(from[0])}px,${f1(from[1])}px)` }, { transform: `translate(${f1((from[0] + to[0]) / 2)}px,${f1((from[1] + to[1]) / 2 - 22)}px)`, offset: 0.5 }, { transform: `translate(${f1(to[0])}px,${f1(to[1])}px)` }], { duration: 900, easing: "ease-in-out", fill: "forwards" }); } catch {}
+      later(() => { if (!leaving) drawProps(PROPS); }, 960);
+    };
 
     // ── the light: fluorescent panels, and pools on the floor ──
     const light = A("g", { "pointer-events": "none" });
@@ -22144,10 +22371,88 @@
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hhc-side)", "pointer-events": "none" });
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hhc-vig)", "pointer-events": "none" });
 
-    field.appendChild(svg);
-    pill("\u{1F6AA} hallway", "Back out to the hallway", () => { close(); openHawkinsHighHall(); });
-    pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { close(); world.openHawkins(); });
+    // hearts, the speech bubble and the director
+    const HEART = "M0 2.6 C-7 -2.4 -3.4 -7.6 0 -3.8 C3.4 -7.6 7 -2.4 0 2.6 Z", HCOL = ["#ff8fb1", "#ff6f91", "#ffc0d6", "#ff7a9a", "#ffd0e0"];
+    if (!document.getElementById("ao3-bf-css")) { const st = document.createElement("style"); st.id = "ao3-bf-css"; st.textContent = "@keyframes bfHeart{0%{opacity:0;transform:translate(0,0) scale(.4)}15%{opacity:.95}70%{opacity:.8}100%{opacity:0;transform:translate(var(--dx,0px),-92px) scale(1.15)}}@keyframes bfPop{0%{opacity:0;transform:translate(-50%,-100%) scale(.85)}100%{opacity:1;transform:translate(-50%,-100%) scale(1)}}"; (document.head || document.documentElement).appendChild(st); }
+    const heartsG = A("g", { "pointer-events": "none" });
+    const puff = n => {
+      if (reduce) return;
+      for (let i = 0; i < n; i++) later(() => {
+        const mx = (FIG.a.cx + FIG.b.cx) / 2, my = FIG.a.sy - 44 * FIG.a.s;
+        const w = A("g", { transform: `translate(${(mx + (Math.random() - 0.5) * 44).toFixed(1)} ${(my + Math.random() * 8).toFixed(1)}) scale(${(0.9 + Math.random() * 0.45).toFixed(2)})` }, heartsG);
+        anim(sv("path", { d: HEART, fill: HCOL[Math.floor(Math.random() * HCOL.length)] }, w), `--dx:${((Math.random() - 0.5) * 30).toFixed(0)}px;animation:bfHeart 2.4s ease-out forwards;`);
+        later(() => w.remove(), 2600);
+      }, i * 380);
+    };
+    const ov = el("div", "position:absolute;inset:0;pointer-events:none;overflow:hidden;");
+    let bub = null;
+    const hideBubble = () => { if (bub) { bub.remove(); bub = null; } };
+    const speak = (who, text) => {                                                                          // the bubble sits over whoever speaks; ask the browser where their head is on screen
+      hideBubble();
+      const key = who === "m" ? "b" : "a", F = FIG[key], pt = svg.createSVGPoint(); pt.x = F.cx + (PS[key] ? PS[key].sx || 0 : 0); pt.y = F.sy - 56 * F.s;
+      const m = svg.getScreenCTM(), rc = ov.getBoundingClientRect(), sp = m ? pt.matrixTransform(m) : { x: rc.left + rc.width * 0.5, y: rc.top + rc.height * 0.5 };
+      const rawX = sp.x - rc.left, w = rc.width || 360, lo = w * 0.3, hi = w * 0.7, ax = Math.max(lo, Math.min(hi, rawX));
+      bub = el("div", `position:absolute;left:${ax.toFixed(0)}px;top:${Math.max(40, sp.y - rc.top).toFixed(0)}px;transform:translate(-50%,-100%);max-width:56%;box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,'Times New Roman',serif;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,0.35);pointer-events:none;z-index:5;animation:bfPop .25s ease-out both;`, text);
+      bub.appendChild(el("div", `position:absolute;bottom:-5px;left:calc(50% + ${(rawX - ax).toFixed(0)}px);width:10px;height:10px;margin-left:-5px;background:#fff6e0;transform:rotate(45deg);`));
+      ov.appendChild(bub);
+    };
+    const setPose = patch => {
+      KEYS.forEach(key => { if (!patch[key] || !PS[key]) return; const q = Object.assign({}, patch[key]); if (q.sx != null) { slide(key, q.sx, 900); delete q.sx; } PS[key] = Object.assign({}, PS[key], q); drawFig(key, PS[key]); });
+      if (patch.prop) PROPS = patch.prop.slice();
+      if (patch.fly) { const dest = patch.fly === "ba" ? "noteA" : "noteB"; flyNote(patch.fly === "ba" ? NOTE_AT.b : NOTE_AT.a, patch.fly === "ba" ? NOTE_AT.a : NOTE_AT.b, PROPS, dest); }
+      else if (patch.prop) drawProps(PROPS);
+      if (patch.jig && !reduce) KEYS.forEach(key => [FIG[key].r1].forEach(n => { try { n.animate([{ transform: "translateY(0)" }, { transform: "translateY(-3px)" }, { transform: "translateY(0)" }, { transform: "translateY(-1.5px)" }, { transform: "translateY(0)" }], { duration: 520, easing: "ease-out" }); } catch {} }));
+      if (patch.hearts) puff(patch.hearts);
+    };
+    let mi = 0, bi = 0, playing = false;
+    const readTime = t => 2600 + t.length * 48;
+    const start = () => { PROPS = []; drawProps([]); KEYS.forEach(key => { PS[key] = Object.assign({}, BASE[key]); drawFig(key, PS[key]); }); };
+    const step = () => {
+      clearTimeout(tid);
+      const M = HC_MOMENTS[mi];
+      if (bi >= M.beats.length) { playing = false; hideBubble(); say("The moment settles. Tap either of them for another."); tid = setTimeout(another, reduce ? 6000 : 13000); return; }
+      const [who, t0, patch0] = M.beats[bi++], text = typeof t0 === "function" ? t0(kind) : t0;
+      const patch = Object.assign({}, patch0 || {});
+      if (who === "w" || who === "m") {                                                                       // whoever speaks leans in a little; the other looks round, unless the beat says otherwise
+        const sp = who === "w" ? "a" : "b", li = who === "w" ? "b" : "a";
+        patch[sp] = Object.assign({ head: [who === "w" ? 1 : -1, 1, who === "w" ? 5 : -5], turn: who === "w" ? 1 : -1 }, patch[sp] || {});
+        patch[li] = Object.assign({ turn: who === "w" ? -1 : 1 }, patch[li] || {});
+      }
+      setPose(patch);
+      if (who === "n") { hideBubble(); say(text); } else speak(who, text);
+      tid = setTimeout(step, readTime(text));
+    };
+    const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(HC_KEY, String(mi)); } catch {} say("The classroom: Will and Mike in the second row, pencils out."); tid = setTimeout(step, reduce ? 300 : 1100); };
+    const NOBODY = asleep
+      ? ["The classroom. Nobody here: Will and Mike are fast asleep " + hkSleep.up() + ".", "Chairs pushed in, chalk dust in the light. Both boys are asleep."]
+      : ["A classroom. Chalk dust in the light, chairs pushed in, nobody here.", "An empty classroom. One of the tubes buzzes, and nobody minds."];
+    let nEmpty = 0;
+    const another = () => {
+      if (empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; }
+      const n = HC_MOMENTS.length; let j = Math.floor(Math.random() * (n - 1)); if (j >= mi) j++; play(j);
+    };
+    const next = () => { if (empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
+    sh.onClose = () => { clearTimeout(tid); hideBubble(); };
+    let first = Math.floor(Math.random() * HC_MOMENTS.length);
+    try { const last = parseInt(localStorage.getItem(HC_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < HC_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (HC_MOMENTS.length - 1))) % HC_MOMENTS.length; } catch {}
+    if (empty) { seatG.setAttribute("display", "none"); heartsG.setAttribute("display", "none"); }
+
+    // Will and Mike: tap either for the next line (invisible areas added last)
+    if (!empty) KEYS.forEach(key => {
+      const F = FIG[key], top = F.sy - 54 * F.s, bot = P(SEAT_U[key], SEAT_CT, 70)[1];
+      const hit = A("rect", { x: (F.cx - 30 * F.s).toFixed(1), y: top.toFixed(1), width: (60 * F.s).toFixed(1), height: (bot - top).toFixed(1), fill: "transparent", "pointer-events": "all" });
+      hit.style.cursor = "pointer"; hit.setAttribute("role", "button"); hit.setAttribute("aria-label", key === "a" ? "Will" : "Mike");
+      hit.addEventListener("click", next);
+    });
+
+    field.appendChild(svg); field.appendChild(ov);
+    if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", () => { if (empty) { next(); return; } another(); }); }
+    if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
+    pill("\u{1F6AA} hallway", "Back out to the hallway", () => { leaving = true; close(); openHawkinsHighHall(); });
+    pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { leaving = true; close(); world.openHawkins(); });
     document.body.appendChild(sh.back);
+    if (empty) say(asleep ? "The classroom. Nobody here: Will and Mike are fast asleep " + hkSleep.up() + "." : "A classroom. Chalk dust in the light, chairs pushed in, nobody here." + hkWhere.hint());
+    else play(first);
   }
 
   return { openHawkinsHighClassroom };
