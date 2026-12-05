@@ -1162,8 +1162,17 @@
       neckTo(g, p, H);
       const h = sv("g", { transform: tf }, g);
       sv("ellipse", { cx: 0, cy: H.face.cy, rx: H.face.rx, ry: H.face.ry, fill: H.skin }, h);
-      if (who !== "c") {
-        const hair = sv("g", { transform: `translate(${H.hairShift[0]} ${H.hairShift[1]})` }, h);
+      if (who !== "c" && p.hairFn) p.hairFn(h, H);   // hairFn: the caller draws its own hair here, in head units (the bike ride, with the hair traced from its own picture); the traced front-view hair below is skipped
+      else if (who !== "c") {
+        // sideHair (with turn): the front-view hair is slid back over the skull and cut off in front of the face, so a head seen from the side has no hair hanging past the forehead or cheek (the bike ride)
+        let hp = h, hsx = 0;
+        if (p.sideHair && p.turn) {
+          const id = "shr" + (kClip++ % 1000), t = p.turn, cp = sv("clipPath", { id }, h), by = H.look.by - 1.5;
+          sv("path", { d: `M${-60 * t} -90 L${26 * t} -90 L${26 * t} ${by} L${3 * t} ${by} L${3 * t} 40 L${-60 * t} 40 Z` }, cp);
+          hp = sv("g", { "clip-path": `url(#${id})` }, h); hsx = -t * 3;
+          sv("ellipse", { cx: -t * 9, cy: H.face.cy - 4.5, rx: 8.5, ry: H.face.ry - 5.5, fill: H.hairFill[0] }, h);   // the back of the skull in hair colour, so no gap shows between the slid-back hair and the head
+        }
+        const hair = sv("g", { transform: `translate(${H.hairShift[0] + hsx} ${H.hairShift[1]})` }, hp);
         ["base", "mid", "light"].forEach((tone, i) => sv("path", { d: H.hair[tone], fill: H.hairFill[i], "fill-rule": "evenodd", stroke: H.hairFill[i], "stroke-width": 0.25, "stroke-linejoin": "round" }, hair));
       }
       // turn: a three-quarter turn toward the other person (+1 faces right, -1 faces left). The face (eyes, brows, cheeks) slides toward
@@ -13143,7 +13152,7 @@
   const openCastleByers = (...args) => world.openCastleByers(...args);
   const openLoversLake = (...args) => world.openLoversLake(...args);
   const openHawkinsHigh = (...args) => world.openHawkinsHigh(...args);
-  const openBikeRide = (...args) => world.openBikeRide(...args);
+  const openBikeRide = (...args) => world.openBikeRide(...args);   // for the temporary preview pill below
 
   // ── 🚌 HAWKINS, INDIANA ──
   // The bus stop in Hollowbrook (tap the shelter at the end of the Hawkins road, answer "board") takes you here:
@@ -13361,7 +13370,7 @@
     pill("\u{1F3F0} Castle Byers", "Walk out to Castle Byers", () => { close(); openCastleByers(); });
     pill("\u{1F332} Lover\u2019s Lake", "Walk down to Lover\u2019s Lake", () => { close(); openLoversLake(); });
     pill("\u{1F3EB} Hawkins High", "Walk up to Hawkins High", () => { close(); openHawkinsHigh(); });
-    pill("\u{1F6B2} bike ride", "Preview the bike ride to school (temporary, until it is hooked up)", () => { close(); openBikeRide(); });
+    pill("\u{1F6B2} ride + arrival", "Preview the ride to school, then the arrival and the hall (temporary)", () => { close(); openBikeRide({ onDone: () => openHawkinsHigh({ arrival: true }) }); });   // TEMPORARY preview pill: remove it when you are happy
     pill("\u{1F68C} bus stop", "Take the bus back to Hollowbrook", () => { close(); openHollowbrook(); });
     applyTime(true);
     document.body.appendChild(sh.back);
@@ -16906,6 +16915,8 @@
   const openKitchen = (...args) => world.openKitchen(...args);
   const openWheelers = (...args) => world.openWheelers(...args);
   const openHawkins = (...args) => world.openHawkins(...args);
+  const openBikeRide = (...args) => world.openBikeRide(...args);
+  const openHawkinsHigh = (...args) => world.openHawkinsHigh(...args);
 
   // ── THE WHEELERS' DINING ROOM: THE ROOM ONLY ──
   // Styled after the reference photo (a set photo of a family breakfast, without the family): orange-and-cream lattice wallpaper with small
@@ -17500,6 +17511,7 @@
       bodyL.setAttribute("display", "none"); armL.setAttribute("display", "none");
       if (nextPill) nextPill.style.display = "none"; if (anotherPill) anotherPill.style.display = "none";
       say("The front door bangs, two bikes rattle down the drive and then nothing. The dining room is empty until after three.");
+      sh.later(() => bfFade(sh, () => openBikeRide({ onDone: () => openHawkinsHigh({ arrival: true }) })), reduce ? 1500 : 3600);   // then they ride to school (bike-ride.js), and the ride ends outside Hawkins High
     };
     const another = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (mi >= NR && (mi === SCHOOL || hkSchool.open())) { if (playing) step(); else if (mi === SCHOOL) leaveForSchool(); else play(SCHOOL); return; } const pool = mi < NR ? NR - 1 : NR; let n = Math.floor(Math.random() * pool); if (mi < NR && n >= mi) n++; play(n); };
     const next = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
@@ -18716,6 +18728,8 @@
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openHawkins = (...args) => world.openHawkins(...args);
+  const openBikeRide = (...args) => world.openBikeRide(...args);
+  const openHawkinsHigh = (...args) => world.openHawkinsHigh(...args);
   const openWillsHouse = (...args) => world.openWillsHouse(...args);
   const openByersLivingRoom = (...args) => world.openByersLivingRoom(...args);
   const openWillsRoom = (...args) => world.openWillsRoom(...args);
@@ -19259,6 +19273,7 @@
       bodyL.setAttribute("display", "none"); armL.setAttribute("display", "none"); standL.setAttribute("display", "none"); tableStatic.removeAttribute("display");
       if (nextPill) nextPill.style.display = "none"; if (anotherPill) anotherPill.style.display = "none";
       say("The front door shuts. Two backpacks, two sets of footsteps and then nothing. The kitchen is empty until after three.");
+      sh.later(() => bfFade(sh, () => openBikeRide({ onDone: () => openHawkinsHigh({ arrival: true }) })), reduce ? 1500 : 3600);   // then they ride to school (bike-ride.js), and the ride ends outside Hawkins High
     };
     const another = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (mi >= NR && (mi === SCHOOL || hkSchool.open())) { if (playing) step(); else if (mi === SCHOOL) leaveForSchool(); else play(SCHOOL); return; } const pool = mi < NR ? NR - 1 : NR; let n = Math.floor(Math.random() * pool); if (mi < NR && n >= mi) n++; play(n); };
     const next = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
@@ -20812,7 +20827,8 @@
   // it, what glows on its own, and two trees framing the edges.
   // Drawn in its own units (360 x 640); a phone shows roughly y 30 to 610, so keep anything that matters inside that.
   // Ground line of the building y 360, roof y 268, middle block up to y 233; the lawn runs to y 484, the street from y 496.
-  function openHawkinsHigh() {
+  function openHawkinsHigh(opts) {
+    opts = opts || {};
     const sh = hkShell("ao3-hawkins-high", "\u{1F3EB} Hawkins High");
     const { sv, rnd, anim } = sh.kit;
     const { box, sub, field, caption, pill, close, later } = sh;
@@ -21322,6 +21338,52 @@
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
     applyTime(true);
     paintWeather();
+
+    // ── THE ARRIVAL (openHawkinsHigh({ arrival: true }), after the bike ride): Will and Mike roll up to the bike rack, leave their bikes, walk up the walkway and go in through the doors ──
+    // Everything is drawn small, in this scene's own units, on top of the finished picture (dimmed with the hour), moved by the Web Animations API; the caption tells it, and at the doors the scene fades into the hall.
+    if (opts.arrival && !reduce) {
+      const dimK = { night: 0.55, dusk: 0.78, dawn: 0.85, day: 1 }[HK_TIMES[tI].name] || 1;
+      const ag = A("g", { "pointer-events": "none" }); ag.style.filter = `brightness(${dimK})`;
+      const stripe = sv("pattern", { id: "hh-ws", width: 10, height: 6, patternUnits: "userSpaceOnUse" }, defs);
+      R(0, 0, 10, 6, "#efe3c8", {}, stripe); R(0, 1, 10, 1.6, "#26345a", {}, stripe); R(0, 4, 10, 1.4, "#7a2a36", {}, stripe);
+      const BOYS = [
+        { sweater: "url(#hh-ws)", hair: "#5d4132", bag: "#c9a23a", jeans: "#3f5f86", bike: "#b04a3a" },
+        { sweater: "#2f3a52", hair: "#3b2b27", bag: "#2b5f9e", jeans: "#2d3040", bike: "#3a5f7a" }
+      ];
+      const rider = (B, parent) => {                                                                       // a boy on a bike, side view, riding right; feet on the ground at y 0
+        const g = A("g", {}, parent);
+        [0, 22].forEach(cx => { const w = A("g", { transform: `translate(${cx} -6)` }, g), sp = A("g", {}, w); A("circle", { r: 5.6, fill: "none", stroke: "#0f1220", "stroke-width": 1.2 }, sp); [0, 60, 120].forEach(a => A("line", { x1: -5, y1: 0, x2: 5, y2: 0, stroke: "#aab0b8", "stroke-width": 0.5, transform: `rotate(${a})` }, sp)); sp.style.cssText = "transform-box:fill-box;transform-origin:center;"; sp.animate([{ transform: "rotate(0)" }, { transform: "rotate(360deg)" }], { duration: 420, iterations: Infinity }); });
+        A("path", { d: "M0 -6 L9 -16 L22 -6 M9 -16 L21 -16 M11 -6 L9 -16 M21 -16 L22 -6", fill: "none", stroke: B.bike, "stroke-width": 1.3, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+        A("path", { d: "M8 -17 L11 -29 L19 -17", fill: "none", stroke: B.jeans, "stroke-width": 3.2, "stroke-linecap": "round", transform: "translate(0 0)" }, g);   // legs
+        A("rect", { x: 5, y: -35, width: 6, height: 9, rx: 1.6, fill: B.bag, transform: "rotate(14 8 -30)" }, g);
+        A("path", { d: "M8 -17 Q9 -30 16 -35 Q21 -31 19 -24 Q16 -19 13 -17 Z", fill: B.sweater }, g);
+        A("path", { d: "M17 -31 L24 -22", stroke: B.sweater === "url(#hh-ws)" ? "#efe3c8" : B.sweater, "stroke-width": 2.6, "stroke-linecap": "round" }, g);
+        A("circle", { cx: 18.5, cy: -38.5, r: 4.3, fill: "#f3caa6" }, g); A("path", { d: "M14 -39 Q15 -45 20 -43.5 Q24 -42 22.5 -38 Q19 -41.6 14 -39 Z", fill: B.hair }, g); A("circle", { cx: 15, cy: -38, r: 3.2, fill: B.hair }, g);
+        return g;
+      };
+      const walker = (B, parent) => {                                                                      // a boy walking away from you, feet at y 0, about 30 tall
+        const g = A("g", {}, parent), legs = [-2.4, 2.4].map(x => { const l = A("rect", { x: x - 1.7, y: -14, width: 3.4, height: 14, rx: 1.6, fill: B.jeans }, g); l.style.cssText = "transform-box:fill-box;transform-origin:50% 0;"; return l; });
+        A("rect", { x: -6, y: -27, width: 12, height: 14, rx: 4, fill: B.sweater }, g);
+        A("rect", { x: -4.2, y: -26, width: 8.4, height: 11, rx: 2.4, fill: B.bag }, g);
+        A("circle", { cx: 0, cy: -32, r: 5, fill: B.hair }, g); A("rect", { x: -1.8, y: -28, width: 3.6, height: 2, fill: "#e8b896" }, g);
+        legs.forEach((l, i) => l.animate([{ transform: `rotate(${i ? 18 : -18}deg)` }, { transform: `rotate(${i ? -18 : 18}deg)` }], { duration: 380, direction: "alternate", iterations: Infinity, easing: "ease-in-out" }));
+        return g;
+      };
+      const move = (g, frames, o) => g.animate(frames.map(([x, y, k, op]) => ({ transform: `translate(${x}px, ${y}px) scale(${k})`, opacity: op == null ? 1 : op })), Object.assign({ fill: "both" }, o));
+      const SPOT = [[16, 468], [38, 474]], WALK = [[[34, 470], [104, 480], [162, 472], [166, 424], [170, 376]], [[52, 475], [120, 488], [192, 476], [194, 426], [190, 376]]];
+      const riders = BOYS.map((B, i) => { const g = A("g", {}, ag); rider(B, g); move(g, [[-90, SPOT[i][1], 1.15], [SPOT[i][0], SPOT[i][1], 1.15]], { duration: 2900, delay: i * 450, easing: "cubic-bezier(.2,.6,.3,1)" }); return g; });
+      const walkers = BOYS.map((B, i) => { const g = A("g", {}, ag); walker(B, g); move(g, [[WALK[i][0][0], WALK[i][0][1], 1.1, 0], [WALK[i][0][0], WALK[i][0][1], 1.1, 0]], { duration: 10, iterations: 1 }); return g; });
+      sh.later(() => say("They roll up to the bike rack, jump off and let the kickstands drop."), 200);
+      sh.later(() => {                                                                                       // park: the riders fade out, the walkers appear where they stood
+        riders.forEach(g => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" }));
+        walkers.forEach((g, i) => { const w = WALK[i]; move(g, [[w[0][0], w[0][1], 1.1, 0], [w[0][0], w[0][1], 1.1, 1], [w[1][0], w[1][1], 1.08, 1], [w[2][0], w[2][1], 1.0, 1], [w[3][0], w[3][1], 0.92, 1], [w[4][0], w[4][1], 0.84, 1]], { duration: 5600, easing: "linear" }); });
+        say("Bikes locked up. Backpacks over a shoulder.");
+      }, 3900);
+      sh.later(() => say("Up the walk to the front doors."), 7800);
+      sh.later(() => { walkers.forEach(g => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: "forwards" })); say("The doors swing shut behind them."); }, 9400);
+      sh.later(() => bfFade(sh, () => openHawkinsHighHall()), 10300);
+      pill("\u23ED skip", "Go straight in", () => bfFade(sh, () => openHawkinsHighHall()));
+    }
     document.body.appendChild(sh.back);
   }
 
@@ -25829,7 +25891,8 @@
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["bike-ride"] = function (ctx) {
   'use strict';
-  const { hkShell, bfFade } = ctx.lib["hawkins-kit"];
+  const { hkShell, bfFade, hkSeason, hkTimeGet, hkWxGet, HK_WX, HK_TIMES, HK_SEASON_TAG, hkWxOverlay } = ctx.lib["hawkins-kit"];
+  const { bsKit } = ctx.lib["figures"];                                                  // the same heads as everywhere else in the world
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openHawkins = (...args) => world.openHawkins(...args);
@@ -25846,11 +25909,8 @@
   function openBikeRide(opts) {
     opts = opts || {};
     const sh = hkShell("ao3-bike-ride", "\u{1F6B2} To school");
-    const { sv, rnd } = sh.kit;
+    const { sv, rnd, anim } = sh.kit;
     const { box, sub, field, caption, pill, close } = sh;
-    sub.textContent = "hawkins · on the way to school · morning";
-    caption.textContent = "Backpacks on, kickstands up. Hawkins High is across town.";
-    box.style.background = "#f1c9a8";
     const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
     if (!document.getElementById("ao3-br-css")) {
@@ -25859,6 +25919,29 @@
       (document.head || document.documentElement).appendChild(st);
     }
 
+    // ── the live Hawkins environment (hawkins-kit): time of day, weather and season, read once when the ride starts ──
+    const TN = HK_TIMES[hkTimeGet()].name, KIND = HK_WX[hkWxGet()][0], SEASON = hkSeason();
+    const SNOWY = KIND === "snow" || (SEASON === "winter" && KIND !== "rain" && KIND !== "storm" && KIND !== "leaves");        // winter without rain is a snowy street
+    const SKY = { night: ["#0b0d2a", "#1b2150", "#2c3566"], dusk: ["#2f2a5e", "#a8628a", "#f0a070"], dawn: ["#8fb6d8", "#f0cfc0", "#f7d9a8"], day: ["#5aa4e6", "#a9d4f0", "#e6f1f4"] }[TN];
+    const SUNAT = { dawn: [66, 262, "#fff4cc"], day: [96, 150, "#fffbe0"], dusk: [292, 300, "#ffb878"], night: null }[TN];
+    const TINT = { night: ["#0a0f30", 0.5], dusk: ["#6a3070", 0.2], dawn: ["#ffc890", 0.06], day: ["#ffffff", 0] }[TN];
+    const LIT = TN !== "day";                                                                                                   // house windows glow when it is not day
+    const GREY = { clear: 0, leaves: 0.04, rain: 0.32, storm: 0.5, fog: 0.4, snow: 0.26 }[KIND] || 0;
+    const FOLI = {                                                                                                              // [tree 1 leaves, tree 2 leaves, far trees]
+      summer: [["#6fae48", "#82bf55", "#5f9a3c"], ["#5f9a3c", "#6fae48", "#4f8a30"], ["#6a9a60", "#7aaa6a"]],
+      spring: [["#9bd070", "#aee084", "#86c060"], ["#f4c4d4", "#f8d6e0", "#ecb0c4"], ["#86aa78", "#9abc88"]],
+      autumn: [["#c8602a", "#d97a34", "#b04a22"], ["#d49a3a", "#e0aa4a", "#c88a30"], ["#a08a58", "#b89a5a"]],
+      halloween: [["#c8602a", "#d97a34", "#b04a22"], ["#d49a3a", "#e0aa4a", "#c88a30"], ["#8a7a60", "#a08a58"]],
+      winter: [null, null, ["#8a9aa0", "#9aaab0"]]
+    }[SEASON];
+    const GRASS = SNOWY ? "#e8eef4" : { summer: "#6e9e46", spring: "#7fb455", autumn: "#98a24c", halloween: "#8a9a48", winter: "#a8b49c" }[SEASON];
+    const GRASS2 = SNOWY ? "#cfd8e2" : "#5f8a3c";
+    const LAWN = SNOWY ? "#dfe7ee" : { summer: "#7fa850", spring: "#8fbf62", autumn: "#a4a85a", halloween: "#93a252", winter: "#aab4a0" }[SEASON];
+    const HILL1 = SNOWY ? "#c4d0d8" : "#9fb4b8", HILL2 = SNOWY ? "#b0c0c0" : "#7f9e8a";
+    sub.textContent = "hawkins · on the way to school · " + TN + " · " + HK_SEASON_TAG[SEASON].replace(/^\S+\s/, "");
+    const OPEN = { rain: "Hoods up, kickstands up. Hawkins High is across town, and it is raining.", storm: "Thunder over the rooftops. They ride anyway.", fog: "Fog on the street. Hawkins High is across town, somewhere in it.", snow: "Snow on the road. Backpacks on, kickstands up.", leaves: "Leaves skid across the road. Backpacks on, kickstands up." }[KIND] || "Backpacks on, kickstands up. Hawkins High is across town.";
+    caption.textContent = OPEN;
+    box.style.background = SKY[1];
     const VW = 360, VH = 640, GY = 528;                                                        // GY: the ground the wheels stand on
     const svg = sv("svg", { viewBox: `0 0 ${VW} ${VH}`, preserveAspectRatio: "xMidYMid slice" });
     svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
@@ -25866,7 +25949,7 @@
     const grad = (id, stops) => { const g = sv("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 }, defs); stops.forEach(([o, c]) => sv("stop", { offset: o, "stop-color": c }, g)); };
     const A = (tag, attrs, parent) => sv(tag, attrs, parent || svg);
     const r = k => rnd("br-" + k);
-    grad("br-sky", [[0, "#8fb6d8"], [0.45, "#f0cfc0"], [1, "#f7d9a8"]]);
+    grad("br-sky", [[0, SKY[0]], [0.45, SKY[1]], [1, SKY[2]]]);
     const sg = sv("radialGradient", { id: "br-sun", cx: 0.5, cy: 0.5, r: 0.5 }, defs);
     [[0, "#fff6d0", 0.95], [0.4, "#ffe0a0", 0.45], [1, "#ffd090", 0]].forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op }, sg));
     const stripe = sv("pattern", { id: "br-stripe", width: 14, height: 14, patternUnits: "userSpaceOnUse" }, defs);          // Will's sweater: cream with navy and maroon bands
@@ -25874,7 +25957,10 @@
 
     // ── sky, sun, clouds ──
     A("rect", { width: VW, height: VH, fill: "url(#br-sky)" });
-    A("circle", { cx: 66, cy: 262, r: 96, fill: "url(#br-sun)" }); A("circle", { cx: 66, cy: 262, r: 17, fill: "#fff4cc" });
+    if (TN === "night") for (let i = 0; i < 36; i++) A("circle", { cx: (r("sx" + i) * VW).toFixed(1), cy: (r("sy" + i) * 300).toFixed(1), r: (0.5 + r("sr" + i) * 0.8).toFixed(2), fill: "#fff", opacity: (GREY > 0.3 ? 0.1 : 0.3 + r("so" + i) * 0.5).toFixed(2) });
+    if (SUNAT) { const sg2 = A("g", { opacity: GREY > 0.3 ? 0.35 : 1 }); A("circle", { cx: SUNAT[0], cy: SUNAT[1], r: 96, fill: "url(#br-sun)" }, sg2); A("circle", { cx: SUNAT[0], cy: SUNAT[1], r: 17, fill: SUNAT[2] }, sg2); }
+    else { const mg = A("g", { opacity: GREY > 0.3 ? 0.3 : 1 }); A("circle", { cx: 290, cy: 120, r: 60, fill: "url(#br-sun)", opacity: 0.5 }, mg); A("circle", { cx: 290, cy: 120, r: 15, fill: "#f8ecc8" }, mg); [[285, 115, 2.8], [295, 126, 2.2]].forEach(([x, y, rr]) => A("circle", { cx: x, cy: y, r: rr, fill: "#e4d4a8", opacity: 0.6 }, mg)); }
+    const CLOUDC = GREY > 0.3 ? "#aeb2bc" : TN === "night" ? "#5a6088" : TN === "dusk" ? "#e8b8b8" : "#fff2e6";
     const scroll = (parent, sec, build) => {                                                    // a layer drawn twice side by side that slides one tile and repeats
       const g = A("g", {}, parent); g.setAttribute("class", "hk-anim");
       g.style.animation = reduce ? "none" : `brScroll ${sec}s linear infinite`;
@@ -25882,33 +25968,34 @@
     };
     scroll(svg, 90, (g, x0) => [[30, 120, 1], [150, 90, 0.8], [270, 150, 1.1]].forEach(([x, y, s], i) => {
       const c = A("g", { transform: `translate(${x0 + x} ${y}) scale(${s})`, opacity: 0.8 }, g);
-      A("ellipse", { cx: 0, cy: 0, rx: 34, ry: 9, fill: "#fff2e6" }, c); A("ellipse", { cx: -14, cy: -7, rx: 18, ry: 9, fill: "#fff2e6" }, c); A("ellipse", { cx: 12, cy: -9, rx: 20, ry: 10, fill: "#fff2e6" }, c);
+      A("ellipse", { cx: 0, cy: 0, rx: 34, ry: 9, fill: CLOUDC }, c); A("ellipse", { cx: -14, cy: -7, rx: 18, ry: 9, fill: CLOUDC }, c); A("ellipse", { cx: 12, cy: -9, rx: 20, ry: 10, fill: CLOUDC }, c);
     }));
 
     // ── far hills and tree line (slow) ──
     scroll(svg, 34, (g, x0) => {
-      A("path", { d: `M${x0} 340 Q${x0 + 60} 296 ${x0 + 120} 326 T${x0 + 240} 312 T${x0 + 360} 340 V430 H${x0} Z`, fill: "#9fb4b8" }, g);
-      A("path", { d: `M${x0} 372 Q${x0 + 90} 336 ${x0 + 180} 366 T${x0 + 360} 372 V430 H${x0} Z`, fill: "#7f9e8a" }, g);
-      for (let i = 0; i < 12; i++) { const x = x0 + 14 + i * 30 + (r("ft" + i) - 0.5) * 10, h = 22 + r("fh" + i) * 16; A("ellipse", { cx: x, cy: 372 - h * 0.3, rx: 13, ry: h * 0.7, fill: i % 2 ? "#6f9078" : "#7b9a6c" }, g); }
+      A("path", { d: `M${x0} 340 Q${x0 + 60} 296 ${x0 + 120} 326 T${x0 + 240} 312 T${x0 + 360} 340 V430 H${x0} Z`, fill: HILL1 }, g);
+      A("path", { d: `M${x0} 372 Q${x0 + 90} 336 ${x0 + 180} 366 T${x0 + 360} 372 V430 H${x0} Z`, fill: HILL2 }, g);
+      for (let i = 0; i < 12; i++) { const x = x0 + 14 + i * 30 + (r("ft" + i) - 0.5) * 10, h = 22 + r("fh" + i) * 16; A("ellipse", { cx: x, cy: 372 - h * 0.3, rx: 13, ry: h * 0.7, fill: FOLI[2][i % 2] }, g); }
     });
 
     // ── houses, trees, a pole (medium) ──
     const HOUSES = [{ x: 8, w: 108, h: 74, wall: "#e8d3b4", roof: "#8a5a4a", door: "#6b8fb0" }, { x: 168, w: 100, h: 82, wall: "#c9d7c4", roof: "#5e5a66", door: "#a8483c" }];
     scroll(svg, 11, (g, x0) => {
-      A("rect", { x: x0, y: 408, width: VW, height: 10, fill: "#8fb06a" }, g);
+      A("rect", { x: x0, y: 408, width: VW, height: 10, fill: LAWN }, g);
       HOUSES.forEach((H, i) => {
         const x = x0 + H.x, y = 412 - H.h;
         A("rect", { x, y, width: H.w, height: H.h, fill: H.wall }, g);
         A("path", { d: `M${x - 6} ${y} L${x + H.w / 2} ${y - 34} L${x + H.w + 6} ${y} Z`, fill: H.roof }, g);
-        A("rect", { x: x + H.w * 0.12, y: y + 18, width: 18, height: 20, fill: "#fbe9a8", stroke: "#fff", "stroke-width": 2 }, g);
-        A("rect", { x: x + H.w * 0.66, y: y + 18, width: 18, height: 20, fill: "#fbe9a8", stroke: "#fff", "stroke-width": 2 }, g);
+        [0.12, 0.66].forEach(fx => { A("rect", { x: x + H.w * fx, y: y + 18, width: 18, height: 20, fill: LIT ? "#fbe9a8" : "#cfe0ea", stroke: "#fff", "stroke-width": 2 }, g); if (LIT) A("circle", { cx: x + H.w * fx + 9, cy: y + 28, r: 17, fill: "#ffd890", opacity: 0.28 }, g); });
         A("rect", { x: x + H.w * 0.4, y: y + H.h - 34, width: 16, height: 34, fill: H.door }, g);
         A("rect", { x: x + H.w * 0.72, y: y - 28, width: 10, height: 22, fill: "#8a6a5a" }, g);                           // chimney
       });
       [[132, 1], [296, 1.15]].forEach(([tx, s], i) => {                                                                       // two round trees
         const t = A("g", { transform: `translate(${x0 + tx} 412) scale(${s})` }, g);
         A("rect", { x: -3, y: -34, width: 6, height: 34, fill: "#6a4a36" }, t);
-        A("circle", { cx: 0, cy: -48, r: 22, fill: i ? "#d49a3a" : "#7aa04e" }, t); A("circle", { cx: -12, cy: -40, r: 14, fill: i ? "#e0aa4a" : "#8ab45a" }, t); A("circle", { cx: 13, cy: -42, r: 13, fill: i ? "#c88a30" : "#6a9444" }, t);
+        if (FOLI[i]) { A("circle", { cx: 0, cy: -48, r: 22, fill: FOLI[i][0] }, t); A("circle", { cx: -12, cy: -40, r: 14, fill: FOLI[i][1] }, t); A("circle", { cx: 13, cy: -42, r: 13, fill: FOLI[i][2] }, t); }
+        else { [[0, -34, -14, -58], [0, -34, 14, -60], [0, -44, 0, -72], [-8, -50, -22, -64], [8, -52, 20, -76]].forEach(([x1, y1, x2, y2]) => A("path", { d: `M${x1} ${y1} L${x2} ${y2}`, stroke: "#6a4a36", "stroke-width": 3, "stroke-linecap": "round" }, t)); if (SNOWY) [[-14, -58], [14, -60], [0, -72]].forEach(([x1, y1]) => A("ellipse", { cx: x1, cy: y1 - 1, rx: 5, ry: 2, fill: "#fff" }, t)); }
+        if (SEASON === "spring" && i === 1) for (let b = 0; b < 8; b++) A("circle", { cx: (r("bl" + b) - 0.5) * 40, cy: -44 - r("bm" + b) * 24, r: 1.6, fill: "#fff" }, t);
       });
       [[120, 154], [270, 292]].forEach(([a, b]) => {                                                                          // low white fences
         for (let fx = a; fx < b; fx += 6) A("rect", { x: x0 + fx, y: 396, width: 3, height: 16, fill: "#fbf6ee" }, g);
@@ -25928,8 +26015,8 @@
       for (let k = 0; k < 6; k++) A("rect", { x: x0 + 10 + k * 60, y: 488, width: 34, height: 4, rx: 2, fill: "#f0d878" }, g);
       for (let i = 0; i < 40; i++) A("circle", { cx: (x0 + r("rs" + i) * VW).toFixed(1), cy: (460 + r("rt" + i) * 98).toFixed(1), r: 0.9, fill: "#6b6e76" }, g);
       A("rect", { x: x0, y: 563, width: VW, height: 9, fill: "#b9b3a8" }, g);                                                  // near kerb
-      A("rect", { x: x0, y: 572, width: VW, height: 80, fill: "#7aa24e" }, g);                                                 // grass
-      for (let i = 0; i < 22; i++) { const x = x0 + r("gx" + i) * VW, y = 580 + r("gy" + i) * 50; A("path", { d: `M${x.toFixed(1)} ${y.toFixed(1)} l-2 -7 M${x.toFixed(1)} ${y.toFixed(1)} l1 -8 M${x.toFixed(1)} ${y.toFixed(1)} l4 -6`, stroke: "#5f8a3c", "stroke-width": 1.3, "stroke-linecap": "round", fill: "none" }, g); }
+      A("rect", { x: x0, y: 572, width: VW, height: 80, fill: GRASS }, g);                                                 // grass
+      for (let i = 0; i < 22; i++) { const x = x0 + r("gx" + i) * VW, y = 580 + r("gy" + i) * 50; A("path", { d: `M${x.toFixed(1)} ${y.toFixed(1)} l-2 -7 M${x.toFixed(1)} ${y.toFixed(1)} l1 -8 M${x.toFixed(1)} ${y.toFixed(1)} l4 -6`, stroke: GRASS2, "stroke-width": 1.3, "stroke-linecap": "round", fill: "none" }, g); }
     });
 
     // ── the two riders ──
@@ -25941,6 +26028,22 @@
       const ang = base + bend * A1; return [a[0] + l1 * Math.cos(ang), a[1] + l1 * Math.sin(ang)];
     };
     const rigs = [];
+    // The riders' hair, traced from the reference picture of the ride (side view): each is a set of three tones (a base, darker strands, lighter strands) in that picture's own pixels;
+    // `HAIR_FIT` maps them onto the head (k = head units per picture pixel, ear = where the ear sits in the picture, chin = the picture's chin line).
+    const HAIR = {
+      will: { fill: ["#5d4132", "#4d3629", "#785a46"], base: "M258.0 1106.8 254.2 1102.5 250.2 1099.0 245.0 1095.8 239.8 1093.2 237.2 1091.5 235.5 1090.8 229.5 1091.0 228.2 1092.0 208.5 1092.0 203.5 1095.0 197.0 1096.2 193.8 1097.2 191.5 1099.5 190.0 1100.5 185.2 1105.5 182.2 1107.5 180.0 1109.8 179.5 1110.8 176.8 1113.2 176.5 1114.0 173.8 1117.5 173.2 1119.5 172.5 1120.8 172.2 1123.2 170.8 1125.8 170.5 1128.5 171.0 1129.5 171.0 1140.8 172.2 1144.8 174.8 1148.5 175.5 1150.8 176.5 1151.8 179.0 1153.0 180.2 1154.2 180.8 1155.8 181.5 1156.5 183.0 1157.0 184.2 1158.2 185.0 1160.0 186.2 1161.0 191.2 1162.5 193.2 1163.5 196.0 1165.8 196.8 1166.0 198.2 1165.5 205.5 1165.2 206.8 1164.0 206.8 1162.8 204.8 1160.2 202.8 1155.8 201.5 1154.8 199.0 1154.5 197.0 1153.8 195.2 1152.2 194.0 1150.5 192.8 1147.8 192.8 1144.8 193.2 1143.5 195.0 1141.8 196.5 1141.0 200.5 1140.8 201.5 1141.2 203.8 1143.8 205.5 1148.2 206.5 1149.5 207.2 1150.0 209.5 1150.5 214.2 1150.5 217.0 1150.0 221.0 1147.8 223.2 1145.2 227.8 1138.2 228.8 1137.2 229.5 1137.0 232.2 1137.0 233.0 1137.8 233.0 1138.2 233.8 1138.8 236.2 1138.5 238.0 1137.8 239.8 1137.5 244.0 1137.5 247.2 1138.2 247.8 1137.8 247.8 1135.8 248.5 1135.0 252.8 1135.2 253.8 1136.2 253.8 1138.0 253.0 1141.5 253.2 1142.2 254.2 1142.2 256.8 1141.0 260.0 1138.0 261.8 1137.2 262.5 1136.5 262.5 1134.2 263.2 1132.5 263.8 1128.2 264.8 1125.5 264.8 1121.5 264.2 1119.8 262.8 1117.0 262.2 1114.5Z",
+        dark: "M192.2 1153.0 191.0 1154.5 191.0 1157.2 191.2 1157.5 191.0 1158.8 191.8 1160.2 194.8 1161.8 194.2 1162.8 193.8 1162.8 193.2 1162.0 192.8 1162.2 192.8 1162.8 193.8 1163.0 194.8 1164.0 196.2 1162.5 195.8 1161.0 196.0 1158.8 195.2 1158.5 194.2 1159.5 193.8 1159.0 194.2 1156.8 193.0 1153.5ZM176.2 1148.8 176.0 1149.8 176.8 1151.2 177.5 1150.8 177.5 1150.0 177.0 1148.8ZM239.8 1135.8 239.5 1135.5 237.8 1135.8 236.8 1136.5 237.0 1137.2 239.0 1137.0 239.8 1136.5Z",
+        light: "M174.0 1135.2 173.2 1135.8 173.0 1138.2 171.8 1140.8 172.0 1141.8 173.5 1141.8 174.5 1140.0 174.8 1136.5ZM250.0 1130.0 249.8 1130.2 249.8 1133.0 250.8 1133.5 251.2 1133.0 251.2 1131.2 251.0 1130.5ZM232.2 1128.5 231.5 1128.5 230.5 1129.2 230.5 1130.5 230.0 1131.2 229.5 1133.5 228.0 1135.2 227.8 1136.2 228.0 1137.5 229.5 1137.0 229.8 1136.2 230.5 1135.5 231.5 1135.2 232.2 1134.0 232.8 1129.5ZM231.8 1136.0 232.0 1137.0 233.8 1137.5 235.5 1136.2 238.5 1135.0 241.8 1135.0 243.5 1135.2 247.2 1136.8 248.2 1135.0 248.2 1133.5 247.0 1130.8 247.0 1130.0 246.2 1129.5 245.5 1130.5 245.5 1132.8 245.0 1133.2 244.0 1133.2 243.0 1133.8 241.2 1133.8 240.2 1133.2 238.0 1131.0 237.0 1129.2 236.8 1127.8 236.2 1127.0 235.5 1126.8 234.8 1127.5 234.8 1131.0 234.2 1134.0 233.2 1135.2ZM262.0 1126.5 261.5 1126.5 260.2 1127.8 259.0 1126.0 258.2 1126.2 256.8 1127.5 256.8 1128.5 255.8 1129.5 255.8 1130.2 255.0 1131.0 253.8 1131.2 253.5 1131.8 253.2 1135.2 253.5 1135.5 254.5 1135.2 255.2 1136.0 255.2 1140.0 255.5 1140.2 256.2 1140.2 258.2 1138.8 259.0 1138.8 261.8 1137.2 262.5 1136.2 262.5 1134.5 261.5 1133.2 261.8 1130.0 261.2 1128.5 262.2 1127.5ZM175.8 1117.2 174.5 1118.2 173.5 1118.5 172.2 1121.8 172.2 1123.2 171.8 1124.2 172.8 1126.2 171.2 1126.5 171.0 1126.8 171.2 1127.5 172.0 1127.5 172.8 1126.2 173.5 1126.2 174.2 1127.0 175.2 1127.2 176.8 1126.0 177.2 1126.0 180.0 1123.2 179.5 1122.8 178.0 1123.8 177.2 1123.5 176.2 1122.0 175.0 1122.2 174.2 1123.2 173.5 1123.0 173.5 1122.5 174.8 1121.2 176.0 1119.2 176.2 1117.8ZM257.2 1112.5 256.8 1112.8 256.5 1114.8 255.8 1115.5 254.0 1115.2 253.5 1115.8 253.5 1116.5 255.5 1121.2 256.5 1121.5 257.8 1120.0 258.5 1120.0 260.2 1121.8 261.5 1122.2 262.5 1121.2 262.5 1119.5 261.2 1118.2 261.2 1117.5 260.2 1116.5 260.5 1114.0 259.0 1112.8ZM230.8 1109.2 230.2 1110.0 231.0 1111.0 231.5 1111.0 232.0 1110.0 231.8 1109.5ZM186.2 1106.2 183.5 1108.2 181.8 1110.5 182.0 1111.2 183.0 1111.8 183.2 1112.2 183.0 1113.2 184.0 1114.2 184.0 1114.8 183.2 1115.5 183.0 1116.8 183.5 1117.0 184.2 1116.8 186.5 1115.0 187.2 1114.0 189.5 1113.0 191.2 1114.0 192.0 1115.0 192.0 1116.0 190.8 1118.2 190.8 1118.8 191.5 1119.2 193.2 1117.8 195.0 1113.2 194.5 1112.8 193.8 1112.8 191.2 1110.2 188.2 1109.5 186.8 1108.0 187.0 1106.8ZM211.8 1105.0 211.5 1107.5 212.0 1108.0 213.0 1108.2 214.2 1107.0 214.8 1107.0 215.8 1108.2 216.2 1108.0 216.5 1107.5 215.2 1105.2 214.8 1105.0 213.2 1105.2 212.8 1104.8ZM209.5 1103.5 208.8 1103.5 207.5 1106.0 207.8 1107.0 208.2 1107.2 209.5 1107.0 210.0 1106.2ZM247.0 1103.5 244.0 1102.8 243.8 1103.2 244.2 1104.5 243.8 1105.0 242.5 1104.2 241.8 1104.2 241.2 1104.8 241.2 1105.5 242.5 1107.2 242.5 1107.8 241.8 1108.5 238.0 1108.2 237.0 1109.8 234.0 1109.2 233.5 1110.2 236.0 1113.0 236.8 1113.0 239.0 1110.5 240.8 1110.5 242.5 1112.5 242.8 1113.2 243.8 1114.2 244.2 1114.2 244.8 1113.2 243.2 1110.5 243.5 1109.0 245.2 1107.5 248.0 1107.5 248.5 1107.0 248.5 1106.5 247.0 1104.8ZM252.8 1101.2 252.0 1100.8 250.2 1101.0 249.8 1101.5 249.8 1103.0 250.2 1103.5 252.5 1103.0 253.0 1102.0ZM209.5 1101.0 210.0 1102.0 211.5 1102.0 212.0 1103.0 212.5 1103.2 213.2 1102.8 213.2 1102.2 212.5 1101.5 211.5 1101.5 210.5 1100.5ZM197.0 1098.5 196.5 1098.0 195.8 1098.0 194.0 1099.2 192.5 1099.0 192.0 1099.8 192.8 1100.8 194.8 1100.8 195.8 1099.8 196.5 1099.5ZM206.8 1097.5 206.2 1098.5 207.2 1099.2 208.0 1099.2 208.5 1098.8 208.2 1097.8ZM233.5 1092.8 234.0 1093.5 235.5 1094.0 236.5 1094.0 237.0 1093.5 236.5 1092.5 235.5 1092.0 234.2 1092.0Z" },
+      mike: { fill: ["#3b2b27", "#2f221e", "#4c3d34"], base: "M601.8 1084.0 600.2 1084.0 597.8 1084.8 591.8 1087.5 589.8 1087.5 585.8 1084.5 584.0 1084.0 580.8 1083.8 573.2 1087.2 571.2 1087.0 567.2 1087.2 563.2 1088.5 559.5 1091.8 557.8 1095.2 556.2 1096.2 553.5 1096.2 550.5 1097.0 547.2 1097.0 547.0 1097.2 547.5 1100.0 546.8 1101.0 542.2 1104.2 542.0 1106.2 540.8 1108.0 538.5 1112.8 537.8 1116.8 537.2 1117.8 536.2 1118.8 533.8 1120.0 532.0 1120.0 530.2 1119.2 529.5 1120.0 530.8 1124.0 533.0 1126.8 533.2 1127.5 533.5 1131.5 532.5 1134.8 534.5 1137.0 539.0 1139.2 539.2 1141.0 536.8 1144.2 536.8 1145.0 537.5 1146.5 541.0 1149.2 541.0 1150.5 541.8 1151.5 544.5 1151.8 547.2 1154.2 550.2 1155.5 551.5 1157.2 551.8 1158.8 552.2 1159.0 556.0 1158.8 557.0 1159.2 559.2 1161.5 562.2 1162.8 564.5 1162.8 566.2 1163.8 571.0 1163.8 571.8 1163.0 571.5 1161.8 569.2 1159.8 568.2 1158.0 565.8 1155.2 563.8 1150.5 562.2 1149.0 561.8 1147.8 560.5 1146.8 559.2 1146.8 557.8 1146.0 555.5 1143.8 553.5 1140.8 553.2 1140.0 553.5 1135.8 556.5 1132.8 559.0 1131.8 561.2 1131.8 562.2 1132.2 564.2 1134.2 565.2 1136.5 565.5 1142.8 566.5 1143.8 569.5 1145.2 575.5 1145.2 581.0 1142.5 583.2 1140.0 586.8 1137.0 590.0 1131.0 591.0 1125.8 592.0 1124.5 593.2 1124.5 594.5 1125.0 595.8 1124.2 597.5 1124.2 598.2 1124.5 599.2 1125.5 599.2 1126.5 598.5 1127.2 595.0 1128.2 594.0 1129.2 594.0 1130.0 594.5 1130.2 599.2 1128.8 604.0 1128.8 604.5 1128.2 604.5 1126.8 605.2 1126.0 606.5 1126.0 609.2 1127.5 610.5 1127.8 611.8 1129.2 611.8 1134.2 612.5 1134.8 613.8 1134.2 615.8 1134.2 616.0 1134.5 618.8 1134.5 620.5 1135.2 621.8 1135.2 623.8 1133.8 625.2 1133.8 627.0 1134.8 629.2 1134.8 631.0 1134.0 631.8 1133.2 632.2 1132.2 632.2 1131.0 631.5 1130.2 629.2 1130.2 628.5 1129.5 628.2 1128.5 628.2 1126.5 631.5 1123.8 631.8 1121.8 630.8 1119.5 630.5 1116.5 630.0 1116.0 626.8 1115.8 626.0 1115.0 625.0 1113.0 624.5 1106.8 625.5 1105.8 625.5 1105.0 623.5 1104.8 622.5 1103.8 621.2 1101.8 621.2 1099.2 620.5 1098.5 615.5 1097.8 613.2 1096.8 610.8 1094.2 610.5 1093.5 606.8 1090.0 602.5 1088.2 602.0 1087.5 602.0 1086.0 602.5 1084.8Z",
+        dark: "M559.5 1150.0 558.5 1150.2 558.5 1151.8 557.5 1153.0 557.8 1154.2 558.5 1155.0 559.5 1154.8 559.8 1154.2 560.0 1150.5ZM566.2 1136.0 565.8 1136.5 565.8 1140.5 566.2 1141.2 567.0 1141.0 567.0 1136.5ZM552.0 1136.0 551.8 1136.2 551.8 1139.2 552.5 1139.5 552.8 1139.2 552.8 1136.2ZM606.2 1120.2 604.0 1119.8 603.5 1120.2 603.2 1123.0 602.2 1123.5 602.0 1124.2 604.8 1124.8 605.2 1124.2 605.2 1123.5 606.8 1122.5ZM559.8 1109.2 559.2 1108.8 556.8 1109.2 556.5 1109.8 556.8 1111.2 557.5 1111.8 558.8 1111.5 559.5 1110.5Z",
+        light: "M565.0 1156.0 564.0 1156.0 564.0 1157.5 562.8 1158.5 562.5 1159.5 561.5 1160.5 562.0 1161.2 563.5 1161.2 565.5 1160.2 566.2 1159.5 566.5 1158.0ZM547.8 1150.8 547.2 1152.0 548.5 1153.2 549.5 1153.5 551.2 1155.2 552.2 1155.0 552.5 1153.5 553.0 1152.8 552.8 1151.2 550.8 1150.5ZM569.8 1142.5 569.8 1143.5 570.2 1143.8 571.2 1143.8 572.0 1143.2 571.5 1142.2ZM541.2 1141.2 539.5 1143.0 538.0 1143.2 537.5 1143.8 537.8 1144.5 537.5 1146.2 538.0 1146.8 539.0 1146.5 539.8 1146.8 540.2 1147.2 540.5 1148.8 541.8 1149.8 542.0 1151.2 542.5 1151.8 544.0 1151.8 544.5 1151.2 544.0 1149.5 541.8 1147.2 542.2 1146.0 542.2 1144.5 541.8 1143.0 542.0 1141.2ZM540.8 1136.8 540.0 1137.2 540.0 1138.0 539.0 1139.0 539.5 1140.8 540.2 1140.5 540.2 1139.2 541.0 1138.5 541.5 1138.5 542.0 1137.8 541.8 1137.2ZM533.5 1133.0 532.8 1133.8 533.2 1134.8 534.2 1134.2 534.2 1133.5ZM627.8 1132.2 628.5 1133.0 630.2 1132.8 631.5 1130.8 631.0 1130.2 628.5 1130.2 627.8 1131.0ZM588.8 1125.5 588.0 1126.0 587.5 1128.2 587.2 1131.0 587.8 1131.5 588.5 1131.0 588.5 1129.5 589.2 1127.0 589.2 1126.0ZM599.2 1126.8 599.8 1127.2 604.0 1127.5 604.8 1126.8 605.0 1125.8 604.5 1125.2 599.8 1125.0 599.2 1125.5ZM594.8 1122.5 594.2 1123.2 594.8 1124.0 595.5 1124.2 596.0 1123.2 595.8 1122.8ZM612.5 1122.0 612.5 1122.5 613.8 1123.5 615.0 1123.5 615.5 1123.0 615.0 1122.2 613.5 1121.5ZM630.2 1120.8 629.8 1121.2 629.8 1122.0 630.8 1122.2 631.2 1121.0ZM530.2 1119.5 529.8 1120.0 529.8 1120.8 530.8 1123.5 531.8 1124.2 532.0 1125.8 533.8 1126.0 534.2 1125.5 534.0 1124.8 534.2 1122.0 533.8 1121.5 531.5 1121.0 531.0 1120.0ZM543.8 1113.8 543.2 1114.2 543.2 1115.0 544.2 1115.5 544.8 1115.2 545.0 1114.2 544.5 1113.8ZM589.2 1113.0 588.8 1113.5 588.8 1115.8 589.8 1118.2 590.5 1118.5 591.0 1118.0 591.0 1117.0 590.2 1115.5 590.2 1114.0ZM619.5 1109.2 618.5 1110.2 618.5 1111.5 619.0 1112.2 619.0 1113.5 620.2 1114.2 621.0 1113.8 621.5 1112.2 620.2 1111.0 620.0 1109.8ZM620.8 1103.8 620.2 1104.2 621.0 1106.5 620.8 1108.0 621.2 1109.0 622.0 1109.2 623.0 1108.0 624.0 1108.0 624.5 1107.5 625.0 1105.2 624.5 1104.8 622.2 1105.0ZM558.0 1102.2 555.8 1102.8 552.8 1105.2 552.0 1105.5 551.8 1106.5 549.5 1109.2 548.5 1111.5 548.5 1113.2 549.0 1115.2 550.0 1115.0 551.0 1113.5 551.0 1112.8 551.8 1111.2 554.2 1108.5 555.5 1107.5 559.5 1105.8 559.8 1105.2 559.5 1103.8ZM556.8 1096.2 553.8 1096.2 553.2 1097.2 552.2 1098.0 551.0 1098.0 549.8 1097.0 547.8 1097.0 547.2 1097.5 547.5 1101.5 545.8 1103.0 545.0 1103.2 544.8 1103.8 543.8 1104.2 542.8 1104.2 542.0 1105.0 542.5 1105.8 543.2 1105.5 543.8 1106.0 541.2 1111.0 541.2 1112.0 542.5 1113.5 543.0 1113.2 542.5 1112.0 542.5 1110.8 544.0 1109.0 545.2 1108.8 548.5 1106.0 549.8 1104.5 550.8 1105.0 551.8 1105.0 553.0 1103.2 553.0 1102.2 554.5 1101.2 555.2 1099.2 556.2 1099.0 557.2 1100.5 558.0 1100.5 558.5 1100.0 558.2 1099.0 557.2 1098.0 557.2 1096.8ZM593.8 1099.5 594.2 1100.8 599.5 1105.5 604.0 1105.8 604.2 1106.0 604.0 1107.2 604.8 1107.8 606.8 1106.2 606.5 1105.0 605.8 1104.0 605.8 1103.0 606.2 1102.0 605.5 1100.0 604.5 1099.5 601.5 1096.8 599.5 1095.8 598.0 1095.8 597.5 1096.2 597.5 1097.5 596.5 1098.5 595.5 1099.0 594.2 1099.0ZM572.5 1094.5 572.0 1095.0 572.2 1096.0 575.5 1099.5 576.8 1099.8 577.8 1099.0 578.2 1097.5 577.8 1094.5 577.2 1094.2ZM599.0 1090.2 599.2 1091.0 600.2 1091.0 601.0 1091.5 602.0 1095.2 603.5 1094.5 605.0 1095.5 604.8 1097.2 606.8 1100.0 609.2 1101.0 610.8 1101.0 611.2 1100.5 611.5 1099.5 609.8 1098.2 611.0 1097.0 611.2 1095.0 610.5 1094.0 609.5 1094.0 608.0 1093.2 606.5 1094.8 604.2 1093.2 604.8 1092.0 604.2 1091.2 601.5 1090.0ZM588.8 1089.8 589.0 1090.5 589.8 1091.0 591.0 1091.0 591.8 1090.0 591.2 1089.2 589.2 1089.2ZM564.8 1089.2 563.8 1090.5 564.0 1091.2 565.8 1092.8 567.2 1092.8 567.8 1092.2 568.0 1089.8 567.5 1089.2ZM602.0 1084.2 600.2 1084.0 597.5 1085.0 597.2 1085.5 597.8 1086.5 597.0 1088.2 597.5 1088.8 598.8 1088.2 601.5 1088.5 602.0 1088.0 602.2 1085.8Z" },
+    };
+    const HAIR_FIT = { will: { k: 0.483, ear: [200, 1148], chin: 1174, earAt: [-15.2, -8.5] }, mike: { k: 0.5, ear: [558.8, 1138.8], chin: 1165, earAt: [-14.9, -10.6] } };
+    const drawHair = (who) => (h, H) => {                                                                                       // the traced hair, placed over the skull (the face and the ear are drawn after it)
+      const D = HAIR[who], F = HAIR_FIT[who], g = A("g", { transform: `translate(${(F.earAt[0] - F.ear[0] * F.k).toFixed(3)} ${(F.earAt[1] - F.chin * F.k).toFixed(3)}) scale(${F.k})` }, h);
+      h.insertBefore(sv("ellipse", { cx: F.earAt[0] + 2.2, cy: F.earAt[1] - 11, rx: 6.2, ry: 9.5, fill: H.skin }), g);                      // skin behind the ear, so the bay round the ear never shows the street through it
+      ["base", "dark", "light"].forEach((tone, i) => A("path", { d: D[tone], fill: D.fill[i], "fill-opacity": i ? 0.6 : 1, "fill-rule": "evenodd" }, g));            // the strands are soft in the picture, so they sit lightly on the base
+    };
     const makeRider = (who, x, y, s, C) => {
       const g = A("g", { transform: `translate(${x} ${y}) scale(${s})` });
       const body = A("g", {}, g);
@@ -25968,26 +26071,20 @@
       const rider = A("g", {}, body);
       A("path", { d: "M18 -102 h16 q4 0 4 4 v20 q0 5 -4 5 h-16 q-4 0 -4 -5 v-20 q0 -4 4 -4 Z", fill: C.bag, transform: "rotate(16 26 -88)" }, rider);   // backpack
       const nearLeg = limb(rider, C.jeans), nearShin = limb(rider, C.jeans), nearFoot = shoe(rider, C.shoe, "#b9b2a0");
-      const torso = `M${HIP[0] - 11} ${HIP[1] + 6} Q${HIP[0] - 15} ${HIP[1] - 14} ${SHO[0] - 12} ${SHO[1] + 2} Q${SHO[0] - 10} ${SHO[1] - 9} ${SHO[0] + 1} ${SHO[1] - 9} Q${SHO[0] + 12} ${SHO[1] - 8} ${SHO[0] + 13} ${SHO[1] + 8} Q${HIP[0] + 17} ${HIP[1] - 12} ${HIP[0] + 9} ${HIP[1] + 7} Z`;
+      A("circle", { cx: HIP[0] + 1, cy: HIP[1] + 2, r: 7.5, fill: C.jeans }, rider);                                                    // the seat, so the thighs grow out of the body
+      const torso = `M${HIP[0] - 11} ${HIP[1] + 6} C${HIP[0] - 18} ${HIP[1] - 12} ${SHO[0] - 18} ${SHO[1] + 12} ${SHO[0] - 12} ${SHO[1] + 1} C${SHO[0] - 9} ${SHO[1] - 6} ${SHO[0] - 5} ${SHO[1] - 8} ${SHO[0] + 1} ${SHO[1] - 8} C${SHO[0] + 8} ${SHO[1] - 8} ${SHO[0] + 13} ${SHO[1] - 3} ${SHO[0] + 13} ${SHO[1] + 6} C${SHO[0] + 13} ${SHO[1] + 17} ${HIP[0] + 19} ${HIP[1] - 4} ${HIP[0] + 10} ${HIP[1] + 7} Z`;
       A("path", { d: torso, fill: C.sweater, stroke: C.knit ? "#232b40" : "#5a4a3a", "stroke-width": 0.8 }, rider);
       if (C.knit) { for (let k = 0; k < 4; k++) A("path", { d: `M${HIP[0] - 8 + k * 4} ${HIP[1] + 2} L${SHO[0] - 8 + k * 4} ${SHO[1] + 4}`, stroke: "#46527a", "stroke-width": 1, opacity: 0.6, fill: "none" }, rider); }
       A("path", { d: `M${HIP[0] - 11.5} ${HIP[1] + 3} L${HIP[0] + 9.5} ${HIP[1] + 4} L${HIP[0] + 9} ${HIP[1] + 8} L${HIP[0] - 11} ${HIP[1] + 8} Z`, fill: C.hem }, rider);                       // ribbed hem
       const arm = limb(rider, C.sleeve), fore = limb(rider, C.foreCol || C.skin), cuff = C.cuff ? limb(rider, C.cuff) : null;
       A("circle", { cx: HAND[0], cy: HAND[1], r: 4, fill: C.skin }, rider);
-      const hd = [SHO[0] + 7, SHO[1] - 17];
-      A("path", { d: `M${hd[0] - 4.5} ${hd[1] + 7} L${hd[0] + 4} ${hd[1] + 7} L${hd[0] + 3} ${hd[1] + 17} L${hd[0] - 5} ${hd[1] + 17} Z`, fill: C.neck }, rider);
-      A("path", { d: `M${SHO[0] - 5} ${SHO[1] - 8} Q${SHO[0] + 2} ${SHO[1] - 2} ${SHO[0] + 9} ${SHO[1] - 9} L${SHO[0] + 8} ${SHO[1] - 12} Q${SHO[0] + 1} ${SHO[1] - 6} ${SHO[0] - 5} ${SHO[1] - 12} Z`, fill: C.hem }, rider);   // collar
-      A("circle", { cx: hd[0], cy: hd[1], r: 13, fill: C.skin }, rider);
-      A("ellipse", { cx: hd[0] - 5, cy: hd[1] + 2, rx: 2.6, ry: 3.6, fill: C.neck }, rider);                                                     // ear
-      A("ellipse", { cx: hd[0] + 7, cy: hd[1] + 4, rx: 3.4, ry: 2.2, fill: "#f2a898", opacity: 0.5 }, rider);                                   // cheek
-      A("circle", { cx: hd[0] + 6, cy: hd[1] - 1.5, r: 1.7, fill: "#2a1e1a" }, rider);                                                         // eye
-      A("path", { d: `M${hd[0] + 3.5} ${hd[1] - 5} q3 -1.6 6 0`, stroke: "#3a2a22", "stroke-width": 1, fill: "none", "stroke-linecap": "round" }, rider);   // brow
-      A("path", { d: `M${hd[0] + 4.5} ${hd[1] + 6.5} q2.6 1.8 5 0`, stroke: "#9a5a4a", "stroke-width": 1.1, fill: "none", "stroke-linecap": "round" }, rider);
-      A("path", { d: `M${hd[0] + 12.2} ${hd[1] + 1} q2.4 1.4 0 3.2`, stroke: "#d9a888", "stroke-width": 1.3, fill: "none", "stroke-linecap": "round" }, rider);   // nose
-      C.hair(hd, rider);
+      // the head is the real Will / Mike head (lib/figures.js, same traced hair and face as the kitchens), turned three-quarters to the right and tipped forward a little
+      const HS = 0.88, hk = bsKit(sv, anim, {}), hg = A("g", { transform: `translate(${SHO[0] + 6} ${(SHO[1] + 24 * HS - 21).toFixed(1)}) scale(${HS})` }, rider);
+      (C.who === "will" ? hk.headA : hk.headB)(hg, { head: [3, 0, 7], turn: 1, hairFn: drawHair(C.who), turnAmt: 0.4, turnW: 0.74, mood: "neutral", look: 1.2, eyes: "open" });
+      A("ellipse", { cx: SHO[0] + 4.5, cy: SHO[1] - 4.4, rx: 6.2, ry: 2.4, fill: C.collar || C.hem }, rider);                                     // crew collar
       rigs.push({ g, body, rider, crank, farLeg, farShin, farFoot, nearLeg, nearShin, nearFoot, arm, fore, cuff, ph: C.ph, rate: C.rate, bob: C.bob });
     };
-    const WILL = { jeans: "#3f5f86", jeansD: "#2f4a6c", shoe: "#efe8d8", shoeD: "#cfc7b4", sweater: "url(#br-stripe)", sleeve: "url(#br-stripe)", foreCol: "url(#br-stripe)", cuff: "#26345a", hem: "#26345a", bag: "#c9a23a", skin: "#f3caa6", neck: "#dfb391", bike: "#b04a3a", ph: 0, rate: 1.12, bob: 0.9,
+    const WILL = { who: "will", jeans: "#3f5f86", jeansD: "#2f4a6c", shoe: "#efe8d8", shoeD: "#cfc7b4", sweater: "url(#br-stripe)", sleeve: "url(#br-stripe)", foreCol: "url(#br-stripe)", cuff: "#26345a", hem: "#26345a", bag: "#c9a23a", skin: "#f3caa6", neck: "#dfb391", bike: "#b04a3a", ph: 0, rate: 1.12, bob: 0.9,
       hair: (hd, p) => {                                                                                                   // a soft brown mop: a full back, a rounded top, a fringe swept over the forehead
         const [x, y] = hd, C1 = "#4a3426", C2 = "#654a37", ear = () => A("ellipse", { cx: x - 4, cy: y + 2.5, rx: 2.6, ry: 3.6, fill: "#dfb391" }, p);
         A("ellipse", { cx: x - 12, cy: y - 2, rx: 6.5, ry: 12, fill: C1 }, p);
@@ -25997,7 +26094,7 @@
         A("path", { d: `M${x - 13} ${y + 1} q1 7 5 10`, stroke: C1, "stroke-width": 4.5, fill: "none", "stroke-linecap": "round" }, p);       // hair at the nape
         ear();
       } };
-    const MIKE = { jeans: "#2d3040", jeansD: "#22242f", shoe: "#2a2a30", shoeD: "#1c1c22", sweater: "#2f3a52", sleeve: "#2f3a52", hem: "#232b40", knit: true, bag: "#2b5f9e", skin: "#f3caa6", neck: "#dfb391", bike: "#3a5f7a", ph: 2.1, rate: 1, bob: 0.8,
+    const MIKE = { who: "mike", jeans: "#2d3040", jeansD: "#22242f", shoe: "#2a2a30", shoeD: "#1c1c22", sweater: "#2f3a52", sleeve: "#2f3a52", hem: "#232b40", knit: true, collar: "#3a4666", bag: "#2b5f9e", skin: "#f3caa6", neck: "#dfb391", bike: "#3a5f7a", ph: 2.1, rate: 1, bob: 0.8,
       hair: (hd, p) => {                                                                                                   // dark and tousled: curls piled on top and at the back, a few over the forehead
         const [x, y] = hd, C1 = "#2c211e", C2 = "#4a3830", ear = () => A("ellipse", { cx: x - 4, cy: y + 2.5, rx: 2.6, ry: 3.6, fill: "#dfb391" }, p);
         A("ellipse", { cx: x - 13, cy: y - 1, rx: 7, ry: 12.5, fill: C1 }, p);
@@ -26013,13 +26110,15 @@
         const th = reduce ? 0.6 + k.ph : t * 2 * Math.PI * k.rate / 0.9 + k.ph;
         const P1 = [BB[0] + CRANK * Math.cos(th), BB[1] + CRANK * Math.sin(th)], P2 = [BB[0] - CRANK * Math.cos(th), BB[1] - CRANK * Math.sin(th)];
         k.crank.setAttribute("x1", P1[0]); k.crank.setAttribute("y1", P1[1]); k.crank.setAttribute("x2", P2[0]); k.crank.setAttribute("y2", P2[1]);
-        const tap = (el, p, q, wa, wb) => { const dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, f = n => n.toFixed(1);
-          el.setAttribute("d", `M${f(p[0] + nx * wa / 2)} ${f(p[1] + ny * wa / 2)} L${f(q[0] + nx * wb / 2)} ${f(q[1] + ny * wb / 2)} L${f(q[0] - nx * wb / 2)} ${f(q[1] - ny * wb / 2)} L${f(p[0] - nx * wa / 2)} ${f(p[1] - ny * wa / 2)} Z`); };
-        const leg = (P, up, down, foot) => { const kn = ik(HIP, P, 30, 30, -1), ank = [P[0] + 1, P[1] - 1]; tap(up, HIP, kn, 13, 9); tap(down, kn, ank, 9, 6.5); foot.setAttribute("transform", `translate(${(P[0] + 1).toFixed(1)} ${(P[1] + 1).toFixed(1)})`); };
+        const tap = (el, p, q, wa, wb, sq) => { const dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, f = n => n.toFixed(1);   // a tapered bone with round ends, so knees, hips, elbows and shoulders read as joints (sq: square ends, for the cuff)
+          const a1 = [p[0] + nx * wa / 2, p[1] + ny * wa / 2], a2 = [p[0] - nx * wa / 2, p[1] - ny * wa / 2], b1 = [q[0] + nx * wb / 2, q[1] + ny * wb / 2], b2 = [q[0] - nx * wb / 2, q[1] - ny * wb / 2];
+          el.setAttribute("d", sq ? `M${f(a1[0])} ${f(a1[1])} L${f(b1[0])} ${f(b1[1])} L${f(b2[0])} ${f(b2[1])} L${f(a2[0])} ${f(a2[1])} Z`
+            : `M${f(a1[0])} ${f(a1[1])} L${f(b1[0])} ${f(b1[1])} A${wb / 2} ${wb / 2} 0 0 0 ${f(b2[0])} ${f(b2[1])} L${f(a2[0])} ${f(a2[1])} A${wa / 2} ${wa / 2} 0 0 0 ${f(a1[0])} ${f(a1[1])} Z`); };
+        const leg = (P, up, down, foot) => { const kn = ik(HIP, P, 30, 30, -1), ank = [P[0] + 1, P[1] - 1]; tap(up, HIP, kn, 14, 9.5); tap(down, kn, ank, 10, 6.5); foot.setAttribute("transform", `translate(${(P[0] + 1).toFixed(1)} ${(P[1] + 1).toFixed(1)})`); };
         leg(P1, k.nearLeg, k.nearShin, k.nearFoot); leg(P2, k.farLeg, k.farShin, k.farFoot);
         const el = ik(SHO, HAND, 25, 24, 1);
-        tap(k.arm, SHO, el, 9, 7); tap(k.fore, el, HAND, 6.5, 5);
-        if (k.cuff) { const lp = f => [el[0] + (HAND[0] - el[0]) * f, el[1] + (HAND[1] - el[1]) * f]; tap(k.cuff, lp(0.74), lp(0.9), 5.6, 5.4); }
+        tap(k.arm, SHO, el, 10.5, 7.5); tap(k.fore, el, HAND, 6.5, 5);
+        if (k.cuff) { const lp = f => [el[0] + (HAND[0] - el[0]) * f, el[1] + (HAND[1] - el[1]) * f]; tap(k.cuff, lp(0.74), lp(0.9), 5.6, 5.4, true); }
         const bob = reduce ? 0 : Math.sin(th * 2) * k.bob; k.rider.setAttribute("transform", `translate(0 ${bob.toFixed(2)})`);
       });
     };
@@ -26036,9 +26135,15 @@
       });
       A("rect", { x: x0 + 128, y: 604, width: 9, height: 20, rx: 3, fill: "#c8453a" }, g); A("rect", { x: x0 + 125, y: 604, width: 15, height: 5, rx: 2, fill: "#c8453a" }, g);
     });
-    A("rect", { width: VW, height: VH, fill: "#ffd9a0", opacity: 0.08, "pointer-events": "none" });
+    if (SNOWY) { A("rect", { y: 452, width: VW, height: 111, fill: "#d8dde6", opacity: 0.35, "pointer-events": "none" }); A("rect", { y: 418, width: VW, height: 34, fill: "#f2f5fa", opacity: 0.55, "pointer-events": "none" }); }
+    if (KIND === "rain" || KIND === "storm") A("rect", { y: 455, width: VW, height: 108, fill: "#aab4c8", opacity: 0.18, "pointer-events": "none" });                  // a wet road
+    if (GREY) A("rect", { width: VW, height: VH, fill: KIND === "fog" ? "#d4d0e0" : "#7d8a99", opacity: GREY, "pointer-events": "none" });                                 // cloud, rain, fog or snow light over everything
+    if (KIND === "fog") A("rect", { y: 300, width: VW, height: 240, fill: "#ece8f4", opacity: 0.22, "pointer-events": "none" });
+    if (TINT[1]) A("rect", { width: VW, height: VH, fill: TINT[0], opacity: TINT[1], "pointer-events": "none" });                                                                // the colour of the hour
+    if (TN === "day" || TN === "dawn") A("rect", { width: VW, height: VH, fill: "#ffd9a0", opacity: 0.08, "pointer-events": "none" });
 
     field.appendChild(svg);
+    hkWxOverlay(box, KIND, reduce);                                                                                  // rain, storm, fog, snow or falling leaves, the same layer as the other scenes
 
     // ── the caption follows the ride; the ride ends by itself ──
     const LINES = [[0, "Backpacks on, kickstands up. Hawkins High is across town."], [4200, "Will pedals a little harder to keep up."], [8200, "Mike pretends he isn’t racing."], [11800, "The school is up ahead."]];
