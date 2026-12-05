@@ -179,7 +179,7 @@
       say: { map: "Daytime. Bikes everywhere, and nobody is where they should be.", house: "Daytime. The porch light is off for once." } }
   ];
   // ── the live environment: real time of day, and weather that rolls once an hour ──
-  // Every scene on the map reads these (Hawkins, the village, the grounds), so all the windows agree. Time of day and weather are Prague's, for real (see hkLiveRefresh).
+  // Every scene on the map reads these (Hawkins, the village, the grounds), so all the windows agree. Time of day (Prague clock) and weather (Rožnov pod Radhoštěm) are real (see hkLiveRefresh).
   // The buttons set an override that lasts for the session only: it lives in memory, so closing and reopening (or reloading) the app
   // drops it and the live values (real Prague time and weather) take over again.
   const ENV_KEY = "ao3-hk-env", HOUR = 3600000;
@@ -194,9 +194,9 @@
     if (!p.year) { const d = at || new Date(); return { date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, min: d.getHours() * 60 + d.getMinutes(), month: d.getMonth() }; }
     return { date: `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`, min: p.hour * 60 + p.minute, month: p.month - 1 };
   };
-  // Real Prague sky: current weather and today's sunrise and sunset from Open-Meteo (free, no key), cached in ao3-hk-live and refreshed every
+  // Real Rožnov pod Radhoštěm sky (the weather place is 49.4585, 18.1430; the clock stays Prague time, same zone): current weather and today's sunrise and sunset from Open-Meteo (free, no key), cached in ao3-hk-live-rp (a new key, so old Prague answers are dropped) and refreshed every
   // 20 minutes. Offline or before the first answer: the old fixed clock bands and the seasonal dice are the fallback.
-  const LIVE_KEY = "ao3-hk-live", LIVE_FRESH = 20 * 60000, LIVE_MAX = 3 * HOUR;
+  const LIVE_KEY = "ao3-hk-live-rp", LIVE_FRESH = 20 * 60000, LIVE_MAX = 3 * HOUR;
   const hkLiveRead = () => { try { return JSON.parse(localStorage.getItem(LIVE_KEY) || "null"); } catch { return null; } };
   let liveBusy = false, liveRetry = 0;
   function hkLiveRefresh() {
@@ -204,7 +204,7 @@
     if (liveBusy || Date.now() < liveRetry || (c && Date.now() - c.at < LIVE_FRESH)) return;
     liveBusy = true;
     const toMin = t => { const m = /T(\d\d):(\d\d)/.exec(t || ""); return m ? (+m[1]) * 60 + (+m[2]) : null; };
-    fetch("https://api.open-meteo.com/v1/forecast?latitude=50.0755&longitude=14.4378&current=weather_code,wind_speed_10m&daily=sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min&timezone=Europe%2FPrague&forecast_days=2")
+    fetch("https://api.open-meteo.com/v1/forecast?latitude=49.4585&longitude=18.1430&current=weather_code,wind_speed_10m&daily=sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min&timezone=Europe%2FPrague&forecast_days=2")
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(j => {
         const sun = {}, days = {};
@@ -2290,7 +2290,7 @@
       const f = hkForecast(tomorrow);
       return [
         
-        f && f[0] != null && f[1] != null && f[2] != null ? "Prague: " + nsWeather(f[0]) + ", " + Math.round(f[2]) + " to " + Math.round(f[1]) + " °C" : "Weather forecast not available right now."];
+        f && f[0] != null && f[1] != null && f[2] != null ? "Rožnov: " + nsWeather(f[0]) + ", " + Math.round(f[2]) + " to " + Math.round(f[1]) + " °C" : "Weather forecast not available right now."];
     });
 
     let soft = false; try { const e = entry(); soft = !!e && ((e.mood > 0 && e.mood <= 2) || (e.energy > 0 && e.energy <= 2)); } catch {}
@@ -5321,6 +5321,10 @@
 //   Laps (living room only, `opts.lap = { parent, hitParent (optional: a layer above the figures' tap areas), laps: [{ id, who, x, y, s }], active(), onJump(id, lap) }`): while `active()` (Will and Mike are on the sofa) the cat hops up
 //                   onto one of the `laps` 8 to 18 s after it settles, curls up there for 70 to 130 s (a layer between the blanket and the arms), then hops down and
 //                   later picks the other. `onJump` lets the room play a moment about it; `lapDown()` (returned) takes it off the lap when they say goodbye.
+//   Feeding (the kitchen, 12-05): `opts.onTap()` (return true to handle the tap yourself) and the returned `here()` (is it in the room now), `call()` (bring it into this
+//                   room, false while the bedroom lights are off: `hcWhere.set(room)`), `dine(at, before, onArrive)` (walk to a bowl and eat with its head down: the "eat"
+//                   pose of drawCat) and `settle()` (sit up beside the bowl).
+//   Goodnight (the kitchen, 12-05): the returned `goodnight()` curls the cat up where it is with a few hearts and returns where (null if it is not in the room).
 //   While you are in a room the cat is watched every 12 s: it can pad out (fades, caption says where to) or wander in (fades in), live.
 //   Awake hours (8 to 23) it sits upright, blinks and swishes its tail; the rest of the time (and now and then by day) it sleeps curled up, breathing,
 //   with little z's. Tap it for a caption and a few hearts. No sound. Reduced motion keeps it still.
@@ -5355,7 +5359,14 @@
       }
       return st.room;
     },
-    n() { const st = load(); return st ? st.n || 0 : 0; }
+    n() { const st = load(); return st ? st.n || 0 : 0; },
+    // call the cat into a room (the kitchen's tin): it stays there 10 to 35 minutes. False while the bedroom lights are off (it sleeps upstairs).
+    set(room) {
+      if (!OPEN[room] || room === "bed" || lightsOff()) return false;
+      const st = load();
+      if (st && st.room === room && Date.now() < st.until) return true;
+      save({ room, until: Date.now() + rand(10, 35) * MIN, n: (st ? st.n || 0 : 0) + 1 }); return true;
+    }
   };
 
   // ── the cat: a soft lilac-grey tabby with white paws and a pink nose, drawn around its own origin (the point on the floor under it) ──
@@ -5407,14 +5418,20 @@
       A("ellipse", { cx: 0, cy: -30, rx: 9.6, ry: 8.2, fill: FUR, stroke: FUR_D, "stroke-width": 0.7 }, head);
       A("path", { d: "M0 -37.6 v3 M-3 -37 l0.8 2.6 M3 -37 l-0.8 2.6", fill: "none", stroke: FUR_D, "stroke-width": 1.1, "stroke-linecap": "round", opacity: 0.7 }, head);
       A("ellipse", { cx: 0, cy: -26.2, rx: 4.2, ry: 3, fill: FUR_L }, head);
-      const eyes = A("g", {}, head);
-      [-3.8, 3.8].forEach(x => { A("ellipse", { cx: x, cy: -30.4, rx: 1.7, ry: 2.2, fill: EYE }, eyes); A("circle", { cx: x + 0.5, cy: -31.2, r: 0.6, fill: "#fff" }, eyes); });
-      eyes.style.transformBox = "fill-box"; eyes.style.transformOrigin = "center";
-      move(eyes, [{ transform: "scaleY(1)" }, { transform: "scaleY(1)", offset: 0.9 }, { transform: "scaleY(0.1)", offset: 0.94 }, { transform: "scaleY(1)" }], { duration: 5200, iterations: Infinity });
+      if (pose === "eat") A("path", { d: "M-5.8 -30 q1.9 2.2 3.8 0 M2 -30 q1.9 2.2 3.8 0", fill: "none", stroke: EYE, "stroke-width": 1.1, "stroke-linecap": "round" }, head);   // happy closed eyes while it eats
+      else {
+        const eyes = A("g", {}, head);
+        [-3.8, 3.8].forEach(x => { A("ellipse", { cx: x, cy: -30.4, rx: 1.7, ry: 2.2, fill: EYE }, eyes); A("circle", { cx: x + 0.5, cy: -31.2, r: 0.6, fill: "#fff" }, eyes); });
+        eyes.style.transformBox = "fill-box"; eyes.style.transformOrigin = "center";
+        move(eyes, [{ transform: "scaleY(1)" }, { transform: "scaleY(1)", offset: 0.9 }, { transform: "scaleY(0.1)", offset: 0.94 }, { transform: "scaleY(1)" }], { duration: 5200, iterations: Infinity });
+      }
       A("path", { d: "M-1.2 -27.4 h2.4 l-1.2 1.4 z", fill: NOSE }, head);
       A("path", { d: "M0 -26 q-1.4 1.6 -2.8 0.6 M0 -26 q1.4 1.6 2.8 0.6", fill: "none", stroke: FUR_D, "stroke-width": 0.6, "stroke-linecap": "round" }, head);
       A("path", { d: "M-5 -26.6 l-8 -1.2 M-5 -25.6 l-8 1 M5 -26.6 l8 -1.2 M5 -25.6 l8 1", fill: "none", stroke: FUR_L, "stroke-width": 0.5, opacity: 0.85 }, head);
-      move(head, [{ transform: "rotate(0deg)" }, { transform: "rotate(-3deg)" }, { transform: "rotate(0deg)" }, { transform: "rotate(2deg)" }, { transform: "rotate(0deg)" }], { duration: 9000, iterations: Infinity, easing: "ease-in-out" });
+      if (pose === "eat") {                                                                                                                         // head down in the bowl, a little chewing wobble
+        if (reduce) head.style.transform = "translateY(17px)";
+        else move(head, [{ transform: "translateY(15px) rotate(0deg)" }, { transform: "translateY(18px) rotate(-3deg)", offset: 0.25 }, { transform: "translateY(16px) rotate(2deg)", offset: 0.5 }, { transform: "translateY(18px) rotate(-3deg)", offset: 0.75 }, { transform: "translateY(15px) rotate(0deg)" }], { duration: 1300, iterations: Infinity, easing: "ease-in-out" });
+      } else move(head, [{ transform: "rotate(0deg)" }, { transform: "rotate(-3deg)" }, { transform: "rotate(0deg)" }, { transform: "rotate(2deg)" }, { transform: "rotate(0deg)" }], { duration: 9000, iterations: Infinity, easing: "ease-in-out" });
       head.style.transformOrigin = "0px -24px";
     }
     return anims;
@@ -5430,13 +5447,15 @@
     const hour = new Date().getHours();
     let g = null, asleep = false, spot = null, taps = 0, pillBtn = null;
     let lapG = null, lapHit = null, lapAt = null, lapTaps = 0, lastLap = -1, epoch = 0, frozen = false;   // epoch: a pending timer only acts if nothing has changed since it was set
-    const present = () => !!(g || lapG);
+    let dineG = null, dineAt = null, anchor = null;                          // feeding (the kitchen): the cat eating at a bowl; `anchor` keeps it under the room's shade layers
+    const present = () => !!(g || lapG || dineG);
+    const mk = attrs => { const el = sv("g", attrs, parent); if (anchor && anchor.parentNode === parent) parent.insertBefore(el, anchor); return el; };
 
-    const place = () => {
+    const place = sp => {
       const n = hcWhere.n();
-      spot = spots[n % spots.length];
-      asleep = room === "bed" || hour >= 23 || hour < 8 || n % 3 === 0;     // always on the bed; else asleep at night, and now and then by day
-      g = sv("g", { transform: `translate(${spot.x} ${spot.y}) scale(${spot.s || 1})` }, parent);
+      spot = sp || spots[n % spots.length];
+      asleep = !sp && (room === "bed" || hour >= 23 || hour < 8 || n % 3 === 0);     // always on the bed; else asleep at night, and now and then by day (never at its bowl)
+      g = mk({ transform: `translate(${spot.x} ${spot.y}) scale(${spot.s || 1})` });
       drawCat(sv, g, asleep ? "curl" : "sit", reduce);
       const hit = sv("rect", { x: -24, y: asleep ? -30 : -46, width: 48, height: asleep ? 34 : 50, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The cat" }, g);
       hit.style.cursor = "pointer"; hit.style.webkitTapHighlightColor = "transparent";
@@ -5460,7 +5479,7 @@
         sh.later(gone, 2300);
       }, i * 170);
     };
-    const tap = () => { const L = asleep ? ASLEEP_LINES : AWAKE_LINES; say(L[taps++ % L.length]); hearts(g, asleep ? -24 : -44, 2 + (taps % 2)); };
+    const tap = () => { if (opts && opts.onTap && opts.onTap()) return; const L = asleep ? ASLEEP_LINES : AWAKE_LINES; say(L[taps++ % L.length]); hearts(g, asleep ? -24 : -44, 2 + (taps % 2)); };
     const lapTap = () => { say(LAP_LINES[lapTaps++ % LAP_LINES.length]); hearts(lapG, -22, 2); };
     const where = () => (spot && spot.where) || "here";
     const intro = () => say(asleep ? `The cat is curled up ${where()}, fast asleep.` : `The cat is sitting ${where()}, watching you with great calm.`);
@@ -5528,6 +5547,7 @@
       const from = lapAt;
       if (g) { const o = g; g = null; fade(o, 1, 0, () => o.remove()); }
       if (lapG) { const o = lapG; lapG = null; lapAt = null; dropHit(); fade(o, 1, 0, () => o.remove()); }
+      if (dineG) { const o = dineG; dineG = null; fade(o, 1, 0, () => o.remove()); }
       say(`The cat ${from ? `hops down from ${from.who}’s lap, ` : "gets up, "}stretches, and pads off towards ${NAME[dest]}.`);
       menu();
     };
@@ -5554,6 +5574,51 @@
       }, reduce ? 0 : 900);
       return true;
     };
+    // ── feeding (the kitchen) ──
+    // `dine(at, before, onArrive)`: take the cat to a bowl at `at` ({ x, y, s }): it walks over from where it was (or in from the hall door), then eats with its head
+    // down and its eyes shut; `onArrive` fires when it starts. `before` is a node in this room's layer to draw under (the bowl, so the bowl stays in front; the cat
+    // is also drawn under the room's shade layers from then on). `settle()` sits it up beside the bowl. False if it is not in this room (see hcWhere.set).
+    const walkTo = (el, from, at, ms) => {
+      const K = at.s || 1, F = from.s || 1, N = Math.max(2, Math.round(ms / 260)), fr = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, x = from.x + (at.x - from.x) * t, y = from.y + (at.y - from.y) * t - (i % 2 && i < N ? 2.5 : 0);
+        fr.push({ transform: `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${(F + (K - F) * t).toFixed(3)})`, opacity: from.hall && i === 0 ? 0 : 1, offset: t });
+      }
+      try { return el.animate(fr, { duration: ms, easing: "linear", fill: "forwards" }); } catch (e) { return null; }
+    };
+    const dine = (at, before, onArrive) => {
+      if (frozen || room === "bed" || hcWhere.get() !== room) return false;
+      if (before) anchor = before;
+      const e = ++epoch; coming = false;
+      if (pillBtn) { pillBtn.remove(); pillBtn = null; }
+      const from = g && spot ? { x: spot.x, y: spot.y, s: spot.s || 1 } : dineAt && dineG ? dineAt : { x: 30, y: at.y - 6, s: at.s || 1, hall: true };   // in from the hall door
+      const K = at.s || 1, dist = Math.hypot(at.x - from.x, at.y - from.y), ms = reduce || dist < 6 ? 0 : Math.min(2400, Math.round(500 + dist * 8));
+      if (g) { g.remove(); g = null; }
+      if (dineG) { dineG.remove(); dineG = null; }
+      dineAt = at;
+      dineG = mk({ transform: `translate(${from.x} ${from.y}) scale(${from.s})` });
+      let walkA = null;
+      if (ms) { drawCat(sv, dineG, "sit", reduce); walkA = walkTo(dineG, from, at, ms); }
+      const arrived = () => {
+        if (e !== epoch || !dineG) return;
+        if (walkA) { try { walkA.cancel(); } catch (er) {} }
+        dineG.setAttribute("transform", `translate(${at.x} ${at.y}) scale(${K})`);
+        while (dineG.firstChild) dineG.removeChild(dineG.firstChild);
+        drawCat(sv, dineG, "eat", reduce);
+        const hit = sv("rect", { x: -24, y: -46, width: 48, height: 50, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The cat, eating" }, dineG);
+        hit.style.cursor = "pointer"; hit.style.webkitTapHighlightColor = "transparent";
+        hit.addEventListener("click", () => { if (opts && opts.onTap) opts.onTap(); hearts(dineG, -44, 2); });
+        if (onArrive) onArrive();
+      };
+      if (ms) sh.later(arrived, ms + 30); else arrived();
+      return true;
+    };
+    const settle = () => {
+      if (!dineG) return;
+      const at = dineAt; dineG.remove(); dineG = null;
+      place({ x: at.x, y: at.y, s: at.s || 1, where: "by its bowl" });
+    };
+
     const tick = () => {
       if (frozen) return;
       const now = hcWhere.get();
@@ -5563,7 +5628,22 @@
 
     if (hcWhere.get() === room) { place(); intro(); scheduleJump(); }
     sh.later(tick, 12000);
-    return { menu, lapDown, come };
+    // `goodnight()` (the kitchen's "close up for the night" tap, 12-05): a few hearts over the cat, and if it is sitting up it curls up where it is. Returns where it is ("on the stool"), or null if it is not in this room.
+    const goodnight = () => {
+      if (dineG) settle();                                                    // away from the bowl first
+      if (!g) return null;
+      if (!asleep) {
+        asleep = true;
+        while (g.firstChild) g.removeChild(g.firstChild);
+        drawCat(sv, g, "curl", reduce);
+        const hit = sv("rect", { x: -24, y: -30, width: 48, height: 34, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The cat" }, g);
+        hit.style.cursor = "pointer"; hit.style.webkitTapHighlightColor = "transparent";
+        hit.addEventListener("click", tap);
+      }
+      hearts(g, -24, 4);
+      return where();
+    };
+    return { menu, lapDown, come, dine, settle, goodnight, here: present, call: () => hcWhere.set(room) };
   }
 
   return { hcWhere, hcMount };
@@ -7921,7 +8001,7 @@
     const WX = [["clear", "\u2600\uFE0F clear"], ["rain", "\u{1F327}\uFE0F rain"], ["fog", "\u{1F32B}\uFE0F fog"], ["snow", "\u2744\uFE0F snow"]];
     const WX_SAY = { clear: "The sky clears.", rain: "Rain patters on the stones. Somewhere, distant thunder.", fog: "A thick fog rolls in between the graves.", snow: "Soft snow begins to fall." };
     const HK_TO_GG = [0, 1, 2, 3, 0, 1];                // the map's six weathers onto the grounds' four: leaves are the grounds' usual autumn bits, a storm is rain with its flashes
-    let wxI = HK_TO_GG[hkWxGet()];                      // the real Prague weather unless a button set one in the last hour
+    let wxI = HK_TO_GG[hkWxGet()];                      // the real Rožnov weather unless a button set one in the last hour
     const paintWeather = () => {
       if (keeperOnWeather) keeperOnWeather();
       wxG.textContent = "";
@@ -7975,7 +8055,7 @@
       b.type = "button"; b.title = title; b.onclick = fn; tools.appendChild(b); return b;
     };
     const timeBtn = pill("", "Change the time of day (it goes back to the real Prague time until you close the app)", () => { tI = hkTimeNext(tI); hkTimeSet(tI); applyTime(); say(TIMES[tI].say); });
-    const wxBtn = pill(WX[wxI][1], "Change the weather (it goes back to the real Prague weather until you close the app)", () => { wxI = (wxI + 1) % WX.length; hkWxSet(wxI); wxBtn.textContent = WX[wxI][1]; paintWeather(); say(WX_SAY[WX[wxI][0]]); });
+    const wxBtn = pill(WX[wxI][1], "Change the weather (it goes back to the real Rožnov weather until you close the app)", () => { wxI = (wxI + 1) % WX.length; hkWxSet(wxI); wxBtn.textContent = WX[wxI][1]; paintWeather(); say(WX_SAY[WX[wxI][0]]); });
     // Halloween on / off any time of year (October is automatic; this only stores an override)
     const hwBtn = pill("\u{1F383} halloween", hwOn ? "Halloween is on. Tap to turn it off" : "Halloween is off. Tap to turn it on", () => {
       const next = !hwOn;
@@ -10940,7 +11020,7 @@
     };
     const timeBtn = pill("", "Change the time of day (it goes back to the real Prague time until you close the app)", () => { tI = hkTimeNext(tI); hkTimeSet(tI); applyTime(); });
     const paintWx = () => { wxBtn.textContent = HK_WX[wxI][1]; hkWxOverlay(box, HK_WX[wxI][0], !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)); };
-    const wxBtn = pill("", "Change the weather (it goes back to the real Prague weather until you close the app)", () => { wxI = hkWxNext(wxI); hkWxSet(wxI); paintWx(); });
+    const wxBtn = pill("", "Change the weather (it goes back to the real Rožnov weather until you close the app)", () => { wxI = hkWxNext(wxI); hkWxSet(wxI); paintWx(); });
     paintWx();
     hkEnvWatch(box, (t, w) => { if (t !== tI) { tI = t; applyTime(); } if (w !== wxI) { wxI = w; paintWx(); } });
     pill("\u26EA chapel", "Step inside the chapel", () => { close(); openChapel(); });
@@ -12332,7 +12412,7 @@
     };
     const timeBtn = pill("", "Change the time of day (it goes back to the real Prague time until you close the app)", () => { tI = hkTimeNext(tI); hkTimeSet(tI); applyTime(); });
     const paintWx = () => { wxBtn.textContent = HK_WX[wxI][1]; hkWxOverlay(box, HK_WX[wxI][0], !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)); };
-    const wxBtn = pill("", "Change the weather (it goes back to the real Prague weather until you close the app)", () => { wxI = hkWxNext(wxI); hkWxSet(wxI); paintWx(); });
+    const wxBtn = pill("", "Change the weather (it goes back to the real Rožnov weather until you close the app)", () => { wxI = hkWxNext(wxI); hkWxSet(wxI); paintWx(); });
     paintWx();
     hkEnvWatch(box, (t, w) => { if (t !== tI) { tI = t; applyTime(); } if (w !== wxI) { wxI = w; paintWx(); } });
     const soundBtn = pill("", "Tap: sounds on or off. Hold: set the background sound link (YouTube)", null);
@@ -13396,7 +13476,7 @@
     };
     const timeBtn = pill("", "Change the time of day (it goes back to the real time until you close the app)", () => { tI = hkTimeNext(tI); hkTimeSet(tI); applyTime(true); });
     const paintWx = () => { wxBtn.textContent = HK_WX[wxI][1]; hkWxOverlay(box, HK_WX[wxI][0], reduce); };
-    const wxBtn = pill("", "Change the weather (it goes back to the real Prague weather until you close the app)", () => { wxI = hkWxNext(wxI); hkWxSet(wxI); paintWx(); });
+    const wxBtn = pill("", "Change the weather (it goes back to the real Rožnov weather until you close the app)", () => { wxI = hkWxNext(wxI); hkWxSet(wxI); paintWx(); });
     paintWx();
     hkEnvWatch(box, (t, w) => { if (t !== tI) { tI = t; applyTime(false); } if (w !== wxI) { wxI = w; paintWx(); } });
     pill("\u{1F3E1} Wheelers\u2019", "Walk up to the Wheelers\u2019 house", () => { close(); openWheelers(); });
@@ -23962,7 +24042,7 @@
       }
       A("path", { d: `M${wx0} ${wy1 - 18} Q${wx0 + 22} ${wy1 - 34} ${wx0 + 42} ${wy1 - 22} T${wx1} ${wy1 - 24} V${wy1} H${wx0} Z`, fill: "#5a3d68" }, g);   // far hills
       A("path", { d: `M${wx0} ${wy1 - 8} Q${wx0 + 30} ${wy1 - 20} ${wx0 + 56} ${wy1 - 10} T${wx1} ${wy1 - 12} V${wy1} H${wx0} Z`, fill: "#3f2d52" }, g);
-      // the weather outside: only rain, snow or pink leaves (the real Prague weather, `hkWxGet`), otherwise nothing; the dusk sky never changes
+      // the weather outside: only rain, snow or pink leaves (the real Rožnov weather, `hkWxGet`), otherwise nothing; the dusk sky never changes
       {
         const wxG = A("g", {}, g);
         const PINKS = ["#f2a6c0", "#e98fb0", "#f7c4d6", "#d97a9e"];
@@ -24795,7 +24875,7 @@
       };
       [[184, 362, 40], [197, 364, 28], [284, 362, 34], [294, 365, 24]].forEach(([x, y, h]) => pine(x, y, h));
       [[200, 346], [224, 358], [262, 352], [286, 344], [180, 340], [240, 366]].forEach(([x, y], i) => an(circ(x, y, 1.3, { fill: "#fff2a0" }, sk), `animation:nkMote ${5 + i}s ease-in-out ${i * 0.8}s infinite;`));
-      // the weather outside: only rain, snow or pink leaves (the real Prague weather, `hkWxGet`), otherwise nothing; the dusk sky never changes
+      // the weather outside: only rain, snow or pink leaves (the real Rožnov weather, `hkWxGet`), otherwise nothing; the dusk sky never changes
       {
         const wxG = grp({}, sk);
         const PINKS = ["#f2a6c0", "#e98fb0", "#f7c4d6", "#d97a9e"];
@@ -25111,26 +25191,27 @@
 };
 
 // ════════ cottage-kitchen.js ════════
-// cottage-kitchen.js — 🍳 the kitchen inside your cottage (openCottageKitchen). The look, the moon card and a tea ritual (tap the kettle).
+// cottage-kitchen.js — 🍳 the kitchen inside your cottage (openCottageKitchen). The look, the moon card, a tea ritual (tap the kettle) and feeding the cat (tap the stool).
 // (Not kitchen.js: that is the Wheelers' kitchen in Hawkins.) Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["cottage-kitchen"] = function (ctx) {
   'use strict';
-  const { hkShell, bfFade, hkArrow } = ctx.lib["hawkins-kit"];
+  const { hkShell, bfFade, hkArrow, hkWxGet, hkEnvWatch, hkAmbience, HK_TIMES, hkTimeGet } = ctx.lib["hawkins-kit"];   // the last five: the window you can open a crack lets the live weather and the night in
   const { miShow } = ctx.lib["moon-info"];   // tap the moon in the window for the moon card
   const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
   const { hcMount } = ctx.lib["house-cat"];
-  const { hlApply } = ctx.lib["house-lights"];   // the whole house goes dark while the bedroom lights are off   // the cat that drifts between the rooms
+  const { hlApply, hlOff } = ctx.lib["house-lights"];   // the whole house goes dark while the bedroom lights are off   // the cat that drifts between the rooms
   const { hsAttach, hsEnter } = ctx.lib["home-sound"];   // the music from the garden carries on in here
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openHallway = (...args) => world.openHallway(...args);
+  const openBedroom = (...args) => world.openBedroom(...args);   // the end of the evening: up to the bedroom lamp
 
   // ── THE KITCHEN: THE LOOK ONLY ──
   // Through the arched opening on the right of the hallway. Seen from the doorway, looking at the far wall (one-point perspective, a wide, fairly low far wall).
   // Butter-cream walls with a faint pink gingham, a white tile splashback, a blush-and-cream checked floor. On the far wall, left to right: a cream range with a pink enamel kettle
   // steaming on the hob, a hood and chimney above it and a rail of hanging pots; a butcher-block counter with a gold tap under an arched window (dusk, a gingham café curtain,
   // a plant and a bud vase on the sill); and a tall painted hutch with plates, jars, hanging mugs and a fruit basket. A scalloped pink pendant lamp hangs over a little round
-  // table with a pink gingham cloth, two chairs, a teapot, two cups and a plate of biscuits, on a braided rug; a stool with a knitted seat and a lemon tree in a pot frame the
+  // table with a pink gingham cloth, two chairs, a teapot, two cups and a candle, on a braided rug; a stool with a knitted seat and a lemon tree in a pot frame the
   // front corners. The pendant, the stars, the dust motes and the kettle's steam breathe (all still under reduced motion).
   // Drawn in its own units (360 x 640; a phone shows about y 51 to 599). The far wall is x 30 to 330, y 146 to 424: to move something on it, give it those numbers.
   function openCottageKitchen() {
@@ -25138,7 +25219,7 @@
     const { sv, rnd } = sh.kit;
     const { box, sub, field, caption, pill, close } = sh;
     sub.textContent = "the kitchen \u00B7 evening";
-    caption.textContent = "The kitchen. The kettle is on: tap it for tea, or the cupboard for cookies. Tap the moon to learn about its phase.";
+    caption.textContent = "The kitchen. Tap the kettle for tea, the cupboard for cookies, the candle for light, the stool to feed the cat, the lemon tree for a lemon, the window to let the evening in, the pendant lamp to close up for the night, the moon for its phase.";
     caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
     box.style.background = "#3a2c30";
 
@@ -25162,7 +25243,11 @@
     const WOOD = "#b98a5e", WOOD_L = "#d4a878", WOOD_D = "#7a5238", GOLD = "#e0b866", BRASS = "#c9a45e", COPPER = "#c47a52", COPPER_D = "#9a5a3a";
     const SAGE = "#8fa585", SAGE_D = "#6b8265", ENAMEL = "#f0a8be", ENAMEL_D = "#d4809c";
 
+    const CD = {};   // the candle's parts: glow, flame, smoke
     const KT = {};   // the kettle's parts for the tea ritual: g (the whole kettle), whistle (the puffs)
+    const NIGHT = { chairs: [], fl: [] };   // for closing the kitchen: the two chairs (each { g, dx }), the fairy lights' nodes, then dim (the dark layer) and flG (the lights drawn again above it)
+    const LT = [];   // the five lemons on the tree (each { g, x, y }), so one can be picked
+    const WIN = {};  // the window's parts for opening it a crack: wx (the weather in the pane), crack (the raised sash and the gap), curt (the curtain), sill (what blows in onto the sill)
     const f1 = n => (Math.round(n * 10) / 10).toString();
     const pts = list => list.map(p => f1(p[0]) + "," + f1(p[1])).join(" ");
     const poly = (list, attrs, parent) => A("polygon", Object.assign({ points: pts(list) }, attrs), parent);
@@ -25192,7 +25277,18 @@
       "@keyframes kcDrop{0%{transform:translateY(-14px);opacity:0}60%{transform:translateY(1.5px);opacity:1}100%{transform:translateY(0);opacity:1}}" +
       "@keyframes kcCrumb{0%{opacity:1;transform:translateY(-2px)}100%{opacity:0;transform:translateY(6px)}}" +
       "@keyframes kcBubble{0%{opacity:0;transform:translate(0,2px) scale(.6)}30%{opacity:.95}100%{opacity:0;transform:translate(2px,-11px) scale(1.1)}}" +
+      "@keyframes kcFlame{0%,100%{transform:scale(1,1)}30%{transform:scale(.88,1.12)}60%{transform:scale(1.06,.94)}}" +
+      "@keyframes kcSmoke{0%{opacity:0;transform:translate(0,0) scale(.6)}25%{opacity:.55}100%{opacity:0;transform:translate(3px,-14px) scale(1.5)}}" +
       "@keyframes kcMote{0%,100%{opacity:0;transform:translate(0,0)}30%{opacity:.7}60%{opacity:.5;transform:translate(6px,-12px)}}" +
+      "@keyframes kcSway{0%,100%{transform:translateX(.6px) skewX(-.8deg)}35%{transform:translateX(2px) skewX(-2.6deg)}70%{transform:translateX(-.8px) skewX(1.4deg)}}" +
+      "@keyframes kcRain{from{transform:translateY(0)}to{transform:translateY(112px)}}" +
+      "@keyframes kcSnow{from{transform:translate(0,0)}to{transform:translate(5px,112px)}}" +
+      "@keyframes kcLeaf{from{transform:translate(0,0) rotate(0)}to{transform:translate(16px,112px) rotate(300deg)}}" +
+      "@keyframes kcFog{0%,100%{opacity:.12;transform:translateX(-6px)}50%{opacity:.28;transform:translateX(6px)}}" +
+      "@keyframes kcFlash{0%,86%,100%{opacity:0}88%{opacity:.45}90%{opacity:.05}92%{opacity:.35}95%{opacity:0}}" +
+      "@keyframes kcDrift{0%{opacity:0;transform:translate(0,-10px)}25%{opacity:.9}100%{opacity:0;transform:translate(6px,8px)}}" +
+      "@keyframes kcLPick{0%{transform:translate(0,0);opacity:1}25%{transform:translate(-1px,1px)}45%{transform:translate(1px,0)}100%{transform:translate(0,18px);opacity:0}}" +
+      "@keyframes kcLDrip{0%{opacity:0;transform:translateY(0)}20%{opacity:1}85%{opacity:.9}100%{opacity:0;transform:translateY(12px)}}" +
       "@media (prefers-reduced-motion: reduce){.kc-an{animation:none !important}}";
     const an = (el, css) => { el.setAttribute("class", "kc-an"); el.style.cssText = css; return el; };
 
@@ -25206,6 +25302,7 @@
     grad("kc-shade", [[0, "#f6b9cb"], [1, "#e58fab"]]);
     grad("kc-wood", [[0, WOOD_L], [1, WOOD]]);
     rad("kc-glow", [[0, "#ffd6ac", 0.65], [0.35, "#ffc29a", 0.32], [0.7, "#ffb890", 0.1], [1, "#ffb890", 0]]);
+    rad("kc-cglow", [[0, "#ffe0a8", 0.85], [0.4, "#ffc482", 0.38], [1, "#ffb070", 0]]);   // the candle's light
     rad("kc-pool", [[0, "#ffd2ac", 0.42], [0.6, "#ffd2ac", 0.14], [1, "#ffd2ac", 0]]);
     rad("kc-wash", [[0, "#ffbc96", 0.05], [0.45, "#b8704c", 0.16], [1, "#34181a", 0.5]]);   // a warm amber wash, darker towards the corners
     rad("kc-cool", [[0, "#c8b4ff", 0.28], [1, "#c8b4ff", 0]]);
@@ -25341,16 +25438,23 @@
       path("M140 290 Q160 272 182 286 Q202 270 220 284 V310 H140 Z", { fill: "#4a3a62" }, w);                       // hills
       path("M140 298 Q168 284 196 296 Q210 288 220 294 V310 H140 Z", { fill: "#34284c" }, w);
       [[152, 280], [165, 284], [208, 282]].forEach(([x, y]) => { poly([[x, y - 12], [x - 4, y], [x + 4, y]], { fill: "#241a3a" }, w); });
+      WIN.wx = grp({}, w); WIN.wx.style.opacity = 0; WIN.wx.style.transition = "opacity .9s";   // the live weather in the pane: only once the window is open (painted by `paintWx` below)
       circ(180, 262, 50, { fill: "url(#kc-cool)", opacity: 0.5 }, w);
       line([180, 192], [180, 310], { stroke: CREAM_L, "stroke-width": 1.8 });
       line([146, 262], [214, 262], { stroke: CREAM_L, "stroke-width": 1.8 });
       path("M146 306 V232 A34 34 0 0 1 214 232 V306 Z", { fill: "none", stroke: CREAM_L, "stroke-width": 3.4 });
+      // opened a crack: the lower sash slides up a little, leaving a strip of night air under its rail (hidden until you tap the window)
+      WIN.crack = grp({}); WIN.crack.style.opacity = 0; WIN.crack.style.transition = "opacity .6s";
+      rect(147.7, 298.5, 64.6, 7.5, { fill: "#2a2148", opacity: 0.35 }, WIN.crack);
+      rect(146, 294, 68, 4.6, { fill: CREAM_L, stroke: CREAM_D, "stroke-width": 0.6, rx: 1 }, WIN.crack);
       // the café curtain on a brass rod
       line([143, 268], [217, 268], { stroke: BRASS, "stroke-width": 1.8, "stroke-linecap": "round" }); circ(142.4, 268, 2, { fill: GOLD }); circ(217.6, 268, 2, { fill: GOLD });
-      path("M146 269 H214 V294 Q210 299 206 294 Q202 299 198 294 Q194 299 190 294 Q186 299 182 294 Q178 299 174 294 Q170 299 166 294 Q162 299 158 294 Q154 299 150 294 L146 294 Z", { fill: "url(#kc-cloth)", stroke: ROSE, "stroke-width": 0.5 });
-      for (let x = 152; x < 214; x += 10) line([x, 270], [x, 292], { stroke: ROSE, "stroke-width": 0.5, opacity: 0.35 });
+      WIN.curt = grp({}); WIN.curt.style.transformBox = "fill-box"; WIN.curt.style.transformOrigin = "50% 0%";   // one group, so the whole curtain can stir on the rod
+      path("M146 269 H214 V294 Q210 299 206 294 Q202 299 198 294 Q194 299 190 294 Q186 299 182 294 Q178 299 174 294 Q170 299 166 294 Q162 299 158 294 Q154 299 150 294 L146 294 Z", { fill: "url(#kc-cloth)", stroke: ROSE, "stroke-width": 0.5 }, WIN.curt);
+      for (let x = 152; x < 214; x += 10) line([x, 270], [x, 292], { stroke: ROSE, "stroke-width": 0.5, opacity: 0.35 }, WIN.curt);
       // the sill, with a small plant (left) and a bud vase (right)
       rect(136, 310, 88, 6, { fill: CREAM_L, stroke: CREAM_D, "stroke-width": 0.8, rx: 1.5 });
+      WIN.sill = grp({});   // what the open window lets in onto the sill: raindrops, a flake, a leaf (painted by `paintIn` below)
       path("M147 310 L149 300 H159 L161 310 Z", { fill: "#d98a6a" });
       [[-22, 9], [-8, 12], [8, 11], [22, 9]].forEach(([a, l]) => leaf(154, 300, l, a, 2.6, SAGE_D));
       leaf(154, 300, 13, 0, 3, SAGE);
@@ -25425,6 +25529,7 @@
     }
 
     // ── fairy lights across the top of the far wall (like the reading nook's, but ONE string: a single drooping curve, cream and pink bulbs that twinkle) ──
+    const flFrom = svg.childNodes.length;
     {
       const q = (t, a, c, b) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * c + t * t * b;
       path("M32 154 Q180 186 328 154", { fill: "none", stroke: "#6f5a48", "stroke-width": 0.9, opacity: 0.8 });
@@ -25437,6 +25542,7 @@
       }
     }
 
+    NIGHT.fl = Array.from(svg.childNodes).slice(flFrom);                          // the string and its bulbs, to draw again above the dark when the kitchen is closed
     // ── a scalloped pink pendant lamp over the table ──
     {
       const LX = 180;
@@ -25480,7 +25586,11 @@
         leg(X(-12), 490, X(-12), CF, 3.8); leg(X(12), 490, X(12), CF, 3.8);                                                      // the near legs
         leg(X(-12.5), 486, X(-16), 432, 3.6);                                                                                     // the near back post
       };
-      chair(112, 1); chair(268, -1);
+      [[112, 1], [268, -1]].forEach(([cx, dir]) => {                                // each chair in its own group, so it can be tucked in when the kitchen is closed
+        const n0 = svg.childNodes.length; chair(cx, dir);
+        const g = grp({}); Array.from(svg.childNodes).slice(n0, -1).forEach(n => g.appendChild(n));
+        NIGHT.chairs.push({ g, dx: dir * 10 });
+      });
 
       // the table's legs: straight, the far pair a little shorter and closer together than the near pair
       leg(158, TY + 8, 157, FYF, 3.8, 0.9); leg(222, TY + 8, 223, FYF, 3.8, 0.9);
@@ -25494,8 +25604,23 @@
       ell(190, TY - 1.6, 51, 12, { fill: "none", stroke: "#fff", "stroke-width": 0.8, opacity: 0.35 });
       // the things on it (they were drawn for a top at y 490)
       const things = grp({ transform: "translate(0 -38)" });
-      ell(160, 491, 14, 3.6, { fill: "#fbf4ea", stroke: PINK, "stroke-width": 0.9 }, things);
-      [[154, 489], [160, 487.6], [166, 489]].forEach(([x, y]) => { ell(x, y, 4.4, 2.2, { fill: "#e8c28a", stroke: "#c9a060", "stroke-width": 0.4 }, things); circ(x - 1, y - 0.4, 0.5, { fill: "#a98040" }, things); });
+      // a candle in a little pink holder (where the plate of biscuits was): tap it to light it and to blow it out
+      ell(160, 491, 11, 3, { fill: "#fbf4ea", stroke: PINK, "stroke-width": 0.9 }, things);                                    // the holder's saucer
+      ell(160, 490.4, 7.6, 1.9, { fill: "none", stroke: "#f6c4d2", "stroke-width": 0.6 }, things);
+      rect(156.5, 478, 7, 12.5, { fill: "#fbf1dc", stroke: "#e6d2b0", "stroke-width": 0.5, rx: 1.2 }, things);                 // the candle
+      rect(156.5, 483.4, 7, 2, { fill: "#f6c4d2", opacity: 0.9 }, things);
+      ell(160, 478, 3.5, 1.1, { fill: "#fff8e8", stroke: "#e6d2b0", "stroke-width": 0.4 }, things);                            // the melted top
+      path("M163.2 478.6 Q164 481 163 482.6", { fill: "none", stroke: "#fff8e8", "stroke-width": 0.9, "stroke-linecap": "round" }, things);   // a drip
+      line([160, 478], [160, 476.4], { stroke: "#4a3a34", "stroke-width": 0.6, "stroke-linecap": "round" }, things);          // the wick
+      CD.glow = grp({}, things);                                                                                                // the warm light it gives (only while lit)
+      circ(160, 473, 24, { fill: "url(#kc-cglow)" }, CD.glow); ell(160, 489, 30, 6.5, { fill: "url(#kc-cglow)", opacity: 0.7 }, CD.glow);
+      CD.glow.setAttribute("class", "kc-an"); CD.glow.style.cssText = "animation:kcGlow 3.2s ease-in-out infinite;display:none;";
+      CD.flame = grp({}, things);
+      path("M160 477.2 C157.6 474.8 158 471.6 160 468.4 C162 471.6 162.4 474.8 160 477.2 Z", { fill: "#ffb347" }, CD.flame);
+      path("M160 476.8 C158.8 475.2 159 473.4 160 471.6 C161 473.4 161.2 475.2 160 476.8 Z", { fill: "#fff1b8" }, CD.flame);
+      CD.flame.setAttribute("class", "kc-an"); CD.flame.style.cssText = "animation:kcFlame 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%;display:none;";
+      CD.smoke = grp({}, things); CD.smoke.style.display = "none";
+      [[159.4, 0], [160.8, 0.9]].forEach(([x, d]) => an(ell(x, 474, 1.6, 1.3, { fill: "#d9d2cc", opacity: 0 }, CD.smoke), `animation:kcSmoke 2.6s ease-out ${d}s infinite;transform-box:fill-box;transform-origin:50% 50%;`));
       path("M184 481 Q185 495 200 495 Q215 495 216 481 Z", { fill: "#fbf4ea", stroke: PINK, "stroke-width": 0.9 }, things);               // a cream bowl with a pink rim: its back and body
       ell(200, 481, 16, 3.4, { fill: "#e6d3b4", stroke: PINK, "stroke-width": 0.9 }, things);                                                  // the opening, a little darker inside
       [[192, 480, 0], [208, 480, 1], [200, 478.5, 0], [196.5, 474, 1], [204, 473.5, 0]].forEach(([x, y, r]) => { ell(x, y, 5.6, 4.4, { fill: "#f4d94a", stroke: "#d9b92a", "stroke-width": 0.5 }, things); ell(x - 1.4, y - 1.4, 1.5, 1, { fill: "#fff", opacity: 0.5 }, things); if (r) circ(x + 4.8, y, 0.9, { fill: "#d9b92a" }, things); });   // lemons from the tree, nestled in the bowl
@@ -25523,6 +25648,10 @@
     ell(MX - 7.5, MB - 9, 1.3, 4.6, { fill: "#fff", opacity: 0.5 }, mug);
     ell(MX, MB - 18, 12, 3, { fill: "#f3e6d0", stroke: PINK, "stroke-width": 0.8 }, mug);   // the rim, seen from a little above
     const tea = ell(MX, MB - 18, 10.4, 2.5, { fill: "#f2e4c6" }, mug); tea.style.fill = "#f2e4c6";   // the tea; its colour blooms while it steeps
+    const tint = ell(MX, MB - 18, 10.4, 2.5, { fill: "#fff3b0", opacity: 0 }, mug);   // a squeeze of lemon lightens the tea
+    const slG = grp({}, mug), slI = grp({}, slG); slI.style.display = "none";       // a lemon slice floating on the tea (slG follows the level, slI is what drops in)
+    ell(MX + 2.5, MB - 18.3, 5.2, 1.9, { fill: "#f9e27a", stroke: "#e0bd3c", "stroke-width": 0.5 }, slI); ell(MX + 2.5, MB - 18.3, 3.9, 1.3, { fill: "#fff3b0", opacity: 0.85 }, slI);
+    for (let a = 0; a < 6; a++) line([MX + 2.5, MB - 18.3], [MX + 2.5 + Math.cos(a * Math.PI / 3) * 3.9, MB - 18.3 + Math.sin(a * Math.PI / 3) * 1.3], { stroke: "#e8c84a", "stroke-width": 0.4 }, slI);
     const tagG = grp({}, mug);                                                   // the tea bag's string and paper tag, hanging over the rim
     path(`M${MX - 6} ${MB - 18} Q${MX - 14} ${MB - 16} ${MX - 15.5} ${MB - 10}`, { fill: "none", stroke: "#8a7080", "stroke-width": 0.6 }, tagG);
     const tagR = rect(MX - 19, MB - 10.5, 7, 9, { fill: "#f6e3a0", stroke: "#c9a060", "stroke-width": 0.5, rx: 1 }, tagG); heart(tagG, MX - 15.5, MB - 6.2, 1.1, ROSE, 0.9);
@@ -25557,6 +25686,7 @@
     const paintCup = () => {
       const l = 1 - (cur ? cur.sips : 0) / 3;
       tea.setAttribute("cy", f1(MB - 18 + (1 - l) * 3.2)); tea.setAttribute("ry", f1(1 + 1.5 * l)); tea.setAttribute("rx", f1(7 + 3.4 * l));
+      ["cy", "rx", "ry"].forEach(k => tint.setAttribute(k, tea.getAttribute(k))); slG.setAttribute("transform", `translate(0 ${f1((1 - l) * 3.2)})`);   // the lemon tint and slice follow the level
       steamG.style.display = phase === "ready" && warm() && cur.sips < 2 ? "" : "none";
     };
 
@@ -25596,7 +25726,7 @@
       later(() => {                                                                  // pour: the cup drops in, the water starts to turn
         pourSound(); phase = "steeping"; cur.at = Date.now(); saveTea(cur);
         tea.style.transition = ""; tea.style.fill = "#f2e4c6"; tagR.setAttribute("fill", t.tag);
-        mug.style.display = ""; mug.style.opacity = 1; mug.style.animation = "kcDrop .5s ease-out"; paintCup();
+        slI.style.display = "none"; tint.style.transition = "none"; tint.style.opacity = 0; mug.style.display = ""; mug.style.opacity = 1; mug.style.animation = "kcDrop .5s ease-out"; paintCup();
         steamG.style.display = ""; say(t.pour);
         later(() => { void tea.getBoundingClientRect(); tea.style.transition = "fill 6s ease-in-out"; tea.style.fill = t.color; }, 60);
       }, 6600);
@@ -25605,7 +25735,7 @@
     };
     const sip = () => {
       const t = teaOf(cur.id); cur.sips++; saveTea(cur); paintCup();
-      say((warm() || cur.sips > 1 ? "" : "A little lukewarm now, but still kind. ") + t.sips[cur.sips - 1]);
+      say((warm() || cur.sips > 1 ? "" : "A little lukewarm now, but still kind. ") + (cur.lemon && cur.sips === 1 ? "Bright and a little tart first. " : "") + t.sips[cur.sips - 1]);
       if (cur.sips >= 3) {
         phase = "empty"; steamG.style.display = "none";                              // the empty cup stays on the table until you wash up at the tap
         later(() => say(t.done + " The cup stays on the table until you wash up at the tap."), 3000);
@@ -25636,7 +25766,7 @@
       const rec = readTea();
       if (rec && rec.sips <= 3 && Date.now() - rec.at < 3 * 3600000) {
         const t = teaOf(rec.id); cur = rec; phase = rec.sips >= 3 ? "empty" : "ready";
-        tea.style.fill = t.color; tagR.setAttribute("fill", t.tag); mug.style.display = ""; paintCup();
+        tea.style.fill = t.color; tagR.setAttribute("fill", t.tag); mug.style.display = ""; paintCup(); if (rec.lemon) { slI.style.display = ""; tint.style.opacity = 0.3; }
         say(rec.sips >= 3 ? "Your empty cup is still on the table. Wash up at the tap when you like." : warm() ? "Your tea is on the table, still steaming. Tap the cup." : "Your tea is on the table, a little lukewarm by now. Tap the cup.");
       } else if (rec) saveTea(null);
     }
@@ -25817,12 +25947,41 @@
     };
     { const prevClose3 = sh.onClose; sh.onClose = () => { wtimers.forEach(clearTimeout); wtimers = []; if (prevClose3) prevClose3(); }; }
 
+    // ── THE CANDLE (12-05): tap it on the table to light it (a match, a small flame, a warm glow on the cloth) and tap again to blow it out (a curl of smoke). Stays lit when you come back (up to 3 hours) ──
+    const CANDLE_KEY = "ao3-ck-candle";                                          // { at } while it is lit
+    let lit = false;
+    const paintCandle = () => { CD.flame.style.display = lit ? "" : "none"; CD.glow.style.display = lit ? "" : "none"; };
+    const strikeSound = () => audio((ac, t0) => {                                    // a match: a short scratch of noise, then a soft whump
+      const n = Math.floor(ac.sampleRate * 0.16), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const src = ac.createBufferSource(), hp = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = buf; hp.type = "highpass"; hp.frequency.value = 3000;
+      src.connect(hp); hp.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(0.04, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16); src.start(t0);
+      const o = ac.createOscillator(), og = ac.createGain(); o.type = "sine"; o.frequency.setValueAtTime(160, t0 + 0.18); o.frequency.exponentialRampToValueAtTime(70, t0 + 0.4); o.connect(og); og.connect(ac.destination);
+      og.gain.setValueAtTime(0.0001, t0 + 0.18); og.gain.exponentialRampToValueAtTime(0.04, t0 + 0.22); og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45); o.start(t0 + 0.18); o.stop(t0 + 0.5);
+    });
+    const blowSound = () => audio((ac, t0) => {                                      // a soft breath
+      const n = Math.floor(ac.sampleRate * 0.7), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = buf; bp.type = "bandpass"; bp.frequency.setValueAtTime(1100, t0); bp.frequency.linearRampToValueAtTime(500, t0 + 0.6); bp.Q.value = 0.9;
+      src.connect(bp); bp.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.05, t0 + 0.1); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.65); src.start(t0);
+    });
+    const saveCandle = on => { try { if (on) localStorage.setItem(CANDLE_KEY, JSON.stringify({ at: Date.now() })); else localStorage.removeItem(CANDLE_KEY); } catch (e) {} };
+    const toggleCandle = () => {
+      if (!lit) { lit = true; saveCandle(true); strikeSound(); CD.smoke.style.display = "none"; say("You strike a match and light the candle. A small, steady flame, and the table glows."); }
+      else { lit = false; saveCandle(false); blowSound(); CD.smoke.style.display = ""; wlater(() => { if (!lit) CD.smoke.style.display = "none"; }, 3600); say("You blow it out. A thin curl of smoke, and the smell of warm wax."); }
+      paintCandle();
+    };
+    {
+      try { const rec = JSON.parse(localStorage.getItem(CANDLE_KEY) || "null"); if (rec && Date.now() - rec.at < 3 * 3600000) lit = true; else if (rec) saveCandle(false); } catch (e) {}
+      paintCandle();
+    }
+
     // ── front left: a lemon tree in a terracotta pot ──
     {
       path("M48 560 L84 560 L80 598 L52 598 Z", { fill: "#d98a6a" }); rect(45, 555, 42, 7, { fill: "#c97a5a", rx: 2 }); rect(45, 555, 42, 1.6, { fill: "#eaa684", opacity: 0.7 });
       line([66, 556], [66, 520], { stroke: "#7a5a3a", "stroke-width": 2.6, "stroke-linecap": "round" });
       [[-70, 26, 12], [-42, 34, 14], [-16, 40, 15], [10, 38, 15], [38, 34, 14], [66, 26, 12]].forEach(([a, l, w], i) => leaf(66, 540 - i * 2, l, a, w * 0.5, ["#5f8a5c", "#6d9a66", "#4f7a52"][i % 3]));
-      [[52, 512], [78, 516], [64, 498], [84, 532], [48, 530]].forEach(([x, y]) => { ell(x, y, 3.6, 4.6, { fill: "#f4d94a", stroke: "#d9b92a", "stroke-width": 0.5 }); ell(x - 1, y - 1.4, 1, 1.4, { fill: "#fff", opacity: 0.45 }); });
+      [[52, 512], [78, 516], [64, 498], [84, 532], [48, 530]].forEach(([x, y]) => { const g = grp({}); ell(x, y, 3.6, 4.6, { fill: "#f4d94a", stroke: "#d9b92a", "stroke-width": 0.5 }, g); ell(x - 1, y - 1.4, 1, 1.4, { fill: "#fff", opacity: 0.45 }, g); LT.push({ g, x, y }); });   // each lemon its own group: tap the tree to pick one
     }
 
     // ── front right: a stool with a knitted seat ──
@@ -25838,12 +25997,358 @@
     [[160, 436], [200, 424], [224, 448], [140, 452], [258, 430]].forEach(([x, y], i) => an(circ(x, y, 1.2, { fill: "#fff2d0" }), `animation:kcMote ${7 + i}s ease-in-out ${i * 1.1}s infinite;`));
 
     // ── the cat (lib/house-cat.js): on the knitted stool, or on the braided rug ──
-    const cat = hcMount(sh, svg, "kit", [{ x: SX, y: SY - 1, s: 0.95, where: "on the stool" }, { x: 190, y: 556, s: 1.1, where: "on the rug" }]);
+    const cat = hcMount(sh, svg, "kit", [{ x: SX, y: SY - 1, s: 0.95, where: "on the stool" }, { x: 190, y: 556, s: 1.1, where: "on the rug" }], { onTap: () => { feed(); return true; } });
+
+    // ── FEED THE CAT (12-05): tap the stool or the cat. You give the tin a shake, a little bowl drops onto the floor by the stool and the biscuits pour in; the cat comes over
+    //    (from the stool or the rug, or in from the hall if it is elsewhere in the house: it has heard the tin, `cat.call()`), eats with its head down while a purr and some crunching
+    //    play (Web Audio, same sound setting as the tea), then sits up by the empty bowl. The bowl stays on the floor (saved `ao3-ck-cat`, up to 3 hours) until you tap it to put it
+    //    away; tapping the stool or the cat again is a second helping. While the bedroom lights are off the cat is asleep upstairs and the tin waits. Timers use `sh.later` (cleared on close). ──
+    const FEED_KEY = "ao3-ck-cat";                                               // { at } while the bowl is out on the floor
+    const AT = { x: 252, y: 560, s: 1.05 }, BX = AT.x, BY = AT.y + 2;            // where the cat eats (its feet), and the bowl's rim centre
+    const bowlG = A("g", {}); bowlG.style.display = "none";
+    ell(BX, BY + 13.5, 22, 4.4, { fill: "#2a1e22", opacity: 0.2 }, bowlG);
+    path(`M${BX - 17} ${BY} Q${BX - 16.5} ${BY + 13} ${BX - 8} ${BY + 14.5} L${BX + 8} ${BY + 14.5} Q${BX + 16.5} ${BY + 13} ${BX + 17} ${BY} Z`, { fill: CREAM_L, stroke: PINK_D, "stroke-width": 0.8 }, bowlG);
+    path(`M${BX - 16.6} ${BY + 5} Q${BX} ${BY + 11} ${BX + 16.6} ${BY + 5} L${BX + 15.4} ${BY + 9.4} Q${BX} ${BY + 14.4} ${BX - 15.4} ${BY + 9.4} Z`, { fill: PINK }, bowlG);
+    heart(bowlG, BX, BY + 9.2, 2, "#fff6f0", 0.95);
+    ell(BX, BY, 17, 5, { fill: "#fff7ec", stroke: PINK_D, "stroke-width": 0.8 }, bowlG);
+    ell(BX, BY + 0.6, 14.4, 3.7, { fill: "#c9a883" }, bowlG);                      // the inside of the bowl
+    const KB = [[-10, 0.8], [-5.5, 1.5], [-0.5, 1.9], [4.5, 1.4], [9.5, 0.6], [-8, -0.9], [-3, -0.5], [2, -0.8], [7, -1], [-5, -2.4], [0, -2.7], [4.5, -2.5]];
+    const KCOL = ["#b8803f", "#9a6a32", "#c99a55", "#e3a98f"];
+    const KBS = KB.map(([x, y], i) => {                                          // twelve little biscuits, each in its own group so it can fall into place
+      const k = grp({ transform: `translate(${f1(BX + x)} ${f1(BY + y)})` }, bowlG); k.style.display = "none";
+      ell(0, 0, 2.7, 1.8, { fill: KCOL[i % 4], transform: `rotate(${(i * 37) % 70 - 35})` }, k); ell(-0.6, -0.5, 1, 0.5, { fill: "#fff", opacity: 0.3 }, k);
+      return k;
+    });
+    const TX = BX + 4, TY = BY - 40;                                             // the tin: its rim is the origin, upright; it tips over the bowl to pour
+    const tinG = A("g", {}); tinG.style.display = "none";
+    rect(-10, 0, 20, 24, { fill: CREAM_L, stroke: PINK_D, "stroke-width": 0.8, rx: 2.5 }, tinG);
+    rect(-10, 8, 20, 9, { fill: PINK }, tinG);
+    ell(0, 13, 2.4, 2, { fill: "#fff6f0" }, tinG); [[-3.6, 9.6], [-1.2, 8.4], [1.2, 8.4], [3.6, 9.6]].forEach(([x, y]) => circ(x, y + 0.4, 0.9, { fill: "#fff6f0" }, tinG));   // a little paw on the label
+    ell(0, 0, 10, 2.6, { fill: "#8a6a52", stroke: PINK_D, "stroke-width": 0.8 }, tinG);
+    const readBowl = () => { try { const v = JSON.parse(localStorage.getItem(FEED_KEY) || "null"); return v && Date.now() - v.at < 3 * 3600000 ? v : null; } catch (e) { return null; } };
+    const saveBowl = on => { try { if (on) localStorage.setItem(FEED_KEY, JSON.stringify({ at: Date.now() })); else localStorage.removeItem(FEED_KEY); } catch (e) {} };
+
+    const burst = (ac, t, dur, f, q, vol, kind) => {                              // a short click of filtered noise: the building block of every sound here
+      const n = Math.max(16, Math.floor(ac.sampleRate * dur)), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const src = ac.createBufferSource(), flt = ac.createBiquadFilter(), g = ac.createGain();
+      src.buffer = buf; flt.type = kind || "bandpass"; flt.frequency.value = f; flt.Q.value = q;
+      src.connect(flt); flt.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); src.start(t);
+    };
+    const tinSound = () => audio((ac, t0) => {                                   // the tin shaken: a dull tonk, then a rattle
+      const o = ac.createOscillator(), og = ac.createGain(); o.type = "sine"; o.frequency.setValueAtTime(520, t0); o.frequency.exponentialRampToValueAtTime(300, t0 + 0.12); o.connect(og); og.connect(ac.destination);
+      og.gain.setValueAtTime(0.0001, t0); og.gain.exponentialRampToValueAtTime(0.035, t0 + 0.01); og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16); o.start(t0); o.stop(t0 + 0.2);
+      [0.04, 0.13, 0.2, 0.31, 0.4, 0.5, 0.58].forEach((d, i) => burst(ac, t0 + d, 0.08, 2600 + (i % 3) * 700, 1.3, 0.05));
+    });
+    const kibbleSound = () => audio((ac, t0) => { for (let i = 0; i < 12; i++) burst(ac, t0 + 0.33 + i * 0.055 + Math.random() * 0.02, 0.035, 3800 + Math.random() * 2200, 2, 0.032); });   // biscuits landing
+    const crunchSound = () => audio((ac, t0) => { burst(ac, t0, 0.055, 1300 + Math.random() * 900, 1.1, 0.075); burst(ac, t0 + 0.075, 0.045, 1900 + Math.random() * 800, 1.2, 0.05); });
+    const purrSound = sec => audio((ac, t0) => {                                 // a purr: a low buzz switched on and off about 24 times a second
+      const o = ac.createOscillator(), o2 = ac.createOscillator(), lp = ac.createBiquadFilter(), am = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(), env = ac.createGain();
+      o.type = "sawtooth"; o.frequency.value = 88; o2.type = "triangle"; o2.frequency.value = 132; lp.type = "lowpass"; lp.frequency.value = 620; am.gain.value = 0.55; lfo.frequency.value = 24; lg.gain.value = 0.45;
+      lfo.connect(lg); lg.connect(am.gain); o.connect(lp); o2.connect(lp); lp.connect(am); am.connect(env); env.connect(ac.destination);
+      env.gain.setValueAtTime(0.0001, t0); env.gain.exponentialRampToValueAtTime(0.045, t0 + 0.8); env.gain.setValueAtTime(0.045, t0 + sec - 0.9); env.gain.exponentialRampToValueAtTime(0.0001, t0 + sec);
+      o.start(t0); o2.start(t0); lfo.start(t0); o.stop(t0 + sec + 0.1); o2.stop(t0 + sec + 0.1); lfo.stop(t0 + sec + 0.1);
+    });
+
+    let fp = "idle", fedN = 0, busyN = 0;                                         // idle | calling (the tin, the walk over) | eating | done (the empty bowl waits on the floor)
+    const BUSY = ["Crunch, crunch. Best not to interrupt.", "The cat does not look up. It is busy.", "A small purr, and the crunch of biscuits. Leave it be."];
+    const showBowl = () => {
+      if (bowlG.style.display !== "none") return;
+      bowlG.style.display = "";
+      if (!calm && bowlG.animate) { try { bowlG.animate([{ transform: "translateY(-16px)", opacity: 0 }, { transform: "translateY(1.5px)", opacity: 1, offset: 0.6 }, { transform: "translateY(0)", opacity: 1 }], { duration: 520, easing: "ease-in" }); } catch (e) {} }
+      sh.later(clink, calm ? 0 : 420);
+    };
+    const pourBiscuits = () => {                                                 // the tin tips and the biscuits fall into the bowl one by one
+      kibbleSound();
+      KBS.forEach((k, i) => {
+        k.style.display = "";
+        if (calm || !k.animate) return;
+        const x = BX + KB[i][0], y = BY + KB[i][1];
+        try { k.animate([{ transform: `translate(${f1(TX - 4 + (i % 3) * 2)}px,${f1(TY + 2)}px)`, opacity: 0 }, { opacity: 1, offset: 0.15 }, { transform: `translate(${f1(x)}px,${f1(y)}px)`, opacity: 1 }], { duration: 360, delay: i * 55, easing: "ease-in", fill: "backwards" }); } catch (e) {}
+      });
+    };
+    const startEating = () => {
+      fp = "eating"; say("Crunch, crunch, and under it a small, busy purr.");
+      const order = KBS.map((_, i) => i).sort(() => Math.random() - 0.5);
+      for (let i = 0; i < 18; i++) sh.later(() => { if (fp === "eating") crunchSound(); }, 150 + i * 390 + Math.random() * 60);
+      order.forEach((idx, j) => sh.later(() => { KBS[idx].style.display = "none"; }, 1300 + j * 450));
+      sh.later(() => { if (fp === "eating") purrSound(6.6); }, 800);
+      sh.later(() => {
+        if (fp !== "eating") return;
+        cat.settle(); fp = "done";
+        say(fedN > 1 ? "Every last biscuit again. The cat licks its whiskers and gives you a look that says it has no regrets." : "Every last biscuit. The cat licks its whiskers and looks up at you as if you might have more.");
+      }, 7400);
+    };
+    const feed = () => {
+      if (fp === "calling" || fp === "eating") { say(BUSY[busyN++ % BUSY.length]); return; }
+      if (hlOff()) { say("The house is dark, and the cat is curled up asleep on your bed upstairs. The tin can wait until the lights are back on."); return; }
+      const again = fp === "done", there = cat.here();
+      if (!cat.call()) { say("The cat is nowhere to be found right now."); return; }
+      fp = "calling"; fedN++; saveBowl(true);
+      say(again ? "Another shake of the tin. The cat\u2019s ears go straight up." : there ? "You reach under the stool for the tin and give it a shake. The cat\u2019s ears go up." : "You reach under the stool for the tin and give it a shake. Down the hall, a small pair of ears turns.");
+      showBowl();
+      sh.later(tinSound, calm ? 0 : 300);
+      if (!calm && tinG.animate) {
+        tinG.style.display = "";
+        const T = (a, dx, dy) => `translate(${f1(TX + dx)}px,${f1(TY + dy)}px) rotate(${a}deg)`;
+        try {
+          const an2 = tinG.animate([{ transform: T(0, 6, -10), opacity: 0, offset: 0 }, { transform: T(0, 0, 0), opacity: 1, offset: 0.14 }, { transform: T(-6, 0, 0), offset: 0.19 }, { transform: T(5, 0, 0), offset: 0.24 }, { transform: T(-4, 0, 0), offset: 0.29 },
+            { transform: T(-105, 0, 0), offset: 0.45 }, { transform: T(-110, 0, 0), offset: 0.6 }, { transform: T(-105, 0, 0), offset: 0.8 }, { transform: T(0, 0, 0), opacity: 1, offset: 0.92 }, { transform: T(0, 4, -8), opacity: 0, offset: 1 }], { duration: 2400 });
+          an2.onfinish = () => { tinG.style.display = "none"; };
+        } catch (e) { tinG.style.display = "none"; }
+      }
+      sh.later(pourBiscuits, calm ? 200 : 1080);
+      sh.later(() => {
+        say(there || again ? "The cat drops down and pads over to its bowl." : "Quick, quiet paws in the doorway. The cat has heard the tin.");
+        if (!cat.dine(AT, bowlG, startEating)) { fp = "done"; say("The cat has wandered off, but the bowl is waiting."); }
+      }, there || again ? 2000 : 3000);
+    };
+    const putAway = () => {
+      if (fp === "calling" || fp === "eating") { say(BUSY[busyN++ % BUSY.length]); return; }
+      if (fp !== "done") return;
+      fp = "idle"; saveBowl(false); KBS.forEach(k => { k.style.display = "none"; });
+      say("You pick up the empty bowl, give it a rinse and put it away. The cat watches the whole thing.");
+      if (!calm && bowlG.animate) { try { const a = bowlG.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, fill: "forwards" }); a.onfinish = () => { bowlG.style.display = "none"; a.cancel(); }; } catch (e) { bowlG.style.display = "none"; } } else bowlG.style.display = "none";
+    };
+    if (readBowl()) { bowlG.style.display = ""; fp = "done"; } else saveBowl(false);   // the bowl is still out from last time (empty)
 
     // ── a warm amber wash over the whole room, then a soft shade into the corners ──
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#kc-wash)", style: "mix-blend-mode:multiply", "pointer-events": "none" });
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#kc-vig)", "pointer-events": "none" });
+    // closed for the night: a dark layer over the whole room except the window (the moon stays bright), then the fairy lights again, brighter, above it (both hidden until the kitchen is closed)
+    NIGHT.dim = A("path", { d: "M0 51 H360 V599 H0 Z M140 310 V232 A40 40 0 0 1 220 232 V310 Z", "fill-rule": "evenodd", fill: "#0c0714", opacity: 0, "pointer-events": "none" });
+    NIGHT.dim.style.transition = "opacity 1.4s";
+    NIGHT.flG = A("g", { "pointer-events": "none" }); NIGHT.flG.style.display = "none"; NIGHT.flG.style.opacity = 0; NIGHT.flG.style.transition = "opacity 1.4s";
+    NIGHT.fl.forEach(n => { const c = n.cloneNode(true); NIGHT.flG.appendChild(c); if (c.getAttribute && c.getAttribute("r") === "4.2") c.setAttribute("r", "6.5"); });
 
+    // ── the lemon tree (12-05): tap it to pick a lemon; the lemon waits on the counter, and tapping it puts it in your tea ──
+    // Picking: one of the five lemons shakes loose and falls (`kcLPick`), a rustle and a pluck play, and a whole lemon lands on the butcher block between the spoons and the tap (`lemG`, `LX` 156, `LY` 343.5).
+    // That lemon is saved as `ao3-ck-lemon` ({ at }) for up to 3 hours; only one at a time. Each picked lemon is gone from the tree for 6 hours (`ao3-ck-lemontree`: { index: when }), then it grows back.
+    // Using it: tap the lemon while tea is steeping or ready (not before you have tea, not in an empty cup): it is cut on the counter (a thunk), half is carried to the cup, squeezed (a few drops fall in, the tea
+    // lightens a little: `tint`) and a slice drops in and floats (`slI`). Saved on the tea as `ao3-ck-tea.lemon`, so the slice is still there when you come back; the first sip says it is a little tart.
+    // Own phase and timers (`lphase`, `lt`), so it runs alongside the tea, the cookies and the cat. Sound: Web Audio, same setting as the tea.
+    {
+      const TREE_KEY = "ao3-ck-lemontree", LEM_KEY = "ao3-ck-lemon", REGROW = 6 * 3600000, KEEP = 3 * 3600000;
+      const LX = 156, LY = 343.5;
+      const readTree = () => { try { const v = JSON.parse(localStorage.getItem(TREE_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } };
+      const saveTree = v => { try { localStorage.setItem(TREE_KEY, JSON.stringify(v)); } catch (e) {} };
+      const readLem = () => { try { const v = JSON.parse(localStorage.getItem(LEM_KEY) || "null"); return v && Date.now() - v.at < KEEP ? v : null; } catch (e) { return null; } };
+      const saveLem = v => { try { if (v) localStorage.setItem(LEM_KEY, JSON.stringify(v)); else localStorage.removeItem(LEM_KEY); } catch (e) {} };
+      const picked = readTree();
+      const gone = i => !!picked[i] && Date.now() - picked[i] < REGROW;
+      LT.forEach((l, i) => { if (gone(i)) l.g.style.display = "none"; });
+
+      // the lemon on the counter: whole, or cut (the cut half is what gets carried to the cup)
+      const lemG = grp({}); lemG.style.display = "none";
+      ell(LX + 0.8, LY + 4.6, 6.4, 1.3, { fill: "#2a1e22", opacity: 0.2 }, lemG);
+      const whole = grp({}, lemG), halfG = grp({}, lemG); halfG.style.display = "none";
+      ell(LX, LY, 5.6, 4.1, { fill: "#f4d94a", stroke: "#d9b92a", "stroke-width": 0.5 }, whole);
+      ell(LX + 5.8, LY, 1.3, 0.9, { fill: "#f4d94a", stroke: "#d9b92a", "stroke-width": 0.4 }, whole); ell(LX - 5.8, LY, 1.3, 0.9, { fill: "#f4d94a", stroke: "#d9b92a", "stroke-width": 0.4 }, whole);
+      ell(LX - 1.8, LY - 1.6, 1.7, 0.9, { fill: "#fff", opacity: 0.45 }, whole);
+      leaf(LX + 1, LY - 3.6, 6, -30, 2, SAGE_D, whole);
+      ell(LX, LY, 4.6, 4.2, { fill: "#f4d94a", stroke: "#d9b92a", "stroke-width": 0.5 }, halfG); ell(LX, LY, 3.7, 3.3, { fill: "#fff3b0" }, halfG);
+      for (let a = 0; a < 8; a++) line([LX, LY], [LX + Math.cos(a * Math.PI / 4) * 3.4, LY + Math.sin(a * Math.PI / 4) * 3.1], { stroke: "#f0d060", "stroke-width": 0.5 }, halfG);
+      circ(LX, LY, 0.7, { fill: "#f6e089" }, halfG);
+      const dropG = grp({}); dropG.style.display = "none";                          // the drops that fall from the squeezed half into the cup
+      [[-1.5, 0], [1, 0.25], [3.5, 0.5]].forEach(([dx, d]) => an(circ(MX + dx, MB - 31, 1.1, { fill: "#fff3b0", stroke: "#e8c84a", "stroke-width": 0.3 }, dropG), `opacity:0;animation:kcLDrip .7s ease-in ${d}s 2;`));
+      if (readLem()) lemG.style.display = ""; else saveLem(null);
+
+      // sounds
+      const rustleSound = () => audio((ac, t0) => { for (let i = 0; i < 6; i++) burst(ac, t0 + i * 0.05 + Math.random() * 0.03, 0.07, 2600 + Math.random() * 1800, 0.8, 0.03, "highpass"); burst(ac, t0 + 0.32, 0.05, 900, 2, 0.05); });   // leaves, then the pluck
+      const cutSound = () => audio((ac, t0) => { burst(ac, t0, 0.06, 500, 1.5, 0.07); burst(ac, t0 + 0.02, 0.05, 1800, 2, 0.035); });                                                          // a knife on the block
+      const squeezeSound = () => audio((ac, t0) => { burst(ac, t0, 0.28, 1100, 3, 0.025); [0, 1, 2].forEach(k => burst(ac, t0 + 0.4 + k * 0.25, 0.04, 1500 + k * 300, 3, 0.03)); });      // a wet squeeze, then three drips
+      const plopSound = () => audio((ac, t0) => { burst(ac, t0, 0.12, 380, 4, 0.05); });                                                                                                      // the slice dropping in
+
+      let lphase = "idle", lt = [];                                                  // idle | picking | cutting
+      const llater = (fn, ms) => { lt.push(setTimeout(fn, ms)); };
+      { const prevCloseL = sh.onClose; sh.onClose = () => { lt.forEach(clearTimeout); lt = []; if (prevCloseL) prevCloseL(); }; }
+
+      const pick = () => {
+        if (lphase !== "idle") { say("One moment."); return; }
+        if (readLem()) { say("There is already a lemon waiting on the counter. It would go nicely in a cup of tea."); return; }
+        const avail = LT.map((l, i) => i).filter(i => !gone(i));
+        if (!avail.length) { say("The little tree is bare for now. It needs a few hours to grow more lemons."); return; }
+        const i = avail[Math.floor(Math.random() * avail.length)], l = LT[i].g;
+        lphase = "picking"; rustleSound();
+        picked[i] = Date.now(); saveTree(picked); saveLem({ at: Date.now() });      // saved at once, so leaving right away still counts
+        say("You reach up and pick a lemon. It is cool and bumpy, and smells bright.");
+        l.setAttribute("class", "kc-an"); if (!calm) l.style.animation = "kcLPick .7s ease-in forwards";
+        llater(() => { l.style.display = "none"; l.style.animation = ""; }, calm ? 0 : 700);
+        llater(() => {
+          lemG.style.display = ""; lemG.setAttribute("class", "kc-an"); lemG.style.animation = calm ? "" : "kcDrop .5s ease-out";
+          say("You carry it to the counter. If there is tea on the table, it could use a slice."); lphase = "idle";
+        }, calm ? 100 : 900);
+      };
+
+      const LEMON_SAY = { chamomile: "Chamomile with lemon: honey-bright and soft.", peppermint: "Peppermint with lemon, sharp and fresh.", earl: "Earl grey with lemon, the classic. It smells like a proper afternoon.", rooibos: "Lemon in rooibos is a surprise, tart and a little sweet." };
+      const useLemon = () => {
+        if (lphase !== "idle") { say("One moment."); return; }
+        if (!readLem()) return;
+        if (!cur || phase === "idle" || phase === "choosing" || phase === "brewing" || phase === "finishing") { say("There is no tea in the cup yet. Make some at the kettle, and the lemon will wait here."); return; }
+        if (phase === "empty") { say("The cup is empty. Wash up at the tap first, then make another."); return; }
+        if (cur.lemon) { say("Your tea already has its slice of lemon."); return; }
+        lphase = "cutting"; cur.lemon = true; saveTea(cur); saveLem(null);            // saved at the start: leaving mid-way still counts
+        const tid = cur.id;
+        say("You cut the lemon on the counter."); cutSound();
+        whole.style.display = "none"; halfG.style.display = "";
+        llater(() => { say("You carry half of it to the table."); lemG.style.transition = calm ? "none" : "transform 1s ease-in-out"; lemG.style.transform = `translate(${MX + 2 - LX}px,${MB - 38 - LY}px)`; }, 800);
+        llater(() => {
+          say("A squeeze over the cup, a few bright drops, and the smell of lemon.");
+          halfG.style.transformBox = "fill-box"; halfG.style.transformOrigin = "center"; halfG.style.transition = calm ? "none" : "transform .5s"; halfG.style.transform = "rotate(-24deg) scale(.92,.92)";
+          dropG.style.display = ""; squeezeSound(); tint.style.transition = calm ? "none" : "opacity 1.4s"; tint.style.opacity = 0.3;
+        }, 2000);
+        llater(() => { dropG.style.display = "none"; lemG.style.transition = calm ? "none" : "opacity .5s"; lemG.style.opacity = 0; }, 3600);
+        llater(() => {
+          slI.style.display = ""; slI.setAttribute("class", "kc-an"); slI.style.animation = calm ? "" : "kcDrop .5s ease-out"; plopSound();
+          say("A slice floats on top. " + (LEMON_SAY[tid] || "") + (cur && cur.sips < 3 ? " Tap the cup." : ""));
+        }, 4000);
+        llater(() => {                                                               // the counter is clear again
+          lemG.style.display = "none"; lemG.style.transition = ""; lemG.style.transform = ""; lemG.style.opacity = ""; lemG.style.animation = "";
+          whole.style.display = ""; halfG.style.display = "none"; halfG.style.transform = ""; halfG.style.transition = ""; lphase = "idle";
+        }, 4700);
+      };
+
+      const lemTap = (x, y, w, h, label, fn) => { const t = A("rect", { x, y, width: w, height: h, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": label }); t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent"; t.addEventListener("click", fn); };
+      lemTap(38, 490, 62, 108, "The lemon tree: pick a lemon", pick);
+      lemTap(148, 334, 16, 16, "The lemon on the counter: add it to your tea", useLemon);
+    }
+
+    // ── the window, opened a crack (tap it; tap again to close; not saved, leaving shuts it) ──
+    // The pane shows Prague's real weather (`hkWxGet`: rain, storm, snow, fog, leaves in season, otherwise clear), the lower sash slides up a little, the curtain stirs and a little of the weather
+    // blows onto the sill (raindrops, a flake, a leaf). The sound of the evening comes in too (`hkAmbience`, at half the lawn's level: rain on the sill, hushed wind, leaves, birds by day, crickets at dusk and
+    // night; it obeys the bell tower's sound setting and follows the live weather and time while the window stays open). Closed, the window looks exactly as it did.
+    {
+      const amb = hkAmbience({ owner: sh.back }); amb.duck(0.5, 0);
+      let open = false, shown = "";
+      const kindOf = w => w === 5 ? "storm" : w === 1 ? "rain" : w === 3 ? "snow" : w === 4 ? "leaves" : w === 2 ? "fog" : "clear";
+      const timeName = () => { try { return HK_TIMES[hkTimeGet()].name; } catch (e) { return "night"; } };
+      const rr = (k, i) => { const x = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+      const wipe = g => { while (g.firstChild) g.removeChild(g.firstChild); };
+      const paint = kind => {                                                          // the weather in the pane (x 146 to 214, falling from y 192 for about 112) and what lands on the sill
+        shown = kind; wipe(WIN.wx); wipe(WIN.sill);
+        if (kind === "rain" || kind === "storm") {
+          const n = kind === "storm" ? 40 : 26;
+          for (let i = 0; i < n; i++) {
+            const x = 146 + rr(1, i) * 68;
+            an(line([x, 192], [x - 1.2, 197], { stroke: "#cdd6ff", "stroke-width": 0.6, opacity: 0.6, "stroke-linecap": "round" }, WIN.wx),
+              `transform:translateY(${f1(rr(4, i) * 110)}px);animation:kcRain ${(0.5 + rr(2, i) * 0.4).toFixed(2)}s linear -${(rr(3, i) * 1.2).toFixed(2)}s infinite;`);
+          }
+          if (kind === "storm") an(rect(140, 190, 80, 120, { fill: "#dfe6ff", opacity: 0 }, WIN.wx), "animation:kcFlash 11s linear infinite;");
+          (kind === "storm" ? [165, 174, 184, 193, 200] : [172, 184, 193]).forEach(x => ell(x, 311.6, 1.7, 0.8, { fill: "#cfe0ff", opacity: 0.85 }, WIN.sill));
+        } else if (kind === "snow") {
+          for (let i = 0; i < 22; i++)
+            an(circ(146 + rr(1, i) * 68, 192, 0.6 + rr(2, i) * 0.7, { fill: "#fff", opacity: 0.85 }, WIN.wx),
+              `transform:translateY(${f1(rr(4, i) * 110)}px);animation:kcSnow ${(5 + rr(3, i) * 5).toFixed(1)}s linear -${(rr(5, i) * 8).toFixed(1)}s infinite;`);
+          ell(178, 311.4, 2.4, 0.9, { fill: "#fff", opacity: 0.9 }, WIN.sill);
+          for (let i = 0; i < 4; i++) an(circ(168 + rr(6, i) * 30, 302, 0.8, { fill: "#fff" }, WIN.sill), `opacity:0;animation:kcDrift 4s ease-in -${i}s infinite;`);
+        } else if (kind === "leaves") {
+          const cols = ["#d9822b", "#b5521e", "#e0b13a", "#9c3d1b"];
+          for (let i = 0; i < 8; i++)
+            an(ell(146 + rr(1, i) * 68, 192, 2.3, 1.2, { fill: cols[i % 4], opacity: 0.9 }, WIN.wx),
+              `transform:translateY(${f1(rr(4, i) * 110)}px);transform-box:fill-box;transform-origin:center;animation:kcLeaf ${(6 + rr(3, i) * 5).toFixed(1)}s linear -${(rr(5, i) * 9).toFixed(1)}s infinite;`);
+          ell(186, 311.2, 2.8, 1.3, { fill: "#d9822b", transform: "rotate(-18 186 311.2)" }, WIN.sill);
+        } else if (kind === "fog") {
+          for (let i = 0; i < 3; i++) an(ell(180, 232 + i * 32, 52, 13, { fill: "#c8bee6", opacity: 0.2 }, WIN.wx), `animation:kcFog ${9 + i * 3}s ease-in-out infinite;`);
+        }
+      };
+      const OPEN = {
+        storm: "Thunder rolls somewhere far off, a little rain spits in onto the sill, and the curtain lifts.",
+        rain: "Cool air slips in with the sound of rain on the sill, and the curtain stirs.",
+        snow: "The air is cold and clean, a flake drifts in, and everything outside is hushed. The curtain barely stirs.",
+        fog: "Damp, quiet air, and the fog has swallowed the garden. The curtain hardly moves.",
+        leaves: "A gust brings the rustle of leaves, and one lands on the sill. The curtain lifts and settles.",
+        clear: { night: "Cool night air, crickets somewhere in the lavender, and the curtain stirs.", dusk: "Cool evening air, crickets just starting up, and the curtain stirs.", dawn: "Cool, fresh air, the first birds starting up, and the curtain stirs.", day: "Birdsong and a soft breeze, and the curtain stirs." }
+      };
+      const setOpen = on => {
+        open = on;
+        if (on) {
+          const kind = kindOf(hkWxGet()), tm = timeName();
+          paint(kind);
+          WIN.crack.style.opacity = 1; WIN.wx.style.opacity = 1;
+          WIN.curt.setAttribute("class", "kc-an");                                     // still under reduced motion (a small, still lean instead of the sway)
+          WIN.curt.style.transform = calm ? "translateX(1.2px) skewX(-1.6deg)" : "";
+          if (!calm) WIN.curt.style.animation = "kcSway 3.8s ease-in-out infinite";
+          amb.resume(); amb.set(kind, tm); amb.poke();
+          say("You open the window a crack. " + (kind === "clear" ? OPEN.clear[tm] || OPEN.clear.night : OPEN[kind]) + (lit ? " The candle flame leans in the draught." : ""));
+        } else {
+          WIN.crack.style.opacity = 0; WIN.wx.style.opacity = 0;
+          WIN.curt.style.animation = ""; WIN.curt.style.transform = "";
+          amb.fadeOut(1.2);
+          say("You close the window again. The kitchen is warm and quiet." + (lit ? " The candle flame stands up straight." : ""));
+        }
+      };
+      WIN.setOpen = setOpen; WIN.isOpen = () => open;                                // the closing-up tap shuts it
+      hkEnvWatch(box, (t, w) => { if (!open) return; const k = kindOf(w); if (k !== shown) paint(k); amb.set(k, timeName()); });   // the weather turned while it stands open
+      sh.back.addEventListener("pointerdown", () => { if (open) amb.poke(); }, { passive: true });
+      { const prevCloseW = sh.onClose; sh.onClose = () => { amb.stop(); if (prevCloseW) prevCloseW(); }; }
+      const t = A("rect", { x: 146, y: 200, width: 68, height: 106, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The window: open it a crack, or close it" });
+      t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+      t.addEventListener("click", () => setOpen(!open));
+    }
+    // ── closing the kitchen for the night (12-05): tap the pendant lamp, the last thing before bed ──
+    // In order: the window is shut if it was open and the candle blown out if it was lit; the chairs slide in under the table (a soft scrape); the pendant goes out (a dark layer fades over the room, `NIGHT.dim`, with a
+    // hole for the window so the moon stays bright; the lamp's glows are hidden; the fairy lights are drawn again above the dark, a little brighter, `NIGHT.flG`); the cat gets a goodnight (`cat.goodnight()`:
+    // hearts, and it curls up where it is; if it is elsewhere in the house you say goodnight anyway); then a 🛏️ up to bed pill appears: the hand-off to the bedroom, where the lamp is the last light of the evening
+    // (tapping it sends the cat to sleep on the bed and darkens the whole cottage, see lib/house-lights.js). Saved as `ao3-ck-closed` ({ at }): the kitchen stays closed for 8 hours, or until you tap the pendant again
+    // (the chairs slide out and the lamp glows again; the house stays dark if the bedroom lamp is off). Own phase and timers (`nphase`, `nt`).
+    {
+      const CLOSED_KEY = "ao3-ck-closed", KEEP = 8 * 3600000;
+      const readClosed = () => { try { const v = JSON.parse(localStorage.getItem(CLOSED_KEY) || "null"); return v && Date.now() - v.at < KEEP ? v : null; } catch (e) { return null; } };
+      const saveClosed = v => { try { if (v) localStorage.setItem(CLOSED_KEY, JSON.stringify(v)); else localStorage.removeItem(CLOSED_KEY); } catch (e) {} };
+      let nphase = "open", nt = [], bedPill = null;                                  // open | closing | closed | opening
+      const nlater = (fn, ms) => { nt.push(setTimeout(fn, ms)); };
+      { const prevCloseN = sh.onClose; sh.onClose = () => { nt.forEach(clearTimeout); nt = []; if (prevCloseN) prevCloseN(); }; }
+      const glows = () => Array.from(svg.querySelectorAll("[fill='url(#kc-glow)'], [fill='url(#kc-pool)'], [fill='url(#kc-wash)']"));
+      const lampBulb = () => Array.from(svg.querySelectorAll("ellipse")).filter(e => e.getAttribute("fill") === "#fff3cf");
+      const hideLamp = on => { glows().concat(lampBulb()).forEach(e => { e.style.display = on ? "none" : ""; }); };   // the pendant's own light, its glow and the amber wash
+      const tuck = on => NIGHT.chairs.forEach(c => { c.g.style.transition = calm ? "none" : "transform .9s ease-in-out"; c.g.style.transform = on ? `translate(${c.dx}px,-1px)` : ""; });
+      const dark = on => {
+        NIGHT.dim.style.transition = calm ? "none" : "opacity 1.4s"; NIGHT.dim.style.opacity = on ? 0.5 : 0; NIGHT.dim.setAttribute("opacity", on ? 0.5 : 0);
+        NIGHT.flG.style.transition = calm ? "none" : "opacity 1.4s";
+        if (on) { NIGHT.flG.style.display = ""; void NIGHT.flG.getBoundingClientRect(); NIGHT.flG.style.opacity = 1; }
+        else { NIGHT.flG.style.opacity = 0; nlater(() => { if (nphase !== "closed") NIGHT.flG.style.display = "none"; }, calm ? 0 : 1500); }
+      };
+      const showBedPill = () => { if (!bedPill) bedPill = pill("\u{1F6CF}️ up to bed", "Up to the bedroom: the lamp there is the last light of the evening", () => bfFade(sh, () => openBedroom())); if (bedPill.parentNode) bedPill.parentNode.insertBefore(bedPill, bedPill.parentNode.firstChild); };   // first in the row, so it is in view
+      const hideBedPill = () => { if (bedPill) { bedPill.remove(); bedPill = null; } };
+      // sounds: the light switch, the chairs on the floor
+      const switchSound = () => audio((ac, t0) => { burst(ac, t0, 0.03, 3000, 3, 0.06); burst(ac, t0 + 0.09, 0.03, 2400, 3, 0.04); });
+      const scrapeSound = () => audio((ac, t0) => { burst(ac, t0, 0.32, 240, 0.8, 0.06); burst(ac, t0 + 0.12, 0.3, 300, 0.8, 0.05); burst(ac, t0 + 0.55, 0.06, 420, 2, 0.05); });
+
+      const closeUp = () => {
+        nphase = "closing"; saveClosed({ at: Date.now() });                           // saved at once: leaving mid-way still counts
+        let t = 0;
+        if (WIN.isOpen && WIN.isOpen()) { WIN.setOpen(false); t += 1500; }
+        if (lit) { nlater(() => { toggleCandle(); }, t); t += 1500; }
+        nlater(() => { say("You push the chairs in, one and then the other."); scrapeSound(); tuck(true); }, t);
+        nlater(() => { say("You reach up and switch off the big lamp. Only the fairy lights are left."); switchSound(); dark(true); nlater(() => hideLamp(true), calm ? 0 : 1400); }, t + 1800);
+        nlater(() => {
+          const where = cat.goodnight();
+          say(where ? "You whisper goodnight to the cat. It slow-blinks, turns round once and curls up " + where + ", purring." : "The cat is somewhere else in the house. You say goodnight to the quiet kitchen anyway.");
+        }, t + 4000);
+        nlater(() => { nphase = "closed"; say("The kitchen is closed for the night. Up to bed? Tap the pendant lamp to open it again."); showBedPill(); }, t + 6600);
+      };
+      const reopen = () => {
+        nphase = "opening"; saveClosed(null); hideBedPill();
+        say("You switch the pendant back on. The chairs slide out, and the kitchen glows again.");
+        switchSound(); scrapeSound(); tuck(false); dark(false);
+        if (!hlOff()) hideLamp(false);                                               // (the house stays dark while the bedroom lamp is off)
+        nlater(() => { nphase = "open"; }, 1500);
+      };
+      const lampTap = () => {
+        if (nphase === "closing" || nphase === "opening") { say("One moment."); return; }
+        if (nphase === "closed") reopen(); else closeUp();
+      };
+      // if you left it closed, it is still closed (no animation)
+      if (readClosed()) {
+        nphase = "closed"; tuck(true); NIGHT.dim.style.transition = "none"; NIGHT.dim.style.opacity = 0.5; NIGHT.dim.setAttribute("opacity", 0.5);
+        NIGHT.flG.style.display = ""; NIGHT.flG.style.opacity = 1; hideLamp(true);
+        say("The kitchen is closed for the night. Up to bed? Tap the pendant lamp to open it again."); sh.later(showBedPill, 50);   // (after the top menu is built, so it sits at the end of the row)
+      } else saveClosed(null);
+      const t = A("rect", { x: 154, y: 106, width: 52, height: 42, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The pendant lamp: close the kitchen for the night" });
+      t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+      t.addEventListener("click", lampTap);
+    }
     // the moon in the window: tap for the moon card (an invisible tap area, added last)
     {
       const t = A("rect", { x: 188, y: 208, width: 32, height: 32, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The moon: tonight\u2019s phase" });
@@ -25870,6 +26375,9 @@
       });
       tapArea(PX - 18, PY - 16, 36, 22, "Your plate of cookies", () => { if (cph === "ready") eat(); else if (cph === "empty") say("Just crumbs. Wash up at the tap when you like."); });
       tapArea(166, 316, 40, 36, "The tap: wash up", washUp);
+      tapArea(148, 428, 24, 32, "The candle: light it or blow it out", toggleCandle);
+      tapArea(SX - 26, SY - 12, 52, 66, "The stool: feed the cat", feed);
+      tapArea(BX - 19, BY - 7, 38, 24, "The cat\u2019s bowl", () => { if (fp === "done") putAway(); else if (fp === "idle") feed(); else say(BUSY[busyN++ % BUSY.length]); });
       tapArea(MX - 22, MB - 28, 44, 34, "Your cup of tea", () => {
         if (phase === "steeping") { clearTimers(); KT.g.style.opacity = ""; kettleSings(false); const t = teaOf(cur.id); tea.style.transition = "fill .6s"; tea.style.fill = t.color; ready(t); }
         else if (phase === "ready") sip();
@@ -27706,7 +28214,7 @@ window.__ao3WorldInit = function (core) {
   const PUBLIC = ["openGraveyard", "openGraveyardGrounds", "openCelebration", "openConstellation", "openAquarium", "openBookshelf", "openGarden", "openStainedGlass", "openHollowbrook", "openChapel", "openBellTower", "openHawkins", "openWheelers", "openBasement", "openBasementFort", "openFortInside", "openSoftLanding", "openHome"];
   const missing = PUBLIC.filter(n => typeof world[n] !== "function");
   if (missing.length) throw new Error("world: missing " + missing.join(", ") + ". Load every file listed in manifest.json before calling __ao3WorldInit.");
-  try { void ctx.lib["hawkins-kit"]; } catch (e) {}      // start the shared environment now so the real Prague weather is fetched before any scene opens
+  try { void ctx.lib["hawkins-kit"]; } catch (e) {}      // start the shared environment now so the real Rožnov weather is fetched before any scene opens
   const api = {};
   PUBLIC.forEach(n => { api[n] = world[n]; });
   return api;
