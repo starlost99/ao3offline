@@ -25111,7 +25111,7 @@
 };
 
 // ════════ cottage-kitchen.js ════════
-// cottage-kitchen.js — 🍳 the kitchen inside your cottage (openCottageKitchen). The look only: nothing in it is tappable yet.
+// cottage-kitchen.js — 🍳 the kitchen inside your cottage (openCottageKitchen). The look, the moon card and a tea ritual (tap the kettle).
 // (Not kitchen.js: that is the Wheelers' kitchen in Hawkins.) Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["cottage-kitchen"] = function (ctx) {
   'use strict';
@@ -25138,7 +25138,7 @@
     const { sv, rnd } = sh.kit;
     const { box, sub, field, caption, pill, close } = sh;
     sub.textContent = "the kitchen \u00B7 evening";
-    caption.textContent = "The kitchen. The kettle is on, and the tea things are out. Tap the moon to learn about its phase.";
+    caption.textContent = "The kitchen. The kettle is on: tap it to make tea. Tap the moon to learn about its phase.";
     caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
     box.style.background = "#3a2c30";
 
@@ -25162,6 +25162,7 @@
     const WOOD = "#b98a5e", WOOD_L = "#d4a878", WOOD_D = "#7a5238", GOLD = "#e0b866", BRASS = "#c9a45e", COPPER = "#c47a52", COPPER_D = "#9a5a3a";
     const SAGE = "#8fa585", SAGE_D = "#6b8265", ENAMEL = "#f0a8be", ENAMEL_D = "#d4809c";
 
+    const KT = {};   // the kettle's parts for the tea ritual: g (the whole kettle), whistle (the puffs)
     const f1 = n => (Math.round(n * 10) / 10).toString();
     const pts = list => list.map(p => f1(p[0]) + "," + f1(p[1])).join(" ");
     const poly = (list, attrs, parent) => A("polygon", Object.assign({ points: pts(list) }, attrs), parent);
@@ -25187,6 +25188,8 @@
       "@keyframes kcGlow{0%,100%{opacity:.8}50%{opacity:1}}" +
       "@keyframes kcTwinkle{0%,100%{opacity:.35}50%{opacity:1}}" +
       "@keyframes kcSteam{0%{opacity:0;transform:translate(0,4px) scale(.7)}25%{opacity:.7}100%{opacity:0;transform:translate(3px,-26px) scale(1.5)}}" +
+      "@keyframes kcRattle{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-.7px,-.4px) rotate(-1.4deg)}75%{transform:translate(.7px,-.3px) rotate(1.4deg)}}" +
+      "@keyframes kcDrop{0%{transform:translateY(-14px);opacity:0}60%{transform:translateY(1.5px);opacity:1}100%{transform:translateY(0);opacity:1}}" +
       "@keyframes kcMote{0%,100%{opacity:0;transform:translate(0,0)}30%{opacity:.7}60%{opacity:.5;transform:translate(6px,-12px)}}" +
       "@media (prefers-reduced-motion: reduce){.kc-an{animation:none !important}}";
     const an = (el, css) => { el.setAttribute("class", "kc-an"); el.style.cssText = css; return el; };
@@ -25295,14 +25298,19 @@
       rect(46, 369, 62, 3.2, { fill: BRASS, rx: 1.5 });                                                             // the handle
       path("M72 372 H90 V404 H72 Z", { fill: "url(#kc-cloth)", stroke: ROSE, "stroke-width": 0.5, opacity: 0.95 });   // a tea towel over the handle
       rect(38, 414, 78, 10, { fill: CREAM_D, opacity: 0.6 });
-      // the kettle on the left burner: pink enamel, a brass handle and knob
-      const kx = 62, ky = 344;
-      path(`M${kx - 15} ${ky} Q${kx - 17} ${ky - 18} ${kx} ${ky - 21} Q${kx + 17} ${ky - 18} ${kx + 15} ${ky} Z`, { fill: ENAMEL, stroke: ENAMEL_D, "stroke-width": 0.8 });
-      path(`M${kx + 13} ${ky - 6} Q${kx + 24} ${ky - 14} ${kx + 26} ${ky - 23} L${kx + 22} ${ky - 21} Q${kx + 18} ${ky - 11} ${kx + 11} ${ky - 11} Z`, { fill: ENAMEL, stroke: ENAMEL_D, "stroke-width": 0.8 });   // the spout
-      path(`M${kx - 11} ${ky - 18} Q${kx} ${ky - 36} ${kx + 11} ${ky - 18}`, { fill: "none", stroke: BRASS, "stroke-width": 2.4, "stroke-linecap": "round" });
-      ell(kx, ky - 21, 6, 2, { fill: ENAMEL_D }); circ(kx, ky - 24.4, 2.4, { fill: BRASS });
-      ell(kx - 6, ky - 9, 2.2, 6, { fill: "#fff", opacity: 0.35 });
-      heart(svg, kx, ky - 8, 2.6, "#fff6f2", 0.85);
+      // the kettle on the left burner: pink enamel, a brass handle and knob (one group, `KT.g`, so it can rattle and lift off the hob in the tea ritual)
+      const kx = 62, ky = 344, kg = grp({ class: "kc-an" });
+      kg.style.transition = "opacity .8s"; kg.style.transformBox = "fill-box"; kg.style.transformOrigin = "50% 100%";
+      KT.g = kg;
+      path(`M${kx - 15} ${ky} Q${kx - 17} ${ky - 18} ${kx} ${ky - 21} Q${kx + 17} ${ky - 18} ${kx + 15} ${ky} Z`, { fill: ENAMEL, stroke: ENAMEL_D, "stroke-width": 0.8 }, kg);
+      path(`M${kx + 13} ${ky - 6} Q${kx + 24} ${ky - 14} ${kx + 26} ${ky - 23} L${kx + 22} ${ky - 21} Q${kx + 18} ${ky - 11} ${kx + 11} ${ky - 11} Z`, { fill: ENAMEL, stroke: ENAMEL_D, "stroke-width": 0.8 }, kg);   // the spout
+      path(`M${kx - 11} ${ky - 18} Q${kx} ${ky - 36} ${kx + 11} ${ky - 18}`, { fill: "none", stroke: BRASS, "stroke-width": 2.4, "stroke-linecap": "round" }, kg);
+      ell(kx, ky - 21, 6, 2, { fill: ENAMEL_D }, kg); circ(kx, ky - 24.4, 2.4, { fill: BRASS }, kg);
+      ell(kx - 6, ky - 9, 2.2, 6, { fill: "#fff", opacity: 0.35 }, kg);
+      heart(kg, kx, ky - 8, 2.6, "#fff6f2", 0.85);
+      // the whistle: bigger, quicker puffs from the spout, shown only while the kettle sings in the tea ritual
+      KT.whistle = grp({}); KT.whistle.style.display = "none";
+      [0, 0.22, 0.45, 0.7].forEach((d, k) => an(ell(kx + 25 + k * 1.5, ky - 30, 4.6, 3.6, { fill: "#fff", opacity: 0 }, KT.whistle), `animation:kcSteam 1.1s ease-out ${d}s infinite;transform-box:fill-box;transform-origin:50% 50%;`));
       // the steam from the spout
       [[kx + 25, 0], [kx + 23, 1.3], [kx + 27, 2.4]].forEach(([x, d]) => an(ell(x, ky - 28, 3.4, 2.6, { fill: "#fff", opacity: 0 }), `animation:kcSteam 3.6s ease-out ${d}s infinite;transform-box:fill-box;transform-origin:50% 50%;`));
     }
@@ -25496,6 +25504,138 @@
       [[226, 0], [240, 1.4]].forEach(([x, dl]) => an(ell(x, 478, 2.6, 2.2, { fill: "#fff", opacity: 0 }, things), `animation:kcSteam 3.4s ease-out ${dl}s infinite;transform-box:fill-box;transform-origin:50% 50%;`));
     }
 
+    // ── YOUR CUP OF TEA (the ritual, 12-05): hidden until you brew. Tap the kettle, choose a tea, it heats and whistles, you pour, it steeps and blooms, then tap the cup to sip (three sips) ──
+    const MX = 190, MB = 466;                                                    // the cup stands in front of the lemons, at the front edge of the table
+    const mug = grp({}); mug.style.display = "none";
+    ell(MX, MB + 1.2, 18, 3.6, { fill: "#2a1e22", opacity: 0.18 }, mug);          // its shadow on the cloth
+    ell(MX, MB, 16, 3.6, { fill: "#fbf4ea", stroke: PINK, "stroke-width": 0.8 }, mug);   // saucer
+    path(`M${MX + 11} ${MB - 14} Q${MX + 20} ${MB - 14} ${MX + 20} ${MB - 8} Q${MX + 20} ${MB - 2.5} ${MX + 11} ${MB - 4}`, { fill: "none", stroke: PINK, "stroke-width": 2.3, "stroke-linecap": "round" }, mug);   // handle
+    path(`M${MX - 12} ${MB - 18} H${MX + 12} V${MB - 9} Q${MX + 12} ${MB - 1} ${MX + 4} ${MB - 1} H${MX - 4} Q${MX - 12} ${MB - 1} ${MX - 12} ${MB - 9} Z`, { fill: "#fbf4ea", stroke: PINK, "stroke-width": 0.9 }, mug);   // body
+    rect(MX - 12, MB - 13, 24, 3.4, { fill: "#f6c4d2", opacity: 0.9 }, mug);
+    heart(mug, MX, MB - 6, 2.3, ROSE, 0.85);
+    ell(MX - 7.5, MB - 9, 1.3, 4.6, { fill: "#fff", opacity: 0.5 }, mug);
+    ell(MX, MB - 18, 12, 3, { fill: "#f3e6d0", stroke: PINK, "stroke-width": 0.8 }, mug);   // the rim, seen from a little above
+    const tea = ell(MX, MB - 18, 10.4, 2.5, { fill: "#f2e4c6" }, mug); tea.style.fill = "#f2e4c6";   // the tea; its colour blooms while it steeps
+    const tagG = grp({}, mug);                                                   // the tea bag's string and paper tag, hanging over the rim
+    path(`M${MX - 6} ${MB - 18} Q${MX - 14} ${MB - 16} ${MX - 15.5} ${MB - 10}`, { fill: "none", stroke: "#8a7080", "stroke-width": 0.6 }, tagG);
+    const tagR = rect(MX - 19, MB - 10.5, 7, 9, { fill: "#f6e3a0", stroke: "#c9a060", "stroke-width": 0.5, rx: 1 }, tagG); heart(tagG, MX - 15.5, MB - 6.2, 1.1, ROSE, 0.9);
+    const steamG = grp({}, mug);                                                 // steam, and a small heart that drifts up in it
+    [[MX - 5, 0], [MX, 0.9], [MX + 5, 1.8]].forEach(([x, d]) => an(ell(x, MB - 23, 3, 2.4, { fill: "#fff", opacity: 0 }, steamG), `animation:kcSteam 3s ease-out ${d}s infinite;transform-box:fill-box;transform-origin:50% 50%;`));
+    an(heart(steamG, MX + 1, MB - 26, 1.9, "#fff", 0.75), "animation:kcSteam 3.6s ease-out 0.4s infinite;transform-box:fill-box;transform-origin:50% 50%;");
+    mug.setAttribute("class", "kc-an");
+
+    const TEA_KEY = "ao3-ck-tea";                                                // { id, at (when it was poured), sips (0 to 3) }; the cup stays on the table up to 3 hours or until it is finished
+    const TEAS = [
+      { id: "chamomile", name: "chamomile", emoji: "\u{1F33C}", note: "soft and golden", color: "#e6c55c", tag: "#f6e3a0",
+        heat: "The kettle is heating. Chamomile tonight.", pour: "You pour, and the water slowly turns golden.", ready: "Golden and a little sweet. Nothing is due while it is hot.",
+        sips: ["Warm all the way down.", "The day gets quieter with every sip.", "The last bit, still warm."], done: "An empty cup and warm hands. That was a good small thing." },
+      { id: "peppermint", name: "peppermint", emoji: "\u{1F33F}", note: "bright and green", color: "#b9d27a", tag: "#cfe3a8",
+        heat: "The kettle is heating. Peppermint tonight.", pour: "You pour, and the water goes pale green.", ready: "Green and bright. The steam smells like a cold morning, but cosy.",
+        sips: ["Cool on the way in, warm after.", "Everything feels a little clearer.", "The last sip, still warm."], done: "An empty cup and a clear head. Well done, you." },
+      { id: "earl", name: "earl grey", emoji: "\u{1FAD6}", note: "amber, a little citrus", color: "#b5733a", tag: "#e8c9a0",
+        heat: "The kettle is heating. Earl grey tonight.", pour: "You pour, and the water turns to amber.", ready: "Amber, with that bergamot smell. A proper cup.",
+        sips: ["Bergamot, soft and bright.", "You could stay here for a while.", "The last sip, and the bergamot lingers."], done: "The cup is empty and the kitchen smells of oranges." },
+      { id: "rooibos", name: "rooibos vanilla", emoji: "\u{1F342}", note: "deep red, smells baked", color: "#b8502c", tag: "#e5b09a",
+        heat: "The kettle is heating. Rooibos and vanilla tonight.", pour: "You pour, and the water deepens to red.", ready: "Deep red, smelling of vanilla and something just baked.",
+        sips: ["Sweet without any sugar.", "It tastes like a blanket.", "The last of it, still warm."], done: "Empty cup, full heart. The tea did its job." }
+    ];
+    const readTea = () => { try { const v = JSON.parse(localStorage.getItem(TEA_KEY) || "null"); return v && TEAS.some(t => t.id === v.id) ? v : null; } catch (e) { return null; } };
+    const saveTea = v => { try { if (v) localStorage.setItem(TEA_KEY, JSON.stringify(v)); else localStorage.removeItem(TEA_KEY); } catch (e) {} };
+    const teaOf = id => TEAS.find(t => t.id === id);
+    const say = t => { caption.textContent = t; };
+    let phase = "idle", cur = null, timers = [];                                   // idle | choosing | brewing | steeping | ready | finishing
+    const later = (fn, ms) => { timers.push(setTimeout(fn, ms)); };
+    const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+    const warm = () => !!cur && Date.now() - cur.at < 20 * 60000;                  // steam for about 20 minutes after pouring, then it goes lukewarm
+    const paintCup = () => {
+      const l = 1 - (cur ? cur.sips : 0) / 3;
+      tea.setAttribute("cy", f1(MB - 18 + (1 - l) * 3.2)); tea.setAttribute("ry", f1(1 + 1.5 * l)); tea.setAttribute("rx", f1(7 + 3.4 * l));
+      steamG.style.display = phase === "ready" && warm() && cur.sips < 2 ? "" : "none";
+    };
+
+    // sound (Web Audio, no files; obeys the bell tower's sound setting like the puppy's yip)
+    const audio = fn => { try { const { bellUnlock, bellMuted } = ctx.lib["bell-audio"], ac = bellUnlock(); if (ac && !bellMuted()) fn(ac, ac.currentTime); } catch (e) {} };
+    const whistleSound = () => audio((ac, t0) => {                                   // a kettle whistle: a rising sine with a little wobble, about 2 s
+      const o = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), g = ac.createGain();
+      o.type = "sine"; o.frequency.setValueAtTime(1450, t0); o.frequency.exponentialRampToValueAtTime(1900, t0 + 0.55); lfo.frequency.value = 7; lg.gain.value = 26;
+      lfo.connect(lg); lg.connect(o.frequency); o.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.05, t0 + 0.3); g.gain.setValueAtTime(0.05, t0 + 1.6); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.2);
+      o.start(t0); lfo.start(t0); o.stop(t0 + 2.3); lfo.stop(t0 + 2.3);
+    });
+    const pourSound = () => audio((ac, t0) => {                                      // water into a cup: a short band of soft noise
+      const n = Math.floor(ac.sampleRate * 1.3), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
+      src.buffer = buf; bp.type = "bandpass"; bp.frequency.setValueAtTime(700, t0); bp.frequency.linearRampToValueAtTime(1500, t0 + 1.2); bp.Q.value = 1.2;
+      src.connect(bp); bp.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.045, t0 + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.25);
+      src.start(t0);
+    });
+    const clink = () => audio((ac, t0) => {                                          // a soft ceramic clink
+      [2300, 3100].forEach((f, k) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; o.frequency.value = f; o.connect(g); g.connect(ac.destination);
+        g.gain.setValueAtTime(0.0001, t0 + k * 0.05); g.gain.exponentialRampToValueAtTime(0.03, t0 + k * 0.05 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + k * 0.05 + 0.35); o.start(t0 + k * 0.05); o.stop(t0 + k * 0.05 + 0.4); });
+    });
+
+    const kettleSings = on => { KT.g.style.animation = on ? "kcRattle .22s linear infinite" : ""; KT.whistle.style.display = on ? "" : "none"; };
+    const ready = t => {
+      phase = "ready"; KT.g.style.opacity = ""; kettleSings(false); paintCup(); clink();
+      say(t.ready + " Tap the cup.");
+    };
+    const startBrew = t => {
+      clearTimers(); cur = { id: t.id, at: Date.now(), sips: 0 }; phase = "brewing"; say(t.heat);
+      KT.g.style.animation = "kcRattle .4s linear infinite";                         // it begins to rattle as it heats
+      later(() => { kettleSings(true); whistleSound(); say("It starts to whistle."); }, 2400);
+      later(() => { kettleSings(false); KT.g.style.opacity = 0.3; say("You lift the kettle off the hob and carry it to the table."); }, 4800);
+      later(() => {                                                                  // pour: the cup drops in, the water starts to turn
+        pourSound(); phase = "steeping"; cur.at = Date.now(); saveTea(cur);
+        tea.style.transition = ""; tea.style.fill = "#f2e4c6"; tagR.setAttribute("fill", t.tag);
+        mug.style.display = ""; mug.style.opacity = 1; mug.style.animation = "kcDrop .5s ease-out"; paintCup();
+        steamG.style.display = ""; say(t.pour);
+        later(() => { void tea.getBoundingClientRect(); tea.style.transition = "fill 6s ease-in-out"; tea.style.fill = t.color; }, 60);
+      }, 6600);
+      later(() => { KT.g.style.opacity = ""; }, 8200);                               // the kettle goes back on the hob
+      later(() => ready(t), 13600);
+    };
+    const sip = () => {
+      const t = teaOf(cur.id); cur.sips++; saveTea(cur); paintCup();
+      say((warm() || cur.sips > 1 ? "" : "A little lukewarm now, but still kind. ") + t.sips[cur.sips - 1]);
+      if (cur.sips >= 3) {
+        phase = "finishing"; steamG.style.display = "none";
+        later(() => say(t.done), 3000);
+        later(() => { mug.style.transition = "opacity .9s"; mug.style.opacity = 0; }, 5200);
+        later(() => { mug.style.display = "none"; mug.style.transition = ""; mug.style.opacity = 1; phase = "idle"; cur = null; saveTea(null); say("The cup is washed and put away. The kettle is waiting, if you want more."); }, 6300);
+      }
+    };
+
+    // the tea sheet: choose a tea (tap outside it to leave it)
+    const sheet = document.createElement("div");
+    sheet.style.cssText = "position:absolute;inset:0;display:none;align-items:flex-end;justify-content:center;background:rgba(20,12,22,.45);z-index:6;";
+    const card = document.createElement("div");
+    card.style.cssText = "width:100%;max-width:420px;margin:0 10px 12px;padding:14px 14px 12px;border-radius:18px;background:rgba(58,44,48,.97);border:1px solid rgba(217,138,162,.55);color:#fbf4ea;font-family:Georgia,serif;box-sizing:border-box;";
+    card.innerHTML = '<div style="text-align:center;font-style:italic;font-size:15px;margin-bottom:10px;">What tea tonight?</div>';
+    const grid = document.createElement("div"); grid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px;"; card.appendChild(grid);
+    const closeSheet = () => { sheet.style.display = "none"; if (phase === "choosing") phase = "idle"; };
+    TEAS.forEach(t => {
+      const b = document.createElement("button"); b.type = "button";
+      b.style.cssText = "padding:10px 8px;border-radius:14px;border:1px solid rgba(217,138,162,.5);background:rgba(246,196,210,.12);color:#fbf4ea;font-family:inherit;font-size:14px;line-height:1.25;cursor:pointer;-webkit-tap-highlight-color:transparent;";
+      b.innerHTML = '<div style="font-size:20px;">' + t.emoji + '</div><div>' + t.name + '</div><div style="font-size:11px;opacity:.7;font-style:italic;">' + t.note + '</div>';
+      b.addEventListener("click", () => { sheet.style.display = "none"; startBrew(t); });
+      grid.appendChild(b);
+    });
+    sheet.appendChild(card); sheet.addEventListener("click", e => { if (e.target === sheet) closeSheet(); });
+    field.appendChild(sheet);
+    { const prevClose = sh.onClose; sh.onClose = () => { clearTimers(); if (prevClose) prevClose(); }; }   // (hsAttach below wraps this)
+
+    // if you left a cup on the table, it is still there
+    {
+      const rec = readTea();
+      if (rec && rec.sips < 3 && Date.now() - rec.at < 3 * 3600000) {
+        const t = teaOf(rec.id); cur = rec; phase = "ready";
+        tea.style.fill = t.color; tagR.setAttribute("fill", t.tag); mug.style.display = ""; paintCup();
+        say(warm() ? "Your tea is on the table, still steaming. Tap the cup." : "Your tea is on the table, a little lukewarm by now. Tap the cup.");
+      } else if (rec) saveTea(null);
+    }
+
     // ── front left: a lemon tree in a terracotta pot ──
     {
       path("M48 560 L84 560 L80 598 L52 598 Z", { fill: "#d98a6a" }); rect(45, 555, 42, 7, { fill: "#c97a5a", rx: 2 }); rect(45, 555, 42, 1.6, { fill: "#eaa684", opacity: 0.7 });
@@ -25527,6 +25667,21 @@
       const t = A("rect", { x: 188, y: 208, width: 32, height: 32, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The moon: tonight\u2019s phase" });
       t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
       t.addEventListener("click", () => miShow(sh));
+    }
+    // the kettle and your cup (invisible tap areas, added last)
+    {
+      const tapArea = (x, y, w, h, label, fn) => { const t = A("rect", { x, y, width: w, height: h, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": label }); t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent"; t.addEventListener("click", fn); };
+      tapArea(44, 306, 56, 42, "The kettle: make tea", () => {
+        if (phase === "idle") { phase = "choosing"; sheet.style.display = "flex"; }
+        else if (phase === "brewing") say("The kettle is on its way. Nearly there.");
+        else if (phase === "steeping") say("The tea is steeping. Tap the cup to skip ahead.");
+        else if (phase === "ready") say("Your tea is waiting on the table. Tap the cup.");
+        else if (phase === "finishing") say("One moment. The cup is being put away.");
+      });
+      tapArea(MX - 22, MB - 28, 44, 34, "Your cup of tea", () => {
+        if (phase === "steeping") { clearTimers(); KT.g.style.opacity = ""; kettleSings(false); const t = teaOf(cur.id); tea.style.transition = "fill .6s"; tea.style.fill = t.color; ready(t); }
+        else if (phase === "ready") sip();
+      });
     }
 
     hlApply(svg, { glow: ["kc-glow"], shade: "kc-vig" });   // the bedroom lights are off: the glows go out and the kitchen dims
