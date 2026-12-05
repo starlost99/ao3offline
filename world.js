@@ -25647,6 +25647,7 @@
     const LIGHTS_KEY = "ao3-bd-lights";
     let lightsOn = true;
     try { lightsOn = localStorage.getItem(LIGHTS_KEY) !== "off"; } catch (e) {}
+    let dimB = null;                                                                                      // the vanity side's dimming (view B, built near the end of the file)
     const paintLights = () => {
       glows.forEach(el => { el.style.display = lightsOn ? "" : "none"; });
       shades.forEach(o => {
@@ -25656,6 +25657,7 @@
       });
       dimEl.setAttribute("opacity", lightsOn ? "0" : "0.62");
       dimEl.style.opacity = lightsOn ? "0" : "0.62";
+      if (dimB) { dimB.setAttribute("opacity", lightsOn ? "0" : "0.62"); dimB.style.opacity = lightsOn ? "0" : "0.62"; }
       paintNL();
     };
     // ── 🌙 THE GOOD NIGHT MESSAGE: turning the lights off (the lamp tap, not reopening the room dark) lays a soft night card over the room: a gold crescent, "good night", one gentle line
@@ -25934,11 +25936,324 @@
       });
     }
 
+    // ── 💄 THE OTHER SIDE OF THE ROOM: THE VANITY WALL (view B) ──
+    // Turn right from the doorway (the small › arrow on the right edge; a ‹ arrow on the left edge turns back) and you face the east wall: a blush arch painted behind a makeup vanity with a
+    // round-topped mirror ringed with little bulbs, a tall leaning mirror, a girly desk (open laptop, a mug with a heart, pastel books, a pink lamp, a pink velvet chair), a shelf, a string of
+    // polaroids with fairy lights and a pink neon heart. Same palette and perspective as the bed wall (far wall x 24 to 336, y 190 to 410), so to move something, give it those numbers.
+    // The whole view is one group (`gB`) drawn on top of the bed wall and shown or hidden; the bulbs, lamp and fairy lights are registered with `glow` / `shade`, so the bedside lamp switches them
+    // too, and `dimB` dims this side like `dimEl` dims the other. The neon heart and the candle flame sit above the dimming and stay lit, like the night light. Tap the vanity to take off your
+    // makeup (the wind-down below, saved per day as `ao3-bd-vanity`); nothing else here is saved.
+    let view = "A", arrToB = null, arrToA = null;
+    let setView = () => {};
+    {
+      const BL = "#f2c4cf", BL_D = "#e0a0b2", BL_L = "#f9e1e6", WH = "#fbf6ef", WH_D = "#e9dccb", GD = "#d8b36c", GD_D = "#b48f4a", LILAC = "#cfc3e8", MINT = "#b8c8a8";
+      grad("bd-mirr", [[0, "#f6f2f7"], [0.55, "#e7e1ee"], [1, "#d3cde0"]]);
+      grad("bd-screen", [[0, "#ffd9e6"], [1, "#c8b6f0"]]);
+      rad("bd-neon", [[0, "#ff8fbd", 0.6], [0.5, "#ff8fbd", 0.2], [1, "#ff8fbd", 0]]);
+      const gB = grp({}, svg); gB.style.display = "none";
+      if (!calmMotion) gB.style.transition = "opacity .25s ease";
+      cur = gB;
+      const mirBulbs = [];                                            // the 12 mirror bulbs, { h: halo group, b: bulb group }, dimmed one by one by the wind-down
+
+      // ── the shell: ceiling, east wall, side walls, floor ──
+      poly([[0, 51], [360, 51], [336, 190], [24, 190]], { fill: "url(#bd-ceil)" });
+      for (let i = 1; i < 7; i++) { const xf = 24 + i * 52, xn = 180 + (xf - 180) * 2.1; line([xf, 190], [xn, 51], { stroke: "#d9c8b4", "stroke-width": 0.8, opacity: 0.6 }); }
+      poly([[24, 190], [336, 190], [336, 410], [24, 410]], { fill: "url(#bd-back)" });
+      poly([[0, 51], [24, 190], [24, 410], [0, 599]], { fill: "url(#bd-wallL)" });
+      poly([[360, 51], [336, 190], [336, 410], [360, 599]], { fill: "url(#bd-wallR)" });
+      poly([[24, 410], [336, 410], [360, 599], [0, 599]], { fill: "url(#bd-floor)" });
+      for (let i = 0; i <= 12; i++) { const xf = 24 + i * 26, xn = 180 + (xf - 180) * 2.72; line([xf, 410], [xn, 599], { stroke: "#9a7650", "stroke-width": 0.7, opacity: 0.35 }); }
+      [424, 442, 466, 500, 548].forEach(y => line([0, y], [360, y], { stroke: "#9a7650", "stroke-width": 0.6, opacity: 0.16 }));
+      poly([[18, 118], [342, 118], [346, 140], [14, 140]], { fill: "#d3b890" }); rect(14, 138, 332, 3, { fill: "#a98a64", opacity: 0.5 });
+      // the rattan pendant, as on the bed wall; its glow goes out with the lamp
+      line([180, 51], [180, 118], { stroke: "#8a7458", "stroke-width": 0.8 });
+      glow(circ(180, 140, 40, { fill: "url(#bd-lamp)", opacity: 0.55, "pointer-events": "none" }));
+      path("M154 138 Q154 114 180 114 Q206 114 206 138 Z", { fill: RATTAN, stroke: "#a98650", "stroke-width": 0.7 });
+      [162, 171, 180, 189, 198].forEach(x => line([x, 116], [x + (x - 180) * 0.25, 137], { stroke: "#a98650", "stroke-width": 0.5, opacity: 0.7 }));
+      shade(ell(180, 138, 26, 3, { fill: "#ffe2a8" }), "#cdbb98");
+      rect(24, 190, 312, 5, { fill: CREAM }); rect(24, 398, 312, 12, { fill: CREAM }); rect(24, 408, 312, 2, { fill: "#cdbba5" });
+      [[90, 250, 70, 40], [270, 330, 70, 30], [200, 365, 80, 22]].forEach(([x, y, a, b]) => ell(x, y, a, b, { fill: "#fff7ec", opacity: 0.2 }));
+
+      // left wall, far end: the end of the bed wall's window (sky, blossom, a linen drape), as you turn
+      {
+        const LW = (t, f) => { const top = 190 - 139 * t, bot = 410 + 189 * t; return [24 - 24 * t, top + (bot - top) * f]; };
+        poly([LW(0.14, 0.2), LW(0.66, 0.2), LW(0.66, 0.62), LW(0.14, 0.62)], { fill: "url(#bd-sky)" });
+        [[0.28, 0.36], [0.5, 0.46], [0.4, 0.54], [0.58, 0.32]].forEach(([t, f]) => { const [x, y] = LW(t, f); circ(x, y, 2.6, { fill: "#f4b8c8", opacity: 0.8 }); });
+        line(LW(0.4, 0.2), LW(0.4, 0.62), { stroke: CREAM, "stroke-width": 0.9 });
+        poly([LW(0.14, 0.2), LW(0.66, 0.2), LW(0.66, 0.62), LW(0.14, 0.62)], { fill: "none", stroke: CREAM, "stroke-width": 1.3 });
+        poly([LW(0.12, 0.62), LW(0.68, 0.62), LW(0.68, 0.66), LW(0.12, 0.66)], { fill: CREAM });
+        poly([LW(0.02, 0.1), LW(0.15, 0.1), LW(0.15, 0.72), LW(0.02, 0.72)], { fill: "url(#bd-drape)" });
+      }
+      // right wall, far end: a small framed pressed-flower print
+      {
+        const RW = (t, f) => { const top = 190 - 139 * t, bot = 410 + 189 * t; return [336 + 24 * t, top + (bot - top) * f]; };
+        poly([RW(0.16, 0.22), RW(0.46, 0.22), RW(0.46, 0.52), RW(0.16, 0.52)], { fill: OAK });
+        poly([RW(0.19, 0.25), RW(0.43, 0.25), RW(0.43, 0.49), RW(0.19, 0.49)], { fill: "#f7efe3" });
+        const [fx, fy] = RW(0.31, 0.37); line(RW(0.31, 0.41), RW(0.31, 0.47), { stroke: SAGE_D, "stroke-width": 0.9 });
+        circ(fx, fy, 3.4, { fill: "#efb4c3" }); circ(fx, fy, 1.2, { fill: "#d8a45f" });
+      }
+
+      // ── the blush arch painted on the wall behind the vanity ──
+      path("M84 398 V280 A64 64 0 0 1 212 280 V398 Z", { fill: BL_L, opacity: 0.65 });
+      path("M84 398 V280 A64 64 0 0 1 212 280 V398", { fill: "none", stroke: BL_D, "stroke-width": 0.9, opacity: 0.4 });
+
+      // ── the tall leaning mirror (left) ──
+      poly([[78, 232], [96, 236], [96, 404], [80, 404]], { fill: "#1b1230", opacity: 0.08 });
+      path("M34 404 V256 A22 22 0 0 1 78 256 V404 Z", { fill: OAK, stroke: OAK_D, "stroke-width": 0.7 });
+      path("M37.5 401 V256 A18.5 18.5 0 0 1 74.5 256 V401 Z", { fill: "url(#bd-mirr)" });
+      poly([[42, 300], [52, 290], [52, 330], [42, 340]], { fill: "#fff", opacity: 0.32 });
+      poly([[57, 330], [62, 325], [62, 372], [57, 377]], { fill: "#fff", opacity: 0.22 });
+      path("M42 392 Q56 380 70 392 V401 H42 Z", { fill: BL, opacity: 0.28 });
+      ell(56, 405, 24, 3.2, { fill: "#1b1230", opacity: 0.22 });
+
+      // ── the vanity: round-topped mirror ringed with little bulbs ──
+      path("M114 322 V266 A34 34 0 0 1 182 266 V322 Z", { fill: "url(#bd-mirr)", stroke: GD, "stroke-width": 3.2, "stroke-linejoin": "round" });
+      path("M117.5 318 V266 A30.5 30.5 0 0 1 178.5 266 V318 Z", { fill: "none", stroke: "#fff", "stroke-width": 0.6, opacity: 0.5 });
+      poly([[124, 296], [136, 282], [136, 296], [124, 310]], { fill: "#fff", opacity: 0.3 });
+      poly([[142, 276], [150, 268], [150, 282], [142, 290]], { fill: "#fff", opacity: 0.2 });
+      {
+        const bulbs = [];
+        [316, 300, 284].forEach(y => { bulbs.push([109.2, y]); bulbs.push([186.8, y]); });
+        [165, 135, 105, 75, 45, 15].forEach(a => { const rad2 = a * Math.PI / 180; bulbs.push([148 + 38.8 * Math.cos(rad2), 266 - 38.8 * Math.sin(rad2)]); });
+        bulbs.forEach(([x, y], i) => {
+          const hg = grp({}), bb = grp({});
+          glow(circ(x, y, 8.5, { fill: "url(#bd-fairy)", opacity: 0.75, "pointer-events": "none" }, hg));
+          const b = circ(x, y, 2.9, { fill: "#fff0cf", stroke: GD_D, "stroke-width": 0.6 }, bb);
+          an(b, "animation:bdTwinkle 3.6s ease-in-out infinite;animation-delay:" + (i * 0.37).toFixed(2) + "s;");
+          shade(b, "#d8cbb4");
+          mirBulbs[i] = { h: hg, b: bb };
+        });
+      }
+
+      // ── rugs ──
+      ell(148, 456, 104, 24, { fill: "#f3d8de" });
+      ell(148, 456, 96, 20, { fill: "none", stroke: "#fbeef1", "stroke-width": 2.4, "stroke-dasharray": "1.6 2.6" });
+      ell(268, 450, 56, 13, { fill: "#f1e6d8" });
+      ell(268, 450, 50, 10, { fill: "none", stroke: "#fbf4ea", "stroke-width": 2, "stroke-dasharray": "1.6 2.6" });
+
+      // ── the vanity table: white top, a drawer front with gold knobs, tapered oak legs ──
+      ell(148, 405, 62, 4, { fill: "#1b1230", opacity: 0.2 });
+      poly([[98, 355], [105, 355], [103, 403], [99, 403]], { fill: OAK }); poly([[191, 355], [198, 355], [198, 403], [194, 403]], { fill: OAK });
+      rect(96, 335, 104, 20, { fill: "#f6eee3", stroke: WH_D, "stroke-width": 0.7 });
+      rect(99, 338, 47, 14, { rx: 1.5, fill: "none", stroke: WH_D, "stroke-width": 0.8 }); rect(150, 338, 47, 14, { rx: 1.5, fill: "none", stroke: WH_D, "stroke-width": 0.8 });
+      circ(122.5, 345, 2.1, { fill: GD, stroke: GD_D, "stroke-width": 0.4 }); circ(173.5, 345, 2.1, { fill: GD, stroke: GD_D, "stroke-width": 0.4 });
+      rect(90, 328, 116, 7, { rx: 2, fill: WH, stroke: WH_D, "stroke-width": 0.7 });
+      // on the vanity: perfume, a palette, lipsticks, a brush cup, a bud vase. Each set is its own group so the wind-down can tuck it into the drawer; the bud vase stays
+      const gPerf = grp({}), gPal = grp({}), gLip = grp({}), gBrush = grp({}), gBalm = grp({});
+      rect(96, 324.4, 42, 3.6, { rx: 1.2, fill: "#ecd9a8", stroke: GD, "stroke-width": 0.5 }, gPerf);
+      rect(102, 309, 10, 15.5, { rx: 3, fill: BL, stroke: "#d98aa0", "stroke-width": 0.5 }, gPerf); rect(105, 304.5, 4, 5, { fill: GD }, gPerf); circ(107, 302.6, 2.9, { fill: GD_D }, gPerf);
+      line([104.4, 312], [104.4, 320], { stroke: "#fff", "stroke-width": 0.9, opacity: 0.6, "stroke-linecap": "round" }, gPerf);
+      circ(124, 319, 7.6, { fill: "#e2d0f0", stroke: "#b99bd6", "stroke-width": 0.5 }, gPerf); rect(122, 308, 4, 4, { fill: GD }, gPerf); circ(124, 306.5, 2.6, { fill: GD_D }, gPerf);
+      rect(133, 312, 6, 12.4, { rx: 1.5, fill: "#cfe4e0", stroke: "#9cc2bb", "stroke-width": 0.5 }, gPerf); rect(134.4, 309, 3.2, 3.4, { fill: GD }, gPerf);
+      rect(144, 324, 22, 4, { rx: 1.2, fill: "#c98d99" }, gPal);
+      ["#f0c6a0", "#e8a7b6", "#b88a9e", "#f6e1c8"].forEach((c, i) => circ(147 + i * 5.2, 326, 1.5, { fill: c }, gPal));
+      [["#c9454f", 170], ["#e87a8c", 174], ["#d66a4a", 178]].forEach(([c, x]) => { rect(x, 320, 3, 8, { fill: GD }, gLip); rect(x, 313.5, 3, 6.5, { rx: 0.8, fill: c }, gLip); });
+      rect(186, 314, 10, 14, { rx: 2, fill: "#f0e2d0", stroke: WH_D, "stroke-width": 0.6 }, gBrush);
+      [[188, 185, 300], [191, 191, 298], [194, 197, 301]].forEach(([x0, x1, y1]) => line([x0, 314], [x1, y1], { stroke: "#9b7a5c", "stroke-width": 0.8 }, gBrush));
+      circ(185, 299, 2.4, { fill: "#e8a7b6" }, gBrush); circ(191, 297, 2.6, { fill: "#d9c2a6" }, gBrush); circ(197, 300.2, 2.4, { fill: "#f0c9d0" }, gBrush);
+      // the wind-down's own things (hidden until it plays): an open jar of cleansing balm and a little stack of cotton pads, where the palette was
+      rect(146, 321.2, 13, 6.8, { rx: 2.2, fill: "#fbf4ea", stroke: "#e0cfb6", "stroke-width": 0.6 }, gBalm);
+      ell(152.5, 321.2, 6.5, 1.7, { fill: "#fff3ec", stroke: "#e8d6c4", "stroke-width": 0.5 }, gBalm);
+      path("M149.6 321 Q152.5 319.2 155.4 321", { fill: "none", stroke: "#f2d4cc", "stroke-width": 0.7, "stroke-linecap": "round" }, gBalm);
+      rect(148.4, 323.8, 8.2, 2.6, { rx: 0.8, fill: BL_L }, gBalm);
+      [326.4, 324.9, 323.4].forEach((y, i) => rect(160.6 + (i === 1 ? 0.5 : 0), y, 8, 1.6, { rx: 0.8, fill: "#fffdf9", stroke: "#e9ddcb", "stroke-width": 0.4 }, gBalm));
+      const smear = ell(164.8, 323.6, 2.8, 0.7, { fill: "#d9788c" }, gBalm);            // the day coming off on the top pad
+      rect(198.5, 317, 6.5, 11, { rx: 3, fill: "#e8d6c2", stroke: "#cdb89e", "stroke-width": 0.5 }); line([201.8, 317], [201.8, 306], { stroke: SAGE_D, "stroke-width": 0.9 });
+      circ(201.8, 304, 3.3, { fill: BL_D }); circ(201.8, 304, 1.6, { fill: BL });
+      // the pouf pulled out in front: blush bouclé
+      ell(148, 405, 27, 4.4, { fill: "#1b1230", opacity: 0.22 });
+      path("M123 395 Q123 381 148 381 Q173 381 173 395 V402 Q148 410 123 402 Z", { fill: BL, stroke: BL_D, "stroke-width": 0.7 });
+      ell(148, 382, 25, 6.2, { fill: BL_L, stroke: BL_D, "stroke-width": 0.5 });
+      path("M126 393 Q148 399 170 393", { fill: "none", stroke: BL_D, "stroke-width": 0.6, opacity: 0.7 });
+      circ(148, 382, 1.5, { fill: BL_D });
+
+      // ── the desk: white top, oak legs, a drawer block with gold knobs ──
+      ell(270, 405, 52, 4, { fill: "#1b1230", opacity: 0.2 });
+      poly([[224, 342], [230, 342], [228, 403], [225, 403]], { fill: OAK });
+      rect(272, 342, 42, 58, { fill: "#f6eee3", stroke: WH_D, "stroke-width": 0.7 });
+      rect(275, 345, 36, 25, { rx: 1.5, fill: "none", stroke: WH_D, "stroke-width": 0.8 }); rect(275, 373, 36, 23, { rx: 1.5, fill: "none", stroke: WH_D, "stroke-width": 0.8 });
+      circ(293, 357.5, 2.1, { fill: GD, stroke: GD_D, "stroke-width": 0.4 }); circ(293, 384.5, 2.1, { fill: GD, stroke: GD_D, "stroke-width": 0.4 });
+      rect(220, 336, 98, 6, { rx: 2, fill: WH, stroke: WH_D, "stroke-width": 0.7 });
+      // on the desk: an open rose-gold laptop, a mug with a heart, pastel books, a pink lamp
+      rect(228, 332.4, 34, 3.6, { rx: 1.2, fill: "#e8cfc8" }); rect(233, 310, 24, 22.6, { rx: 2, fill: "#e8cfc8" });
+      rect(234.6, 311.6, 20.8, 19.4, { rx: 1, fill: "url(#bd-screen)" });
+      path("M245 326.5 c-3.4-2.6-4.4-5.4-2.4-6.6 c1.1-.6 2.1.1 2.4 1.1 c.3-1 1.3-1.7 2.4-1.1 c2 1.2 1 4-2.4 6.6z", { fill: "#fff", opacity: 0.85 });
+      rect(266, 326, 8, 10, { rx: 2, fill: "#fbf3e8", stroke: WH_D, "stroke-width": 0.6 }); path("M274 328.5 q3.4 0.4 3.2 3 q-.2 2.4 -3.2 2.4", { fill: "none", stroke: "#e9dccb", "stroke-width": 1 });
+      path("M270 333 c-2.2-1.6-2.8-3.2-1.5-4 c.7-.4 1.3 0 1.5.7 c.2-.7.8-1.1 1.5-.7 c1.3.8.7 2.4-1.5 4z", { fill: BL_D });
+      rect(278, 332, 18, 4, { fill: BL_D }); rect(279, 328, 16, 4, { fill: MINT }); rect(278.5, 324, 17, 4, { fill: LILAC }); rect(288, 324, 1.4, 6, { fill: "#d8a45f" });
+      glow(ell(300, 336, 27, 4.4, { fill: "url(#bd-pool)", "pointer-events": "none" }));
+      glow(circ(311, 312, 26, { fill: "url(#bd-lamp)", opacity: 0.7, "pointer-events": "none" }));
+      ell(308, 335, 7, 2, { fill: GD_D });
+      path("M308 335 Q306 322 303 312 L312 304", { fill: "none", stroke: GD, "stroke-width": 1.6, "stroke-linecap": "round", "stroke-linejoin": "round" });
+      shade(poly([[309, 297], [320, 303], [314.5, 312.5], [303.5, 306.5]], { fill: "#e9a9bd", stroke: "#c98aa0", "stroke-width": 0.5 }), "#b99aa4");
+      // the pink velvet chair, seen from behind, pulled out a little
+      ell(251, 405, 19, 3, { fill: "#1b1230", opacity: 0.22 });
+      line([241, 388], [239, 404], { stroke: GD_D, "stroke-width": 1.6, "stroke-linecap": "round" }); line([261, 388], [263, 404], { stroke: GD_D, "stroke-width": 1.6, "stroke-linecap": "round" });
+      rect(236, 383, 30, 7, { rx: 3, fill: BL });
+      path("M235.5 384 Q232.5 355 251 353 Q269.5 355 266.5 384 Z", { fill: BL_D, stroke: "#c98aa0", "stroke-width": 0.6 });
+      path("M239 381 Q237 359 251 357.4 Q265 359 263 381 Z", { fill: BL });
+      [[251, 364], [251, 372]].forEach(([x, y]) => circ(x, y, 1.3, { fill: BL_D }));
+
+      // ── a shelf over the desk (plant, a candle, a small print), a string of polaroids and fairy lights ──
+      rect(226, 258, 96, 3, { fill: OAK }); poly([[232, 261], [238, 261], [232, 268]], { fill: OAK_D }); poly([[314, 261], [320, 261], [320, 268]], { fill: OAK_D });
+      rect(231, 247, 10, 11, { rx: 2, fill: "#f2e6d5", stroke: WH_D, "stroke-width": 0.5 });
+      path("M236 247 Q227 240 229 231 Q237 236 236 247 Z", { fill: SAGE }); path("M236 247 Q245 238 243 228 Q237 236 236 247 Z", { fill: SAGE_D }); path("M236 247 Q233 237 238 225 Q240 237 236 247 Z", { fill: "#8aa282" });
+      rect(250, 248, 8, 10, { rx: 1.5, fill: "#f7efe3", stroke: WH_D, "stroke-width": 0.5 });
+      rect(264, 254, 14, 4, { fill: "#d9b9a0" }); rect(265, 250, 12, 4, { fill: MINT });
+      rect(298, 238, 18, 21, { fill: OAK, stroke: OAK_D, "stroke-width": 0.5 }); rect(300, 240, 14, 17, { fill: "#f7efe3" });
+      path("M303 255 V250 A4 4 0 0 1 311 250 V255 Z", { fill: BL }); circ(307, 246, 1.6, { fill: "#d8a45f" });
+      {
+        const qb = (t, a, b, c) => [(1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * b[0] + t * t * c[0], (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * b[1] + t * t * c[1]];
+        const P0 = [222, 276], P1 = [273, 292], P2 = [326, 278];
+        path("M222 276 Q273 292 326 278", { fill: "none", stroke: "#8a7458", "stroke-width": 0.6 });
+        const PIC = ["#f4b8c8", "#cfe0d2", "#e8d6f0", "#f3d9a8", "#cfd8ee", "#f2c6b4"], TILT = [-5, 4, -3, 5, -4, 3];
+        [0.12, 0.28, 0.44, 0.6, 0.76, 0.9].forEach((t, i) => {
+          const [x, y] = qb(t, P0, P1, P2);
+          const g = grp({ transform: "translate(" + f1(x) + " " + f1(y) + ") rotate(" + TILT[i] + ")" });
+          rect(-5, 0, 10, 12, { fill: "#fffaf2", stroke: "#e3d6c2", "stroke-width": 0.4 }, g); rect(-4, 1, 8, 7.4, { fill: PIC[i] }, g); rect(-1.2, -1.8, 2.4, 3.6, { rx: 0.5, fill: "#c9a678" }, g);
+        });
+        [0.2, 0.36, 0.52, 0.68, 0.84].forEach((t, i) => {
+          const [x, y] = qb(t, P0, P1, P2);
+          glow(circ(x, y + 1.6, 5.4, { fill: "url(#bd-fairy)", opacity: 0.7, "pointer-events": "none" }));
+          const b = circ(x, y + 1.6, 1.7, { fill: "#f1e2c4", stroke: "#b9a587", "stroke-width": 0.3 });
+          an(b, "animation:bdTwinkle 3.2s ease-in-out infinite;animation-delay:" + (i * 0.45).toFixed(2) + "s;");
+          shade(b, "#c9bca6");
+        });
+      }
+      // one string of warm lights across the whole wall, hooks at the two ends
+      {
+        const P0 = [28, 204], P1 = [180, 234], P2 = [332, 204];
+        path("M28 204 Q180 234 332 204", { fill: "none", stroke: "#8a7458", "stroke-width": 0.7 });
+        circ(28, 204, 1.6, { fill: "#8a7458" }); circ(332, 204, 1.6, { fill: "#8a7458" });
+        for (let i = 0; i < 12; i++) {
+          const t = 0.05 + i * (0.9 / 11), x = (1 - t) * (1 - t) * P0[0] + 2 * (1 - t) * t * P1[0] + t * t * P2[0], y = (1 - t) * (1 - t) * P0[1] + 2 * (1 - t) * t * P1[1] + t * t * P2[1];
+          line([x, y], [x, y + 3], { stroke: "#8a7458", "stroke-width": 0.5 });
+          glow(circ(x, y + 5, 6.4, { fill: "url(#bd-fairy)", opacity: 0.75, "pointer-events": "none" }));
+          const b = circ(x, y + 5, 2.1, { fill: "#f1e2c4", stroke: "#b9a587", "stroke-width": 0.4 });
+          an(b, "animation:bdTwinkle 3.4s ease-in-out infinite;animation-delay:" + (i * 0.31).toFixed(2) + "s;");
+          shade(b, "#c9bca6");
+        }
+      }
+
+      // ── vignette and dimming (the lamp's lights-off dims this side too) ──
+      A("rect", { x: 0, y: 51, width: 360, height: 548, fill: "url(#bd-vig)", "pointer-events": "none" });
+      dimB = A("rect", { x: 0, y: 51, width: 360, height: 548, fill: "#140d28", opacity: 0, "pointer-events": "none" });
+      if (!calmMotion) dimB.style.transition = "opacity .6s ease";
+      // above the dimming, always lit: the pink neon heart over the desk and the candle's flame
+      circ(272, 234, 32, { fill: "url(#bd-neon)", "pointer-events": "none" });
+      const HEART = "M272 246 C256 235 259 222 266 222 C270 222 272 225 272 227.5 C272 225 274 222 278 222 C285 222 288 235 272 246 Z";
+      an(path(HEART, { fill: "none", stroke: "#ff7fb2", "stroke-width": 3.6, opacity: 0.45, "stroke-linejoin": "round", "pointer-events": "none" }), "animation:bdGlow 5s ease-in-out infinite;");
+      path(HEART, { fill: "none", stroke: "#ffe3ee", "stroke-width": 1.3, "stroke-linejoin": "round", "pointer-events": "none" });
+      line([272, 246], [272, 258], { stroke: "#ffe3ee", "stroke-width": 0.5, opacity: 0.5 });
+      circ(254, 245, 9, { fill: "url(#bd-fairy)", opacity: 0.7, "pointer-events": "none" });
+      an(ell(254, 244.4, 1.7, 2.8, { fill: "#ffd98a" }), "animation:bdFlame 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center bottom;");
+
+      // ── 🧴 TAKING OFF YOUR MAKEUP: tap the vanity and a short wind-down plays (about 6 s). The mirror bulbs dim one by one round the ring, a jar of cleansing balm and cotton pads come out
+      //    where the palette was, one swipe lifts the day off the top pad, then the lipsticks, perfume, brushes, balm and pads are tucked into the drawer (it opens a crack) and the tabletop is
+      //    bare (the bud vase stays). Tap the vanity again and everything comes back out. Saved as `ao3-bd-vanity` ({ day }, Prague day turning over at 2 am), so the room reopens tidy until
+      //    the next day. Under reduced motion it just switches. The bedside lamp is separate: it still switches the other lights. ──
+      const VAN_KEY = "ao3-bd-vanity";
+      const ORDER = [0, 2, 4, 6, 7, 8, 9, 10, 11, 5, 3, 1];            // round the ring: up the left, over the arch, down the right
+      const SETS = [gPal, gPerf, gLip, gBrush, gBalm];
+      let vState = "out", vBusy = false;
+      SETS.forEach(g => { g.style.cssText = "transform-box:fill-box;transform-origin:50% 100%;"; });
+      smear.style.opacity = "0";
+      const slot = rect(150, 337.6, 47, 2.4, { rx: 1, fill: "#8a6a4c" }); slot.style.opacity = "0";    // the drawer, open a crack
+      const setG = (g, shown, instant) => {
+        g.style.transition = instant || calmMotion ? "none" : "transform .55s cubic-bezier(.4,0,.7,.4),opacity .5s ease";
+        g.style.transform = shown ? "none" : "translate(0px,9px) scale(.5)";
+        g.style.opacity = shown ? "1" : "0";
+      };
+      const setBulb = (i, on, instant) => {
+        const o = mirBulbs[i], tr = instant || calmMotion ? "none" : "opacity .45s ease";
+        o.h.style.transition = tr; o.b.style.transition = tr;
+        o.h.style.opacity = on ? "1" : "0"; o.b.style.opacity = on ? "1" : "0.38";
+      };
+      const fade = (el, v, instant) => { el.style.transition = instant || calmMotion ? "none" : "opacity .6s ease"; el.style.opacity = v; };
+      const applyTidy = instant => { ORDER.forEach(i => setBulb(i, false, instant)); SETS.forEach(g => setG(g, false, instant)); fade(smear, "0", instant); fade(slot, "0", instant); vState = "tidy"; };
+      const applyOut = instant => { ORDER.forEach(i => setBulb(i, true, instant)); SETS.forEach(g => setG(g, g !== gBalm, instant)); fade(smear, "0", instant); fade(slot, "0", instant); vState = "out"; };
+      const TIDY_TEXT = "All clean. The table is bare, the mirror is dark, and the day is over.";
+      const saveTidy = on => { try { if (on) localStorage.setItem(VAN_KEY, JSON.stringify({ day: cryDay() })); else localStorage.removeItem(VAN_KEY); } catch (e) {} };
+      applyOut(true);
+      setG(gBalm, false, true);
+      try {
+        const sv0 = JSON.parse(localStorage.getItem(VAN_KEY) || "null");
+        if (sv0 && sv0.day === cryDay()) applyTidy(true); else if (sv0) localStorage.removeItem(VAN_KEY);
+      } catch (e) {}
+      const windDown = () => {
+        vBusy = true;
+        caption.textContent = "Time to take it off. The mirror lights go down, one by one.";
+        if (calmMotion) { applyTidy(true); saveTidy(true); caption.textContent = TIDY_TEXT; vBusy = false; return; }
+        ORDER.forEach((bi, k) => sh.later(() => setBulb(bi, false), 200 + k * 150));
+        sh.later(() => { setG(gPal, false); setG(gBalm, true); caption.textContent = "A little cleansing balm and a few cotton pads."; }, 2000);
+        sh.later(() => { fade(smear, "0.8"); caption.textContent = "One soft swipe, and the day comes off."; }, 3000);
+        sh.later(() => { fade(slot, "0.55"); }, 3700);
+        sh.later(() => { setG(gLip, false); caption.textContent = "Lipsticks and perfume go back in the drawer."; }, 3900);
+        sh.later(() => { setG(gPerf, false); }, 4150);
+        sh.later(() => { setG(gBrush, false); }, 4400);
+        sh.later(() => { setG(gBalm, false); }, 4900);
+        sh.later(() => { fade(slot, "0"); }, 5500);
+        sh.later(() => { vState = "tidy"; vBusy = false; saveTidy(true); caption.textContent = TIDY_TEXT; }, 5900);
+      };
+      const bringBack = () => {
+        vBusy = true;
+        caption.textContent = "Everything comes back out on the table, ready for tomorrow.";
+        if (calmMotion) { applyOut(true); saveTidy(false); vBusy = false; return; }
+        fade(smear, "0", true);
+        SETS.forEach(g => { if (g !== gBalm) setG(g, true); });
+        ORDER.slice().reverse().forEach((bi, k) => sh.later(() => setBulb(bi, true), k * 80));
+        sh.later(() => { vState = "out"; vBusy = false; saveTidy(false); }, 1200);
+      };
+
+      // ── captions: invisible tap areas ──
+      const hitB = (x, y, w, h, label, text) => {
+        const el2 = rect(x, y, w, h, { fill: "transparent", "pointer-events": "all", role: "button", "aria-label": label });
+        el2.style.cursor = "pointer"; el2.addEventListener("click", () => { caption.textContent = text; });
+      };
+      hitB(32, 230, 48, 176, "The tall mirror", "A tall mirror, leaning against the wall, for the last look before you leave.");
+      {
+        const hitV = rect(84, 226, 128, 180, { fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "Your vanity: take off your makeup" });
+        hitV.style.cursor = "pointer";
+        hitV.addEventListener("click", () => { if (vBusy) return; if (vState === "tidy") bringBack(); else windDown(); });
+      }
+      hitB(220, 296, 100, 110, "Your desk", "Your desk: an open laptop, a mug with a heart on it, pastel books and a pink lamp that makes everything blush.");
+      hitB(256, 216, 34, 36, "The neon heart", "A little pink neon heart. It stays on when everything else goes dark.");
+      cur = svg;
+
+      const showB = on => {
+        if (on) {
+          gB.style.display = "";
+          if (calmMotion) { gB.style.opacity = "1"; return; }
+          gB.style.opacity = "0";
+          requestAnimationFrame(() => requestAnimationFrame(() => { gB.style.opacity = "1"; }));
+        } else {
+          if (calmMotion) { gB.style.display = "none"; return; }
+          gB.style.opacity = "0";
+          sh.later(() => { if (view === "A") gB.style.display = "none"; }, 280);
+        }
+      };
+      setView = v => {
+        if (v === view) return;
+        view = v;
+        showB(v === "B");
+        if (arrToB) arrToB.style.display = v === "A" ? "" : "none";
+        if (arrToA) arrToA.style.display = v === "B" ? "" : "none";
+        sub.textContent = v === "A" ? "your bedroom \u00B7 evening" : "your bedroom \u00B7 the vanity";
+        caption.textContent = v === "A"
+          ? "Back to the bed, the window and the lamp."
+          : lightsOn ? (vState === "tidy" ? "The other side of your room. The vanity is bare and the day is over; the desk is still entirely yours." : "The other side of your room. A vanity with a ring of little lights, and a desk that is entirely yours.") : "The other side of your room, in the dark. Only the neon heart and the candle are still awake.";
+      };
+    }
+
+    paintLights();                                                    // the vanity side's bulbs and lamp are registered now
     field.appendChild(svg);
     hmLead(sh);
     cat.menu();
     pill("\u{1FA9C} downstairs", "Back down to the hallway", () => { close(); openHallway(); });
     hkArrow(sh, "bottom", "downstairs", () => bfFade(sh, () => openHallway()), { title: "Back down the stairs to the hallway", at: "50%" });
+    arrToB = hkArrow(sh, "right", "the vanity side", () => setView("B"), { title: "Turn to the vanity side of the room", at: "76%" });
+    arrToA = hkArrow(sh, "left", "the bed side", () => setView("A"), { title: "Turn back to the bed", at: "76%" });
+    arrToA.style.display = "none";
     hmTail(sh);
     hsAttach(sh);
     document.body.appendChild(sh.back);
