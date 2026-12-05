@@ -13143,6 +13143,7 @@
   const openCastleByers = (...args) => world.openCastleByers(...args);
   const openLoversLake = (...args) => world.openLoversLake(...args);
   const openHawkinsHigh = (...args) => world.openHawkinsHigh(...args);
+  const openBikeRide = (...args) => world.openBikeRide(...args);
 
   // ── 🚌 HAWKINS, INDIANA ──
   // The bus stop in Hollowbrook (tap the shelter at the end of the Hawkins road, answer "board") takes you here:
@@ -13360,6 +13361,7 @@
     pill("\u{1F3F0} Castle Byers", "Walk out to Castle Byers", () => { close(); openCastleByers(); });
     pill("\u{1F332} Lover\u2019s Lake", "Walk down to Lover\u2019s Lake", () => { close(); openLoversLake(); });
     pill("\u{1F3EB} Hawkins High", "Walk up to Hawkins High", () => { close(); openHawkinsHigh(); });
+    pill("\u{1F6B2} bike ride", "Preview the bike ride to school (temporary, until it is hooked up)", () => { close(); openBikeRide(); });
     pill("\u{1F68C} bus stop", "Take the bus back to Hollowbrook", () => { close(); openHollowbrook(); });
     applyTime(true);
     document.body.appendChild(sh.back);
@@ -19411,7 +19413,7 @@
     const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const sleepAt = hkSleep.at(), sleptElsewhere = sleepAt === "room";                                    // asleep in Mike's room: this room is empty
     const away = sleptElsewhere || (!sleepAt && !hkWhere.here("wills"));                                 // nobody here: the lamps are on and the bed is rumpled
-    let asleep = sleepAt === "wills", scene = false, leaving = false, tid = 0, nAsleep = 0, nAway = 0, nHand = 0, nLampTap = 0;
+    let asleep = sleepAt === "wills", scene = false, leaving = false, headingDown = false, tid = 0, nAsleep = 0, nAway = 0, nHand = 0, nLampTap = 0;
     box.style.background = "#1a0f08";
 
     const W = 360, H = 540;
@@ -19925,10 +19927,10 @@
       if (who === "n") { hideBubble(); say(text); } else speak(who, text);
       tid = setTimeout(step, readTime(text));
     };
-    const play = i => { if (asleep || away || scene) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(MKEY, String(mi)); } catch {} say(MOMS[mi].intro || "Will’s bed, every lamp on, and two people lying very close."); tid = setTimeout(step, reduce ? 300 : 1100); };
+    const play = i => { if (asleep || away || scene || headingDown) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(MKEY, String(mi)); } catch {} say(MOMS[mi].intro || "Will’s bed, every lamp on, and two people lying very close."); tid = setTimeout(step, reduce ? 300 : 1100); };
     const another = () => { let n = Math.floor(Math.random() * (MOMS.length - 1)); n = n >= mi ? n + 1 : n; play(n); };
     const next = () => {
-      if (leaving) return;
+      if (leaving || headingDown) return;                                                                              // dressed and heading down to breakfast: taps must not start a moment (that cancelled the brief and the walk down)
       if (scene) { advanceScene(); return; }
       if (asleep) { say(WR_ASLEEP_SAY[nAsleep++ % WR_ASLEEP_SAY.length]); puff(1); return; }
       if (away) { say(WR_AWAY_SAY[nAway++ % WR_AWAY_SAY.length]); return; }
@@ -20013,9 +20015,10 @@
         ["n", "Not asleep any more, not getting up either. The whole house wakes up around them: a pan, a radio, the smell of toast.", { ms: 2600 }],
         ["n", "Five minutes later, the comforter starts to heave. Yesterday’s clothes get fished off the floor.", { heave: true, jig: true, ms: 2200, a: { dy: 22, mood: "o", L: "lap", R: "lap" }, b: { dy: 22, mood: "o", L: "lap", R: "lap" } }],
         ["n", "Two rumpled heads surface, dressed for the day.", { pj: false, unpile: true, ms: 1800, a: { dy: 0, mood: "smile", look: 1 }, b: { dy: 0, mood: "smile", look: -1 } }]
-      ], () => { tid = setTimeout(briefThenBreakfast, reduce ? 400 : 1200); });
+      ], () => { headingDown = true; tid = setTimeout(briefThenBreakfast, reduce ? 400 : 1200); });
     };
     const tapLamp = () => {
+      if (headingDown) return;                                                                                         // same: the lamp scene would cancel the brief timer
       if (scene) { advanceScene(); return; }
       if (away) { if (nLamp === 1) { nLamp = 0; setLamp("base"); } say(sleptElsewhere ? "The lamp clicks, and nobody stirs. Wherever they are, they are asleep." : "The lamp clicks. Nobody here to put to bed."); return; }
       if (asleep) { wakeUp(); return; }
@@ -25819,6 +25822,241 @@
   }
 
   return { openSoftLanding };
+};
+
+// ════════ bike-ride.js ════════
+// bike-ride.js — 🚲 Will and Mike cycling to Hawkins High (openBikeRide).
+// Part of the keepsake world: see world.js for how the files fit together.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["bike-ride"] = function (ctx) {
+  'use strict';
+  const { hkShell, bfFade } = ctx.lib["hawkins-kit"];
+  // Other scenes are reached through the router, at call time.
+  const world = ctx.world;
+  const openHawkins = (...args) => world.openHawkins(...args);
+
+  // ── THE BIKE RIDE: PIECE 1, THE LOOK AND THE MOTION ──
+  // A side view, a morning, two boys on bikes riding to the right along a quiet street: Will a little behind, Mike a little ahead.
+  // Layers scroll at different speeds (far hills, houses and poles, the road, the grass and bushes in front); wheels spin by CSS,
+  // legs and arms are bent by two-bone IK from the pedals every frame (`frame`), so the knees really turn.
+  // `openBikeRide({ onDone })`: after about RIDE_MS the ride ends; with `onDone` the scene fades out and calls it (this is where the
+  // school hand-off will plug in); without it the ride just stops with an ⟲ again pill and a map pill.
+  // Still to come (see MAP.md Planned): live time and weather, the hand-off from the kitchens, the arrival at the school.
+  // Drawn in its own units (360 x 640; a phone shows about y 30 to 610). Bikes stand on y 528.
+  const RIDE_MS = 14000;
+  function openBikeRide(opts) {
+    opts = opts || {};
+    const sh = hkShell("ao3-bike-ride", "\u{1F6B2} To school");
+    const { sv, rnd } = sh.kit;
+    const { box, sub, field, caption, pill, close } = sh;
+    sub.textContent = "hawkins · on the way to school · morning";
+    caption.textContent = "Backpacks on, kickstands up. Hawkins High is across town.";
+    box.style.background = "#f1c9a8";
+    const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+    if (!document.getElementById("ao3-br-css")) {
+      const st = document.createElement("style"); st.id = "ao3-br-css";
+      st.textContent = "@keyframes brScroll{from{transform:translateX(0)}to{transform:translateX(-360px)}}@keyframes brSpin{to{transform:rotate(360deg)}}@keyframes brCloud{from{transform:translateX(0)}to{transform:translateX(-360px)}}";
+      (document.head || document.documentElement).appendChild(st);
+    }
+
+    const VW = 360, VH = 640, GY = 528;                                                        // GY: the ground the wheels stand on
+    const svg = sv("svg", { viewBox: `0 0 ${VW} ${VH}`, preserveAspectRatio: "xMidYMid slice" });
+    svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+    const defs = sv("defs", {}, svg);
+    const grad = (id, stops) => { const g = sv("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 }, defs); stops.forEach(([o, c]) => sv("stop", { offset: o, "stop-color": c }, g)); };
+    const A = (tag, attrs, parent) => sv(tag, attrs, parent || svg);
+    const r = k => rnd("br-" + k);
+    grad("br-sky", [[0, "#8fb6d8"], [0.45, "#f0cfc0"], [1, "#f7d9a8"]]);
+    const sg = sv("radialGradient", { id: "br-sun", cx: 0.5, cy: 0.5, r: 0.5 }, defs);
+    [[0, "#fff6d0", 0.95], [0.4, "#ffe0a0", 0.45], [1, "#ffd090", 0]].forEach(([o, c, op]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": op }, sg));
+    const stripe = sv("pattern", { id: "br-stripe", width: 14, height: 14, patternUnits: "userSpaceOnUse" }, defs);          // Will's sweater: cream with navy and maroon bands
+    A("rect", { width: 14, height: 14, fill: "#efe3c8" }, stripe); A("rect", { y: 3, width: 14, height: 3, fill: "#26345a" }, stripe); A("rect", { y: 9, width: 14, height: 3, fill: "#7a2a36" }, stripe);
+
+    // ── sky, sun, clouds ──
+    A("rect", { width: VW, height: VH, fill: "url(#br-sky)" });
+    A("circle", { cx: 66, cy: 262, r: 96, fill: "url(#br-sun)" }); A("circle", { cx: 66, cy: 262, r: 17, fill: "#fff4cc" });
+    const scroll = (parent, sec, build) => {                                                    // a layer drawn twice side by side that slides one tile and repeats
+      const g = A("g", {}, parent); g.setAttribute("class", "hk-anim");
+      g.style.animation = reduce ? "none" : `brScroll ${sec}s linear infinite`;
+      build(g, 0); build(g, VW); return g;
+    };
+    scroll(svg, 90, (g, x0) => [[30, 120, 1], [150, 90, 0.8], [270, 150, 1.1]].forEach(([x, y, s], i) => {
+      const c = A("g", { transform: `translate(${x0 + x} ${y}) scale(${s})`, opacity: 0.8 }, g);
+      A("ellipse", { cx: 0, cy: 0, rx: 34, ry: 9, fill: "#fff2e6" }, c); A("ellipse", { cx: -14, cy: -7, rx: 18, ry: 9, fill: "#fff2e6" }, c); A("ellipse", { cx: 12, cy: -9, rx: 20, ry: 10, fill: "#fff2e6" }, c);
+    }));
+
+    // ── far hills and tree line (slow) ──
+    scroll(svg, 34, (g, x0) => {
+      A("path", { d: `M${x0} 340 Q${x0 + 60} 296 ${x0 + 120} 326 T${x0 + 240} 312 T${x0 + 360} 340 V430 H${x0} Z`, fill: "#9fb4b8" }, g);
+      A("path", { d: `M${x0} 372 Q${x0 + 90} 336 ${x0 + 180} 366 T${x0 + 360} 372 V430 H${x0} Z`, fill: "#7f9e8a" }, g);
+      for (let i = 0; i < 12; i++) { const x = x0 + 14 + i * 30 + (r("ft" + i) - 0.5) * 10, h = 22 + r("fh" + i) * 16; A("ellipse", { cx: x, cy: 372 - h * 0.3, rx: 13, ry: h * 0.7, fill: i % 2 ? "#6f9078" : "#7b9a6c" }, g); }
+    });
+
+    // ── houses, trees, a pole (medium) ──
+    const HOUSES = [{ x: 8, w: 108, h: 74, wall: "#e8d3b4", roof: "#8a5a4a", door: "#6b8fb0" }, { x: 168, w: 100, h: 82, wall: "#c9d7c4", roof: "#5e5a66", door: "#a8483c" }];
+    scroll(svg, 11, (g, x0) => {
+      A("rect", { x: x0, y: 408, width: VW, height: 10, fill: "#8fb06a" }, g);
+      HOUSES.forEach((H, i) => {
+        const x = x0 + H.x, y = 412 - H.h;
+        A("rect", { x, y, width: H.w, height: H.h, fill: H.wall }, g);
+        A("path", { d: `M${x - 6} ${y} L${x + H.w / 2} ${y - 34} L${x + H.w + 6} ${y} Z`, fill: H.roof }, g);
+        A("rect", { x: x + H.w * 0.12, y: y + 18, width: 18, height: 20, fill: "#fbe9a8", stroke: "#fff", "stroke-width": 2 }, g);
+        A("rect", { x: x + H.w * 0.66, y: y + 18, width: 18, height: 20, fill: "#fbe9a8", stroke: "#fff", "stroke-width": 2 }, g);
+        A("rect", { x: x + H.w * 0.4, y: y + H.h - 34, width: 16, height: 34, fill: H.door }, g);
+        A("rect", { x: x + H.w * 0.72, y: y - 28, width: 10, height: 22, fill: "#8a6a5a" }, g);                           // chimney
+      });
+      [[132, 1], [296, 1.15]].forEach(([tx, s], i) => {                                                                       // two round trees
+        const t = A("g", { transform: `translate(${x0 + tx} 412) scale(${s})` }, g);
+        A("rect", { x: -3, y: -34, width: 6, height: 34, fill: "#6a4a36" }, t);
+        A("circle", { cx: 0, cy: -48, r: 22, fill: i ? "#d49a3a" : "#7aa04e" }, t); A("circle", { cx: -12, cy: -40, r: 14, fill: i ? "#e0aa4a" : "#8ab45a" }, t); A("circle", { cx: 13, cy: -42, r: 13, fill: i ? "#c88a30" : "#6a9444" }, t);
+      });
+      [[120, 154], [270, 292]].forEach(([a, b]) => {                                                                          // low white fences
+        for (let fx = a; fx < b; fx += 6) A("rect", { x: x0 + fx, y: 396, width: 3, height: 16, fill: "#fbf6ee" }, g);
+        A("rect", { x: x0 + a, y: 400, width: b - a, height: 2.5, fill: "#fbf6ee" }, g);
+      });
+      A("rect", { x: x0 - 2, y: 300, width: 5, height: 118, fill: "#5a4638" }, g);                                            // a pole, with a wire sagging to the next one
+      A("rect", { x: x0 - 10, y: 306, width: 21, height: 3, fill: "#5a4638" }, g);
+      A("path", { d: `M${x0} 308 Q${x0 + 180} 334 ${x0 + 360} 308`, fill: "none", stroke: "#4a4038", "stroke-width": 1.2 }, g);
+    });
+
+    // ── pavement, road, grass (the speed the bikes seem to make) ──
+    scroll(svg, 4, (g, x0) => {
+      A("rect", { x: x0, y: 418, width: VW, height: 34, fill: "#d8cfc2" }, g);                                                 // pavement
+      for (let k = 0; k < 9; k++) A("rect", { x: x0 + k * 40, y: 418, width: 1.5, height: 34, fill: "#bdb3a4" }, g);
+      A("rect", { x: x0, y: 450, width: VW, height: 5, fill: "#b9b3a8" }, g);                                                  // far kerb
+      A("rect", { x: x0, y: 455, width: VW, height: 108, fill: "#5b5e66" }, g);                                                // the road
+      for (let k = 0; k < 6; k++) A("rect", { x: x0 + 10 + k * 60, y: 488, width: 34, height: 4, rx: 2, fill: "#f0d878" }, g);
+      for (let i = 0; i < 40; i++) A("circle", { cx: (x0 + r("rs" + i) * VW).toFixed(1), cy: (460 + r("rt" + i) * 98).toFixed(1), r: 0.9, fill: "#6b6e76" }, g);
+      A("rect", { x: x0, y: 563, width: VW, height: 9, fill: "#b9b3a8" }, g);                                                  // near kerb
+      A("rect", { x: x0, y: 572, width: VW, height: 80, fill: "#7aa24e" }, g);                                                 // grass
+      for (let i = 0; i < 22; i++) { const x = x0 + r("gx" + i) * VW, y = 580 + r("gy" + i) * 50; A("path", { d: `M${x.toFixed(1)} ${y.toFixed(1)} l-2 -7 M${x.toFixed(1)} ${y.toFixed(1)} l1 -8 M${x.toFixed(1)} ${y.toFixed(1)} l4 -6`, stroke: "#5f8a3c", "stroke-width": 1.3, "stroke-linecap": "round", fill: "none" }, g); }
+    });
+
+    // ── the two riders ──
+    const R = 30, L = 84, BB = [40, -R + 4], SEAT = [32, -60], HEAD = [72, -62], HIP = [30, -64], SHO = [46, -98], HAND = [82, -73], CRANK = 11;
+    const ik = (a, b, l1, l2, bend) => {                                                                                       // two bones from a to b; the joint bends by `bend` (+1 clockwise on screen, -1 the other way)
+      let dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy);
+      d = Math.max(Math.abs(l1 - l2) + 0.5, Math.min(l1 + l2 - 0.5, d));
+      const base = Math.atan2(dy, dx), A1 = Math.acos((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d));
+      const ang = base + bend * A1; return [a[0] + l1 * Math.cos(ang), a[1] + l1 * Math.sin(ang)];
+    };
+    const rigs = [];
+    const makeRider = (who, x, y, s, C) => {
+      const g = A("g", { transform: `translate(${x} ${y}) scale(${s})` });
+      const body = A("g", {}, g);
+      const ln = (parent, col, w) => A("path", { d: "M0 0", fill: "none", stroke: col, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, parent);
+      const limb = (parent, col) => A("path", { d: "M0 0", fill: col, stroke: col, "stroke-width": 1.6, "stroke-linejoin": "round" }, parent);
+      const shoe = (parent, col, sole) => { const f = A("g", {}, parent); A("path", { d: "M-6 -3.5 Q-6 -5.5 -2 -5.5 L2 -5.5 Q9 -4.5 9.5 0 L9.5 2.5 L-6 2.5 Z", fill: col }, f); A("rect", { x: -6, y: 1.8, width: 15.5, height: 2, rx: 1, fill: sole }, f); return f; };
+      const farLeg = limb(body, C.jeansD), farShin = limb(body, C.jeansD), farFoot = shoe(body, C.shoeD, "#9a937f");
+      // the bike
+      const wheel = (cx) => {
+        const w = A("g", { transform: `translate(${cx} ${-R})` }, body), sp = A("g", {}, w);
+        sp.setAttribute("class", "hk-anim"); sp.style.cssText = `transform-box:fill-box;transform-origin:center;animation:${reduce ? "none" : "brSpin 0.55s linear infinite"};`;
+        for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; A("line", { x1: 0, y1: 0, x2: ((R - 2) * Math.cos(a)).toFixed(1), y2: ((R - 2) * Math.sin(a)).toFixed(1), stroke: "#cfd3d8", "stroke-width": 0.8 }, sp); }
+        A("circle", { r: R - 1, fill: "none", stroke: "#23252b", "stroke-width": 3.4 }, sp); A("circle", { r: R - 3.4, fill: "none", stroke: "#9aa0a8", "stroke-width": 0.9 }, sp);
+        A("circle", { r: 2.6, fill: "#9aa0a8" }, w);
+      };
+      wheel(0); wheel(L);
+      const fr = (a, b, w) => A("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: C.bike, "stroke-width": w || 3.2, "stroke-linecap": "round" }, body);
+      const RA = [0, -R], FA = [L, -R];
+      fr(RA, BB); fr(RA, SEAT); fr(BB, SEAT); fr(BB, HEAD); fr(SEAT, HEAD, 2.8); fr(HEAD, FA);
+      fr([SEAT[0] - 1, SEAT[1] - 1], [SEAT[0] - 3, SEAT[1] - 7], 2.4); A("rect", { x: SEAT[0] - 11, y: SEAT[1] - 10, width: 15, height: 4, rx: 2, fill: "#2a2a30" }, body);
+      fr(HEAD, [HEAD[0] + 2, HEAD[1] - 10], 2.6); fr([HEAD[0] + 2, HEAD[1] - 10], [HEAD[0] + 11, HEAD[1] - 10], 3);
+      A("circle", { cx: BB[0], cy: BB[1], r: 5, fill: "none", stroke: "#8a8f98", "stroke-width": 1.2 }, body);
+      const crank = A("line", { stroke: "#7a7f88", "stroke-width": 2.4, "stroke-linecap": "round" }, body);
+      // the rider: a body that leans forward (wide shoulders, a hem, a collar), tapered legs and arms, a real head
+      const rider = A("g", {}, body);
+      A("path", { d: "M18 -102 h16 q4 0 4 4 v20 q0 5 -4 5 h-16 q-4 0 -4 -5 v-20 q0 -4 4 -4 Z", fill: C.bag, transform: "rotate(16 26 -88)" }, rider);   // backpack
+      const nearLeg = limb(rider, C.jeans), nearShin = limb(rider, C.jeans), nearFoot = shoe(rider, C.shoe, "#b9b2a0");
+      const torso = `M${HIP[0] - 11} ${HIP[1] + 6} Q${HIP[0] - 15} ${HIP[1] - 14} ${SHO[0] - 12} ${SHO[1] + 2} Q${SHO[0] - 10} ${SHO[1] - 9} ${SHO[0] + 1} ${SHO[1] - 9} Q${SHO[0] + 12} ${SHO[1] - 8} ${SHO[0] + 13} ${SHO[1] + 8} Q${HIP[0] + 17} ${HIP[1] - 12} ${HIP[0] + 9} ${HIP[1] + 7} Z`;
+      A("path", { d: torso, fill: C.sweater, stroke: C.knit ? "#232b40" : "#5a4a3a", "stroke-width": 0.8 }, rider);
+      if (C.knit) { for (let k = 0; k < 4; k++) A("path", { d: `M${HIP[0] - 8 + k * 4} ${HIP[1] + 2} L${SHO[0] - 8 + k * 4} ${SHO[1] + 4}`, stroke: "#46527a", "stroke-width": 1, opacity: 0.6, fill: "none" }, rider); }
+      A("path", { d: `M${HIP[0] - 11.5} ${HIP[1] + 3} L${HIP[0] + 9.5} ${HIP[1] + 4} L${HIP[0] + 9} ${HIP[1] + 8} L${HIP[0] - 11} ${HIP[1] + 8} Z`, fill: C.hem }, rider);                       // ribbed hem
+      const arm = limb(rider, C.sleeve), fore = limb(rider, C.foreCol || C.skin), cuff = C.cuff ? limb(rider, C.cuff) : null;
+      A("circle", { cx: HAND[0], cy: HAND[1], r: 4, fill: C.skin }, rider);
+      const hd = [SHO[0] + 7, SHO[1] - 17];
+      A("path", { d: `M${hd[0] - 4.5} ${hd[1] + 7} L${hd[0] + 4} ${hd[1] + 7} L${hd[0] + 3} ${hd[1] + 17} L${hd[0] - 5} ${hd[1] + 17} Z`, fill: C.neck }, rider);
+      A("path", { d: `M${SHO[0] - 5} ${SHO[1] - 8} Q${SHO[0] + 2} ${SHO[1] - 2} ${SHO[0] + 9} ${SHO[1] - 9} L${SHO[0] + 8} ${SHO[1] - 12} Q${SHO[0] + 1} ${SHO[1] - 6} ${SHO[0] - 5} ${SHO[1] - 12} Z`, fill: C.hem }, rider);   // collar
+      A("circle", { cx: hd[0], cy: hd[1], r: 13, fill: C.skin }, rider);
+      A("ellipse", { cx: hd[0] - 5, cy: hd[1] + 2, rx: 2.6, ry: 3.6, fill: C.neck }, rider);                                                     // ear
+      A("ellipse", { cx: hd[0] + 7, cy: hd[1] + 4, rx: 3.4, ry: 2.2, fill: "#f2a898", opacity: 0.5 }, rider);                                   // cheek
+      A("circle", { cx: hd[0] + 6, cy: hd[1] - 1.5, r: 1.7, fill: "#2a1e1a" }, rider);                                                         // eye
+      A("path", { d: `M${hd[0] + 3.5} ${hd[1] - 5} q3 -1.6 6 0`, stroke: "#3a2a22", "stroke-width": 1, fill: "none", "stroke-linecap": "round" }, rider);   // brow
+      A("path", { d: `M${hd[0] + 4.5} ${hd[1] + 6.5} q2.6 1.8 5 0`, stroke: "#9a5a4a", "stroke-width": 1.1, fill: "none", "stroke-linecap": "round" }, rider);
+      A("path", { d: `M${hd[0] + 12.2} ${hd[1] + 1} q2.4 1.4 0 3.2`, stroke: "#d9a888", "stroke-width": 1.3, fill: "none", "stroke-linecap": "round" }, rider);   // nose
+      C.hair(hd, rider);
+      rigs.push({ g, body, rider, crank, farLeg, farShin, farFoot, nearLeg, nearShin, nearFoot, arm, fore, cuff, ph: C.ph, rate: C.rate, bob: C.bob });
+    };
+    const WILL = { jeans: "#3f5f86", jeansD: "#2f4a6c", shoe: "#efe8d8", shoeD: "#cfc7b4", sweater: "url(#br-stripe)", sleeve: "url(#br-stripe)", foreCol: "url(#br-stripe)", cuff: "#26345a", hem: "#26345a", bag: "#c9a23a", skin: "#f3caa6", neck: "#dfb391", bike: "#b04a3a", ph: 0, rate: 1.12, bob: 0.9,
+      hair: (hd, p) => {                                                                                                   // a soft brown mop: a full back, a rounded top, a fringe swept over the forehead
+        const [x, y] = hd, C1 = "#4a3426", C2 = "#654a37", ear = () => A("ellipse", { cx: x - 4, cy: y + 2.5, rx: 2.6, ry: 3.6, fill: "#dfb391" }, p);
+        A("ellipse", { cx: x - 12, cy: y - 2, rx: 6.5, ry: 12, fill: C1 }, p);
+        [[-4, -9.5, 8.5], [3, -10, 8.5], [-11, -6, 6], [9, -8, 5.5]].forEach(([dx, dy, rr]) => A("circle", { cx: x + dx, cy: y + dy, r: rr, fill: C1 }, p));
+        A("path", { d: `M${x - 12} ${y - 6} Q${x - 2} ${y - 20} ${x + 11} ${y - 9} Q${x + 14} ${y - 6} ${x + 12} ${y - 3} Q${x + 9.5} ${y - 7.5} ${x + 6} ${y - 5.5} Q${x + 4} ${y - 9.5} ${x - 0.5} ${y - 6.5} Q${x - 4} ${y - 8} ${x - 7} ${y - 4} Q${x - 10} ${y - 5} ${x - 12} ${y - 4} Z`, fill: C1 }, p);
+        [[-7, -13, 0, -17], [-1, -15, 7, -13], [3, -9, 9.5, -8.5]].forEach(([x1, y1, x2, y2]) => A("path", { d: `M${x + x1} ${y + y1} Q${x + (x1 + x2) / 2} ${y + y1 - 4} ${x + x2} ${y + y2}`, stroke: C2, "stroke-width": 1.4, fill: "none", "stroke-linecap": "round" }, p));
+        A("path", { d: `M${x - 13} ${y + 1} q1 7 5 10`, stroke: C1, "stroke-width": 4.5, fill: "none", "stroke-linecap": "round" }, p);       // hair at the nape
+        ear();
+      } };
+    const MIKE = { jeans: "#2d3040", jeansD: "#22242f", shoe: "#2a2a30", shoeD: "#1c1c22", sweater: "#2f3a52", sleeve: "#2f3a52", hem: "#232b40", knit: true, bag: "#2b5f9e", skin: "#f3caa6", neck: "#dfb391", bike: "#3a5f7a", ph: 2.1, rate: 1, bob: 0.8,
+      hair: (hd, p) => {                                                                                                   // dark and tousled: curls piled on top and at the back, a few over the forehead
+        const [x, y] = hd, C1 = "#2c211e", C2 = "#4a3830", ear = () => A("ellipse", { cx: x - 4, cy: y + 2.5, rx: 2.6, ry: 3.6, fill: "#dfb391" }, p);
+        A("ellipse", { cx: x - 13, cy: y - 1, rx: 7, ry: 12.5, fill: C1 }, p);
+        [[-12, -6, 6], [-9, -11, 6.5], [-3, -14, 7], [4, -13, 6.5], [10, -9, 5], [-14, 2, 5], [-12, 9, 4]].forEach(([dx, dy, rr]) => A("circle", { cx: x + dx, cy: y + dy, r: rr, fill: C1 }, p));
+        [[9, -6, 3.6], [5, -8, 3.8], [0.5, -7.5, 3.4], [-4, -7, 3.2]].forEach(([dx, dy, rr]) => A("circle", { cx: x + dx, cy: y + dy, r: rr, fill: C1 }, p));   // the curls of the fringe
+        [[-9, -13], [-2, -16], [5, -14], [-13, -5]].forEach(([dx, dy]) => A("path", { d: `M${x + dx - 3} ${y + dy + 1.5} q3 -3.5 6 0`, stroke: C2, "stroke-width": 1.2, fill: "none", "stroke-linecap": "round" }, p));
+        ear();
+      } };
+    makeRider("will", 34, GY, 1, WILL);                                                         // Will, a little behind
+    makeRider("mike", 188, GY - 6, 0.97, MIKE);                                                // Mike, a little ahead
+    const frame = t => {
+      rigs.forEach(k => {
+        const th = reduce ? 0.6 + k.ph : t * 2 * Math.PI * k.rate / 0.9 + k.ph;
+        const P1 = [BB[0] + CRANK * Math.cos(th), BB[1] + CRANK * Math.sin(th)], P2 = [BB[0] - CRANK * Math.cos(th), BB[1] - CRANK * Math.sin(th)];
+        k.crank.setAttribute("x1", P1[0]); k.crank.setAttribute("y1", P1[1]); k.crank.setAttribute("x2", P2[0]); k.crank.setAttribute("y2", P2[1]);
+        const tap = (el, p, q, wa, wb) => { const dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, f = n => n.toFixed(1);
+          el.setAttribute("d", `M${f(p[0] + nx * wa / 2)} ${f(p[1] + ny * wa / 2)} L${f(q[0] + nx * wb / 2)} ${f(q[1] + ny * wb / 2)} L${f(q[0] - nx * wb / 2)} ${f(q[1] - ny * wb / 2)} L${f(p[0] - nx * wa / 2)} ${f(p[1] - ny * wa / 2)} Z`); };
+        const leg = (P, up, down, foot) => { const kn = ik(HIP, P, 30, 30, -1), ank = [P[0] + 1, P[1] - 1]; tap(up, HIP, kn, 13, 9); tap(down, kn, ank, 9, 6.5); foot.setAttribute("transform", `translate(${(P[0] + 1).toFixed(1)} ${(P[1] + 1).toFixed(1)})`); };
+        leg(P1, k.nearLeg, k.nearShin, k.nearFoot); leg(P2, k.farLeg, k.farShin, k.farFoot);
+        const el = ik(SHO, HAND, 25, 24, 1);
+        tap(k.arm, SHO, el, 9, 7); tap(k.fore, el, HAND, 6.5, 5);
+        if (k.cuff) { const lp = f => [el[0] + (HAND[0] - el[0]) * f, el[1] + (HAND[1] - el[1]) * f]; tap(k.cuff, lp(0.74), lp(0.9), 5.6, 5.4); }
+        const bob = reduce ? 0 : Math.sin(th * 2) * k.bob; k.rider.setAttribute("transform", `translate(0 ${bob.toFixed(2)})`);
+      });
+    };
+    frame(0);
+    let raf = 0, t0 = 0, over = false;
+    const loop = ts => { if (!document.body.contains(sh.back)) return; if (!t0) t0 = ts; frame((ts - t0) / 1000); raf = requestAnimationFrame(loop); };
+    if (!reduce) raf = requestAnimationFrame(loop);
+
+    // ── in front: bushes and a hydrant going by quickly, then the light ──
+    scroll(svg, 2.6, (g, x0) => {
+      [[40, 1], [210, 1.25]].forEach(([bx, s], i) => {
+        const b = A("g", { transform: `translate(${x0 + bx} 640) scale(${s})` }, g);
+        A("ellipse", { cx: 0, cy: -12, rx: 34, ry: 20, fill: "#4f7a3a" }, b); A("ellipse", { cx: -16, cy: -20, rx: 18, ry: 14, fill: "#5f8c46" }, b); A("ellipse", { cx: 14, cy: -22, rx: 16, ry: 13, fill: "#476e34" }, b);
+      });
+      A("rect", { x: x0 + 128, y: 604, width: 9, height: 20, rx: 3, fill: "#c8453a" }, g); A("rect", { x: x0 + 125, y: 604, width: 15, height: 5, rx: 2, fill: "#c8453a" }, g);
+    });
+    A("rect", { width: VW, height: VH, fill: "#ffd9a0", opacity: 0.08, "pointer-events": "none" });
+
+    field.appendChild(svg);
+
+    // ── the caption follows the ride; the ride ends by itself ──
+    const LINES = [[0, "Backpacks on, kickstands up. Hawkins High is across town."], [4200, "Will pedals a little harder to keep up."], [8200, "Mike pretends he isn’t racing."], [11800, "The school is up ahead."]];
+    LINES.forEach(([ms, txt]) => { if (ms) sh.later(() => { if (!over) caption.textContent = txt; }, ms); });
+    const finish = () => {
+      if (over) return; over = true; cancelAnimationFrame(raf);
+      if (opts.onDone) { bfFade(sh, () => opts.onDone()); return; }
+      caption.textContent = "They roll up to the bike rack. (That is as far as this piece goes for now.)";
+      pill("\u27F2 again", "Ride it again", () => { close(); openBikeRide(opts); });
+    };
+    sh.later(finish, reduce ? 3000 : RIDE_MS);
+    pill("\u23ED skip", "Skip the ride", finish);
+    pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { over = true; close(); openHawkins(); });
+    sh.onClose = () => { over = true; cancelAnimationFrame(raf); };
+    document.body.appendChild(sh.back);
+  }
+
+  return { openBikeRide };
 };
 
 // ════════ world.js ════════
