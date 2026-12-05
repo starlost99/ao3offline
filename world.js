@@ -530,7 +530,7 @@
   // opts.owner: the scene's outer element; if it is ever removed without closing, the sound stops by itself.
   function hkAmbience(opts) {
     const muffled = !!(opts && opts.muffled), owner = opts && opts.owner;
-    const LVL = muffled ? 0.3 : 1;                                                            // indoors the whole bed sits well under the lawn's level: calm, cosy
+    const LVL = muffled ? 0.3 : ((opts && opts.level) || 1), BOOST = !muffled && opts && opts.level > 1;   // opts.level: a scene may ask for more than the lawn's level (the cottage kitchen's window, heard on a small phone speaker)                                                            // indoors the whole bed sits well under the lawn's level: calm, cosy
     let ac = null, master = null, lowp = null, grp = null, want = null, closed = false, waiting = false, noise = null, quiet = false, duckF = 1;
     const rand = (lo, hi) => lo + Math.random() * (hi - lo);
     const noiseBuf = () => {
@@ -594,8 +594,10 @@
         every(() => blip(rand(900, 1600), 600, 0.05, 0.04), 700, 2600);                       // a drip somewhere
       } else if (kind === "fog") {
         bed("lowpass", muffled ? 200 : 260, 0.7, muffled ? 0.025 : 0.04, 0.07, muffled ? 0.008 : 0.015);
+        if (BOOST) bed("bandpass", 600, 0.5, 0.03, 0.06, 0.01);                                 // a little higher air, so a phone speaker has something to play
       } else if (kind === "snow") {
         bed("lowpass", muffled ? 180 : 220, 0.6, muffled ? 0.016 : 0.025, 0.05, muffled ? 0.006 : 0.01);   // snow muffles everything
+        if (BOOST) bed("bandpass", 600, 0.5, 0.02, 0.05, 0.008);
       } else {
         if (kind === "leaves") { bed("bandpass", muffled ? 320 : 450, 0.7, muffled ? 0.03 : 0.05, muffled ? 0.07 : 0.13, muffled ? 0.02 : 0.045); if (!muffled) bed("highpass", 3500, 0.5, 0.012, 0.13, 0.011); }   // gusts, and the rustle in them
         else bed("lowpass", muffled ? 300 : 380, 0.6, muffled ? 0.008 : 0.012, 0.06, muffled ? 0.004 : 0.006);                                    // a faint breeze
@@ -5174,6 +5176,144 @@
   return { miPhase, miShow };
 };
 
+// ════════ lib/update-forecast.js ════════
+// lib/update-forecast.js — the fic forecast: tap the bookcase in the reading nook and a card shows the "weather" for the fics you are reading, i.e. how likely each is to update in the next seven days.
+// Part of the keepsake world: see world.js for how the files fit together. Read-only: it saves nothing, needs no network, adds nothing to the tracker.
+// It only uses what the tracker already knows about each fic: `lastUpdate` (how long it has been quiet), `avgUpdateDays` (its usual gap between updates), `finished`, `currentChapter` / `readChapterFor`.
+//   ufForecast(f, now) -> { p7, days: [7 numbers, the chance the next update lands on each of the coming days, today first], icon, word, quiet, avg, best } or { p7: null, ... } when there is no rhythm to go on
+//   ufShow(sh)         -> opens the card over the scene `sh` (a hkShell); tap outside it or the button to close
+//
+// The guess, in plain words: updates come at roughly regular gaps (a gamma curve of shape 3 with the fic's average gap as its mean, so "every 7 days" is usually 4 to 10, not wildly random).
+// Given the fic has already been quiet for d days, the chance the next update falls in a given day is the slice of that curve for the day divided by what is left of it. A fic that is more than
+// about a fifth over its usual gap is also less and less likely to be alive at all, so its chance fades (a fic quiet for five gaps is close to frozen).
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["lib/update-forecast"] = function (ctx) {
+  'use strict';
+  const { getTracked, isWip, daysSince, readChapterFor } = ctx.core;
+  const SERIF = "Georgia,'Times New Roman',serif", GOLD = "#d0577f", LILAC = "#b9798f", BODY = "#7a4a5a", INK = "#b94d73", PINK = "#f3b6c7";   // coquette: blush and cream, dusty rose ink, soft bows and hearts (GOLD/LILAC keep their old names: they are the accent and the muted colour)
+
+  // the gamma(3) curve with mean `avg`: F(x) = 1 - e^(-lx) (1 + lx + (lx)^2 / 2), l = 3 / avg
+  const cdf = (x, avg) => { const lx = 3 * Math.max(0, x) / avg; return 1 - Math.exp(-lx) * (1 + lx + lx * lx / 2); };
+
+  // the weather for a chance of an update in the next seven days
+  const SKY = [
+    { min: 0.85, icon: "☀️", word: "Sunny", line: "An update is very likely this week." },
+    { min: 0.65, icon: "\u{1F324}️", word: "Mostly sunny", line: "Good odds of an update soon." },
+    { min: 0.42, icon: "⛅", word: "Partly cloudy", line: "Could go either way." },
+    { min: 0.22, icon: "☁️", word: "Overcast", line: "Not likely this week, but not out of the question." },
+    { min: 0.08, icon: "\u{1F32B}️", word: "Foggy", line: "A faint chance. It has gone quiet." },
+    { min: 0, icon: "❄️", word: "Frozen over", line: "Very unlikely. It has been silent a long while." }
+  ];
+  const skyOf = p => SKY.find(s => p >= s.min);
+
+  function ufForecast(f, now) {
+    now = now || new Date();
+    const quiet = daysSince(f.lastUpdate), avg = Number(f.avgUpdateDays) || 0;
+    if (quiet == null || avg <= 0) return { p7: null, days: null, icon: "\u{1F301}", word: "No forecast yet", line: "Not enough updates to guess its rhythm.", quiet, avg: avg || null, best: null };
+    const A = Math.max(1, avg), d = Math.max(0, quiet);
+    const alive = d <= 1.2 * A ? 1 : Math.exp(-(d - 1.2 * A) / A);                      // fades once it is overdue
+    const left = 1 - cdf(d, A);
+    const slice = i => left > 1e-6 ? (cdf(d + i + 1, A) - cdf(d + i, A)) / left : Math.exp(-3 * i / A) * (1 - Math.exp(-3 / A));   // the share of what is left of the curve that falls on day i (far past its gap the curve has run out: a steady rate instead)
+    const days = [];                                                                       // the chance the next update lands on day i (0 = today); together they add up to the chance of one this week
+    for (let i = 0; i < 7; i++) days.push(Math.min(1, Math.max(0, slice(i))) * alive);
+    const p7 = Math.min(1, days.reduce((a, b) => a + b, 0));
+    let best = 0; days.forEach((v, i) => { if (v > days[best]) best = i; });
+    const sky = A <= 2 && p7 >= 0.85 ? { icon: "⛈️", word: "Thunder", line: "It updates almost daily, so expect noise." } : skyOf(p7);
+    return { p7, days, icon: sky.icon, word: sky.word, line: sky.line, quiet, avg: A, best };
+  }
+
+  // the fics you are reading: ongoing, not finished, and started (read at least a chapter); if none is started, every ongoing one
+  function readingFics() {
+    const all = getTracked().filter(f => { try { return !f.finished && isWip(f); } catch (e) { return false; } });
+    const started = all.filter(f => { let r = 0; try { r = Number(readChapterFor(f)) || 0; } catch (e) { r = 0; } return (r || Number(f.currentChapter) || 0) > 0; });
+    return { list: started.length ? started : all, all: !started.length };
+  }
+
+  function ufShow(sh) {
+    if (!sh.back.isConnected || sh.back.querySelector("[data-fic-forecast]")) return;
+    const el = sh.kit.el, now = new Date();
+    const veil = el("div", "position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);overflow:hidden;background:rgba(74,34,50,0.52);animation:ufVeil .35s ease-out;font-family:" + SERIF + ";");
+    veil.setAttribute("data-fic-forecast", "");
+    const css = document.createElement("style");
+    css.textContent = "@keyframes ufVeil{from{opacity:0}to{opacity:1}}@keyframes ufBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}" +
+      "@media (prefers-reduced-motion:reduce){[data-fic-forecast],[data-fic-forecast] *{animation:none!important}}[data-fic-forecast] ::-webkit-scrollbar{display:none}";
+    veil.appendChild(css);
+    const frame = el("div", "position:relative;width:100%;max-width:350px;max-height:100%;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;border-radius:26px;background:radial-gradient(circle at 85% 0%,rgba(255,255,255,0.9),rgba(255,255,255,0) 50%),linear-gradient(180deg,#fff7f3,#fde4eb);border:1.5px solid #f3b6c7;box-shadow:0 14px 50px rgba(190,80,120,0.38),inset 0 0 0 4px rgba(255,255,255,0.65);color:#7a4a5a;");
+    frame.setAttribute("role", "dialog"); frame.setAttribute("aria-label", "The fic forecast");
+    const card = el("div", "position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;box-sizing:border-box;padding:20px 16px 16px;");
+    frame.appendChild(el("div", "flex:none;height:10px;background:radial-gradient(circle at 8px 0,#f6b4c6 6.5px,rgba(246,180,198,0) 7px) 0 0/16px 10px repeat-x;"));   // a scalloped trim along the top
+    frame.appendChild(card);
+
+    const { list, all } = readingFics();
+    const rows = list.map(f => ({ f, fc: ufForecast(f, now) })).sort((a, b) => (b.fc.p7 == null ? -1 : b.fc.p7) - (a.fc.p7 == null ? -1 : a.fc.p7));
+    const known = rows.filter(r => r.fc.p7 != null);
+    const label = (t, extra) => el("div", "font-size:12px;letter-spacing:0.08em;font-style:italic;color:" + LILAC + ";margin:18px 0 8px;text-align:center;" + (extra || ""), "\u2661 " + t + " \u2661");
+    const titleOf = f => f.title || ("Work " + f.workId);
+
+    // ── head: the outlook for the whole shelf ──
+    const head = el("div", "text-align:center;");
+    const sunny = known.filter(r => r.fc.p7 >= 0.65).length, expected = known.reduce((s, r) => s + r.fc.p7, 0);
+    const big = !rows.length ? "\u{1F4D6}" : !known.length ? "\u{1F301}" : skyOf(Math.min(0.99, expected / Math.max(1, known.length) + (sunny ? 0.1 : 0))).icon;
+    const bow = sh.kit.sv("svg", { viewBox: "0 0 60 30", width: 46, height: 23 }); bow.style.cssText = "display:block;margin:0 auto 2px;overflow:visible;";   // a little satin bow
+    sh.kit.sv("path", { d: "M30 15 C20 2 4 2 4 13 C4 24 20 25 30 15 Z", fill: "#f7a8bf", stroke: "#e57a9c", "stroke-width": 1 }, bow);
+    sh.kit.sv("path", { d: "M30 15 C40 2 56 2 56 13 C56 24 40 25 30 15 Z", fill: "#f7a8bf", stroke: "#e57a9c", "stroke-width": 1 }, bow);
+    sh.kit.sv("path", { d: "M26 17 L18 29 L25 26 L28 30 Z M34 17 L42 29 L35 26 L32 30 Z", fill: "#f48fb0", stroke: "#e57a9c", "stroke-width": 0.8 }, bow);
+    sh.kit.sv("circle", { cx: 30, cy: 15, r: 4.2, fill: "#e5799c" }, bow);
+    head.appendChild(bow);
+    head.appendChild(el("div", "font-size:54px;line-height:1.1;margin:2px 0 6px;animation:ufBob 5s ease-in-out infinite;filter:drop-shadow(0 3px 6px rgba(229,121,156,0.35));", big));
+    head.appendChild(el("div", "font-size:12px;letter-spacing:0.2em;text-transform:lowercase;font-style:italic;color:" + LILAC + ";", "\u2661 the fic forecast \u2661"));
+    head.appendChild(el("div", "font-size:23px;letter-spacing:0.03em;font-style:italic;color:" + INK + ";margin-top:3px;",
+      !rows.length ? "A quiet shelf" : !known.length ? "No rhythm yet" : sunny ? (sunny === 1 ? "One bright spot" : sunny + " bright spots") + " this week" : "A still week ahead"));
+    head.appendChild(el("div", "font-size:12.5px;color:" + BODY + ";margin-top:5px;",
+      !rows.length ? "You are not reading any ongoing fics right now." : known.length ? `Expect about ${expected < 0.5 ? "no" : Math.round(expected)} update${Math.round(expected) === 1 ? "" : "s"} from the ${rows.length} fic${rows.length === 1 ? "" : "s"} you are following.` : "Their update history is too thin to guess from."));
+    card.appendChild(head);
+    if (all && rows.length) card.appendChild(el("div", "font-size:11.5px;line-height:1.4;color:" + LILAC + ";margin-top:8px;text-align:center;font-style:italic;", "You have not started any of them yet, so this shows every ongoing fic."));
+
+    // ── one row per fic: the weather, the title, how it usually goes, and the next seven days ──
+    if (rows.length) card.appendChild(label("The next seven days"));
+    const dayLetters = Array.from({ length: 7 }, (_, i) => { const d = new Date(now.getTime() + i * 86400000); return i === 0 ? "now" : d.toLocaleDateString("en-GB", { weekday: "narrow", timeZone: "Europe/Prague" }); });
+    const col = el("div", "display:flex;flex-direction:column;gap:8px;");
+    rows.forEach(({ f, fc }) => {
+      const r = el("div", "padding:10px 12px;border-radius:18px;background:rgba(255,255,255,0.72);border:1.5px dashed #f3b6c7;box-shadow:0 2px 8px rgba(229,121,156,0.12);");
+      const top = el("div", "display:flex;align-items:center;gap:10px;");
+      top.appendChild(el("div", "flex:none;font-size:28px;line-height:1;", fc.icon));
+      const mid = el("div", "flex:1 1 auto;min-width:0;");
+      mid.appendChild(el("div", "font-size:14.5px;line-height:1.25;color:#8a3e5c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;", titleOf(f)));
+      mid.appendChild(el("div", "font-size:11.5px;color:" + LILAC + ";margin-top:2px;",
+        fc.p7 == null ? fc.line : `${fc.word} · usually every ${fc.avg}d · quiet ${fc.quiet}d`));
+      top.appendChild(mid);
+      if (fc.p7 != null) top.appendChild(el("div", "flex:none;font-size:20px;font-style:italic;color:" + GOLD + ";", Math.min(99, Math.round(fc.p7 * 100)) + "%"));
+      r.appendChild(top);
+      if (fc.days) {
+        const mx = Math.max(...fc.days, 0.05), strip = el("div", "display:flex;align-items:flex-end;gap:5px;height:34px;margin-top:9px;");
+        fc.days.forEach((v, i) => {
+          const c = el("div", "flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px;");
+          c.appendChild(el("div", `width:100%;max-width:26px;height:${Math.max(2, Math.round(v / mx * 20))}px;border-radius:4px 4px 2px 2px;background:${i === fc.best ? "linear-gradient(180deg,#f7a3bd,#d95f86)" : "#f8d3de"};`));
+          c.appendChild(el("div", "font-size:9px;letter-spacing:0.04em;color:" + (i === fc.best ? GOLD : LILAC) + ";line-height:1;", dayLetters[i]));
+          strip.appendChild(c);
+        });
+        r.appendChild(strip);
+        const bestD = new Date(now.getTime() + fc.best * 86400000);
+        r.appendChild(el("div", "font-size:11.5px;line-height:1.4;font-style:italic;color:" + GOLD + ";margin-top:7px;",
+          fc.p7 < 0.08 ? fc.line : `${fc.line} Most likely ${fc.best === 0 ? "today" : fc.best === 1 ? "tomorrow" : "on " + bestD.toLocaleDateString("en-GB", { weekday: "long", timeZone: "Europe/Prague" })}.`));
+      }
+      col.appendChild(r);
+    });
+    card.appendChild(col);
+
+    card.appendChild(el("div", "font-size:11px;line-height:1.45;color:" + LILAC + ";margin-top:12px;text-align:center;font-style:italic;", "A guess from each fic’s usual gap between updates and how long it has been quiet. It is weather, not a promise."));
+
+    const btn = el("button", "display:block;margin:0 auto;padding:10px 26px;border-radius:999px;border:1.5px solid #fff;background:linear-gradient(180deg,#f9a9c1,#e5799c);color:#fff;font:inherit;font-style:italic;letter-spacing:0.08em;cursor:pointer;box-shadow:0 4px 14px rgba(229,121,156,0.45);", "\u2661 close \u2661");
+    btn.type = "button";
+    const foot = el("div", "flex:none;position:relative;padding:12px 14px;background:linear-gradient(180deg,rgba(253,228,235,0),rgba(253,228,235,0.96) 38%);margin-top:-14px;");
+    foot.appendChild(btn); frame.appendChild(foot);
+    veil.appendChild(frame);
+    veil.addEventListener("click", ev => { ev.stopPropagation(); if (ev.target === veil || ev.target === btn) veil.remove(); });
+    sh.back.appendChild(veil);
+  }
+
+  return { ufForecast, ufShow };
+};
+
 // ════════ lib/house-menu.js ════════
 // lib/house-menu.js — the three buttons every room of your cottage carries in its top menu (hallway, living room, reading nook):
 //   🔍 find them        takes you to wherever Will and Mike are right now (hidden in the room they are in)
@@ -5669,6 +5809,24 @@
     return true;
   }
 
+  // the Reading Dashboard (the reading nook's floor books): presses the page's own dashboard button, nothing redrawn, so it behaves exactly as it does there.
+  // The button is the header link whose text says "Dashboard" (not the Period Tracker). Whatever overlay it opens at z-index 999000 to 1000001 is lifted
+  // above the room for the first second or so (the dashboard puts its own back when it closes). Returns false if no such button is found; if the app
+  // renames it, fix the finder here.
+  function navOpen(re) {
+    const btn = Array.from(document.querySelectorAll("#header ul.primary.navigation a")).find(a => re.test(a.textContent || "") && !/Period Tracker|Day \d+/.test(a.textContent || ""));
+    if (!btn) return false;
+    const seen = new Set();
+    const hot = () => Array.from(document.body.children).filter(el => { const z = parseInt(el.style && el.style.zIndex, 10); return z >= 999000 && z < 1000002 && el.style.display !== "none"; });
+    hot().forEach(el => seen.add(el));
+    btn.click();
+    const lift = () => hot().forEach(el => { if (!seen.has(el)) el.style.zIndex = "1000010"; });
+    lift(); [60, 200, 450, 900, 1500].forEach(ms => setTimeout(lift, ms));
+    return true;
+  }
+  const dbOpen = () => navOpen(/dashboard/i);          // the Reading Dashboard (the floor books)
+  const ftOpen = () => navOpen(/fic\s*tracker/i);     // the Fic Tracker (the books on the little table)
+
   // the diary lifts a little, then `go` runs (at once under reduced motion)
   function dtLift(el, calm, go) {
     if (calm || !el || !el.animate) { go(); return; }
@@ -5696,7 +5854,7 @@
     return d;
   }
 
-  return { dtOpen, dtLift, dtDraw };
+  return { dtOpen, dbOpen, ftOpen, dtLift, dtDraw };
 };
 
 // ════════ graveyard.js ════════
@@ -24660,15 +24818,17 @@
 };
 
 // ════════ reading-nook.js ════════
-// reading-nook.js — 📖 the reading nook inside your cottage (openReadingNook). The look only: nothing in it is tappable yet.
+// reading-nook.js — 📖 the reading nook inside your cottage (openReadingNook). Mostly the look; the taps are listed in MAP.md (the armchair: settle in).
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["reading-nook"] = function (ctx) {
   'use strict';
   const { hkShell, hkWxGet, hkEnvWatch, bfFade, hkArrow } = ctx.lib["hawkins-kit"];
   const { miShow } = ctx.lib["moon-info"];   // tap the moon in the window for the moon card
+  const { ufShow } = ctx.lib["update-forecast"];   // tap the bookcase for the fic forecast
   const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
   const { hcMount } = ctx.lib["house-cat"];
-  const { hlApply } = ctx.lib["house-lights"];   // the whole house goes dark while the bedroom lights are off   // the cat that drifts between the rooms
+  const { dbOpen, ftOpen } = ctx.lib["diary-tracker"];   // the floor books open the Reading Dashboard, the books on the little table the Fic Tracker
+  const { hlApply, hlOff } = ctx.lib["house-lights"];   // the whole house goes dark while the bedroom lights are off   // the cat that drifts between the rooms
   const { hsAttach, hsEnter } = ctx.lib["home-sound"];   // the music from the garden carries on in here
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
@@ -24912,20 +25072,61 @@
       rect(158, 386, 152, 2, { fill: "#2b2038", opacity: 0.14 });
     }
 
-    // ── curtains on a brass rod: cream linen, tied back with a rose ribbon and a heart ──
+    // ── curtains on a brass rod: cream linen, tied back with a rose ribbon and a heart (tap them: the ribbon comes undone and they close) ──
+    let s_nkCurt = null;
+    let nkSeat = null;   // settle in (12-05): the armchair; `addPill()` adds the stand up pill to the top row
     {
       line([142, 166], [326, 166], { stroke: BRASS, "stroke-width": 3, "stroke-linecap": "round" });
       circ(141, 166, 3.6, { fill: GOLD, stroke: BRASS, "stroke-width": 0.7 }); circ(327, 166, 3.6, { fill: GOLD, stroke: BRASS, "stroke-width": 0.7 });
+      const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      const later = (fn, ms) => (sh.later ? sh.later(fn, ms) : setTimeout(fn, ms));
       const panel = mirror => {
         const X = x => mirror ? 468 - x : x;
-        const g = grp({});
-        path(`M${X(148)} 169 L${X(166)} 169 C${X(166)} 220 ${X(163)} 270 ${X(162)} 298 C${X(165)} 330 ${X(170)} 380 ${X(172)} 418 L${X(144)} 418 C${X(146)} 380 ${X(149)} 330 ${X(150)} 298 C${X(149)} 270 ${X(148)} 220 ${X(148)} 169 Z`, { fill: "#f2e6d6", stroke: "#dcc8b0", "stroke-width": 0.8 }, g);
-        [152, 156, 160, 164].forEach((x, i) => path(`M${X(x)} 172 C${X(x)} 230 ${X(x - 1 + (i % 2))} 280 ${X(x - 2)} 298 C${X(x - 2 + i)} 340 ${X(x - 3 + i)} 390 ${X(x - 6 + i * 2.6)} 416`, { fill: "none", stroke: "#d6c1a8", "stroke-width": 0.7, opacity: 0.75 }, g));
-        for (let i = 0; i < 6; i++) circ(X(149 + i * 3.1), 169, 1.6, { fill: "none", stroke: BRASS, "stroke-width": 0.8 }, g);
-        rect(Math.min(X(147), X(165)), 296, 18, 6, { fill: ROSE, rx: 2 }, g);
-        heart(g, X(156), 298.4, 2.2, "#fbe6ec");
+        const OUT = X(144);                                                   // the outer edge: the closed drape grows from here
+        const tied = grp({});                                                 // the drape tied back (the old look)
+        path(`M${X(148)} 169 L${X(166)} 169 C${X(166)} 220 ${X(163)} 270 ${X(162)} 298 C${X(165)} 330 ${X(170)} 380 ${X(172)} 418 L${X(144)} 418 C${X(146)} 380 ${X(149)} 330 ${X(150)} 298 C${X(149)} 270 ${X(148)} 220 ${X(148)} 169 Z`, { fill: "#f2e6d6", stroke: "#dcc8b0", "stroke-width": 0.8 }, tied);
+        [152, 156, 160, 164].forEach((x, i) => path(`M${X(x)} 172 C${X(x)} 230 ${X(x - 1 + (i % 2))} 280 ${X(x - 2)} 298 C${X(x - 2 + i)} 340 ${X(x - 3 + i)} 390 ${X(x - 6 + i * 2.6)} 416`, { fill: "none", stroke: "#d6c1a8", "stroke-width": 0.7, opacity: 0.75 }, tied));
+        for (let i = 0; i < 6; i++) circ(X(149 + i * 3.1), 169, 1.6, { fill: "none", stroke: BRASS, "stroke-width": 0.8 }, tied);
+        const rib = grp({});                                                  // the rose ribbon and its heart (it comes undone)
+        rect(Math.min(X(147), X(165)), 296, 18, 6, { fill: ROSE, rx: 2 }, rib);
+        heart(rib, X(156), 298.4, 2.2, "#fbe6ec");
+        rib.style.transformOrigin = `${X(156)}px 299px`;
+        // the drape drawn closed: it reaches the middle of the window (234), straight and gathered, to the floor
+        const shut = grp({});
+        const IN = X(237);
+        path(`M${OUT} 169 L${IN} 169 L${IN} 414 C${X(226)} 419 ${X(214)} 413 ${X(202)} 418 C${X(188)} 422 ${X(172)} 414 ${X(158)} 419 L${OUT} 418 Z`, { fill: "#f2e6d6", stroke: "#dcc8b0", "stroke-width": 0.8 }, shut);
+        [[150, 0.1], [172, 0.12], [194, 0.1], [216, 0.12]].forEach(([x, o]) => path(`M${X(x)} 170 C${X(x + 5)} 250 ${X(x - 4)} 330 ${X(x + 2)} 418 L${X(x + 12)} 418 C${X(x + 7)} 330 ${X(x + 16)} 250 ${X(x + 11)} 170 Z`, { fill: "#b99a7c", opacity: o }, shut));
+        [152, 165, 178, 191, 204, 217, 230].forEach((x, i) => path(`M${X(x)} 172 C${X(x + (i % 2 ? 4 : -4))} 250 ${X(x + (i % 2 ? -3 : 3))} 330 ${X(x)} 416`, { fill: "none", stroke: "#d6c1a8", "stroke-width": 0.75, opacity: 0.8 }, shut));
+        for (let i = 0; i < 9; i++) circ(X(148 + i * 10.4), 169, 1.6, { fill: "none", stroke: BRASS, "stroke-width": 0.8 }, shut);
+        path(`M${IN} 170 L${IN} 414`, { fill: "none", stroke: "#b99a7c", "stroke-width": 1, opacity: 0.45 }, shut);   // the seam where the two meet
+        shut.style.transformOrigin = `${OUT}px 0px`;
+        shut.style.opacity = "0"; shut.style.transform = "scaleX(0.2)"; shut.style.pointerEvents = "none";
+        return { tied, rib, shut };
       };
-      panel(false); panel(true);
+      const P = [panel(false), panel(true)];
+      const CURT_KEY = "ao3-nk-curtains";          // "closed" or nothing; the bedroom lamp clears it when you switch it on (the day starts)
+      let curtClosed = false;
+      try { curtClosed = localStorage.getItem(CURT_KEY) === "closed"; } catch (e) {}
+      const setShut = (on, animate) => {
+        P.forEach(({ tied, rib, shut }) => {
+          const t = (ms, ease) => animate && !reduce ? `transform ${ms}ms ${ease || "ease"}, opacity ${ms}ms ease` : "none";
+          if (on) {
+            if (animate && !reduce) {
+              rib.style.transition = t(520, "cubic-bezier(.4,0,.8,.6)");        // the ribbon slips loose and falls
+              rib.style.transform = "translate(0,18px) rotate(24deg)"; rib.style.opacity = "0";
+              later(() => {
+                tied.style.transition = "opacity 300ms ease"; tied.style.opacity = "0";
+                shut.style.transition = t(900, "cubic-bezier(.3,.1,.2,1)"); shut.style.opacity = "1"; shut.style.transform = "scaleX(1)";
+              }, 480);
+            } else { rib.style.opacity = "0"; tied.style.opacity = "0"; shut.style.transition = "none"; shut.style.opacity = "1"; shut.style.transform = "scaleX(1)"; }
+          } else {
+            rib.style.transition = "none"; rib.style.transform = ""; rib.style.opacity = "1"; tied.style.transition = "none"; tied.style.opacity = "1";
+            shut.style.transition = "none"; shut.style.opacity = "0"; shut.style.transform = "scaleX(0.2)";
+          }
+        });
+      };
+      s_nkCurt = { get closed() { return curtClosed; }, close(animate) { curtClosed = true; setShut(true, animate); }, KEY: CURT_KEY, reduce, later };
+      if (curtClosed) setShut(true, false);
     }
 
     // ── the bookcase: dark walnut, packed with books, a vase of dried flowers, a candle, a picture, a little plant, baskets ──
@@ -25168,6 +25369,13 @@
     // ── a soft shade into the corners ──
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#nk-vig)", "pointer-events": "none" });
 
+    // the bookcase: tap for the fic forecast, the "weather" for the fics you are reading (an invisible tap area over the shelves, lib/update-forecast.js)
+    {
+      const t = A("rect", { x: 36, y: 154, width: 94, height: 270, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The bookcase: the fic forecast" });
+      t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+      t.addEventListener("click", () => ufShow(sh));
+    }
+
     // the moon in the window: tap for the moon card (an invisible tap area, added last)
     {
       const t = A("rect", { x: 250, y: 184, width: 40, height: 40, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The moon: tonight\u2019s phase" });
@@ -25175,10 +25383,342 @@
       t.addEventListener("click", () => miShow(sh));
     }
 
+    // the stack of books on the little table: tap to open the Fic Tracker, exactly as the page has it (lib/diary-tracker.js `ftOpen`; an invisible tap area over the three books, under the mug)
+    {
+      const t = A("rect", { x: 122, y: 403, width: 30, height: 20, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The books on the little table: the Fic Tracker" });
+      t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+      t.addEventListener("click", () => {
+        caption.textContent = ftOpen() ? "You slide the top book over and the tracker opens." : "The books won\u2019t open the tracker from here.";
+      });
+    }
+
+    // the stack of books on the floor: tap to open the Reading Dashboard, exactly as the page has it (lib/diary-tracker.js `dbOpen`; an invisible tap area over the three books)
+    {
+      const t = A("rect", { x: 94, y: 508, width: 48, height: 24, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The stack of books: the Reading Dashboard" });
+      t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+      t.addEventListener("click", () => {
+        caption.textContent = dbOpen() ? "You reach for the top book and the dashboard opens." : "The books won\u2019t open the dashboard from here.";
+      });
+    }
+
+    // the curtains: tap to untie the ribbons and draw them closed (invisible tap areas, added after the moon's so they win once the window is covered);
+    // they open again by themselves when the bedroom lamp is switched on (bedroom.js clears `ao3-nk-curtains`)
+    {
+      const C = s_nkCurt, mk = () => { const t = A("rect", { y: 169, height: 249, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The curtains. Tap to untie the ribbons and close them." }); t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent"; return t; };
+      const tl = mk(), tr = mk();
+      const fit = () => { tl.setAttribute("x", 144); tl.setAttribute("width", C.closed ? 92 : 28); tr.setAttribute("x", C.closed ? 232 : 296); tr.setAttribute("width", C.closed ? 92 : 28); };
+      fit();
+      const go = () => {
+        if (C.closed) { caption.textContent = "The curtains are drawn. They open when the lamp upstairs is switched on, with the day."; return; }
+        C.close(true); fit();
+        try { localStorage.setItem(C.KEY, "closed"); } catch (e) {}
+        caption.textContent = "You slip the ribbons loose and the curtains fall closed. They open with the morning lamp.";
+      };
+      [tl, tr].forEach(t => t.addEventListener("click", go));
+      if (C.closed) caption.textContent = "The curtains are drawn. They open when the lamp upstairs is switched on, with the day.";
+      else caption.textContent = "The reading nook. Tap the armchair to settle in, or the moon, bookcase or curtains.";
+    }
+
+    // ── settle in (12-05): tap the armchair and the view drops to eye level from the seat ──
+    // The knit throw over your lap, the lamp glowing at the edge of the screen, an open book held in both hands. Tap to turn a page, with a line each time;
+    // the book can be a fic you are actually reading (a started, unfinished one from the tracker: its title and chapter go into some of the lines, nothing
+    // else about it is ever invented). The seat view is its own little picture (`buildSeat`, 360 x 640, built the first time you sit); the room zooms
+    // towards the chair while it fades in. Saves nothing. The 🪜-style way out is a "stand up" pill in the top row (shown only while seated).
+    {
+      const core = ctx.core || {};
+      const reduceM = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      const later = (fn, ms) => (sh.later ? sh.later(fn, ms) : setTimeout(fn, ms));
+      let seated = false, busy = false, wrap = null, S = null, turns = 0, fic = null, standBtn = null;
+      const HOME_CAP = "The reading nook. Tap the armchair to settle in, or the moon, bookcase or curtains.";
+
+      // a fic you are really reading: unfinished, started (a chapter read, or the tracker's current chapter)
+      const pickFic = () => {
+        try {
+          const all = (core.getTracked ? core.getTracked() : []).filter(f => f && !f.finished);
+          const read = f => { let n = 0; try { n = Number(core.readChapterFor(f)) || 0; } catch (e) {} return n || Number(f.currentChapter) || 0; };
+          let pool = all.filter(f => { let w = true; try { w = core.isWip ? !!core.isWip(f) : true; } catch (e) {} return w && read(f) > 0; });
+          if (!pool.length) pool = all.filter(f => read(f) > 0);
+          if (!pool.length) return null;
+          const f = pool[Math.floor(Math.random() * pool.length)];
+          const t = String(f.title || ("Work " + f.workId));
+          return { title: t.length > 40 ? t.slice(0, 39).trimEnd() + "\u2026" : t, author: f.author ? String(f.author) : "", ch: read(f) };
+        } catch (e) { return null; }
+      };
+
+      // the lines: [text, mentions the lamp]
+      const GEN = [
+        ["You turn the page. The paper whispers.", 0],
+        ["A sentence you read twice, only because it is nice.", 0],
+        ["The throw slips; you tuck it back over your knees.", 0],
+        ["The house settles around you, the way houses do.", 0],
+        ["You lose a line to the quiet, then find it again.", 0],
+        ["Your thumb holds the corner. One more page.", 0],
+        ["The lamp hums softly at the edge of your eye.", 1],
+        ["Lamplight turns the page the colour of honey.", 1],
+        ["A small, private smile at the end of the paragraph.", 0],
+        ["Dusk deepens a shade. You do not look up.", 0],
+        ["You read a line aloud, very quietly, to nobody.", 0],
+        ["Your shoulders drop an inch without asking.", 0]
+      ];
+      const WITH = [
+        f => `Chapter ${f.ch} of \u201c${f.title}\u201d. The page turns.`,
+        f => `\u201c${f.title}\u201d, and you are exactly where you left off.`,
+        f => `Another page of \u201c${f.title}\u201d. You are in no hurry.`,
+        f => f.author ? `${f.author}\u2019s pages, and a quiet room to read them in.` : `A quiet room, and the next page of \u201c${f.title}\u201d.`
+      ];
+      let bag = [];   // a shuffled deck: no line comes round again until the others have been read
+      const line = () => {
+        const dark = hlOff ? hlOff() : false;
+        if (fic && turns >= 11) { turns = 0; return `Chapter ${fic.ch} pauses here. You sit with it a moment.`; }
+        if (!bag.length) {
+          GEN.forEach(g => { if (!(dark && g[1])) bag.push(() => g[0]); });
+          if (fic) WITH.forEach(w => bag.push(() => w(fic)));   // the fic lines are in the deck once each
+          for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+        }
+        return bag.pop()();
+      };
+
+      const buildSeat = () => {
+        const ss = sv("svg", { viewBox: "0 0 360 640", preserveAspectRatio: "xMidYMid slice" });
+        ss.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+        const sd = sv("defs", {}, ss);
+        let cur = ss;   // the default parent: the lamp block switches it to a mirrored group
+        const mk = (tag, at, par) => sv(tag, at, par || cur);
+        const lg = (id, stops, x2, y2) => { const g = mk("linearGradient", { id, x1: 0, y1: 0, x2: x2 || 0, y2: y2 == null ? 1 : y2 }, sd); stops.forEach(([o, c, op]) => mk("stop", { offset: o, "stop-color": c, "stop-opacity": op == null ? 1 : op }, g)); };
+        const rg = (id, stops) => { const g = mk("radialGradient", { id, cx: 0.5, cy: 0.5, r: 0.5 }, sd); stops.forEach(([o, c, op]) => mk("stop", { offset: o, "stop-color": c, "stop-opacity": op }, g)); };
+        lg("nks-wall", [[0, "#e6bcc6"], [1, "#d6a0b0"]]);
+        lg("nks-floor", [[0, "#a37a5e"], [1, "#6f4e3c"]]);
+        lg("nks-shade", [[0, "#fff2cc"], [1, "#ffe0a0"]]);
+        lg("nks-velvet", [[0, SAGE_L], [1, SAGE]]);
+        lg("nks-page", [[0, "#fffaf0"], [1, "#f3e6d2"]], 1, 0);
+        rg("nks-glow", [[0, "#ffd890", 0.9], [0.4, "#ffc070", 0.35], [1, "#ffb060", 0]]);
+        rg("nks-vig", [[0.55, "#1d1428", 0], [1, "#1d1428", 0.55]]);
+        const pat = mk("pattern", { id: "nks-sprig", width: 20, height: 20, patternUnits: "userSpaceOnUse" }, sd);
+        mk("circle", { cx: 5, cy: 6, r: 1.2, fill: "#c98a9e", opacity: 0.35 }, pat); mk("circle", { cx: 15, cy: 16, r: 1.2, fill: "#c98a9e", opacity: 0.35 }, pat);
+        mk("path", { d: "M10 4 q2 3 0 6", fill: "none", stroke: "#b8788a", "stroke-width": 0.6, opacity: 0.3 }, pat);
+        const THROW = "M30 640 L34 574 Q50 538 100 536 Q136 534 156 552 Q180 562 204 552 Q224 534 260 536 Q310 538 326 574 L330 640 Z";
+        const clipT = mk("clipPath", { id: "nks-throw2" }, sd); mk("path", { d: THROW }, clipT);
+        mk("style", {}, ss).textContent =
+          "@keyframes nksGlow{0%,100%{opacity:.8}50%{opacity:1}}@keyframes nksTw{0%,100%{opacity:.35}50%{opacity:1}}" +
+          "@media (prefers-reduced-motion: reduce){.nks-an{animation:none !important}}";
+        const an = (el, css) => { el.classList.add("nks-an"); el.style.cssText += css; return el; };
+        let sdd = 11; const rr = () => (sdd = (sdd * 16807) % 2147483647) / 2147483647;
+        const R = (x, y, w, h, at, par) => mk("rect", Object.assign({ x, y, width: w, height: h }, at), par);
+        const E = (cx, cy, rx, ry, at, par) => mk("ellipse", Object.assign({ cx, cy, rx, ry }, at), par);
+        const C = (cx, cy, r, at, par) => mk("circle", Object.assign({ cx, cy, r }, at), par);
+        const Pa = (d, at, par) => mk("path", Object.assign({ d }, at), par);
+        const L = (x1, y1, x2, y2, at, par) => mk("line", Object.assign({ x1, y1, x2, y2 }, at), par);
+        const G = (at, par) => mk("g", at || {}, par);
+
+        // the wall you are facing (the chair has its back to the window and the bookcase, so neither is in this view, not even their light): the same sprig paper
+        // over cream panelling, a dark beam, wooden boards, the doorway out to the hall, two framed hearts
+        R(0, 0, 360, 420, { fill: "url(#nks-wall)" }); R(0, 0, 360, 420, { fill: "url(#nks-sprig)" });
+        R(0, 340, 360, 80, { fill: "#f3e8dc" }); L(0, 340, 360, 340, { stroke: "#dcc8b0", "stroke-width": 3 });
+        for (let x = 6; x < 360; x += 58) R(x, 352, 46, 52, { fill: "none", stroke: "#e2d2bd", "stroke-width": 1.2, rx: 2 });
+        R(0, 404, 360, 16, { fill: "#dccab2" });
+        R(0, 0, 360, 44, { fill: WAL_D }); R(0, 40, 360, 4, { fill: "#2f1c12" }); R(0, 2, 360, 2, { fill: WAL_L, opacity: 0.5 });
+        R(0, 420, 360, 220, { fill: "url(#nks-floor)" });
+        [434, 452, 476, 508, 548, 598].forEach(y => L(0, y, 360, y, { stroke: "#5a3e30", "stroke-width": 0.9, opacity: 0.35 }));
+
+        // the doorway to the hall, left of centre: the hall beyond is warm and pink-striped, with a runner on the boards and a pendant lamp
+        {
+          const ARCH = "M116 420 L116 196 Q116 156 161 156 Q206 156 206 196 L206 420 Z";
+          const cd = mk("clipPath", { id: "nks-door" }, sd); mk("path", { d: ARCH }, cd);
+          lg("nks-hall", [[0, "#ffe8cc"], [1, "#f6c4b0"]]);
+          const dg = G({ "clip-path": "url(#nks-door)" });
+          R(116, 150, 90, 272, { fill: "url(#nks-hall)" }, dg);
+          for (let x = 118; x < 206; x += 8) R(x, 150, 4, 272, { fill: "#e9b3c0", opacity: 0.55 }, dg);
+          R(116, 352, 90, 70, { fill: "#f3e8dc", opacity: 0.9 }, dg); L(116, 352, 206, 352, { stroke: "#dcc8b0", "stroke-width": 2 }, dg);
+          Pa("M116 420 L206 420 L192 376 L130 376 Z", { fill: "#8a5a44" }, dg);
+          Pa("M138 420 L184 420 L174 376 L148 376 Z", { fill: "#e6a3b5" }, dg);
+          for (let i = 0; i < 3; i++) heart(dg, 161, 394 + i * 9 - (i > 1 ? 0 : 0), 2.2 - i * 0.3, "#fbe6ec", 0.9);
+          L(161, 156, 161, 214, { stroke: "#6f5a48", "stroke-width": 0.8 }, dg);
+          an(C(161, 230, 46, { fill: "url(#nks-glow)" }, dg), "animation:nksGlow 6s ease-in-out infinite;");
+          Pa("M150 226 Q161 206 172 226 Z", { fill: "#fff2cc", stroke: "#e6c27a", "stroke-width": 0.6 }, dg);
+          Pa(ARCH, { fill: "none", stroke: CREAM_L, "stroke-width": 7 });
+          R(110, 416, 102, 7, { fill: "#c9a98a", rx: 1 });
+        }
+        // two framed hearts to the right of the door
+        [[236, 206, 26, 34], [272, 222, 24, 30]].forEach(([x, y, w, h]) => {
+          R(x, y, w, h, { fill: "#f8eee0", stroke: WAL, "stroke-width": 2.2, rx: 1.5 }); R(x + 4, y + 4, w - 8, h - 8, { fill: "none", stroke: "#e8c7cf", "stroke-width": 0.7 });
+          heart(ss, x + w / 2, y + h / 2 - 1, 5, ROSE);
+        });
+
+        // the fairy lights along the wall: one drooping string, cream and pink bulbs
+        {
+          Pa("M-5 84 Q180 172 365 84", { fill: "none", stroke: "#6f5a48", "stroke-width": 0.9 });
+          for (let i = 0; i <= 15; i++) {
+            const t = i / 15, x = -5 + t * 370, y = 84 + 88 * t * (1 - t) + 2;
+            an(C(x, y + 3, 9, { fill: "url(#nks-glow)" }), `animation:nksTw ${2.6 + (i % 4) * 0.7}s ease-in-out ${(i * 0.37).toFixed(2)}s infinite;`);
+            C(x, y + 3, 2.6, { fill: i % 2 ? "#ffd6e0" : "#fff1cf" });
+          }
+        }
+
+        // the rug and the knitted pouf at your feet
+        E(180, 508, 236, 46, { fill: "#f8eee0" }); E(180, 508, 214, 38, { fill: "none", stroke: "#e8cfc0", "stroke-width": 1.4, "stroke-dasharray": "3 3" }); E(180, 508, 190, 30, { fill: "none", stroke: "#e6b9c5", "stroke-width": 5, opacity: 0.55 }); E(180, 508, 150, 22, { fill: "#f8eee0", opacity: 0.8 });
+        for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.3; heart(ss, 180 + Math.cos(a) * 200, 508 + Math.sin(a) * 34, 2.6, "#d98aa2", 0.8); }
+        E(284, 500, 30, 5, { fill: "#2b2038", opacity: 0.2 });
+        Pa("M258 478 L258 492 Q284 504 310 492 L310 478 Z", { fill: "#efe0c8", stroke: KNIT_D, "stroke-width": 0.9 });
+        for (let i = -2; i <= 2; i++) Pa(`M${284 + i * 9} 484 q-2 5 0 9`, { fill: "none", stroke: KNIT_D, "stroke-width": 1.1, opacity: 0.8 });
+        E(284, 478, 26, 8, { fill: "#f7ecda" }); E(284, 478, 17, 5, { fill: "none", stroke: KNIT_D, "stroke-width": 1.1 }); C(284, 478, 1.6, { fill: ROSE });
+
+        // the lamp on the little round table, now at the RIGHT edge of the screen (it stands to the left of the chair, which you are turned away from): its glow washes the page
+        {
+          cur = G({ transform: "translate(360 0) scale(-1 1)" }, ss);
+          [[-2, 424, -8, 476], [30, 424, 34, 476]].forEach(([x1, y1, x2, y2]) => L(x1, y1, x2, y2, { stroke: WAL, "stroke-width": 4, "stroke-linecap": "round" }));
+          E(12, 424, 56, 9, { fill: WAL_D }); E(12, 421, 56, 9, { fill: WAL_L }); E(12, 420.6, 48, 6.4, { fill: "#a67a58", opacity: 0.7 });
+          an(C(20, 360, 130, { fill: "url(#nks-glow)" }), "animation:nksGlow 6s ease-in-out infinite;");
+          Pa("M12 421 Q6 408 12 392 L28 392 Q34 408 28 421 Z", { fill: "#f3ccd6", stroke: "#dba2b0", "stroke-width": 0.6 });
+          R(18, 380, 4, 12, { fill: BRASS });
+          Pa("M2 382 L40 382 L54 340 L-12 340 Z", { fill: "url(#nks-shade)", stroke: "#e6c27a", "stroke-width": 0.8 });
+          for (let i = 1; i < 6; i++) L(-12 + i * 11, 340, 2 + i * 6.3, 382, { stroke: "#e6c27a", "stroke-width": 0.6, opacity: 0.6 });
+          an(E(20, 364, 14, 14, { fill: "#fff6d8", opacity: 0.85 }), "animation:nksGlow 6s ease-in-out infinite;");
+        }
+
+        cur = ss;
+        // a candle on a stack of floor books, beside the lamp's table, and the big plant in its basket at the left (the nook's two front corners, now ahead of you)
+        {
+          E(250, 446, 30, 3.5, { fill: "#2b2038", opacity: 0.2 });
+          R(228, 439, 44, 7, { fill: SAGE }); R(231, 432, 38, 7, { fill: KNIT }); R(233, 425, 34, 7, { fill: "#e0a5b6" });
+          an(C(250, 408, 20, { fill: "url(#nks-glow)" }), "animation:nksGlow 3s ease-in-out infinite;");
+          R(243, 413, 14, 12, { fill: "#f3e8dc", stroke: "#dcc9b8", "stroke-width": 0.6, rx: 1.6 }); E(250, 413.4, 7, 1.4, { fill: "#fff3d0" });
+          an(E(250, 409.6, 1.5, 3, { fill: "#ffd070" }), "animation:nksGlow 1.5s ease-in-out infinite;");
+          [[-64, 40, 13, "#4f7a52"], [-40, 58, 15, "#5f8a5c"], [-14, 68, 16, "#6d9a66"], [10, 64, 15, "#4f7a52"], [34, 58, 15, "#5f8a5c"], [60, 42, 13, "#6d9a66"]].forEach(([a, l, w, c]) => leaf(40, 446, l * 1.5, a, w * 1.4, c, ss));
+          Pa("M8 446 L72 446 L66 500 L14 500 Z", { fill: "#c9a070" });
+          for (let y = 454; y < 500; y += 7) L(10 + (y - 446) * 0.12, y, 70 - (y - 446) * 0.12, y, { stroke: "#a9804e", "stroke-width": 0.9 });
+          R(4, 441, 72, 8, { fill: "#b58a58", rx: 3 }); R(4, 441, 72, 1.5, { fill: "#d9b480", opacity: 0.7 });
+        }
+
+        // the armchair's rolled arms either side of you
+        [false, true].forEach(mir => {
+          const g = G(mir ? { transform: "translate(360 0) scale(-1 1)" } : {});
+          Pa("M-30 640 L-30 500 Q-30 470 6 470 Q40 470 46 500 L52 640 Z", { fill: "url(#nks-velvet)", stroke: SAGE_D, "stroke-width": 1 }, g);
+          E(8, 474, 30, 9, { fill: SAGE_L, stroke: SAGE_D, "stroke-width": 0.8 }, g);
+          Pa("M40 490 Q44 560 44 640 L52 640 L46 500 Z", { fill: SAGE_D, opacity: 0.28 }, g);
+          C(14, 540, 6.5, { fill: SAGE_L, stroke: SAGE_D, "stroke-width": 0.9 }, g); C(14, 540, 2.6, { fill: "none", stroke: SAGE_D, "stroke-width": 0.8 }, g);
+        });
+
+        // the knit throw over your lap: rust with cream and rose stripes, a knit texture, a fold over each knee
+        {
+          const g = G({ "clip-path": "url(#nks-throw2)" });
+          R(26, 528, 310, 120, { fill: RUST }, g);
+          [[566, 8, KNIT], [588, 4, ROSE], [606, 8, KNIT], [628, 4, ROSE]].forEach(([y, h, c]) => Pa(`M26 ${y} Q180 ${y + 8} 334 ${y} L334 ${y + h} Q180 ${y + h + 8} 26 ${y + h} Z`, { fill: c }, g));
+          let kd = "";
+          for (let y = 540; y < 642; y += 5) for (let x = 32 + (Math.round(y / 5) % 2 ? 0 : 2.6); x < 332; x += 5.2) kd += `M${x.toFixed(1)} ${y} l1.6 2.2 l1.6 -2.2`;
+          Pa(kd, { fill: "none", stroke: "#000", "stroke-width": 0.55, opacity: 0.14 }, g);
+          Pa("M100 538 Q84 590 92 640", { fill: "none", stroke: "#000", "stroke-width": 1.6, opacity: 0.12 }, g); Pa("M260 538 Q276 590 268 640", { fill: "none", stroke: "#000", "stroke-width": 1.6, opacity: 0.12 }, g);
+          Pa("M118 546 Q112 590 116 640", { fill: "none", stroke: "#fff", "stroke-width": 1.3, opacity: 0.14 }, g); Pa("M242 546 Q248 590 244 640", { fill: "none", stroke: "#fff", "stroke-width": 1.3, opacity: 0.14 }, g);
+          Pa("M40 566 Q54 540 100 538 Q136 536 156 553", { fill: "none", stroke: "#f0b89c", "stroke-width": 1.4, opacity: 0.8 }, g); Pa("M320 566 Q306 540 260 538 Q224 536 204 553", { fill: "none", stroke: "#f0b89c", "stroke-width": 1.4, opacity: 0.8 }, g);
+          Pa(THROW, { fill: "none", stroke: "#8f4f38", "stroke-width": 0.8, opacity: 0.55 });
+        }
+
+        // the book in your hands: seen from the seat, pages facing you; page lines (never real text) follow the tilt of each page
+        const LP = [[98, 470], [178, 478], [178, 546], [92, 536]], RP = [[182, 478], [262, 470], [268, 536], [182, 546]];
+        const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        const at = (c, u, v) => lerp(lerp(c[0], c[1], u), lerp(c[3], c[2], u), v);
+        const mkLines = (c, mirror) => {
+          let d = "";
+          for (let i = 0, v = 0.1; i < 11; i++, v += 0.078) {
+            if (i > 0 && rr() < 0.12) continue;
+            const u0 = (mirror ? 0.1 : 0.12) + (i === 0 || rr() < 0.15 ? 0.09 : 0), last = i === 10, w = last ? 0.35 + rr() * 0.2 : 0.74 + rr() * 0.2;
+            const p = at(c, u0, v), q = at(c, Math.min(0.92, u0 + w * 0.8), v);
+            d += `M${p[0].toFixed(1)} ${p[1].toFixed(1)} L${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
+          }
+          return d;
+        };
+        const polyP = (c, at2, par) => mk("polygon", Object.assign({ points: c.map(p => p.join(",")).join(" ") }, at2), par);
+        E(180, 560, 110, 7, { fill: "#2b2038", opacity: 0.18 });
+        polyP([[88, 466], [180, 474], [272, 466], [274, 541], [180, 557], [86, 541]], { fill: "#8a4a5e", stroke: "#6d3a4a", "stroke-width": 1 });
+        polyP([[92, 536], [180, 546], [268, 536], [268, 542], [180, 552], [92, 542]], { fill: "#e8d9c4" });
+        polyP(LP, { fill: "url(#nks-page)", stroke: "#e3d1b8", "stroke-width": 0.8 }); polyP(RP, { fill: "url(#nks-page)", stroke: "#e3d1b8", "stroke-width": 0.8 });
+        polyP(LP, { fill: "#ffd890", opacity: 0.12 });   // the lamp's warmth on the left page
+        polyP([[168, 479], [180, 478], [180, 547], [168, 546]], { fill: "#000", opacity: 0.06 }); polyP([[180, 478], [192, 479], [192, 546], [180, 547]], { fill: "#000", opacity: 0.06 });
+        const lineAt = { fill: "none", stroke: "#b9a58f", "stroke-width": 1.1, "stroke-linecap": "round", opacity: 0.55 };
+        const leftL = Pa(mkLines(LP, false), lineAt), rightL = Pa(mkLines(RP, true), lineAt);
+        L(180, 477, 180, 548, { stroke: "#c9b49a", "stroke-width": 1.4 });
+        Pa("M180 548 L178 578 L180 572 L183 580 L182 548 Z", { fill: ROSE, stroke: "#b8788a", "stroke-width": 0.4 });   // the ribbon bookmark
+        // the turning page: a copy of the right page that folds over the spine
+        const flipG = G({ opacity: 0 }); flipG.style.transformOrigin = "180px 510px";
+        polyP(RP, { fill: "url(#nks-page)", stroke: "#e3d1b8", "stroke-width": 0.8 }, flipG);
+        const flipL = Pa("", lineAt, flipG);
+        // both hands: a cuff of cream knit, the palm under the book, a thumb on the page corner (the right one is the left one mirrored)
+        [false, true].forEach(mir => {
+          const g = G(mir ? { transform: "translate(360 0) scale(-1 1)" } : {});
+          Pa("M52 640 L60 596 Q68 566 88 560 L106 586 L100 640 Z", { fill: "#efe0cc", stroke: KNIT_D, "stroke-width": 0.8 }, g);
+          for (let y = 572; y < 640; y += 6) Pa(`M${60 + (640 - y) * 0.1} ${y} l2 3 l2 -3 l2 3 l2 -3 l2 3 l2 -3`, { fill: "none", stroke: KNIT_D, "stroke-width": 0.7, opacity: 0.7 }, g);
+          E(94, 546, 15, 11, { fill: "#efc8ae" }, g);
+          E(105, 534, 11, 4.8, { fill: "#f2cdb4", transform: "rotate(-26 105 534)" }, g); E(112, 531, 3.2, 2.1, { fill: "#f7ddd0", transform: "rotate(-26 112 531)" }, g);
+        });
+
+        // a soft shade into the corners (the same switch as the room: the house dark = the glows go out)
+        R(0, 0, 360, 640, { fill: "url(#nks-vig)", "pointer-events": "none" });
+        hlApply(ss, { glow: ["nks-glow"], shade: "nks-vig" });
+
+        const lock = { v: false };
+        const turn = () => {
+          if (lock.v) return;
+          lock.v = true; later(() => { lock.v = false; }, reduceM ? 60 : 540);
+          flipL.setAttribute("d", rightL.getAttribute("d"));
+          rightL.setAttribute("d", mkLines(RP, true));
+          if (reduceM) { leftL.setAttribute("d", mkLines(LP, false)); return; }
+          flipG.style.opacity = "1";
+          let a = null;
+          try { a = flipG.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(-1)" }], { duration: 520, easing: "cubic-bezier(.4,0,.3,1)" }); } catch (e) {}
+          later(() => leftL.setAttribute("d", mkLines(LP, false)), 260);
+          if (a) a.onfinish = () => { flipG.style.opacity = "0"; };
+          later(() => { flipG.style.opacity = "0"; }, 560);
+        };
+        return { ss, turn };
+      };
+
+      const settle = () => {
+        if (seated || busy) return;
+        busy = true; seated = true; turns = 0; bag = []; fic = pickFic();
+        if (!S) S = buildSeat();
+        if (!wrap) {
+          wrap = document.createElement("div");
+          wrap.style.cssText = "position:absolute;inset:0;background:#2b2038;opacity:0;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation;";
+          wrap.appendChild(S.ss);
+          wrap.addEventListener("click", () => { if (!seated || busy) return; turns++; S.turn(); caption.textContent = line(); });
+          field.appendChild(wrap);
+        }
+        wrap.style.display = "block";
+        svg.style.transformOrigin = "72% 84%";
+        if (reduceM) { svg.style.transform = "scale(2.1)"; wrap.style.opacity = "1"; }
+        else {
+          svg.style.transition = "transform 700ms cubic-bezier(.45,0,.2,1)"; svg.style.transform = "scale(2.1)";
+          wrap.style.transition = "opacity 520ms ease 280ms"; wrap.style.opacity = "1";
+        }
+        sub.textContent = "settled in the armchair";
+        caption.textContent = fic
+          ? `You sink into the armchair, the throw over your lap. \u201c${fic.title}\u201d, chapter ${fic.ch}. Tap to turn a page.`
+          : "You sink into the armchair, the throw over your lap. Tap to turn a page.";
+        if (standBtn) standBtn.style.display = "";
+        later(() => { busy = false; }, reduceM ? 0 : 800);
+      };
+      const standUp = () => {
+        if (!seated || busy) return;
+        busy = true; seated = false;
+        if (reduceM) { wrap.style.opacity = "0"; wrap.style.display = "none"; svg.style.transform = ""; }
+        else { wrap.style.transition = "opacity 340ms ease"; wrap.style.opacity = "0"; svg.style.transform = "scale(1)"; later(() => { if (!seated) wrap.style.display = "none"; }, 360); }
+        sub.textContent = "the reading nook \u00b7 evening";
+        caption.textContent = "You stand up. The armchair keeps your shape for a moment.";
+        if (standBtn) standBtn.style.display = "none";
+        later(() => { busy = false; }, reduceM ? 0 : 720);
+      };
+
+      // the armchair's tap area (added last, so it wins where the curtains' areas overlap its arms); the cat's own area sits below it
+      const t = A("rect", { x: 170, y: 372, width: 154, height: 96, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The armchair. Tap to settle in with a book." });
+      t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+      t.addEventListener("click", settle);
+      nkSeat = { addPill() { standBtn = pill("\u{1FA91} stand up", "Get up from the armchair", standUp); standBtn.style.display = "none"; } };
+    }
+
     hlApply(svg, { glow: ["nk-glow"], shade: "nk-vig" });   // the bedroom lights are off: the glows go out and the nook dims
     field.appendChild(svg);
     hmLead(sh);
     cat.menu();
+    if (nkSeat) nkSeat.addPill();
     pill("\u{1F6AA} hall", "Back out to the hallway", () => { close(); openHallway(); });
     hkArrow(sh, "left", "hallway", () => bfFade(sh, () => openHallway()), { title: "Back out to the hallway" });   // a quiet arrow on the left edge: the hall is that way
     hmTail(sh);
@@ -25195,7 +25735,7 @@
 // (Not kitchen.js: that is the Wheelers' kitchen in Hawkins.) Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["cottage-kitchen"] = function (ctx) {
   'use strict';
-  const { hkShell, bfFade, hkArrow, hkWxGet, hkEnvWatch, hkAmbience, HK_TIMES, hkTimeGet } = ctx.lib["hawkins-kit"];   // the last five: the window you can open a crack lets the live weather and the night in
+  const { hkShell, bfFade, hkArrow, hkWxGet, hkEnvWatch, hkAmbience, hkSoundPill, HK_TIMES, hkTimeGet } = ctx.lib["hawkins-kit"];   // the last five: the window you can open a crack lets the live weather and the night in
   const { miShow } = ctx.lib["moon-info"];   // tap the moon in the window for the moon card
   const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
   const { hcMount } = ctx.lib["house-cat"];
@@ -25219,14 +25759,16 @@
     const { sv, rnd } = sh.kit;
     const { box, sub, field, caption, pill, close } = sh;
     sub.textContent = "the kitchen \u00B7 evening";
-    caption.textContent = "The kitchen. Tap the kettle for tea, the cupboard for cookies, the candle for light, the stool to feed the cat, the lemon tree for a lemon, the window to let the evening in, the pendant lamp to close up for the night, the moon for its phase.";
+    caption.textContent = "The kitchen. Tap the kettle, cupboard, candle, stool, lemon tree, window, lamp or moon.";
     caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
+
     box.style.background = "#3a2c30";
 
     const VW = 360;
     const svg = sv("svg", { viewBox: `24 51 312 548`, preserveAspectRatio: "xMidYMax slice" });
     svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
     const defs = sv("defs", {}, svg);
+    { const f = sv("filter", { id: "kc-flsoft", x: "-5%", y: "-20%", width: "110%", height: "140%" }, defs); sv("feGaussianBlur", { stdDeviation: 0.7 }, f); }   // softens the fairy lights when the kitchen is closed
     const A = (tag, attrs, parent) => sv(tag, attrs, parent || svg);
     const r = k => rnd("kc-" + k);
     const grad = (id, stops, x2, y2) => {
@@ -25440,7 +25982,7 @@
       [[152, 280], [165, 284], [208, 282]].forEach(([x, y]) => { poly([[x, y - 12], [x - 4, y], [x + 4, y]], { fill: "#241a3a" }, w); });
       WIN.wx = grp({}, w); WIN.wx.style.opacity = 0; WIN.wx.style.transition = "opacity .9s";   // the live weather in the pane: only once the window is open (painted by `paintWx` below)
       circ(180, 262, 50, { fill: "url(#kc-cool)", opacity: 0.5 }, w);
-      line([180, 192], [180, 310], { stroke: CREAM_L, "stroke-width": 1.8 });
+      WIN.mull = line([180, 192], [180, 310], { stroke: CREAM_L, "stroke-width": 1.8 });   // the middle bar of the pane (cut short at the raised sash while the window is open)
       line([146, 262], [214, 262], { stroke: CREAM_L, "stroke-width": 1.8 });
       path("M146 306 V232 A34 34 0 0 1 214 232 V306 Z", { fill: "none", stroke: CREAM_L, "stroke-width": 3.4 });
       // opened a crack: the lower sash slides up a little, leaving a strip of night air under its rail (hidden until you tap the window)
@@ -25735,10 +26277,10 @@
     };
     const sip = () => {
       const t = teaOf(cur.id); cur.sips++; saveTea(cur); paintCup();
-      say((warm() || cur.sips > 1 ? "" : "A little lukewarm now, but still kind. ") + (cur.lemon && cur.sips === 1 ? "Bright and a little tart first. " : "") + t.sips[cur.sips - 1]);
+      say((warm() || cur.sips > 1 ? "" : "Lukewarm now, still kind. ") + (cur.lemon && cur.sips === 1 ? "Bright and tart first. " : "") + t.sips[cur.sips - 1]);
       if (cur.sips >= 3) {
         phase = "empty"; steamG.style.display = "none";                              // the empty cup stays on the table until you wash up at the tap
-        later(() => say(t.done + " The cup stays on the table until you wash up at the tap."), 3000);
+        later(() => say(t.done + " It stays until you wash up."), 3000);
       }
     };
 
@@ -25767,7 +26309,7 @@
       if (rec && rec.sips <= 3 && Date.now() - rec.at < 3 * 3600000) {
         const t = teaOf(rec.id); cur = rec; phase = rec.sips >= 3 ? "empty" : "ready";
         tea.style.fill = t.color; tagR.setAttribute("fill", t.tag); mug.style.display = ""; paintCup(); if (rec.lemon) { slI.style.display = ""; tint.style.opacity = 0.3; }
-        say(rec.sips >= 3 ? "Your empty cup is still on the table. Wash up at the tap when you like." : warm() ? "Your tea is on the table, still steaming. Tap the cup." : "Your tea is on the table, a little lukewarm by now. Tap the cup.");
+        say(rec.sips >= 3 ? "Your empty cup is still on the table. Wash up when you like." : warm() ? "Your tea is on the table, still steaming. Tap the cup." : "Your tea is on the table, a little lukewarm by now. Tap the cup.");
       } else if (rec) saveTea(null);
     }
 
@@ -25875,7 +26417,7 @@
       say((n === 2 && phase === "ready" ? "You dunk it in your tea first. " : "") + c.bites[n - 1]);
       if (ccur.left <= 0) {
         cph = "empty"; paintPlate();                                                 // the plate of crumbs stays on the table until you wash up at the tap
-        clater(() => say(c.done + " The plate stays on the table until you wash up at the tap."), 3000);
+        clater(() => say(c.done + " It stays until you wash up."), 3000);
       }
     };
 
@@ -25901,7 +26443,7 @@
       const rec = readCk();
       if (rec && rec.left >= 0 && Date.now() - rec.at < 3 * 3600000) {
         ccur = rec; cph = rec.left > 0 ? "ready" : "empty"; dress(ckOf(rec.id)); plate.style.display = ""; paintPlate();
-        if (!cur) say(rec.left > 0 ? "Your cookies are on the table. Tap the plate." : "Your plate of crumbs is still on the table. Wash up at the tap when you like.");
+        if (!cur) say(rec.left > 0 ? "Your cookies are on the table. Tap the plate." : "Your crumbs are still on the table. Wash up when you like.");
       } else if (rec) saveCk(null);
     }
 
@@ -25929,7 +26471,7 @@
     const washUp = () => {
       if (washing) { say("Nearly done."); return; }
       const cup = phase === "empty", pl = cph === "empty";
-      if (!cup && !pl) { say(phase === "idle" && cph === "idle" ? "Nothing to wash up. The tap gives one soft drip." : "Nothing to wash yet. There is still something to enjoy on the table."); return; }
+      if (!cup && !pl) { say(phase === "idle" && cph === "idle" ? "Nothing to wash up. The tap gives one soft drip." : "Nothing to wash yet. There is still something to enjoy."); return; }
       washing = true;
       if (cup) saveTea(null);
       if (pl) saveCk(null);                                                          // washed for good, even if you leave in the middle
@@ -25967,7 +26509,7 @@
     });
     const saveCandle = on => { try { if (on) localStorage.setItem(CANDLE_KEY, JSON.stringify({ at: Date.now() })); else localStorage.removeItem(CANDLE_KEY); } catch (e) {} };
     const toggleCandle = () => {
-      if (!lit) { lit = true; saveCandle(true); strikeSound(); CD.smoke.style.display = "none"; say("You strike a match and light the candle. A small, steady flame, and the table glows."); }
+      if (!lit) { lit = true; saveCandle(true); strikeSound(); CD.smoke.style.display = "none"; say("You light the candle. A small, steady flame, and the table glows."); }
       else { lit = false; saveCandle(false); blowSound(); CD.smoke.style.display = ""; wlater(() => { if (!lit) CD.smoke.style.display = "none"; }, 3600); say("You blow it out. A thin curl of smoke, and the smell of warm wax."); }
       paintCandle();
     };
@@ -26052,7 +26594,7 @@
     });
 
     let fp = "idle", fedN = 0, busyN = 0;                                         // idle | calling (the tin, the walk over) | eating | done (the empty bowl waits on the floor)
-    const BUSY = ["Crunch, crunch. Best not to interrupt.", "The cat does not look up. It is busy.", "A small purr, and the crunch of biscuits. Leave it be."];
+    const BUSY = ["Crunch, crunch. Best not to interrupt.", "The cat does not look up. It is busy.", "A small purr and the crunch of biscuits. Leave it be."];
     const showBowl = () => {
       if (bowlG.style.display !== "none") return;
       bowlG.style.display = "";
@@ -26077,16 +26619,16 @@
       sh.later(() => {
         if (fp !== "eating") return;
         cat.settle(); fp = "done";
-        say(fedN > 1 ? "Every last biscuit again. The cat licks its whiskers and gives you a look that says it has no regrets." : "Every last biscuit. The cat licks its whiskers and looks up at you as if you might have more.");
+        say(fedN > 1 ? "Every last biscuit again. The cat licks its whiskers, no regrets." : "Every last biscuit. The cat licks its whiskers and hopes for more.");
       }, 7400);
     };
     const feed = () => {
       if (fp === "calling" || fp === "eating") { say(BUSY[busyN++ % BUSY.length]); return; }
-      if (hlOff()) { say("The house is dark, and the cat is curled up asleep on your bed upstairs. The tin can wait until the lights are back on."); return; }
+      if (hlOff()) { say("The house is dark, and the cat is asleep on your bed. The tin can wait."); return; }
       const again = fp === "done", there = cat.here();
       if (!cat.call()) { say("The cat is nowhere to be found right now."); return; }
       fp = "calling"; fedN++; saveBowl(true);
-      say(again ? "Another shake of the tin. The cat\u2019s ears go straight up." : there ? "You reach under the stool for the tin and give it a shake. The cat\u2019s ears go up." : "You reach under the stool for the tin and give it a shake. Down the hall, a small pair of ears turns.");
+      say(again ? "Another shake of the tin. The cat\u2019s ears go up." : there ? "You shake the tin from under the stool. The cat\u2019s ears go up." : "You shake the tin from under the stool. Down the hall, small ears turn.");
       showBowl();
       sh.later(tinSound, calm ? 0 : 300);
       if (!calm && tinG.animate) {
@@ -26108,7 +26650,7 @@
       if (fp === "calling" || fp === "eating") { say(BUSY[busyN++ % BUSY.length]); return; }
       if (fp !== "done") return;
       fp = "idle"; saveBowl(false); KBS.forEach(k => { k.style.display = "none"; });
-      say("You pick up the empty bowl, give it a rinse and put it away. The cat watches the whole thing.");
+      say("You rinse the empty bowl and put it away. The cat watches the whole thing.");
       if (!calm && bowlG.animate) { try { const a = bowlG.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, fill: "forwards" }); a.onfinish = () => { bowlG.style.display = "none"; a.cancel(); }; } catch (e) { bowlG.style.display = "none"; } } else bowlG.style.display = "none";
     };
     if (readBowl()) { bowlG.style.display = ""; fp = "done"; } else saveBowl(false);   // the bowl is still out from last time (empty)
@@ -26117,10 +26659,15 @@
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#kc-wash)", style: "mix-blend-mode:multiply", "pointer-events": "none" });
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#kc-vig)", "pointer-events": "none" });
     // closed for the night: a dark layer over the whole room except the window (the moon stays bright), then the fairy lights again, brighter, above it (both hidden until the kitchen is closed)
-    NIGHT.dim = A("path", { d: "M0 51 H360 V599 H0 Z M140 310 V232 A40 40 0 0 1 220 232 V310 Z", "fill-rule": "evenodd", fill: "#0c0714", opacity: 0, "pointer-events": "none" });
+    NIGHT.dim = A("path", { d: "M0 51 H360 V599 H0 Z", fill: "#0c0714", opacity: 0, "pointer-events": "none" });
     NIGHT.dim.style.transition = "opacity 1.4s";
     NIGHT.flG = A("g", { "pointer-events": "none" }); NIGHT.flG.style.display = "none"; NIGHT.flG.style.opacity = 0; NIGHT.flG.style.transition = "opacity 1.4s";
-    NIGHT.fl.forEach(n => { const c = n.cloneNode(true); NIGHT.flG.appendChild(c); if (c.getAttribute && c.getAttribute("r") === "4.2") c.setAttribute("r", "6.5"); });
+    NIGHT.fl.forEach(n => { const c = n.cloneNode(true); NIGHT.flG.appendChild(c); if (c.getAttribute && c.getAttribute("r") === "4.2") c.setAttribute("r", "5.4"); });
+    { // at night the middle bulb (skipped by day, where the pendant's cord hangs) is lit too, so the string has no gap; the whole string is softer than before
+      const mq = (a, c, b) => 0.25 * a + 0.5 * c + 0.25 * b, mx = mq(32, 180, 328), my = mq(154, 186, 154) + 2;
+      const h = A("circle", { cx: mx, cy: my, r: 5.4, fill: "#ffe6a8", opacity: 0.28 }, NIGHT.flG); h.style.cssText = "animation:kcTwinkle 3.4s ease-in-out 0.3s infinite;";
+      A("circle", { cx: mx, cy: my, r: 1.5, fill: "#ffe6a8" }, NIGHT.flG);
+      NIGHT.flG.setAttribute("filter", "url(#kc-flsoft)"); }
 
     // ── the lemon tree (12-05): tap it to pick a lemon; the lemon waits on the counter, and tapping it puts it in your tea ──
     // Picking: one of the five lemons shakes loose and falls (`kcLPick`), a rustle and a pluck play, and a whole lemon lands on the butcher block between the spoons and the tap (`lemG`, `LX` 156, `LY` 343.5).
@@ -26166,9 +26713,9 @@
 
       const pick = () => {
         if (lphase !== "idle") { say("One moment."); return; }
-        if (readLem()) { say("There is already a lemon waiting on the counter. It would go nicely in a cup of tea."); return; }
+        if (readLem()) { say("A lemon is already waiting on the counter. It would go nicely in tea."); return; }
         const avail = LT.map((l, i) => i).filter(i => !gone(i));
-        if (!avail.length) { say("The little tree is bare for now. It needs a few hours to grow more lemons."); return; }
+        if (!avail.length) { say("The little tree is bare for now. It needs a few hours to grow more."); return; }
         const i = avail[Math.floor(Math.random() * avail.length)], l = LT[i].g;
         lphase = "picking"; rustleSound();
         picked[i] = Date.now(); saveTree(picked); saveLem({ at: Date.now() });      // saved at once, so leaving right away still counts
@@ -26177,16 +26724,16 @@
         llater(() => { l.style.display = "none"; l.style.animation = ""; }, calm ? 0 : 700);
         llater(() => {
           lemG.style.display = ""; lemG.setAttribute("class", "kc-an"); lemG.style.animation = calm ? "" : "kcDrop .5s ease-out";
-          say("You carry it to the counter. If there is tea on the table, it could use a slice."); lphase = "idle";
+          say("You set it on the counter. If there is tea on the table, it could use a slice."); lphase = "idle";
         }, calm ? 100 : 900);
       };
 
-      const LEMON_SAY = { chamomile: "Chamomile with lemon: honey-bright and soft.", peppermint: "Peppermint with lemon, sharp and fresh.", earl: "Earl grey with lemon, the classic. It smells like a proper afternoon.", rooibos: "Lemon in rooibos is a surprise, tart and a little sweet." };
+      const LEMON_SAY = { chamomile: "Chamomile with lemon: honey-bright and soft.", peppermint: "Peppermint with lemon, sharp and fresh.", earl: "Earl grey with lemon, the classic. A proper afternoon.", rooibos: "Lemon in rooibos is a surprise, tart and a little sweet." };
       const useLemon = () => {
         if (lphase !== "idle") { say("One moment."); return; }
         if (!readLem()) return;
-        if (!cur || phase === "idle" || phase === "choosing" || phase === "brewing" || phase === "finishing") { say("There is no tea in the cup yet. Make some at the kettle, and the lemon will wait here."); return; }
-        if (phase === "empty") { say("The cup is empty. Wash up at the tap first, then make another."); return; }
+        if (!cur || phase === "idle" || phase === "choosing" || phase === "brewing" || phase === "finishing") { say("No tea in the cup yet. Make some at the kettle, and the lemon will wait."); return; }
+        if (phase === "empty") { say("The cup is empty. Wash up first, then make another."); return; }
         if (cur.lemon) { say("Your tea already has its slice of lemon."); return; }
         lphase = "cutting"; cur.lemon = true; saveTea(cur); saveLem(null);            // saved at the start: leaving mid-way still counts
         const tid = cur.id;
@@ -26219,7 +26766,7 @@
     // blows onto the sill (raindrops, a flake, a leaf). The sound of the evening comes in too (`hkAmbience`, at half the lawn's level: rain on the sill, hushed wind, leaves, birds by day, crickets at dusk and
     // night; it obeys the bell tower's sound setting and follows the live weather and time while the window stays open). Closed, the window looks exactly as it did.
     {
-      const amb = hkAmbience({ owner: sh.back }); amb.duck(0.5, 0);
+      const amb = hkAmbience({ owner: sh.back, level: 4 });   // a clear bed at four times the lawn's level: indoors on a phone speaker the old half level could not be heard at all
       let open = false, shown = "";
       const kindOf = w => w === 5 ? "storm" : w === 1 ? "rain" : w === 3 ? "snow" : w === 4 ? "leaves" : w === 2 ? "fog" : "clear";
       const timeName = () => { try { return HK_TIMES[hkTimeGet()].name; } catch (e) { return "night"; } };
@@ -26253,35 +26800,36 @@
         }
       };
       const OPEN = {
-        storm: "Thunder rolls somewhere far off, a little rain spits in onto the sill, and the curtain lifts.",
-        rain: "Cool air slips in with the sound of rain on the sill, and the curtain stirs.",
-        snow: "The air is cold and clean, a flake drifts in, and everything outside is hushed. The curtain barely stirs.",
-        fog: "Damp, quiet air, and the fog has swallowed the garden. The curtain hardly moves.",
-        leaves: "A gust brings the rustle of leaves, and one lands on the sill. The curtain lifts and settles.",
-        clear: { night: "Cool night air, crickets somewhere in the lavender, and the curtain stirs.", dusk: "Cool evening air, crickets just starting up, and the curtain stirs.", dawn: "Cool, fresh air, the first birds starting up, and the curtain stirs.", day: "Birdsong and a soft breeze, and the curtain stirs." }
+        storm: "Distant thunder, a little rain spits onto the sill, and the curtain lifts.",
+        rain: "Cool air and the sound of rain on the sill. The curtain stirs.",
+        snow: "Cold, clean air, a flake drifts in, and outside is hushed.",
+        fog: "Damp, quiet air, and the fog has swallowed the garden.",
+        leaves: "A gust, the rustle of leaves, and one lands on the sill.",
+        clear: { night: "Cool night air, crickets somewhere in the lavender.", dusk: "Cool evening air, crickets just starting up.", dawn: "Cool, fresh air, the first birds starting up.", day: "Birdsong and a soft breeze, and the curtain stirs." }
       };
       const setOpen = on => {
         open = on;
         if (on) {
           const kind = kindOf(hkWxGet()), tm = timeName();
           paint(kind);
-          WIN.crack.style.opacity = 1; WIN.wx.style.opacity = 1;
+          WIN.crack.style.opacity = 1; WIN.wx.style.opacity = 1; WIN.mull.setAttribute("y2", 294);
           WIN.curt.setAttribute("class", "kc-an");                                     // still under reduced motion (a small, still lean instead of the sway)
           WIN.curt.style.transform = calm ? "translateX(1.2px) skewX(-1.6deg)" : "";
           if (!calm) WIN.curt.style.animation = "kcSway 3.8s ease-in-out infinite";
           amb.resume(); amb.set(kind, tm); amb.poke();
-          say("You open the window a crack. " + (kind === "clear" ? OPEN.clear[tm] || OPEN.clear.night : OPEN[kind]) + (lit ? " The candle flame leans in the draught." : ""));
+          say("The window opens a crack. " + (kind === "clear" ? OPEN.clear[tm] || OPEN.clear.night : OPEN[kind]) + (lit ? " The flame leans." : ""));
         } else {
-          WIN.crack.style.opacity = 0; WIN.wx.style.opacity = 0;
+          WIN.crack.style.opacity = 0; WIN.wx.style.opacity = 0; WIN.mull.setAttribute("y2", 310);
           WIN.curt.style.animation = ""; WIN.curt.style.transform = "";
           amb.fadeOut(1.2);
-          say("You close the window again. The kitchen is warm and quiet." + (lit ? " The candle flame stands up straight." : ""));
+          say("You close the window. The kitchen is warm and quiet." + (lit ? " The flame stands up." : ""));
         }
       };
       WIN.setOpen = setOpen; WIN.isOpen = () => open;                                // the closing-up tap shuts it
       hkEnvWatch(box, (t, w) => { if (!open) return; const k = kindOf(w); if (k !== shown) paint(k); amb.set(k, timeName()); });   // the weather turned while it stands open
       sh.back.addEventListener("pointerdown", () => { if (open) amb.poke(); }, { passive: true });
       { const prevCloseW = sh.onClose; sh.onClose = () => { amb.stop(); if (prevCloseW) prevCloseW(); }; }
+      hkSoundPill(pill, amb);                                                          // 🔊 sound: the same on/off as the bell tower, in case it was switched off there
       const t = A("rect", { x: 146, y: 200, width: 68, height: 106, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The window: open it a crack, or close it" });
       t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
       t.addEventListener("click", () => setOpen(!open));
@@ -26306,7 +26854,7 @@
       const dark = on => {
         NIGHT.dim.style.transition = calm ? "none" : "opacity 1.4s"; NIGHT.dim.style.opacity = on ? 0.5 : 0; NIGHT.dim.setAttribute("opacity", on ? 0.5 : 0);
         NIGHT.flG.style.transition = calm ? "none" : "opacity 1.4s";
-        if (on) { NIGHT.flG.style.display = ""; void NIGHT.flG.getBoundingClientRect(); NIGHT.flG.style.opacity = 1; }
+        if (on) { NIGHT.flG.style.display = ""; void NIGHT.flG.getBoundingClientRect(); NIGHT.flG.style.opacity = 0.72; }
         else { NIGHT.flG.style.opacity = 0; nlater(() => { if (nphase !== "closed") NIGHT.flG.style.display = "none"; }, calm ? 0 : 1500); }
       };
       const showBedPill = () => { if (!bedPill) bedPill = pill("\u{1F6CF}️ up to bed", "Up to the bedroom: the lamp there is the last light of the evening", () => bfFade(sh, () => openBedroom())); if (bedPill.parentNode) bedPill.parentNode.insertBefore(bedPill, bedPill.parentNode.firstChild); };   // first in the row, so it is in view
@@ -26324,13 +26872,13 @@
         nlater(() => { say("You reach up and switch off the big lamp. Only the fairy lights are left."); switchSound(); dark(true); nlater(() => hideLamp(true), calm ? 0 : 1400); }, t + 1800);
         nlater(() => {
           const where = cat.goodnight();
-          say(where ? "You whisper goodnight to the cat. It slow-blinks, turns round once and curls up " + where + ", purring." : "The cat is somewhere else in the house. You say goodnight to the quiet kitchen anyway.");
+          say(where ? "You whisper goodnight. The cat slow-blinks and curls up " + where + "." : "The cat is elsewhere in the house. You say goodnight to the kitchen anyway.");
         }, t + 4000);
-        nlater(() => { nphase = "closed"; say("The kitchen is closed for the night. Up to bed? Tap the pendant lamp to open it again."); showBedPill(); }, t + 6600);
+        nlater(() => { nphase = "closed"; say("The kitchen is closed for the night. Tap the pendant lamp to open it again."); showBedPill(); }, t + 6600);
       };
       const reopen = () => {
         nphase = "opening"; saveClosed(null); hideBedPill();
-        say("You switch the pendant back on. The chairs slide out, and the kitchen glows again.");
+        say("You switch the pendant back on. The chairs slide out and the kitchen glows.");
         switchSound(); scrapeSound(); tuck(false); dark(false);
         if (!hlOff()) hideLamp(false);                                               // (the house stays dark while the bedroom lamp is off)
         nlater(() => { nphase = "open"; }, 1500);
@@ -26342,8 +26890,8 @@
       // if you left it closed, it is still closed (no animation)
       if (readClosed()) {
         nphase = "closed"; tuck(true); NIGHT.dim.style.transition = "none"; NIGHT.dim.style.opacity = 0.5; NIGHT.dim.setAttribute("opacity", 0.5);
-        NIGHT.flG.style.display = ""; NIGHT.flG.style.opacity = 1; hideLamp(true);
-        say("The kitchen is closed for the night. Up to bed? Tap the pendant lamp to open it again."); sh.later(showBedPill, 50);   // (after the top menu is built, so it sits at the end of the row)
+        NIGHT.flG.style.display = ""; NIGHT.flG.style.opacity = 0.72; hideLamp(true);
+        say("The kitchen is closed for the night. Tap the pendant lamp to open it again."); sh.later(showBedPill, 50);   // (after the top menu is built, so it sits at the end of the row)
       } else saveClosed(null);
       const t = A("rect", { x: 154, y: 106, width: 52, height: 42, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The pendant lamp: close the kitchen for the night" });
       t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
@@ -26388,6 +26936,17 @@
     hlApply(svg, { glow: ["kc-glow", "kc-pool", "kc-wash"], shade: "kc-vig" });   // the bedroom lights are off: the glows go out and the kitchen dims
     field.appendChild(svg);
     hmLead(sh);
+    // The caption is never more than two lines. house-menu.js fixes it at one line and lets longer text grow upward over the picture; here it gets a fixed
+    // two-line height instead (so nothing jumps), and a line that would still run to three shrinks a little until it fits in two.
+    { const fs0 = 11.5, lineH = fs0 * 1.25, padV = 12;
+      caption.style.height = (padV + 2 * lineH).toFixed(1) + "px"; caption.style.justifyContent = "center";
+      const fitCaption = () => {
+        let fs = fs0; caption.style.fontSize = fs + "px";
+        const rows = () => { const r = document.createRange(); r.selectNodeContents(caption); return r.getBoundingClientRect().height / (fs * 1.25); };
+        while (fs > 9 && rows() > 2.2) { fs -= 0.5; caption.style.fontSize = fs + "px"; }
+      };
+      try { new MutationObserver(fitCaption).observe(caption, { childList: true, characterData: true, subtree: true }); } catch (e) {}
+      sh.later(fitCaption, 0); }
     cat.menu();
     pill("\u{1F6AA} hall", "Back out to the hallway", () => { close(); openHallway(); });
     hkArrow(sh, "left", "hallway", () => bfFade(sh, () => openHallway()), { title: "Back out to the hallway" });   // a quiet arrow on the left edge: the hall is that way
@@ -27130,6 +27689,7 @@
         lightsOn = !lightsOn;
         try { if (lightsOn) localStorage.removeItem(LIGHTS_KEY); else localStorage.setItem(LIGHTS_KEY, "off"); } catch (e) {}
         paintLights();
+        if (lightsOn) { try { localStorage.removeItem("ao3-nk-curtains"); } catch (e) {} }   // the day starts: the reading nook's curtains open again
         if (lightsOn) goodMorning(); else goodNight();
         if (!lightsOn) { try { localStorage.removeItem(PUP_OUT); } catch (e) {} }   // lights out: the puppy may come up again
         const coming = !lightsOn && cat.come();
