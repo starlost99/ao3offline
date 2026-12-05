@@ -25119,13 +25119,18 @@
                 shut.style.transition = t(900, "cubic-bezier(.3,.1,.2,1)"); shut.style.opacity = "1"; shut.style.transform = "scaleX(1)";
               }, 480);
             } else { rib.style.opacity = "0"; tied.style.opacity = "0"; shut.style.transition = "none"; shut.style.opacity = "1"; shut.style.transform = "scaleX(1)"; }
+          } else if (animate && !reduce) {
+            // drawn open again: the full drapes slip back to the edges (0.7 s) and the tied-back ones, ribbon and all, fade in behind them
+            shut.style.transition = t(700, "cubic-bezier(.3,.1,.2,1)"); shut.style.opacity = "0"; shut.style.transform = "scaleX(0.2)";
+            rib.style.transition = "none"; rib.style.transform = ""; rib.style.opacity = "0"; tied.style.transition = "none"; tied.style.opacity = "0";
+            later(() => { tied.style.transition = "opacity 500ms ease"; tied.style.opacity = "1"; rib.style.transition = "opacity 500ms ease"; rib.style.opacity = "1"; }, 250);
           } else {
             rib.style.transition = "none"; rib.style.transform = ""; rib.style.opacity = "1"; tied.style.transition = "none"; tied.style.opacity = "1";
             shut.style.transition = "none"; shut.style.opacity = "0"; shut.style.transform = "scaleX(0.2)";
           }
         });
       };
-      s_nkCurt = { get closed() { return curtClosed; }, close(animate) { curtClosed = true; setShut(true, animate); }, KEY: CURT_KEY, reduce, later };
+      s_nkCurt = { get closed() { return curtClosed; }, close(animate) { curtClosed = true; setShut(true, animate); }, open(animate) { curtClosed = false; setShut(false, animate); }, KEY: CURT_KEY, reduce, later };
       if (curtClosed) setShut(true, false);
     }
 
@@ -25404,18 +25409,26 @@
     // the curtains: tap to untie the ribbons and draw them closed (invisible tap areas, added after the moon's so they win once the window is covered);
     // they open again by themselves when the bedroom lamp is switched on (bedroom.js clears `ao3-nk-curtains`)
     {
-      const C = s_nkCurt, mk = () => { const t = A("rect", { y: 169, height: 249, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The curtains. Tap to untie the ribbons and close them." }); t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent"; return t; };
+      const C = s_nkCurt, mk = () => { const t = A("rect", { y: 169, height: 249, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The curtains. Tap to close them, or open them again if they are closed." }); t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent"; return t; };
       const tl = mk(), tr = mk();
       const fit = () => { tl.setAttribute("x", 144); tl.setAttribute("width", C.closed ? 92 : 28); tr.setAttribute("x", C.closed ? 232 : 296); tr.setAttribute("width", C.closed ? 92 : 28); };
       fit();
+      let lockC = false;
       const go = () => {
-        if (C.closed) { caption.textContent = "The curtains are drawn. They open when the lamp upstairs is switched on, with the day."; return; }
+        if (lockC) return;
+        lockC = true; C.later(() => { lockC = false; }, C.reduce ? 60 : 1000);
+        if (C.closed) {
+          C.open(true); fit();
+          try { localStorage.removeItem(C.KEY); } catch (e) {}
+          caption.textContent = "You draw the curtains open and tie them back with their ribbons. The dusk is there again.";
+          return;
+        }
         C.close(true); fit();
         try { localStorage.setItem(C.KEY, "closed"); } catch (e) {}
-        caption.textContent = "You slip the ribbons loose and the curtains fall closed. They open with the morning lamp.";
+        caption.textContent = "You slip the ribbons loose and the curtains fall closed. Tap them to open again, or they open with the morning lamp.";
       };
       [tl, tr].forEach(t => t.addEventListener("click", go));
-      if (C.closed) caption.textContent = "The curtains are drawn. They open when the lamp upstairs is switched on, with the day.";
+      if (C.closed) caption.textContent = "The curtains are drawn. Tap them to open, or they open when the lamp upstairs is switched on.";
       else caption.textContent = "The reading nook. Tap the armchair to settle in, or the moon, bookcase or curtains.";
     }
 
@@ -25453,6 +25466,8 @@
         ["The house settles around you, the way houses do.", 0],
         ["You lose a line to the quiet, then find it again.", 0],
         ["Your thumb holds the corner. One more page.", 0],
+        ["The fire pops softly. You do not look up.", 0],
+        ["Firelight moves across the page, slow and warm.", 0],
         ["The lamp hums softly at the edge of your eye.", 1],
         ["Lamplight turns the page the colour of honey.", 1],
         ["A small, private smile at the end of the paragraph.", 0],
@@ -25499,7 +25514,7 @@
         const THROW = "M30 640 L34 574 Q50 538 100 536 Q136 534 156 552 Q180 562 204 552 Q224 534 260 536 Q310 538 326 574 L330 640 Z";
         const clipT = mk("clipPath", { id: "nks-throw2" }, sd); mk("path", { d: THROW }, clipT);
         mk("style", {}, ss).textContent =
-          "@keyframes nksGlow{0%,100%{opacity:.8}50%{opacity:1}}@keyframes nksTw{0%,100%{opacity:.35}50%{opacity:1}}" +
+          "@keyframes nksGlow{0%,100%{opacity:.8}50%{opacity:1}}@keyframes nksTw{0%,100%{opacity:.35}50%{opacity:1}}@keyframes nksFl{0%,100%{transform:scaleY(1) skewX(0)}35%{transform:scaleY(1.14) skewX(2deg)}70%{transform:scaleY(.92) skewX(-2deg)}}" +
           "@media (prefers-reduced-motion: reduce){.nks-an{animation:none !important}}";
         const an = (el, css) => { el.classList.add("nks-an"); el.style.cssText += css; return el; };
         let sdd = 11; const rr = () => (sdd = (sdd * 16807) % 2147483647) / 2147483647;
@@ -25511,7 +25526,7 @@
         const G = (at, par) => mk("g", at || {}, par);
 
         // the wall you are facing (the chair has its back to the window and the bookcase, so neither is in this view, not even their light): the same sprig paper
-        // over cream panelling, a dark beam, wooden boards, the doorway out to the hall, two framed hearts
+        // over cream panelling, a dark beam, wooden boards, the fireplace, two framed hearts
         R(0, 0, 360, 420, { fill: "url(#nks-wall)" }); R(0, 0, 360, 420, { fill: "url(#nks-sprig)" });
         R(0, 340, 360, 80, { fill: "#f3e8dc" }); L(0, 340, 360, 340, { stroke: "#dcc8b0", "stroke-width": 3 });
         for (let x = 6; x < 360; x += 58) R(x, 352, 46, 52, { fill: "none", stroke: "#e2d2bd", "stroke-width": 1.2, rx: 2 });
@@ -25520,25 +25535,57 @@
         R(0, 420, 360, 220, { fill: "url(#nks-floor)" });
         [434, 452, 476, 508, 548, 598].forEach(y => L(0, y, 360, y, { stroke: "#5a3e30", "stroke-width": 0.9, opacity: 0.35 }));
 
-        // the doorway to the hall, left of centre: the hall beyond is warm and pink-striped, with a runner on the boards and a pendant lamp
+        // the fireplace, left of centre: a wide cream surround, a short chimney breast with a cornice, a walnut mantel with a candle and a vase, a landscape painting above it,
+        // a hearth, and a little fire that flickers
         {
-          const ARCH = "M116 420 L116 196 Q116 156 161 156 Q206 156 206 196 L206 420 Z";
-          const cd = mk("clipPath", { id: "nks-door" }, sd); mk("path", { d: ARCH }, cd);
-          lg("nks-hall", [[0, "#ffe8cc"], [1, "#f6c4b0"]]);
-          const dg = G({ "clip-path": "url(#nks-door)" });
-          R(116, 150, 90, 272, { fill: "url(#nks-hall)" }, dg);
-          for (let x = 118; x < 206; x += 8) R(x, 150, 4, 272, { fill: "#e9b3c0", opacity: 0.55 }, dg);
-          R(116, 352, 90, 70, { fill: "#f3e8dc", opacity: 0.9 }, dg); L(116, 352, 206, 352, { stroke: "#dcc8b0", "stroke-width": 2 }, dg);
-          Pa("M116 420 L206 420 L192 376 L130 376 Z", { fill: "#8a5a44" }, dg);
-          Pa("M138 420 L184 420 L174 376 L148 376 Z", { fill: "#e6a3b5" }, dg);
-          for (let i = 0; i < 3; i++) heart(dg, 161, 394 + i * 9 - (i > 1 ? 0 : 0), 2.2 - i * 0.3, "#fbe6ec", 0.9);
-          L(161, 156, 161, 214, { stroke: "#6f5a48", "stroke-width": 0.8 }, dg);
-          an(C(161, 230, 46, { fill: "url(#nks-glow)" }, dg), "animation:nksGlow 6s ease-in-out infinite;");
-          Pa("M150 226 Q161 206 172 226 Z", { fill: "#fff2cc", stroke: "#e6c27a", "stroke-width": 0.6 }, dg);
-          Pa(ARCH, { fill: "none", stroke: CREAM_L, "stroke-width": 7 });
-          R(110, 416, 102, 7, { fill: "#c9a98a", rx: 1 });
+          rg("nks-fire", [[0, "#ffd890", 0.95], [0.35, "#ff9a50", 0.4], [1, "#ff7a30", 0]]);
+          lg("nks-flame", [[0, "#ffe9a0"], [0.5, "#ffb050"], [1, "#e8602e"]]);
+          lg("nks-box", [[0, "#2a1a1c"], [1, "#150d10"]]);
+          lg("nks-pic", [[0, "#e9b8c6"], [0.55, "#f3d3d0"], [1, "#fbe9d8"]]);
+          const FL = "transform-box:fill-box;transform-origin:50% 100%;";
+          R(112, 122, 98, 134, { fill: "#f0dfd0", stroke: "#dcc8b0", "stroke-width": 1.2 });                      // the chimney breast, stopping short of the beam
+          R(118, 130, 86, 118, { fill: "none", stroke: "#e2cfbb", "stroke-width": 1, rx: 2 });
+          R(104, 112, 114, 10, { fill: "#e6d2bd", stroke: "#cdb89f", "stroke-width": 1, rx: 1.5 }); R(104, 112, 114, 2.5, { fill: "#fbf3ea", opacity: 0.8 });   // its cornice
+          // a soft watercolour in the room's own colours: blush sky, a pale sun, sage hills and a tiny cottage with a lit window, in a walnut frame with a cream mount
+          {
+            const pc = mk("clipPath", { id: "nks-picclip" }, sd); mk("rect", { x: 130, y: 154, width: 62, height: 40, rx: 1 }, pc);
+            R(124, 148, 74, 52, { fill: WAL, stroke: WAL_D, "stroke-width": 1.2, rx: 2 }); R(127, 151, 68, 46, { fill: "#f8eee0" });
+            const pg = G({ "clip-path": "url(#nks-picclip)" });
+            R(130, 154, 62, 40, { fill: "url(#nks-pic)" }, pg);
+            C(170, 176, 7, { fill: "#fff3d6", opacity: 0.9 }, pg); C(170, 176, 11, { fill: "#fff3d6", opacity: 0.25 }, pg);   // a low, pale sun
+            [[140, 160], [152, 158], [184, 162], [160, 157]].forEach(([x, y]) => C(x, y, 0.8, { fill: GOLD, opacity: 0.9 }, pg));
+            Pa("M130 184 Q148 172 166 182 Q182 174 192 180 L192 194 L130 194 Z", { fill: "#b9c8ae" }, pg);                  // far sage hills
+            Pa("M130 190 Q152 180 174 188 Q184 185 192 188 L192 194 L130 194 Z", { fill: SAGE }, pg);                       // near hills
+            R(150, 182, 12, 8, { fill: KNIT }, pg); Pa("M148 182 L156 175 L164 182 Z", { fill: RUST }, pg); R(154, 185, 3.4, 5, { fill: "#ffd070" }, pg);   // a tiny cottage with a lit window
+            [[140, 190, 8], [183, 190, 9]].forEach(([x, y, h]) => { R(x - 0.6, y - 2, 1.2, 3, { fill: WAL_D }, pg); C(x, y - h / 2 - 1, h / 2.4, { fill: SAGE_D }, pg); });
+            heart(pg, 134.5, 158.5, 1.6, ROSE, 0.8);
+          }
+          R(100, 266, 122, 6, { fill: "#2f1c12", opacity: 0.25 });                                                // the mantel's shadow
+          R(96, 256, 130, 10, { fill: WAL }); R(96, 256, 130, 2.5, { fill: WAL_L, opacity: 0.7 });
+          R(104, 266, 114, 154, { fill: "#efe0cf", stroke: "#d6bfa6", "stroke-width": 1.2 });                     // the surround
+          for (let y = 282; y < 420; y += 22) L(104, y, 218, y, { stroke: "#e0cdb8", "stroke-width": 0.8 });
+          // on the mantel: a candle (left) and a vase of dried flowers (right)
+          R(110, 234, 12, 22, { fill: "#f3e8dc", stroke: "#dcc9b8", "stroke-width": 0.6, rx: 1.6 }); E(116, 234.4, 6, 1.3, { fill: "#fff3d0" });
+          an(C(116, 226, 14, { fill: "url(#nks-glow)" }), "animation:nksGlow 3s ease-in-out infinite;");
+          an(E(116, 230.5, 1.4, 3, { fill: "#ffd070" }), "animation:nksGlow 1.5s ease-in-out infinite;");
+          Pa("M200 256 Q194 246 198 236 L210 236 Q214 246 208 256 Z", { fill: "#e6a3b5", stroke: "#c98a9e", "stroke-width": 0.6 });
+          [[-14, 26], [-4, 32], [6, 30], [15, 24]].forEach(([ang, l]) => leaf(204, 237, l, ang, 3, ang % 2 ? "#c98a6a" : "#9a7a5e", ss));
+          // the firebox: a wide dark arch, a glow behind the flames, two logs, three flames
+          const ARCH = "M122 420 L122 352 Q122 322 161 322 Q200 322 200 352 L200 420 Z";
+          Pa(ARCH, { fill: "url(#nks-box)", stroke: "#6f5a48", "stroke-width": 3 });
+          const cb = mk("clipPath", { id: "nks-firebox" }, sd); mk("path", { d: ARCH }, cb);
+          const fg = G({ "clip-path": "url(#nks-firebox)" });
+          an(C(161, 404, 56, { fill: "url(#nks-fire)" }, fg), "animation:nksGlow 2.4s ease-in-out infinite;");
+          E(161, 414, 30, 4.5, { fill: "#4a2c1e" }, fg); E(161, 409.5, 27, 5, { fill: "#6a3e28" }, fg); R(136, 407, 50, 3, { fill: "#2e1a12", rx: 1.5 }, fg);
+          an(Pa("M140 412 Q134 390 148 376 Q151 390 158 394 Q155 380 165 364 Q170 386 178 392 Q190 396 184 412 Z", { fill: "url(#nks-flame)" }, fg), FL + "animation:nksFl 1.5s ease-in-out infinite;");
+          an(Pa("M148 412 Q146 398 156 389 Q159 398 164 400 Q169 393 172 389 Q180 400 175 412 Z", { fill: "#ffd070", opacity: 0.9 }, fg), FL + "animation:nksFl 1.1s ease-in-out .3s infinite;");
+          an(Pa("M156 412 Q156 403 161 397 Q166 404 165 412 Z", { fill: "#fff3c8" }, fg), FL + "animation:nksFl .9s ease-in-out .15s infinite;");
+          Pa(ARCH, { fill: "none", stroke: "#b8a088", "stroke-width": 1.2 });
+          // the hearth slab and the warm light it throws on the boards and the rug
+          Pa("M92 420 L230 420 L240 436 L82 436 Z", { fill: "#e4d3bf", stroke: "#bfa88f", "stroke-width": 1 }); R(82, 436, 158, 5, { fill: "#cdb89f" });
+          an(E(161, 450, 110, 24, { fill: "url(#nks-fire)", opacity: 0.55, "pointer-events": "none" }), "animation:nksGlow 2.4s ease-in-out infinite;");
         }
-        // two framed hearts to the right of the door
+        // two framed hearts to the right of the fireplace
         [[236, 206, 26, 34], [272, 222, 24, 30]].forEach(([x, y, w, h]) => {
           R(x, y, w, h, { fill: "#f8eee0", stroke: WAL, "stroke-width": 2.2, rx: 1.5 }); R(x + 4, y + 4, w - 8, h - 8, { fill: "none", stroke: "#e8c7cf", "stroke-width": 0.7 });
           heart(ss, x + w / 2, y + h / 2 - 1, 5, ROSE);
@@ -25548,9 +25595,9 @@
         {
           Pa("M-5 84 Q180 172 365 84", { fill: "none", stroke: "#6f5a48", "stroke-width": 0.9 });
           for (let i = 0; i <= 15; i++) {
-            const t = i / 15, x = -5 + t * 370, y = 84 + 88 * t * (1 - t) + 2;
-            an(C(x, y + 3, 9, { fill: "url(#nks-glow)" }), `animation:nksTw ${2.6 + (i % 4) * 0.7}s ease-in-out ${(i * 0.37).toFixed(2)}s infinite;`);
-            C(x, y + 3, 2.6, { fill: i % 2 ? "#ffd6e0" : "#fff1cf" });
+            const t = i / 15, x = -5 + t * 370, y = 84 + 176 * t * (1 - t);   // exactly on the string (a quadratic curve dips 2 x 88 at the middle)
+            an(C(x, y + 5, 9, { fill: "url(#nks-glow)" }), `animation:nksTw ${2.6 + (i % 4) * 0.7}s ease-in-out ${(i * 0.37).toFixed(2)}s infinite;`);
+            L(x, y, x, y + 2.5, { stroke: "#6f5a48", "stroke-width": 0.7 }); C(x, y + 5, 2.6, { fill: i % 2 ? "#ffd6e0" : "#fff1cf" });
           }
         }
 
@@ -25641,13 +25688,17 @@
         const flipG = G({ opacity: 0 }); flipG.style.transformOrigin = "180px 510px";
         polyP(RP, { fill: "url(#nks-page)", stroke: "#e3d1b8", "stroke-width": 0.8 }, flipG);
         const flipL = Pa("", lineAt, flipG);
-        // both hands: a cuff of cream knit, the palm under the book, a thumb on the page corner (the right one is the left one mirrored)
+        // your hands: each is ONE shape, the thumb lying on the page's lower outer corner running straight down into the wrist (the fingers are behind the book);
+        // the knit cuff is drawn over its base. The right one is the left one mirrored.
         [false, true].forEach(mir => {
           const g = G(mir ? { transform: "translate(360 0) scale(-1 1)" } : {});
-          Pa("M52 640 L60 596 Q68 566 88 560 L106 586 L100 640 Z", { fill: "#efe0cc", stroke: KNIT_D, "stroke-width": 0.8 }, g);
-          for (let y = 572; y < 640; y += 6) Pa(`M${60 + (640 - y) * 0.1} ${y} l2 3 l2 -3 l2 3 l2 -3 l2 3 l2 -3`, { fill: "none", stroke: KNIT_D, "stroke-width": 0.7, opacity: 0.7 }, g);
-          E(94, 546, 15, 11, { fill: "#efc8ae" }, g);
-          E(105, 534, 11, 4.8, { fill: "#f2cdb4", transform: "rotate(-26 105 534)" }, g); E(112, 531, 3.2, 2.1, { fill: "#f7ddd0", transform: "rotate(-26 112 531)" }, g);
+          const SK = "#efc8ae", SK_D = "#d9a98f", SK_L = "#f7ddd0";
+          Pa("M78 590 Q78 566 86 554 Q92 540 104 532 Q114 524 123 521 Q130 520 130.5 526.5 Q128 535 119 541 Q113 546 113 553 Q118 563 115 575 Q113 583 112 592 Z", { fill: SK, stroke: SK_D, "stroke-width": 0.7, "stroke-linejoin": "round" }, g);
+          Pa("M123 522 Q128.5 520.5 129.5 525.5 Q127 528.5 123.5 527 Z", { fill: "#f6d2c4", stroke: "#e2b09c", "stroke-width": 0.5 }, g);                    // the nail
+          Pa("M92 552 Q100 541 114 531", { fill: "none", stroke: SK_L, "stroke-width": 1.3, opacity: 0.7, "stroke-linecap": "round" }, g);                       // light along the thumb
+          Pa("M104 556 Q110 552 115 556", { fill: "none", stroke: SK_D, "stroke-width": 0.7, opacity: 0.55, "stroke-linecap": "round" }, g);                      // where the thumb meets the palm
+          Pa("M50 640 L56 602 Q62 574 84 568 L113 574 L106 640 Z", { fill: "#efe0cc", stroke: KNIT_D, "stroke-width": 0.8 }, g);                                  // the knit cuff
+          for (let y = 580; y < 640; y += 6) Pa(`M${58 + (640 - y) * 0.1} ${y} l2 3 l2 -3 l2 3 l2 -3 l2 3 l2 -3`, { fill: "none", stroke: KNIT_D, "stroke-width": 0.7, opacity: 0.7 }, g);
         });
 
         // a soft shade into the corners (the same switch as the room: the house dark = the glows go out)
