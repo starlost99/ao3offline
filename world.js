@@ -303,6 +303,33 @@
     box.appendChild(field);
     const caption = el("div", "flex:0 0 auto;min-height:38px;padding:9px 14px;text-align:center;border-top:1px solid rgba(190,170,255,0.15);font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:12.5px;color:rgba(230,220,245,0.85);background:rgba(8,6,22,0.45);display:flex;align-items:center;justify-content:center;");
     box.appendChild(caption);
+    // iPad / wide-screen fit: scenes draw a phone-shaped picture with preserveAspectRatio "slice", which fills the field and crops whatever overflows.
+    // On a phone that is a few pixels; on a tablet (a much wider field) it cut off a third of the room (the top of the kitchen). So when the field is
+    // clearly wider than the picture, the picture is shown whole ("meet", centred, with the box colour at the sides). Phones keep "slice" as before.
+    // `svg.dataset.fit` says which mode is on ("meet" or "slice") for scenes that work out screen positions by hand.
+    const fitScene = () => {
+      const fw = field.clientWidth, fh = field.clientHeight;
+      if (!fw || !fh) return;
+      Array.from(field.children).forEach(s => {
+        if (!s.getAttribute || s.tagName.toLowerCase() !== "svg") return;
+        const vb = (s.getAttribute("viewBox") || "").trim().split(/\s+/).map(Number);
+        if (vb.length !== 4 || !(vb[2] > 0) || !(vb[3] > 0)) return;
+        if (s.dataset.par0 === undefined) s.dataset.par0 = s.getAttribute("preserveAspectRatio") || "";
+        const orig = s.dataset.par0;
+        if (orig.indexOf("slice") < 0) return;                      // only the scenes that crop
+        const wide = (fw / fh) > (vb[2] / vb[3]) * 1.15;            // the field is wider than the picture by more than a phone's slack
+        const par = wide ? orig.replace("slice", "meet").replace(/Y(Min|Max)/, "YMid") : orig;
+        if (s.getAttribute("preserveAspectRatio") !== par) s.setAttribute("preserveAspectRatio", par);
+        s.dataset.fit = wide ? "meet" : "slice";
+      });
+    };
+    try {
+      const ro = new ResizeObserver(fitScene); ro.observe(field);
+      const mo = new MutationObserver(fitScene); mo.observe(field, { childList: true });
+      const stopFit = () => { try { ro.disconnect(); mo.disconnect(); } catch {} };
+      back.addEventListener("ao3-hk-closed", stopFit);
+    } catch {}
+    window.addEventListener("orientationchange", () => setTimeout(fitScene, 250));
     const pill = (label, title, fn) => {
       const b = el("button", "flex:0 0 auto;border:1px solid rgba(190,170,255,0.3);background:rgba(255,255,255,0.06);color:#e6dcf5;border-radius:999px;padding:5px 11px;font:500 12px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap;", label);
       b.type = "button"; b.title = title; b.onclick = fn; tools.appendChild(b); return b;
@@ -314,7 +341,7 @@
     shell.close = () => {
       timers.forEach(clearTimeout); timers.clear();
       if (shell.onClose) shell.onClose();
-      back.remove(); document.removeEventListener("keydown", onKey, true);
+      back.dispatchEvent(new Event("ao3-hk-closed")); back.remove(); document.removeEventListener("keydown", onKey, true);
     };
     xBtn.onclick = shell.close;
     back.addEventListener("click", e => { if (e.target === back) shell.close(); });
@@ -24709,7 +24736,7 @@
     const HEADPT = { w: () => sofaPt(FIG.a.cx + (PO.a.sx || 0), 276), m: () => sofaPt(FIG.b.cx + (PO.b.sx || 0), 274) };
     const speak = (who, text) => {
       hideBubble();
-      const fw = field.clientWidth || 360, fh = field.clientHeight || 600, k = Math.max(fw / VW, fh / 548), ox = (fw - VW * k) / 2, oy = (fh - 548 * k) / 2;
+      const fw = field.clientWidth || 360, fh = field.clientHeight || 600, k = (svg.dataset.fit === "meet" ? Math.min : Math.max)(fw / VW, fh / 548), ox = (fw - VW * k) / 2, oy = (fh - 548 * k) / 2;
       const [hx, hy] = HEADPT[who](), px = ox + hx * k, py = oy + (hy - 51) * k - 27;   // the tail stops well above the heads, so the bubble never covers their faces or hair
       const bw = Math.min(fw * 0.62, 230), left = Math.max(bw / 2 + 8, Math.min(fw - bw / 2 - 8, px));
       bub = sh.kit.el("div", `position:absolute;left:${left.toFixed(0)}px;top:${Math.max(40, py).toFixed(0)}px;transform:translate(-50%,-100%);width:max-content;max-width:${bw.toFixed(0)}px;box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,'Times New Roman',serif;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,0.45);${reduce ? "" : "animation:lvPop .22s ease-out both;"}`, text);
