@@ -310,6 +310,7 @@
     const fitScene = () => {
       const fw = field.clientWidth, fh = field.clientHeight;
       if (!fw || !fh) return;
+      let any = false;
       Array.from(field.children).forEach(s => {
         if (!s.getAttribute || s.tagName.toLowerCase() !== "svg") return;
         const vb = (s.getAttribute("viewBox") || "").trim().split(/\s+/).map(Number);
@@ -317,11 +318,17 @@
         if (s.dataset.par0 === undefined) s.dataset.par0 = s.getAttribute("preserveAspectRatio") || "";
         const orig = s.dataset.par0;
         if (orig.indexOf("slice") < 0) return;                      // only the scenes that crop
-        const wide = (fw / fh) > (vb[2] / vb[3]) * 1.15;            // the field is wider than the picture by more than a phone's slack
+        // tablets only (a field 600 px wide or more, so every phone is exactly as before), and only when the picture would lose more than ~12% of its height
+        const wide = fw >= 600 && (fw / fh) > (vb[2] / vb[3]) * 1.12;
         const par = wide ? orig.replace("slice", "meet").replace(/Y(Min|Max)/, "YMid") : orig;
         if (s.getAttribute("preserveAspectRatio") !== par) s.setAttribute("preserveAspectRatio", par);
         s.dataset.fit = wide ? "meet" : "slice";
+        // zoomed out: the whole picture, and nothing drawn beyond its edges (art that spills outside the view would show as odd extra walls); the sides stay dark
+        const bar = wide ? Math.max(0, (fw - vb[2] * (fh / vb[3])) / 2) : 0;
+        s.style.clipPath = wide ? `inset(0 ${bar.toFixed(1)}px)` : "";
+        any = any || wide;
       });
+      field.style.background = any ? "#0d0a1b" : "";
     };
     try {
       const ro = new ResizeObserver(fitScene); ro.observe(field);
