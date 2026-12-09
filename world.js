@@ -27117,7 +27117,7 @@
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["bedroom"] = function (ctx) {
   'use strict';
-  const { hkShell, bfFade, hkArrow } = ctx.lib["hawkins-kit"];
+  const { hkShell, bfFade, hkArrow, hkWxGet, hkTimeGet, hkPrague, HK_WX, HK_TIMES } = ctx.lib["hawkins-kit"];   // the weather, the hour and the Prague day for the mirror check
   const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
   const { hsAttach, hsEnter } = ctx.lib["home-sound"];   // the music from the garden carries on up here
   const { dtOpen } = ctx.lib["diary-tracker"];
@@ -27186,6 +27186,8 @@
       "@keyframes bdTwinkle{0%,100%{opacity:.35}50%{opacity:1}}" +
       "@keyframes bdFlame{0%,100%{transform:scale(1,1)}30%{transform:scale(.88,1.12)}60%{transform:scale(1.06,.94)}}" +
       "@keyframes bdMote{0%,100%{opacity:0;transform:translate(0,0)}30%{opacity:.7}60%{opacity:.5;transform:translate(6px,-12px)}}" +
+      "@keyframes bdMist{0%{opacity:0;transform:translate(0,0) scale(.35)}18%{opacity:.95}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.9)}}" +
+      "@keyframes bdScent{0%{opacity:0;transform:translate(0,8px) scale(.9)}30%{opacity:.2}100%{opacity:0;transform:translate(var(--sx),-34px) scale(1.5)}}" +
       "@media (prefers-reduced-motion: reduce){.bd-an{animation:none !important}}";
     const an = (el, css) => { el.setAttribute("class", "bd-an"); el.style.cssText = css; return el; };
     // ── the lights: everything the lamp switches registers here. `glows` are hidden when the lights are off; `shades` (the lamp shade, the fairy-light bulbs) go dull and stop breathing ──
@@ -28013,7 +28015,7 @@
     // polaroids with fairy lights and a pink neon heart. Same palette and perspective as the bed wall (far wall x 24 to 336, y 190 to 410), so to move something, give it those numbers.
     // The whole view is one group (`gB`) drawn on top of the bed wall and shown or hidden; the bulbs, lamp and fairy lights are registered with `glow` / `shade`, so the bedside lamp switches them
     // too, and `dimB` dims this side like `dimEl` dims the other. The neon heart and the candle flame sit above the dimming and stay lit, like the night light. Tap the vanity to take off your
-    // makeup (the wind-down below, saved per day as `ao3-bd-vanity`); nothing else here is saved.
+    // makeup (the wind-down below, saved per day as `ao3-bd-vanity`). Tap the perfume bottles to pick a scent (12-09, the perfume block before the desk; saved per day as `ao3-bd-perfume`); nothing else here is saved.
     let view = "A", arrToB = null, arrToA = null, arrDown = null;
     let setView = () => {};
     {
@@ -28075,6 +28077,12 @@
       poly([[57, 330], [62, 325], [62, 372], [57, 377]], { fill: "#fff", opacity: 0.22 });
       path("M42 392 Q56 380 70 392 V401 H42 Z", { fill: BL, opacity: 0.28 });
       ell(56, 405, 24, 3.2, { fill: "#1b1230", opacity: 0.22 });
+      // the mirror check (12-09): one soft line is written into the glass of the tall mirror (`mirG`, clipped to the glass; the text and the little heart are laid out by `mirrorCheck` in the captions block below).
+      // It sits inside the vanity side's group, under `dimB`, so it dims with the room.
+      sv("clipPath", { id: "bd-mirclip" }, defs).appendChild(sv("path", { d: "M37.5 401 V256 A18.5 18.5 0 0 1 74.5 256 V401 Z" }));
+      const mirG = grp({ "clip-path": "url(#bd-mirclip)", "pointer-events": "none" }); mirG.style.opacity = "0";
+      const mirT = A("text", { "text-anchor": "middle", fill: "#a0577a", "font-style": "italic", "font-family": "Georgia, 'Times New Roman', serif" }, mirG);
+      const mirH = path("M0 0.9 C-3.6 -1.6 -2.4 -4.4 0 -2.6 C2.4 -4.4 3.6 -1.6 0 0.9 Z", { fill: "#d8909f", opacity: 0.85 }, mirG);
 
       // ── the vanity: round-topped mirror ringed with little bulbs ──
       path("M114 322 V266 A34 34 0 0 1 182 266 V322 Z", { fill: "url(#bd-mirr)", stroke: GD, "stroke-width": 3.2, "stroke-linejoin": "round" });
@@ -28146,6 +28154,98 @@
       line([169.6, 325.4], [177.8, 325.4], { stroke: "#fff3c8", "stroke-width": 0.6, opacity: 0.6, "stroke-linecap": "round" }, gJar);
       rect(198.5, 317, 6.5, 11, { rx: 3, fill: "#e8d6c2", stroke: "#cdb89e", "stroke-width": 0.5 }); line([201.8, 317], [201.8, 306], { stroke: SAGE_D, "stroke-width": 0.9 });
       circ(201.8, 304, 3.3, { fill: BL_D }); circ(201.8, 304, 1.6, { fill: BL });
+      // ── 🌸 THE PERFUME (12-09): tap the bottles on the vanity and a sheet asks "Which perfume today?" (like the tea and cookie choices in the cottage kitchen). Pick one and a soft puff of mist
+      //    rises from that bottle's cap (`puff`, `bdMist`), with a couple of sparkles, and a line says what it smells like (`SCENTS`: the pink bottle is rose and peony, the lilac one lavender vanilla,
+      //    the mint one green fig). The pick is saved for the Prague day (`ao3-bd-perfume` { day, id }, turning over at 2 am like the vanity), and the room keeps a faint scent: three slow, very faint
+      //    wisps drift up over the vanity (`gScent`, `bdScent`; a still faint haze under reduced motion) and both sides' captions mention it. Tap again to wear another. Only while the makeup is out:
+      //    with the perfume tucked in the drawer the bottles' tap area passes the tap on to the vanity ritual. New scents go in `SCENTS` with their own `at` (where the mist leaves the bottle). ──
+      const PERF_KEY = "ao3-bd-perfume";
+      const SCENTS = [
+        { id: "rose", name: "rose & peony", emoji: "\u{1F338}", note: "soft petals, a little powder", at: [107, 299], c0: "#fde9f0", c1: "#ec9db8",
+          puff: "A soft spritz of rose and peony\u2026", smell: "Soft petals and a little powder, like a garden just after rain.", trace: "rose and peony" },
+        { id: "lavender", name: "lavender vanilla", emoji: "\u{1F49C}", note: "warm, creamy, sleepy", at: [124, 303], c0: "#f1e8fb", c1: "#b99be0",
+          puff: "A soft spritz of lavender and vanilla\u2026", smell: "Lavender first, then warm vanilla, like a blanket that has been out in the sun.", trace: "lavender and vanilla" },
+        { id: "fig", name: "green fig", emoji: "\u{1F33F}", note: "cool leaves, a little milky", at: [136, 307.5], c0: "#eef6ea", c1: "#9cc78c",
+          puff: "A soft spritz of green fig\u2026", smell: "Green leaves and milky fig, cool and bright, like a window opened in spring.", trace: "green fig" },
+        // the sweet ones (12-09) have no bottle: the mist rises from the middle of the vanity top (`at`)
+        { id: "vanilla", name: "vanilla sugar", emoji: "\u{1F366}", note: "sweet, creamy, warm", at: [148, 322], c0: "#fff8e6", c1: "#e8c47c",
+          puff: "A soft spritz of vanilla sugar\u2026", smell: "Sweet vanilla and a little sugar, like a bakery just before it opens.", trace: "vanilla sugar" },
+        { id: "caramel", name: "brown sugar caramel", emoji: "\u{1F36E}", note: "toasty, gooey, golden", at: [148, 322], c0: "#fbe6cc", c1: "#d08f52",
+          puff: "A soft spritz of brown sugar and caramel\u2026", smell: "Warm brown sugar and melting caramel, like something good in the oven.", trace: "brown sugar and caramel" },
+        { id: "honey", name: "honey milk", emoji: "\u{1F36F}", note: "soft, milky, golden", at: [148, 322], c0: "#fff5da", c1: "#eebb55",
+          puff: "A soft spritz of honey and warm milk\u2026", smell: "Honey stirred into warm milk, soft and sleepy, a spoonful of comfort.", trace: "honey and warm milk" }
+      ];
+      SCENTS.forEach(sc => rad("bd-pf-" + sc.id, [[0, sc.c0, 0.95], [0.55, sc.c1, 0.6], [1, sc.c1, 0]]));
+      const scentOf = id => SCENTS.find(x => x.id === id) || null;
+      const readPerf = () => {
+        try {
+          const v = JSON.parse(localStorage.getItem(PERF_KEY) || "null");
+          if (v && v.day === cryDay() && scentOf(v.id)) return v.id;
+          if (v) localStorage.removeItem(PERF_KEY);
+        } catch (e) {}
+        return null;
+      };
+      const savePerf = id => { try { if (id) localStorage.setItem(PERF_KEY, JSON.stringify({ day: cryDay(), id })); else localStorage.removeItem(PERF_KEY); } catch (e) {} };
+      let scentId = readPerf(), pBusy = false;
+      const gMist = grp({ "pointer-events": "none" });                 // the puffs live here, over the vanity and the mirror
+      const gScent = grp({ "pointer-events": "none" });                // the faint scent that stays for the day
+      const wisps = [[112, 296, 11, -2, 12], [142, 290, 13, -7, -16], [172, 298, 10, -11, 10]].map(([cx, cy, rr, dl, sx]) => {
+        const w = circ(cx, cy, rr, { fill: "url(#bd-pf-rose)" }, gScent);
+        return an(w, "opacity:.1;transform-box:fill-box;transform-origin:center;--sx:" + sx + "px;animation:bdScent " + (11 + Math.abs(dl) * 0.3).toFixed(1) + "s ease-in-out " + dl + "s infinite;");
+      });
+      const applyScent = () => {
+        const sc = scentOf(scentId);
+        gScent.style.display = sc ? "" : "none";
+        if (sc) wisps.forEach(w => w.setAttribute("fill", "url(#bd-pf-" + sc.id + ")"));
+      };
+      applyScent();
+      const scentTail = () => { const sc = scentOf(scentId); return sc ? " A trace of " + sc.trace + " in the air." : ""; };
+      const esc = t => t.replace(/&/g, "&amp;");
+      const psheet = document.createElement("div");
+      psheet.style.cssText = "position:absolute;inset:0;display:none;align-items:flex-end;justify-content:center;background:rgba(20,12,22,.45);z-index:6;";
+      const pcard = document.createElement("div");
+      pcard.style.cssText = "width:100%;max-width:420px;margin:0 10px 12px;padding:14px 14px 12px;border-radius:18px;background:rgba(58,44,48,.97);border:1px solid rgba(217,138,162,.55);color:#fbf4ea;font-family:Georgia,serif;box-sizing:border-box;";
+      pcard.innerHTML = '<div style="text-align:center;font-style:italic;font-size:15px;margin-bottom:10px;">Which perfume today?</div>';
+      const pgrid = document.createElement("div"); pgrid.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:8px;"; pcard.appendChild(pgrid);
+      const BTN = "padding:10px 6px;border-radius:14px;border:1px solid rgba(217,138,162,.5);color:#fbf4ea;font-family:inherit;font-size:13.5px;line-height:1.25;cursor:pointer;-webkit-tap-highlight-color:transparent;";
+      const pbtns = {};
+      const markWorn = () => SCENTS.forEach(sc => { pbtns[sc.id].style.cssText = BTN + "background:" + (sc.id === scentId ? "rgba(246,196,210,.32)" : "rgba(246,196,210,.12)") + ";"; });
+      const closePsheet = () => { psheet.style.display = "none"; };
+      const puff = sc => {
+        const g = grp({ "pointer-events": "none" }, gMist), [ox, oy] = sc.at;
+        for (let i = 0; i < 8; i++) {
+          const dx = (Math.random() - 0.35) * 26, dy = -(24 + Math.random() * 26), rr = 3.2 + Math.random() * 4;
+          if (calmMotion) { circ(ox + dx * 0.5, oy + dy * 0.5, rr, { fill: "url(#bd-pf-" + sc.id + ")", opacity: 0.5 }, g); continue; }
+          const c = circ(ox + (Math.random() - 0.5) * 4, oy, rr, { fill: "url(#bd-pf-" + sc.id + ")" }, g);
+          an(c, "opacity:0;transform-box:fill-box;transform-origin:center;--dx:" + f1(dx) + "px;--dy:" + f1(dy) + "px;animation:bdMist " + (2.4 + Math.random() * 0.8).toFixed(2) + "s ease-out " + (i * 0.11).toFixed(2) + "s both;");
+        }
+        if (!calmMotion) [[8, -16, 0], [-7, -25, 0.6]].forEach(([sx, sy, dl]) => {
+          const st = path("M0 -2.4 L0.7 -0.7 L2.4 0 L0.7 0.7 L0 2.4 L-0.7 0.7 L-2.4 0 L-0.7 -0.7 Z", { fill: "#fff6d8", transform: "translate(" + f1(ox + sx) + " " + f1(oy + sy) + ")" }, g);
+          an(st, "animation:bdTwinkle 1.4s ease-in-out " + dl + "s infinite;");
+        });
+        sh.later(() => { if (g.parentNode) g.parentNode.removeChild(g); }, calmMotion ? 2400 : 3800);
+      };
+      const spritz = sc => {
+        closePsheet(); pBusy = true;
+        const same = scentId === sc.id;
+        scentId = sc.id; savePerf(sc.id);
+        caption.textContent = same ? "Another little spritz of " + sc.name + "." : sc.puff;
+        puff(sc);
+        sh.later(() => { caption.textContent = sc.smell; }, 1300);
+        sh.later(() => { applyScent(); pBusy = false; }, 3300);
+      };
+      SCENTS.forEach(sc => {
+        const b = document.createElement("button"); b.type = "button";
+        b.innerHTML = '<div style="font-size:20px;">' + sc.emoji + '</div><div>' + esc(sc.name) + '</div><div style="font-size:11px;opacity:.7;font-style:italic;">' + sc.note + '</div>';
+        b.addEventListener("click", () => spritz(sc));
+        pgrid.appendChild(b); pbtns[sc.id] = b;
+      });
+      psheet.appendChild(pcard); psheet.addEventListener("click", e => { if (e.target === psheet) closePsheet(); });
+      field.appendChild(psheet);
+      const perfumeTap = () => {
+        if (pBusy) { caption.textContent = "The mist is still settling."; return; }
+        markWorn(); psheet.style.display = "flex";
+      };
       // the pouf pulled out in front: blush bouclé
       ell(148, 405, 27, 4.4, { fill: "#1b1230", opacity: 0.22 });
       path("M123 395 Q123 381 148 381 Q173 381 173 395 V402 Q148 410 123 402 Z", { fill: BL, stroke: BL_D, "stroke-width": 0.7 });
@@ -28319,14 +28419,84 @@
         const el2 = rect(x, y, w, h, { fill: "transparent", "pointer-events": "all", role: "button", "aria-label": label });
         el2.style.cursor = "pointer"; el2.addEventListener("click", () => { caption.textContent = text; });
       };
-      hitB(32, 230, 48, 176, "The tall mirror", "A tall mirror, leaning against the wall, for the last look before you leave.");
+      // ── 🪞 THE MIRROR CHECK (12-09) ──
+      // Tap the tall mirror and one gentle "you look lovely" line is written in the glass, then fades after a few seconds. The line follows the weather (`hkWxGet`), the hour (`hkTimeGet`)
+      // and the Prague day (`hkPrague`): tap 1 is a weather line, tap 2 a day-of-the-week line, tap 3 an hour line, tap 4 another weather line, then round again. Which line of each pool
+      // comes up is picked from the date, so it changes from day to day and stays put within one. Nothing is saved and nothing from your logs is used. New lines go in `MIR`.
+      const MIR = {
+        clear: ["Not a cloud in sight, and you look lovely.", "Clear weather, clear glass. You look lovely.", "Whatever today turns into, you look lovely."],
+        clearDay: ["Sunny out, and you’re doing a little glowing too.", "The light is kind today. So are you. Lovely.", "Even the daylight thinks you look lovely."],
+        clearNight: ["Clear night, stars out, and you look lovely.", "Starry out there. Lovely in here."],
+        rain: ["Rain on the window, and you look lovely anyway.", "Soft rain suits you. You look lovely.", "Grey out, lovely in. Take that, rain.", "A rainy day looks good on you.", "Cosy rainy-day you. Lovely."],
+        storm: ["Loud out there. In here you look lovely and safe.", "Thunder can say what it likes. You look lovely.", "Windows rattling, and you still look lovely.", "Storm outside. Warm, lovely you inside."],
+        snow: ["Snow outside, and you look lovely. A matching set.", "Snow looks lovely today. So do you.", "Cold out there. You look warm and lovely.", "Wrapped up for snow, or just lovely? Both."],
+        fog: ["Foggy out, but you look perfectly clear. Lovely.", "Soft, hazy day. Soft, lovely you.", "Fog at the window, and you look lovely.", "The fog can’t blur how lovely you look."],
+        leaves: ["Leaves are drifting past, and you look lovely.", "Windy out. You look lovely, however your hair is.", "Autumn wind, cosy you. Lovely.", "Even the wind thinks you look lovely."],
+        mon: ["It’s Monday, and you look lovely anyway.", "Monday. You’re here, and you look lovely.", "A Monday, handled gently. Lovely."],
+        mid: ["Midweek, and you look lovely. Go gently.", "An ordinary day, with a lovely you in it.", "Just a regular day, and you look lovely in it."],
+        fri: ["It’s Friday. You look lovely, and nearly there.", "Friday! You look lovely. A soft landing ahead."],
+        wkend: ["A weekend, and you look lovely. No rush.", "Weekend you: lovely, slow, and allowed.", "Weekend light looks lovely on you."],
+        dawn: ["Early, and you still look lovely. Gently now.", "The morning agrees: you look lovely."],
+        day: ["Daytime, and you look lovely. Take your time.", "Lovely, in the middle of the day. That counts."],
+        dusk: ["Evening light suits you. Lovely.", "The day is winding down. You look lovely."],
+        night: ["It’s late, and you still look lovely.", "Late-night you: lovely, and allowed to rest."]
+      };
+      const mirHash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+      const mirLines = () => {
+        let kind = "clear", tm = "day", date = "", dow = 1;
+        try { kind = HK_WX[hkWxGet()][0]; } catch (e) {}
+        try { tm = HK_TIMES[hkTimeGet()].name; } catch (e) {}
+        try { date = hkPrague().date; dow = new Date(date + "T12:00:00Z").getUTCDay(); } catch (e) {}
+        let wpool = MIR[kind] || MIR.clear;
+        if (kind === "clear") wpool = MIR.clear.concat(tm === "night" ? MIR.clearNight : tm === "dusk" ? [] : MIR.clearDay);
+        const n = wpool.length, i1 = mirHash(date + kind) % n, i2 = (i1 + 1 + mirHash(date + "x") % (n - 1)) % n;
+        const dpool = dow === 1 ? MIR.mon : dow === 5 ? MIR.fri : (dow === 0 || dow === 6) ? MIR.wkend : MIR.mid, tpool = MIR[tm] || MIR.day;
+        return [wpool[i1], dpool[mirHash(date + "d") % dpool.length], tpool[mirHash(date + tm) % tpool.length], wpool[i2]];
+      };
+      const mirWrap = (txt, fs, maxW) => {
+        const cw = ch => (/[iltfjI.,’!:;]/.test(ch) ? 0.27 : /[mwMW]/.test(ch) ? 0.8 : ch === " " ? 0.26 : /[A-Z]/.test(ch) ? 0.64 : 0.5) * fs;
+        const wd = w => w.split("").reduce((a, c) => a + cw(c), 0);
+        const out = []; let line = "";
+        txt.split(" ").forEach(w => { const t = line ? line + " " + w : w; if (line && wd(t) > maxW) { out.push(line); line = w; } else line = t; });
+        if (line) out.push(line);
+        return out;
+      };
+      let mirI = 0, mirTok = 0;
+      const mirrorCheck = () => {
+        const seq = mirLines(), txt = seq[mirI++ % seq.length];
+        let fs = 6.6, lines = mirWrap(txt, fs, 32);
+        while (lines.length > 8 && fs > 5.4) { fs -= 0.4; lines = mirWrap(txt, fs, 32); }
+        const lh = fs * 1.4, y0 = 330 - lines.length * lh / 2 + fs * 0.8;
+        while (mirT.firstChild) mirT.removeChild(mirT.firstChild);
+        mirT.setAttribute("font-size", f1(fs));
+        lines.forEach((ln, i) => { const t = sv("tspan", { x: 56, y: f1(y0 + i * lh) }, mirT); t.textContent = ln; });
+        mirH.setAttribute("transform", "translate(56 " + f1(y0 + (lines.length - 1) * lh + fs * 1.15) + ")");
+        const tok = ++mirTok;
+        if (calmMotion) mirG.style.opacity = "1";
+        else {
+          mirG.style.transition = "none"; mirG.style.opacity = "0";
+          requestAnimationFrame(() => requestAnimationFrame(() => { if (tok !== mirTok) return; mirG.style.transition = "opacity .8s ease"; mirG.style.opacity = "1"; }));
+        }
+        sh.later(() => { if (tok !== mirTok) return; if (!calmMotion) mirG.style.transition = "opacity 1.2s ease"; mirG.style.opacity = "0"; }, 8000);
+        caption.textContent = "A tall mirror, leaning against the wall, for the last look before you leave.";
+      };
+      {
+        const hitM = rect(32, 230, 48, 176, { fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The tall mirror: a last look before you leave" });
+        hitM.style.cursor = "pointer"; hitM.addEventListener("click", mirrorCheck);
+      }
       {
         const hitV = rect(84, 226, 128, 180, { fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "Your vanity: take off your makeup, or start the morning" });
         hitV.style.cursor = "pointer";
-        hitV.addEventListener("click", () => { if (vBusy) return; if (vState === "tidy") morning(); else if (vState === "glow") bringBack(); else windDown(); });
+        const vanityTap = () => { if (vBusy) return; if (vState === "tidy") morning(); else if (vState === "glow") bringBack(); else windDown(); };
+        hitV.addEventListener("click", vanityTap);
+        // the perfume bottles (12-09), added after the vanity's area so they win where they meet; with the perfume put away the tap goes on to the vanity ritual
+        const hitP = rect(98, 297, 44, 33, { fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "Your perfume bottles: pick a scent" });
+        hitP.style.cursor = "pointer";
+        hitP.addEventListener("click", () => { if (vBusy || vState !== "out") vanityTap(); else perfumeTap(); });
       }
       hitB(220, 296, 100, 110, "Your desk", "Your desk: an open laptop, a mug with a heart on it, pastel books and a pink lamp that makes everything blush.");
       hitB(256, 216, 34, 36, "The neon heart", "A little pink neon heart. It stays on when everything else goes dark.");
+      if (scentId && caption.textContent === "Your bedroom. Quiet, soft, and all yours.") caption.textContent += scentTail();   // the faint scent from today's perfume
       cur = svg;
 
       const showB = on => {
@@ -28351,7 +28521,7 @@
         sub.textContent = v === "A" ? "your bedroom \u00B7 evening" : "your bedroom \u00B7 the vanity";
         caption.textContent = v === "A"
           ? "Back to the bed, the window and the lamp."
-          : lightsOn ? (vState === "tidy" ? "The other side of your room. The vanity is bare and the day is over; the desk is still entirely yours." : "The other side of your room. A vanity with a ring of little lights, and a desk that is entirely yours.") : "The other side of your room, in the dark. Only the neon heart and the candle are still awake.";
+          : lightsOn ? (vState === "tidy" ? "The other side of your room. The vanity is bare and the day is over; the desk is still entirely yours." : "The other side of your room. A vanity with a ring of little lights, and a desk that is entirely yours.") + scentTail() : "The other side of your room, in the dark. Only the neon heart and the candle are still awake.";
       };
     }
 
