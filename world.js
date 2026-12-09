@@ -4999,6 +4999,20 @@
   // a cottage scene closed: stop the music unless another cottage scene opens straight away
   function hsLeave() { clearTimeout(leaveTimer); leaveTimer = setTimeout(hsStop, LEAVE_MS); }
 
+  // Anything that shows the sound switch (the pill, the kitchen radio) listens here, so they never disagree.
+  const listeners = new Set();
+  const hsOnChange = fn => { listeners.add(fn); return () => listeners.delete(fn); };
+  const changed = () => listeners.forEach(fn => { try { fn(); } catch (e) {} });
+  const hsHasLink = () => !!bgParse(bgUrl());
+  // The one sound switch (the 🔉 pill and the kitchen radio both use it): flips it, pauses or starts the music, returns true while it is now muted.
+  // Call it straight from a tap, so a phone lets the sound start.
+  function hsToggle() {
+    const m = !hsMuted(); hsSetMuted(m);
+    if (m) { try { if (bgP && bgReady) bgP.pauseVideo(); } catch (e) {} } else if (bgP) bgPlay(); else hsStart();
+    changed();
+    return m;
+  }
+
   // Adds the 🔉 sound pill to a scene's shell and wires the first-tap unlock and the leave hook (call once, in the scene, then hsEnter() when it is on screen).
   // Tap = sound on or off, hold = paste a YouTube link (empty removes it).
   function hsAttach(sh) {
@@ -5010,11 +5024,12 @@
     const setLink = () => {
       const v = window.prompt("Paste a YouTube link for Home's background sound (a video or a playlist). Leave empty to remove it:", bgUrl());
       if (v === null) return;
-      if (!v.trim()) { try { localStorage.removeItem(BG_KEY); } catch (e) {} hsStop(); caption.textContent = "Home goes back to being quiet."; return; }
+      if (!v.trim()) { try { localStorage.removeItem(BG_KEY); } catch (e) {} hsStop(); changed(); caption.textContent = "Home goes back to being quiet."; return; }
       if (!bgParse(v)) { caption.textContent = "That doesn’t look like a YouTube link, so nothing changed."; return; }
       try { localStorage.setItem(BG_KEY, v.trim()); } catch (e) {}
       hsStop();
-      if (hsMuted()) { hsSetMuted(false); sync(); }
+      if (hsMuted()) hsSetMuted(false);
+      changed();
       hsStart(); caption.textContent = "A new sound drifts through the house. If it stays silent, tap anywhere.";
     };
     const stopLp = () => { if (lp) { clearTimeout(lp); lp = null; } };
@@ -5023,17 +5038,17 @@
     soundBtn.addEventListener("contextmenu", e => e.preventDefault());
     soundBtn.addEventListener("click", () => {
       if (longDone) { longDone = false; return; }
-      const m = !hsMuted(); hsSetMuted(m); sync();
-      if (m) { try { if (bgP && bgReady) bgP.pauseVideo(); } catch (e) {} } else if (bgP) bgPlay(); else hsStart();
+      hsToggle();
     });
+    const off = hsOnChange(sync);
     // phones may block a sound that starts by itself: the first tap anywhere in the scene starts it if it is not playing yet
     sh.back.addEventListener("pointerdown", () => { if (bgP && bgReady && bgState !== 1 && !hsMuted()) bgPlay(); }, true);
     const prev = sh.onClose;
-    sh.onClose = () => { try { if (prev) prev(); } finally { hsLeave(); } };
+    sh.onClose = () => { try { if (prev) prev(); } finally { off(); hsLeave(); } };
     return soundBtn;
   }
 
-  return { hsAttach, hsEnter, hsLeave, hsStop, hsStart, hsMuted };
+  return { hsAttach, hsEnter, hsLeave, hsStop, hsStart, hsMuted, hsToggle, hsHasLink, hsOnChange };
 };
 
 // ════════ lib/moon-info.js ════════
@@ -25825,7 +25840,7 @@
   const { hmLead, hmTail } = ctx.lib["house-menu"];   // find them / send them away / hawkins in the top menu
   const { hcMount } = ctx.lib["house-cat"];
   const { hlApply, hlOff } = ctx.lib["house-lights"];   // the whole house goes dark while the bedroom lights are off   // the cat that drifts between the rooms
-  const { hsAttach, hsEnter } = ctx.lib["home-sound"];   // the music from the garden carries on in here
+  const { hsAttach, hsEnter, hsToggle, hsMuted, hsHasLink, hsOnChange } = ctx.lib["home-sound"];   // the music from the garden carries on in here
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openHallway = (...args) => world.openHallway(...args);
@@ -25844,7 +25859,7 @@
     const { sv, rnd } = sh.kit;
     const { box, sub, field, caption, pill, close } = sh;
     sub.textContent = "the kitchen \u00B7 evening";
-    caption.textContent = "The kitchen. Tap the kettle, cupboard, candle, stool, lemon tree, window, lamp or moon.";
+    caption.textContent = "The kitchen. Tap the kettle, cupboard, radio, candle, stool, lemon tree, window, lamp or moon.";
     caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
 
     box.style.background = "#3a2c30";
@@ -25871,6 +25886,7 @@
     const SAGE = "#8fa585", SAGE_D = "#6b8265", ENAMEL = "#f0a8be", ENAMEL_D = "#d4809c";
 
     const CD = {};   // the candle's parts: glow, flame, smoke
+
     const KT = {};   // the kettle's parts for the tea ritual: g (the whole kettle), whistle (the puffs)
     const NIGHT = { chairs: [], fl: [] };   // for closing the kitchen: the two chairs (each { g, dx }), the fairy lights' nodes, then dim (the dark layer) and flG (the lights drawn again above it)
     const LT = [];   // the five lemons on the tree (each { g, x, y }), so one can be picked
@@ -25907,6 +25923,7 @@
       "@keyframes kcFlame{0%,100%{transform:scale(1,1)}30%{transform:scale(.88,1.12)}60%{transform:scale(1.06,.94)}}" +
       "@keyframes kcSmoke{0%{opacity:0;transform:translate(0,0) scale(.6)}25%{opacity:.55}100%{opacity:0;transform:translate(3px,-14px) scale(1.5)}}" +
       "@keyframes kcMote{0%,100%{opacity:0;transform:translate(0,0)}30%{opacity:.7}60%{opacity:.5;transform:translate(6px,-12px)}}" +
+      "@keyframes kcNote{0%{opacity:0;transform:translate(0,3px)}25%{opacity:.9}100%{opacity:0;transform:translate(4px,-14px)}}" +
       "@keyframes kcSway{0%,100%{transform:translateX(.6px) skewX(-.8deg)}35%{transform:translateX(2px) skewX(-2.6deg)}70%{transform:translateX(-.8px) skewX(1.4deg)}}" +
       "@keyframes kcRain{from{transform:translateY(0)}to{transform:translateY(112px)}}" +
       "@keyframes kcSnow{from{transform:translate(0,0)}to{transform:translate(5px,112px)}}" +
@@ -26127,6 +26144,7 @@
       [0, 1, 2, 3].forEach(i => { const x = HX + 14 + i * 17; ell(x, 197, 8, 15, { fill: "#fbf4ea", stroke: PINK, "stroke-width": 1.1 }); ell(x, 197, 5, 10.5, { fill: "none", stroke: PINK, "stroke-width": 0.5, opacity: 0.7 }); heart(svg, x, 196, 1.7, ROSE, 0.8); });
       // middle shelf: jars with lids
       [["#f1c9a8", 12], ["#f6e2a0", 14], ["#cfe0b8", 11], ["#e8b4c0", 13]].forEach(([col, h], i) => {
+        if (i < 2) return;                                                                                    // the left end of this shelf is the radio's (below)
         const x = HX + 8 + i * 17;
         rect(x, 254 - h, 13, h, { fill: col, stroke: "#fff", "stroke-width": 0.5, rx: 2.5, opacity: 0.95 }); rect(x - 1, 254 - h - 3, 15, 3.4, { fill: CREAM_L, stroke: CREAM_D, "stroke-width": 0.4, rx: 1 });
         rect(x + 2, 254 - h + 2, 2.4, h - 4, { fill: "#fff", opacity: 0.35, rx: 1 });
@@ -26154,6 +26172,33 @@
       rect(HX, 410, HW, 14, { fill: CREAM_D, opacity: 0.55 });
       rect(HX - 3, 300, HW + 6, 5, { fill: "url(#kc-wood)", stroke: WOOD_D, "stroke-width": 0.6, rx: 1.5 });
     }
+
+    // ── THE RADIO (12-09): a little sage radio on the hutch's middle shelf. Tap it to switch the house's background music (the link set outside, in Home) on or off:
+    // the same switch as the 🔉 pill (`hsToggle`, saved `ao3-hm-mute`), so the two always agree. On: the dial lights, a few notes drift up. No link set: it only crackles. ──
+    const RD = {};   // the radio's parts: glow (dial light), notes, needle
+    const RX = 252, RY = 234;                                                                                 // its top left corner (30 x 20); it stands on the shelf at y 254
+    {
+      rect(RX + 3, RY + 19, 4, 2, { fill: WOOD_D, rx: 0.6 }); rect(RX + 23, RY + 19, 4, 2, { fill: WOOD_D, rx: 0.6 });                  // feet
+      line([RX + 24, RY], [RX + 29, RY - 10], { stroke: BRASS, "stroke-width": 0.8, "stroke-linecap": "round" }); circ(RX + 29, RY - 10, 1, { fill: BRASS });   // the aerial
+      rect(RX, RY, 30, 20, { fill: "#a7bf9d", stroke: SAGE_D, "stroke-width": 0.8, rx: 3.2 });                                          // the body
+      rect(RX + 1.5, RY + 1.2, 27, 2.2, { fill: "#fff", opacity: 0.28, rx: 1.1 });
+      rect(RX + 3, RY + 3.5, 14, 13, { fill: CREAM_L, stroke: SAGE_D, "stroke-width": 0.5, rx: 2 });                                       // the speaker grille
+      for (let i = 0; i < 5; i++) line([RX + 5.6 + i * 2.2, RY + 5.6], [RX + 5.6 + i * 2.2, RY + 14.4], { stroke: "#cdb08c", "stroke-width": 0.7, "stroke-linecap": "round" });
+      circ(RX + 23, RY + 8, 4.6, { fill: CREAM_L, stroke: BRASS, "stroke-width": 0.8 });                                                  // the dial
+      circ(RX + 23, RY + 8, 3.1, { fill: "none", stroke: CREAM_D, "stroke-width": 0.4 });
+      RD.glow = grp({});                                                                                                                  // the dial's light (only while it plays)
+      circ(RX + 23, RY + 8, 11, { fill: "url(#kc-cglow)" }, RD.glow);
+      RD.glow.setAttribute("class", "kc-an"); RD.glow.style.cssText = "animation:kcGlow 3.2s ease-in-out infinite;display:none;pointer-events:none;";
+      RD.needle = line([RX + 23, RY + 8], [RX + 25.4, RY + 5.4], { stroke: ROSE, "stroke-width": 0.8, "stroke-linecap": "round" });
+      circ(RX + 23, RY + 8, 0.9, { fill: BRASS });
+      circ(RX + 23, RY + 15.4, 2.2, { fill: ROSE, stroke: PINK_D, "stroke-width": 0.5 }); line([RX + 23, RY + 14.2], [RX + 23, RY + 15.4], { stroke: "#fff", "stroke-width": 0.5, opacity: 0.7 });   // a knob
+      RD.notes = grp({}); RD.notes.style.display = "none"; RD.notes.style.pointerEvents = "none";
+      [[RX + 6, RY - 2, 0, "\u266A"], [RX + 14, RY - 4, 1, "\u266B"], [RX + 10, RY - 1, 1.9, "\u266A"]].forEach(([x, y, d, ch]) => {
+        const t = A("text", { x, y, "font-size": 6.4, fill: ROSE, opacity: 0 }, RD.notes); t.textContent = ch;
+        an(t, `animation:kcNote 2.8s ease-out ${d}s infinite;transform-box:fill-box;`);
+      });
+    }
+
 
     // ── fairy lights across the top of the far wall (like the reading nook's, but ONE string: a single drooping curve, cream and pink bulbs that twinkle) ──
     const flFrom = svg.childNodes.length;
@@ -26603,6 +26648,28 @@
       paintCandle();
     }
 
+    // ── THE RADIO (12-09): the behaviour. The picture of it is on the hutch's shelf above; this keeps it in step with the 🔉 pill and the saved switch ──
+    const radioOn = () => hsHasLink() && !hsMuted();
+    const paintRadio = () => { const on = radioOn(); RD.glow.style.display = on ? "" : "none"; RD.notes.style.display = on ? "" : "none"; RD.needle.setAttribute("transform", on ? "rotate(-34 " + (RX + 23) + " " + (RY + 8) + ")" : ""); };
+    const clickSound = (tune) => audio((ac, t0) => {                                                         // a soft knob click, then (switching on) a breath of tuning static
+      const o = ac.createOscillator(), og = ac.createGain(); o.type = "square"; o.frequency.setValueAtTime(tune ? 520 : 380, t0); o.connect(og); og.connect(ac.destination);
+      og.gain.setValueAtTime(0.025, t0); og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.05); o.start(t0); o.stop(t0 + 0.06);
+      if (!tune) return;
+      const n = Math.floor(ac.sampleRate * 0.35), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = buf; bp.type = "bandpass"; bp.frequency.setValueAtTime(2400, t0 + 0.06); bp.frequency.linearRampToValueAtTime(900, t0 + 0.4); bp.Q.value = 1.2;
+      src.connect(bp); bp.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(0.0001, t0 + 0.06); g.gain.exponentialRampToValueAtTime(0.03, t0 + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.4); src.start(t0 + 0.06);
+    });
+    const toggleRadio = () => {
+      const wasOn = radioOn();
+      if (!hsHasLink() && hsMuted()) { hsToggle(); clickSound(true); say("The radio crackles, but no station is tuned. Press and hold the \u{1F509} pill to paste a link."); return; }   // switched on, but nothing to play
+      if (!hsHasLink()) { clickSound(false); say("The radio only crackles: no station is tuned yet. Press and hold the \u{1F509} pill to paste a link."); return; }
+      hsToggle(); clickSound(!wasOn);
+      say(wasOn ? "You switch the radio off. The music stops, and the house goes quiet." : "You switch the radio on. The dial glows, and the music from outside fills the house.");
+    };
+    paintRadio();
+    { const offRadio = hsOnChange(paintRadio); const prevCloseR = sh.onClose; sh.onClose = () => { offRadio(); if (prevCloseR) prevCloseR(); }; }
+
     // ── front left: a lemon tree in a terracotta pot ──
     {
       path("M48 560 L84 560 L80 598 L52 598 Z", { fill: "#d98a6a" }); rect(45, 555, 42, 7, { fill: "#c97a5a", rx: 2 }); rect(45, 555, 42, 1.6, { fill: "#eaa684", opacity: 0.7 });
@@ -27008,6 +27075,7 @@
       });
       tapArea(PX - 18, PY - 16, 36, 22, "Your plate of cookies", () => { if (cph === "ready") eat(); else if (cph === "empty") say("Just crumbs. Wash up at the tap when you like."); });
       tapArea(166, 316, 40, 36, "The tap: wash up", washUp);
+      tapArea(RX - 2, RY - 6, 34, 28, "The radio: the house\u2019s music on or off", toggleRadio);
       tapArea(148, 428, 24, 32, "The candle: light it or blow it out", toggleCandle);
       tapArea(SX - 26, SY - 12, 52, 66, "The stool: feed the cat", feed);
       tapArea(BX - 19, BY - 7, 38, 24, "The cat\u2019s bowl", () => { if (fp === "done") putAway(); else if (fp === "idle") feed(); else say(BUSY[busyN++ % BUSY.length]); });
@@ -28060,6 +28128,22 @@
       rect(148.4, 323.8, 8.2, 2.6, { rx: 0.8, fill: BL_L }, gBalm);
       [326.4, 324.9, 323.4].forEach((y, i) => rect(160.6 + (i === 1 ? 0.5 : 0), y, 8, 1.6, { rx: 0.8, fill: "#fffdf9", stroke: "#e9ddcb", "stroke-width": 0.4 }, gBalm));
       const smear = ell(164.8, 323.6, 2.8, 0.7, { fill: "#d9788c" }, gBalm);            // the day coming off on the top pad
+      // the morning's own things (hidden until it plays): a serum bottle with a dropper bulb, and a small jar of cream with its lid beside it
+      const gSerum = grp({}), gJar = grp({});
+      rect(124, 311.5, 10, 16.5, { rx: 2.4, fill: "#f7e3c6", stroke: "#d9b98c", "stroke-width": 0.6 }, gSerum);
+      rect(125.4, 318, 7.2, 8.8, { rx: 1.6, fill: "#f2c879", opacity: 0.85 }, gSerum);                                   // the serum, pale gold
+      rect(126.4, 320.2, 5.2, 4.4, { rx: 0.9, fill: "#fffaf2" }, gSerum); circ(129, 322.4, 0.9, { fill: BL_D }, gSerum);  // the label
+      line([125.8, 313.5], [125.8, 322], { stroke: "#fff", "stroke-width": 0.8, opacity: 0.55, "stroke-linecap": "round" }, gSerum);
+      rect(127, 308.2, 4, 3.6, { fill: GD, stroke: GD_D, "stroke-width": 0.4 }, gSerum);                                  // the collar
+      path("M126.6 308.4 Q126 301.5 129 300 Q132 301.5 131.4 308.4 Z", { fill: BL, stroke: "#d98aa0", "stroke-width": 0.5 }, gSerum);   // the rubber bulb
+      line([128, 303], [127.8, 306.4], { stroke: "#fff", "stroke-width": 0.8, opacity: 0.6, "stroke-linecap": "round" }, gSerum);
+      an(path("M137 310.4 L137.7 312.6 L139.9 313.3 L137.7 314 L137 316.2 L136.3 314 L134.1 313.3 L136.3 312.6 Z", { fill: "#fff6d8" }, gSerum), "animation:bdTwinkle 2.6s ease-in-out infinite;");
+      rect(150, 319.8, 15, 8.2, { rx: 2.6, fill: "#fdf8f1", stroke: "#e0cfb6", "stroke-width": 0.6 }, gJar);
+      rect(150.8, 324, 13.4, 2.8, { rx: 0.8, fill: BL_L }, gJar); circ(157.5, 325.4, 0.8, { fill: BL_D }, gJar);          // the band and its little heart-dot
+      ell(157.5, 319.8, 7.5, 2, { fill: "#fff3ec", stroke: "#e8d6c4", "stroke-width": 0.5 }, gJar);                       // the open top
+      path("M153 319.6 Q155 316 157.4 318 Q159.4 314.8 161.8 318.4 Q163 319.4 162 320 Q157.5 321.4 153 320.4 Z", { fill: "#fffaf5", stroke: "#f0dccf", "stroke-width": 0.4 }, gJar);   // a soft swirl of cream
+      rect(168, 324.2, 12, 3.8, { rx: 1.6, fill: GD, stroke: GD_D, "stroke-width": 0.5 }, gJar);                          // the lid, resting beside it
+      line([169.6, 325.4], [177.8, 325.4], { stroke: "#fff3c8", "stroke-width": 0.6, opacity: 0.6, "stroke-linecap": "round" }, gJar);
       rect(198.5, 317, 6.5, 11, { rx: 3, fill: "#e8d6c2", stroke: "#cdb89e", "stroke-width": 0.5 }); line([201.8, 317], [201.8, 306], { stroke: SAGE_D, "stroke-width": 0.9 });
       circ(201.8, 304, 3.3, { fill: BL_D }); circ(201.8, 304, 1.6, { fill: BL });
       // the pouf pulled out in front: blush bouclé
@@ -28153,10 +28237,16 @@
       // ── 🧴 TAKING OFF YOUR MAKEUP: tap the vanity and a short wind-down plays (about 6 s). The mirror bulbs dim one by one round the ring, a jar of cleansing balm and cotton pads come out
       //    where the palette was, one swipe lifts the day off the top pad, then the lipsticks, perfume, brushes, balm and pads are tucked into the drawer (it opens a crack) and the tabletop is
       //    bare (the bud vase stays). Tap the vanity again and everything comes back out. Saved as `ao3-bd-vanity` ({ day }, Prague day turning over at 2 am), so the room reopens tidy until
-      //    the next day. Under reduced motion it just switches. The bedside lamp is separate: it still switches the other lights. ──
+      //    the next day. Under reduced motion it just switches. The bedside lamp is separate: it still switches the other lights.
+      // ── 🌅 THE MORNING (the mirror image, 12-09): from the bare, dark vanity, tap it and a serum dropper and a small jar of cream come out of the drawer (it opens a crack), then the mirror bulbs
+      //    light one by one the other way round (up the right, over the arch, down the left, `MORN`), and every second bulb gives a small affirmation as the caption (`AFFIRM`, six of them,
+      //    about 8 s). The makeup stays in the drawer. Tap again and the skincare goes back and the makeup comes out (the bulbs stay lit). The vanity is a ring: out, tidy, glow, out.
+      //    Saved as `ao3-bd-vanity` ({ day, s }, s = "tidy" or "glow"): glow lasts the Prague day; tidy waits for the morning, however many days. ──
       const VAN_KEY = "ao3-bd-vanity";
       const ORDER = [0, 2, 4, 6, 7, 8, 9, 10, 11, 5, 3, 1];            // round the ring: up the left, over the arch, down the right
-      const SETS = [gPal, gPerf, gLip, gBrush, gBalm];
+      const MORN = [1, 3, 5, 11, 10, 9, 8, 7, 6, 4, 2, 0];              // the mirror image of ORDER: up the right, over the arch from the right, down the left
+      const SETS = [gPal, gPerf, gLip, gBrush, gBalm, gSerum, gJar];
+      const MAKEUP = [gPal, gPerf, gLip, gBrush], SKIN = [gSerum, gJar];
       let vState = "out", vBusy = false;
       SETS.forEach(g => { g.style.cssText = "transform-box:fill-box;transform-origin:50% 100%;"; });
       smear.style.opacity = "0";
@@ -28173,19 +28263,24 @@
       };
       const fade = (el, v, instant) => { el.style.transition = instant || calmMotion ? "none" : "opacity .6s ease"; el.style.opacity = v; };
       const applyTidy = instant => { ORDER.forEach(i => setBulb(i, false, instant)); SETS.forEach(g => setG(g, false, instant)); fade(smear, "0", instant); fade(slot, "0", instant); vState = "tidy"; };
-      const applyOut = instant => { ORDER.forEach(i => setBulb(i, true, instant)); SETS.forEach(g => setG(g, g !== gBalm, instant)); fade(smear, "0", instant); fade(slot, "0", instant); vState = "out"; };
+      const applyOut = instant => { ORDER.forEach(i => setBulb(i, true, instant)); SETS.forEach(g => setG(g, MAKEUP.includes(g), instant)); fade(smear, "0", instant); fade(slot, "0", instant); vState = "out"; };
+      const applyGlow = instant => { ORDER.forEach(i => setBulb(i, true, instant)); SETS.forEach(g => setG(g, SKIN.includes(g), instant)); fade(smear, "0", instant); fade(slot, "0", instant); vState = "glow"; };
       const TIDY_TEXT = "All clean. The table is bare, the mirror is dark, and the day is over.";
-      const saveTidy = on => { try { if (on) localStorage.setItem(VAN_KEY, JSON.stringify({ day: cryDay() })); else localStorage.removeItem(VAN_KEY); } catch (e) {} };
+      const GLOW_TEXT = "Serum and cream are on. Tap the vanity again when you’re ready for makeup.";
+      const AFFIRM = ["You’re allowed to start slowly.", "Today, you can be gentle with you.", "You are enough, just as you are.", "Your softness is a strength.", "Something good is on its way.", "Good morning, lovely. Glow on."];
+      const saveVan = st => { try { if (st === "tidy" || st === "glow") localStorage.setItem(VAN_KEY, JSON.stringify({ day: cryDay(), s: st })); else localStorage.removeItem(VAN_KEY); } catch (e) {} };
       applyOut(true);
-      setG(gBalm, false, true);
       try {
         const sv0 = JSON.parse(localStorage.getItem(VAN_KEY) || "null");
-        if (sv0 && sv0.day === cryDay()) applyTidy(true); else if (sv0) localStorage.removeItem(VAN_KEY);
+        if (sv0) {
+          const st0 = sv0.s || "tidy";                                  // the old save had no `s`: it was tidy
+          if (st0 === "tidy") applyTidy(true); else if (st0 === "glow" && sv0.day === cryDay()) applyGlow(true); else localStorage.removeItem(VAN_KEY);
+        }
       } catch (e) {}
       const windDown = () => {
         vBusy = true;
         caption.textContent = "Time to take it off. The mirror lights go down, one by one.";
-        if (calmMotion) { applyTidy(true); saveTidy(true); caption.textContent = TIDY_TEXT; vBusy = false; return; }
+        if (calmMotion) { applyTidy(true); saveVan("tidy"); caption.textContent = TIDY_TEXT; vBusy = false; return; }
         ORDER.forEach((bi, k) => sh.later(() => setBulb(bi, false), 200 + k * 150));
         sh.later(() => { setG(gPal, false); setG(gBalm, true); caption.textContent = "A little cleansing balm and a few cotton pads."; }, 2000);
         sh.later(() => { fade(smear, "0.8"); caption.textContent = "One soft swipe, and the day comes off."; }, 3000);
@@ -28195,16 +28290,28 @@
         sh.later(() => { setG(gBrush, false); }, 4400);
         sh.later(() => { setG(gBalm, false); }, 4900);
         sh.later(() => { fade(slot, "0"); }, 5500);
-        sh.later(() => { vState = "tidy"; vBusy = false; saveTidy(true); caption.textContent = TIDY_TEXT; }, 5900);
+        sh.later(() => { vState = "tidy"; vBusy = false; saveVan("tidy"); caption.textContent = TIDY_TEXT; }, 5900);
       };
-      const bringBack = () => {
+      const morning = () => {
         vBusy = true;
-        caption.textContent = "Everything comes back out on the table, ready for tomorrow.";
-        if (calmMotion) { applyOut(true); saveTidy(false); vBusy = false; return; }
-        fade(smear, "0", true);
-        SETS.forEach(g => { if (g !== gBalm) setG(g, true); });
-        ORDER.slice().reverse().forEach((bi, k) => sh.later(() => setBulb(bi, true), k * 80));
-        sh.later(() => { vState = "out"; vBusy = false; saveTidy(false); }, 1200);
+        caption.textContent = "Good morning. A drop of serum, a little cream.";
+        if (calmMotion) { applyGlow(true); saveVan("glow"); caption.textContent = GLOW_TEXT; vBusy = false; return; }
+        fade(slot, "0.55");
+        setG(gSerum, true);
+        sh.later(() => setG(gJar, true), 380);
+        sh.later(() => fade(slot, "0"), 1000);
+        MORN.forEach((bi, k) => sh.later(() => { setBulb(bi, true); if (k % 2 === 0) caption.textContent = AFFIRM[k / 2]; }, 1400 + k * 540));
+        sh.later(() => { vState = "glow"; vBusy = false; saveVan("glow"); caption.textContent = GLOW_TEXT; }, 1400 + 11 * 540 + 1000);
+      };
+      const bringBack = () => {                                         // from the glow: the skincare goes back, the makeup comes out (the bulbs stay lit)
+        vBusy = true;
+        caption.textContent = "Skincare put away. Your makeup comes back out, ready for the day.";
+        if (calmMotion) { applyOut(true); saveVan("out"); vBusy = false; return; }
+        fade(slot, "0.55");
+        SKIN.forEach((g, k) => sh.later(() => setG(g, false), 200 + k * 250));
+        MAKEUP.forEach((g, k) => sh.later(() => setG(g, true), 900 + k * 250));
+        sh.later(() => fade(slot, "0"), 1600);
+        sh.later(() => { vState = "out"; vBusy = false; saveVan("out"); }, 2200);
       };
 
       // ── captions: invisible tap areas ──
@@ -28214,9 +28321,9 @@
       };
       hitB(32, 230, 48, 176, "The tall mirror", "A tall mirror, leaning against the wall, for the last look before you leave.");
       {
-        const hitV = rect(84, 226, 128, 180, { fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "Your vanity: take off your makeup" });
+        const hitV = rect(84, 226, 128, 180, { fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "Your vanity: take off your makeup, or start the morning" });
         hitV.style.cursor = "pointer";
-        hitV.addEventListener("click", () => { if (vBusy) return; if (vState === "tidy") bringBack(); else windDown(); });
+        hitV.addEventListener("click", () => { if (vBusy) return; if (vState === "tidy") morning(); else if (vState === "glow") bringBack(); else windDown(); });
       }
       hitB(220, 296, 100, 110, "Your desk", "Your desk: an open laptop, a mug with a heart on it, pastel books and a pink lamp that makes everything blush.");
       hitB(256, 216, 34, 36, "The neon heart", "A little pink neon heart. It stays on when everything else goes dark.");
