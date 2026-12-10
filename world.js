@@ -27186,6 +27186,7 @@
       "@keyframes bdTwinkle{0%,100%{opacity:.35}50%{opacity:1}}" +
       "@keyframes bdFlame{0%,100%{transform:scale(1,1)}30%{transform:scale(.88,1.12)}60%{transform:scale(1.06,.94)}}" +
       "@keyframes bdMote{0%,100%{opacity:0;transform:translate(0,0)}30%{opacity:.7}60%{opacity:.5;transform:translate(6px,-12px)}}" +
+      "@keyframes bdBoot{0%{opacity:.95}100%{opacity:0}}" +
       "@keyframes bdMist{0%{opacity:0;transform:translate(0,0) scale(.35)}18%{opacity:.95}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.9)}}" +
       "@keyframes bdScent{0%{opacity:0;transform:translate(0,8px) scale(.9)}30%{opacity:.2}100%{opacity:0;transform:translate(var(--sx),-34px) scale(1.5)}}" +
       "@media (prefers-reduced-motion: reduce){.bd-an{animation:none !important}}";
@@ -28011,7 +28012,7 @@
 
     // ── 💄 THE OTHER SIDE OF THE ROOM: THE VANITY WALL (view B) ──
     // Turn right from the doorway (the small › arrow on the right edge; a ‹ arrow on the left edge turns back) and you face the east wall: a blush arch painted behind a makeup vanity with a
-    // round-topped mirror ringed with little bulbs, a tall leaning mirror, a girly desk (open laptop, a mug with a heart, pastel books, a pink lamp, a pink velvet chair), a shelf, a string of
+    // round-topped mirror ringed with little bulbs, a tall leaning mirror, a girly desk (a laptop that opens and closes, a mug with a heart, pastel books, a pink lamp, a pink velvet chair), a shelf, a string of
     // polaroids with fairy lights and a pink neon heart. Same palette and perspective as the bed wall (far wall x 24 to 336, y 190 to 410), so to move something, give it those numbers.
     // The whole view is one group (`gB`) drawn on top of the bed wall and shown or hidden; the bulbs, lamp and fairy lights are registered with `glow` / `shade`, so the bedside lamp switches them
     // too, and `dimB` dims this side like `dimEl` dims the other. The neon heart and the candle flame sit above the dimming and stay lit, like the night light. Tap the vanity to take off your
@@ -28167,12 +28168,12 @@
           puff: "A soft spritz of lavender and vanilla\u2026", smell: "Lavender first, then warm vanilla, like a blanket that has been out in the sun.", trace: "lavender and vanilla" },
         { id: "fig", name: "green fig", emoji: "\u{1F33F}", note: "cool leaves, a little milky", at: [136, 307.5], c0: "#eef6ea", c1: "#9cc78c",
           puff: "A soft spritz of green fig\u2026", smell: "Green leaves and milky fig, cool and bright, like a window opened in spring.", trace: "green fig" },
-        // the sweet ones (12-09) have no bottle: the mist rises from the middle of the vanity top (`at`)
-        { id: "vanilla", name: "vanilla sugar", emoji: "\u{1F366}", note: "sweet, creamy, warm", at: [148, 322], c0: "#fff8e6", c1: "#e8c47c",
+        // the sweet ones (12-09) are not tied to a bottle of their own colour, but they still spray from one of the three bottles (`at`)
+        { id: "vanilla", name: "vanilla sugar", emoji: "\u{1F366}", note: "sweet, creamy, warm", at: [124, 303], c0: "#fff8e6", c1: "#e8c47c",
           puff: "A soft spritz of vanilla sugar\u2026", smell: "Sweet vanilla and a little sugar, like a bakery just before it opens.", trace: "vanilla sugar" },
-        { id: "caramel", name: "brown sugar caramel", emoji: "\u{1F36E}", note: "toasty, gooey, golden", at: [148, 322], c0: "#fbe6cc", c1: "#d08f52",
+        { id: "caramel", name: "brown sugar caramel", emoji: "\u{1F36E}", note: "toasty, gooey, golden", at: [107, 299], c0: "#fbe6cc", c1: "#d08f52",
           puff: "A soft spritz of brown sugar and caramel\u2026", smell: "Warm brown sugar and melting caramel, like something good in the oven.", trace: "brown sugar and caramel" },
-        { id: "honey", name: "honey milk", emoji: "\u{1F36F}", note: "soft, milky, golden", at: [148, 322], c0: "#fff5da", c1: "#eebb55",
+        { id: "honey", name: "honey milk", emoji: "\u{1F36F}", note: "soft, milky, golden", at: [136, 307.5], c0: "#fff5da", c1: "#eebb55",
           puff: "A soft spritz of honey and warm milk\u2026", smell: "Honey stirred into warm milk, soft and sleepy, a spoonful of comfort.", trace: "honey and warm milk" }
       ];
       SCENTS.forEach(sc => rad("bd-pf-" + sc.id, [[0, sc.c0, 0.95], [0.55, sc.c1, 0.6], [1, sc.c1, 0]]));
@@ -28261,9 +28262,69 @@
       circ(293, 357.5, 2.1, { fill: GD, stroke: GD_D, "stroke-width": 0.4 }); circ(293, 384.5, 2.1, { fill: GD, stroke: GD_D, "stroke-width": 0.4 });
       rect(220, 336, 98, 6, { rx: 2, fill: WH, stroke: WH_D, "stroke-width": 0.7 });
       // on the desk: an open rose-gold laptop, a mug with a heart, pastel books, a pink lamp
-      rect(228, 332.4, 34, 3.6, { rx: 1.2, fill: "#e8cfc8" }); rect(233, 310, 24, 22.6, { rx: 2, fill: "#e8cfc8" });
-      rect(234.6, 311.6, 20.8, 19.4, { rx: 1, fill: "url(#bd-screen)" });
-      path("M245 326.5 c-3.4-2.6-4.4-5.4-2.4-6.6 c1.1-.6 2.1.1 2.4 1.1 c.3-1 1.3-1.7 2.4-1.1 c2 1.2 1 4-2.4 6.6z", { fill: "#fff", opacity: 0.85 });
+      rect(228, 332.4, 34, 3.6, { rx: 1.2, fill: "#e8cfc8" });
+      // ── 💻 THE LAPTOP (12-10): tap it to open or close the lid. The lid (`gLid`) folds down to a thin slab on its hinge and the screen (`gScreen`, clipped to the glass) fades. Each Prague day has one wallpaper
+      //    (`SCREENS`, picked by the day number so tomorrow's is never today's), drawn only when the laptop is first opened that day: that first open switches the screen on with a soft flash and the caption names the
+      //    wallpaper. Open or closed is saved for the day as `ao3-bd-laptop` { day, open }; a day with no record starts closed and dark, waiting for its first tap. ──
+      sv("rect", { x: 234.6, y: 311.6, width: 20.8, height: 19.4, rx: 1 }, sv("clipPath", { id: "bd-lapclip" }, defs));
+      const gLid = grp({}); rect(233, 310, 24, 22.6, { rx: 2, fill: "#e8cfc8" }, gLid);
+      const gScreen = grp({ "clip-path": "url(#bd-lapclip)" }, gLid), gArt = grp({ transform: "translate(234.6 311.6)" }, gScreen);
+      const SCREENS = [
+        { name: "a soft pink heart", draw: g => { rect(0, 0, 20.8, 19.4, { fill: "url(#bd-screen)" }, g);
+          path("M10.4 14.9 c-3.4-2.6-4.4-5.4-2.4-6.6 c1.1-.6 2.1.1 2.4 1.1 c.3-1 1.3-1.7 2.4-1.1 c2 1.2 1 4-2.4 6.6z", { fill: "#fff", opacity: 0.85 }, g); } },
+        { name: "a sunset over the hills", draw: g => { rect(0, 0, 20.8, 6, { fill: "#f9d3c0" }, g); rect(0, 6, 20.8, 6, { fill: "#f6b9b4" }, g); rect(0, 12, 20.8, 7.4, { fill: "#f0a0b6" }, g);
+          circ(10.4, 12, 4.2, { fill: "#fff1c9" }, g);
+          path("M0 19.4 V14.5 Q5 11.5 10 14.2 T20.8 13.2 V19.4 Z", { fill: "#b79bd0" }, g); path("M0 19.4 V16.5 Q6 14.6 12 16.8 T20.8 16 V19.4 Z", { fill: "#8f7ac0" }, g); } },
+        { name: "a moon over a quiet hill", draw: g => { rect(0, 0, 20.8, 19.4, { fill: "#3a3566" }, g);
+          [[3, 3], [7, 6], [11, 2.5], [18, 9], [4, 9.5], [9, 10]].forEach(([x, y]) => circ(x, y, 0.4, { fill: "#fff" }, g));
+          circ(14.5, 5.5, 2.6, { fill: "#fff3c9" }, g); circ(15.6, 4.8, 2.3, { fill: "#3a3566" }, g);
+          path("M0 19.4 V15 Q6 12.5 12 15 T20.8 14 V19.4 Z", { fill: "#262148" }, g); } },
+        { name: "a calm blue sea", draw: g => { rect(0, 0, 20.8, 9, { fill: "#d7ebf5" }, g); circ(15, 5, 2.2, { fill: "#fff1c9" }, g); rect(0, 9, 20.8, 10.4, { fill: "#8fc1d6" }, g);
+          ["M2 12.5 q1.5-1 3 0 t3 0", "M10 15 q1.5-1 3 0 t3 0", "M4 17 q1.5-1 3 0 t3 0"].forEach(d => path(d, { fill: "none", stroke: "#fff", "stroke-width": 0.6, opacity: 0.8, "stroke-linecap": "round" }, g)); } },
+        { name: "a flower meadow", draw: g => { rect(0, 0, 20.8, 19.4, { fill: "#f8f1d2" }, g); circ(16, 4, 2, { fill: "#fff0b8" }, g);
+          path("M0 19.4 V12 Q10 8.5 20.8 12.5 V19.4 Z", { fill: "#a8cf95" }, g);
+          [[4, 14, "#f4b8c8"], [8, 16, "#fff"], [12, 13.5, "#f3d9a8"], [16, 15.5, "#e8d6f0"], [6, 17.5, "#f3d9a8"], [14, 17.8, "#f4b8c8"]].forEach(([x, y, c]) => circ(x, y, 0.8, { fill: c }, g)); } },
+        { name: "a cherry blossom branch", draw: g => { rect(0, 0, 20.8, 19.4, { fill: "#fbe5ec" }, g);
+          path("M0 6 Q7 7 12 4.5 T20.8 2", { fill: "none", stroke: "#8a6a58", "stroke-width": 0.9, "stroke-linecap": "round" }, g);
+          [[4, 6.4], [8, 6.1], [12, 4.6], [15.5, 3.5], [18.5, 2.4], [10, 7.6]].forEach(([x, y]) => { circ(x, y, 1.2, { fill: "#f6a9c0" }, g); circ(x, y, 0.4, { fill: "#fff" }, g); });
+          [[6, 12], [13, 14], [9, 17]].forEach(([x, y]) => circ(x, y, 0.5, { fill: "#f6a9c0" }, g)); } },
+        { name: "lavender mountains", draw: g => { rect(0, 0, 20.8, 19.4, { fill: "#d4c4f2" }, g); circ(15, 5, 2.4, { fill: "#fff4dc" }, g);
+          path("M0 19.4 V12 L6 7 L11 12 L15 9 L20.8 13.5 V19.4 Z", { fill: "#a994dc" }, g); path("M0 19.4 V15 L5 11.5 L10 15.5 L16 12 L20.8 16 V19.4 Z", { fill: "#7f6bc0" }, g); } }
+      ];
+      const dayNo = d => { const n = Math.floor(Date.parse(d + "T00:00:00Z") / 864e5); return isNaN(n) ? 0 : n; };
+      const todaysScreen = () => SCREENS[((dayNo(cryDay()) % SCREENS.length) + SCREENS.length) % SCREENS.length];
+      const LAP_KEY = "ao3-bd-laptop";
+      const readLap = () => { try { const v = JSON.parse(localStorage.getItem(LAP_KEY) || "null"); if (v && v.day === cryDay()) return v; if (v) localStorage.removeItem(LAP_KEY); } catch (e) {} return null; };
+      const saveLap = o => { try { localStorage.setItem(LAP_KEY, JSON.stringify(o)); } catch (e) {} };
+      let lap = readLap(), lapOpen = !!(lap && lap.open), lapBusy = false;
+      const setLid = (open, instant) => {
+        const quick = instant || calmMotion;
+        gLid.style.cssText = "transform-box:fill-box;transform-origin:50% 100%;transition:" + (quick ? "none" : "transform .5s cubic-bezier(.3,.9,.3,1)") + ";transform:scaleY(" + (open ? 1 : 0.13) + ");";
+        gScreen.style.cssText = "transition:" + (quick ? "none" : "opacity .6s ease " + (open ? ".25s" : "0s")) + ";opacity:" + (open ? 1 : 0) + ";";
+      };
+      const drawScreen = () => { while (gArt.firstChild) gArt.removeChild(gArt.firstChild); todaysScreen().draw(gArt); };
+      if (lap) drawScreen();
+      setLid(lapOpen, true);
+      const laptopTap = () => {
+        if (lapBusy) return;
+        const today = cryDay();
+        if (lap && lap.day !== today) lap = null;
+        lapBusy = true; sh.later(() => { lapBusy = false; }, 650);
+        if (lapOpen) {
+          lapOpen = false; lap = { day: today, open: false }; saveLap(lap);
+          setLid(false); caption.textContent = "You close the laptop softly.";
+          return;
+        }
+        const boot = !lap;                                              // the first open of the day switches the screen on
+        lapOpen = true; lap = { day: today, open: true }; saveLap(lap);
+        if (boot) drawScreen();
+        setLid(true);
+        if (boot && !calmMotion) {
+          const fl = rect(234.6, 311.6, 20.8, 19.4, { fill: "#fff", opacity: 0, "pointer-events": "none" }, gScreen);
+          an(fl, "animation:bdBoot 1.1s ease-out 0.3s both;"); sh.later(() => { if (fl.parentNode) fl.parentNode.removeChild(fl); }, 1600);
+        }
+        caption.textContent = boot ? "The laptop wakes up with a soft glow. Today it is " + todaysScreen().name + "." : "You open the laptop. Still " + todaysScreen().name + ".";
+      };
       rect(266, 326, 8, 10, { rx: 2, fill: "#fbf3e8", stroke: WH_D, "stroke-width": 0.6 }); path("M274 328.5 q3.4 0.4 3.2 3 q-.2 2.4 -3.2 2.4", { fill: "none", stroke: "#e9dccb", "stroke-width": 1 });
       path("M270 333 c-2.2-1.6-2.8-3.2-1.5-4 c.7-.4 1.3 0 1.5.7 c.2-.7.8-1.1 1.5-.7 c1.3.8.7 2.4-1.5 4z", { fill: BL_D });
       rect(278, 332, 18, 4, { fill: BL_D }); rect(279, 328, 16, 4, { fill: MINT }); rect(278.5, 324, 17, 4, { fill: LILAC }); rect(288, 324, 1.4, 6, { fill: "#d8a45f" });
@@ -28494,7 +28555,9 @@
         hitP.style.cursor = "pointer";
         hitP.addEventListener("click", () => { if (vBusy || vState !== "out") vanityTap(); else perfumeTap(); });
       }
-      hitB(220, 296, 100, 110, "Your desk", "Your desk: an open laptop, a mug with a heart on it, pastel books and a pink lamp that makes everything blush.");
+      hitB(220, 296, 100, 110, "Your desk", "Your desk: a laptop you can open and close, a mug with a heart on it, pastel books and a pink lamp that makes everything blush.");
+      const hitL = rect(227, 308, 36, 30, { fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "Your laptop: tap to open or close it" });   // added after the desk's area so it wins (12-10)
+      hitL.style.cursor = "pointer"; hitL.addEventListener("click", laptopTap);
       hitB(256, 216, 34, 36, "The neon heart", "A little pink neon heart. It stays on when everything else goes dark.");
       if (scentId && caption.textContent === "Your bedroom. Quiet, soft, and all yours.") caption.textContent += scentTail();   // the faint scent from today's perfume
       cur = svg;
