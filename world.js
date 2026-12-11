@@ -27192,9 +27192,9 @@
       "@media (prefers-reduced-motion: reduce){.bd-an{animation:none !important}}";
     const an = (el, css) => { el.setAttribute("class", "bd-an"); el.style.cssText = css; return el; };
     // ── the lights: everything the lamp switches registers here. `glows` are hidden when the lights are off; `shades` (the lamp shade, the fairy-light bulbs) go dull and stop breathing ──
-    const glows = [], shades = [];
+    const glows = [], shades = [], vGlows = [];   // vGlows: the vanity room's big light, which also has a switch of its own (12-10)
     const glow = el => { glows.push(el); return el; };
-    const shade = (el, offFill) => { shades.push({ el, on: el.getAttribute("fill"), off: offFill, css: el.style.cssText }); return el; };
+    const shade = (el, offFill, vanity) => { shades.push({ el, on: el.getAttribute("fill"), off: offFill, css: el.style.cssText, vanity: !!vanity }); return el; };
 
     // ── gradients and patterns ──
     grad("bd-ceil", [[0, "#f7efe4"], [1, "#e6d6c4"]]);
@@ -27452,6 +27452,9 @@
     // ── THE NEST: a low upholstered platform bed, seen from the foot. A dark gap and two short oak feet under a channel-quilted frame (it matches the headboard),
     //    a thick rounded bouclé roll along the foot and up both sides, the white faux-fur duvet heaped inside, a fluffy light pink blanket across the foot with a flap hanging
     //    over the front, then the pillows against the headboard. Same squeeze as the headboard group; drawn later so it sits over the olive pot and the rug. ──
+    const BED_KEY = "ao3-bd-bed";                                      // "down" or nothing: the bed is turned down until you make it again (no day turnover)
+    let bedDown = false, tdG = null;
+    try { bedDown = localStorage.getItem(BED_KEY) === "down"; } catch (e) {}
     let tarotG = null;                                                // the layer the tarot cards are drawn into (made inside the nest, so they sit on the duvet)
     cur = grp({ transform: "translate(22.8 0) scale(0.895 1)" });
     {
@@ -27499,6 +27502,24 @@
       for (let i = 0; i < 46; i++) { const u = i / 45, x = 36 + u * 211, y = 457 - 2 * u * (1 - u) * 10; const a1 = (r("fz" + i) - 0.5) * 1.2; line([x, y + 1.5], [x + Math.sin(a1) * 3, y - 3 - r("fl" + i) * 2.5], { stroke: "#fbe6ec", "stroke-width": 1.5, "stroke-linecap": "round" }); }
       for (let i = 0; i < 20; i++) { const u = i / 19, x = (1 - u) * (1 - u) * 160 + 2 * u * (1 - u) * 95 + u * u * 32, y = (1 - u) * (1 - u) * 492 + 2 * u * (1 - u) * 499 + u * u * 487; const a1 = (r("fq" + i) - 0.5) * 1.2; line([x, y - 1.5], [x + Math.sin(a1) * 3, y + 2 + r("fr" + i) * 2.5], { stroke: "#f9dfe8", "stroke-width": 1.5, "stroke-linecap": "round" }); }
       for (let i = 0; i < 26; i++) { const u = i / 25, x = 259 - 87 * u, y = (1 - u) * (1 - u) * 526 + 2 * u * (1 - u) * 537 + u * u * 528; const a1 = (r("fh" + i) - 0.5) * 1.2; line([x, y - 1.5], [x + Math.sin(a1) * 3, y + 2.5 + r("fm" + i) * 2.5], { stroke: "#f9dfe8", "stroke-width": 1.6, "stroke-linecap": "round" }); }
+      // ── 🛏️ THE TURNED-DOWN BED (12-11): the made bed above is the look and never changes; this is a second state laid OVER it (pointer-events none, hidden unless turned down, saved as `ao3-bd-bed`).
+      //    The top of the duvet is folded back towards the foot: a cream linen sheet shows under the pillows and a thick fold of the same faux fur lies across it (a little higher on the right). It sits
+      //    after the blanket and before the tarot layer and the pillows, so the pillows, the heart, the bunny and the cards all stay on top. Clipped to a polygon just inside the bouclé rolls. ──
+      grad("bd-sheet", [[0, "#f4e6e2"], [0.35, "#f8f1e7"], [1, "#f3eadb"]]);
+      const tdClip = sv("clipPath", { id: "bd-tdclip" }, defs); sv("polygon", { points: pts([[52, 376], [223, 376], [234, 448], [40.7, 448]]) }, tdClip);
+      tdG = grp({ "pointer-events": "none" });
+      {
+        const cg = grp({ "clip-path": "url(#bd-tdclip)" }, tdG);
+        poly([[40, 372], [236, 372], [239, 431], [38, 441]], { fill: "url(#bd-sheet)" }, cg);                                  // the linen sheet, down to the fold
+        ell(142, 392, 70, 8, { fill: "#d9c9b4", opacity: 0.28 }, cg);                                                         // a soft shade under the pillows
+        [["M46 404 Q100 398 150 405 T234 400"], ["M44 418 Q104 411 156 419 T236 413"]].forEach(([d]) => path(d, { fill: "none", stroke: "#e4d7c6", "stroke-width": 1.1, opacity: 0.8, "stroke-linecap": "round" }, cg));
+        const fy = x => 440 - (x - 40) * (16 / 198);                                                                           // the fold's middle line: lower on the left, higher on the right
+        for (let i = 0; i < 14; i++) { const x = 42 + i * 14.6; ell(x, fy(x) + 9, 17, 6, { fill: "#cdb9a2", opacity: 0.4 }, cg); }   // its shadow on the duvet below
+        for (let i = 0; i < 14; i++) { const x = 42 + i * 14.6, y = fy(x) + (r("tf" + i) - 0.5) * 2; ell(x, y + 2.5, 17, 8.5, { fill: "#dccab4", opacity: 0.8 }, cg); ell(x, y, 17, 8.5, { fill: "#fbf6ee" }, cg); }
+        for (let i = 0; i < 12; i++) { const x = 48 + i * 15.8; ell(x - 3, fy(x) - 3, 9, 3.2, { fill: "#fffdf9", opacity: 0.85 }, cg); }
+        path("M40 446 Q140 437 236 432", { fill: "none", stroke: "#dccab4", "stroke-width": 1.3, opacity: 0.7, "stroke-linecap": "round" }, cg);   // the lower edge of the fold
+      }
+      tdG.style.display = bedDown ? "" : "none";
       // the tarot cards lie on the duvet between the pillows and the pink blanket (filled by `drawTarot`, below the nest block)
       tarotG = grp({});
       // the pillows against the headboard: cream ditsy, floral pink, heart, plain pink, a pale one at the right
@@ -27525,6 +27546,20 @@
         ell(-5, -11, 2.8, 8, { fill: "#f0cfd2", transform: "rotate(-8 -5 -11)" }, g); ell(5, -11, 2.8, 8, { fill: "#f0cfd2", transform: "rotate(10 5 -11)" }, g);
         ell(-5, -10, 1.3, 5.5, { fill: "#e8aeb8", transform: "rotate(-8 -5 -10)" }, g); ell(5, -10, 1.3, 5.5, { fill: "#e8aeb8", transform: "rotate(10 5 -10)" }, g);
         circ(-3, 1, 0.9, { fill: "#4a3a3a" }, g); circ(3, 1, 0.9, { fill: "#4a3a3a" }, g); ell(0, 4, 1.3, 0.9, { fill: "#d98a98" }, g); }
+      // tap the bed (the duvet and the pillows; invisible, the last thing in the nest, so it is under the cat's layer and the cat's own tap still wins; the tarot cards' area is lower and is added later at the top):
+      // turn the duvet down or make the bed again. Saved as `ao3-bd-bed`.
+      { const t = A("rect", { x: 44, y: 350, width: 188, height: 102, fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "Your bed. Turns the duvet down or makes the bed." });
+        t.style.cursor = "pointer"; t.style.webkitTapHighlightColor = "transparent";
+        const calm0 = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+        if (!calm0) tdG.style.transition = "opacity .35s ease";
+        t.addEventListener("click", () => {
+          bedDown = !bedDown;
+          try { if (bedDown) localStorage.setItem(BED_KEY, "down"); else localStorage.removeItem(BED_KEY); } catch (e) {}
+          if (bedDown) { tdG.style.display = ""; tdG.style.opacity = calm0 ? "1" : "0"; if (!calm0) requestAnimationFrame(() => requestAnimationFrame(() => { tdG.style.opacity = "1"; })); }
+          else if (calm0) { tdG.style.display = "none"; }
+          else { tdG.style.opacity = "0"; setTimeout(() => { if (!bedDown) tdG.style.display = "none"; }, 380); }
+          caption.textContent = bedDown ? "You fold the duvet back and smooth the sheet. Ready for you." : "You pull the duvet up and plump the pillows. Made, and cosy.";
+        }); }
     }
 
     // ── 🃏 TAROT ON THE BED: small cards lying flat on the pink blanket at the foot of the bed (nest x 106, y 472). Three face-down cards fanned until today's card is picked,
@@ -27713,17 +27748,26 @@
     const LIGHTS_KEY = "ao3-bd-lights";
     let lightsOn = true;
     try { lightsOn = localStorage.getItem(LIGHTS_KEY) !== "off"; } catch (e) {}
+    // The vanity room's big light (the rattan pendant on the vanity side) has a switch of its own (12-10, saved as `ao3-bd-vlight`, "off" or nothing): tap it to turn just that light on or off, independent of the
+    //    bedroom. Off, its glow and the lit underside go out and the vanity side dims partway (the mirror bulbs, the fairy lights, the desk lamp, the neon heart and the candle stay on). The lamp's lights-off is
+    //    the night and wins everywhere: everything is dark whatever the big light says, tapping it then does nothing, and going to bed puts its own switch back on, so the morning starts lit.
+    const VL_KEY = "ao3-bd-vlight";
+    let vanLight = true;
+    try { vanLight = localStorage.getItem(VL_KEY) !== "off"; } catch (e) {}
     let dimB = null;                                                                                      // the vanity side's dimming (view B, built near the end of the file)
     const paintLights = () => {
+      const vLit = lightsOn && vanLight;
       glows.forEach(el => { el.style.display = lightsOn ? "" : "none"; });
+      vGlows.forEach(el => { el.style.display = vLit ? "" : "none"; });
       shades.forEach(o => {
-        o.el.setAttribute("fill", lightsOn ? o.on : o.off);
-        o.el.style.cssText = lightsOn ? o.css : "animation:none;";
-        o.el.style.opacity = lightsOn ? "" : "1";
+        const lit = o.vanity ? vLit : lightsOn;
+        o.el.setAttribute("fill", lit ? o.on : o.off);
+        o.el.style.cssText = lit ? o.css : "animation:none;";
+        o.el.style.opacity = lit ? "" : "1";
       });
       dimEl.setAttribute("opacity", lightsOn ? "0" : "0.62");
       dimEl.style.opacity = lightsOn ? "0" : "0.62";
-      if (dimB) { dimB.setAttribute("opacity", lightsOn ? "0" : "0.62"); dimB.style.opacity = lightsOn ? "0" : "0.62"; }
+      if (dimB) { const bd = !lightsOn ? "0.62" : vanLight ? "0" : "0.34"; dimB.setAttribute("opacity", bd); dimB.style.opacity = bd; }
       paintNL();
     };
     // ── 🌙 THE GOOD NIGHT MESSAGE: turning the lights off (the lamp tap, not reopening the room dark) lays a soft night card over the room: a gold crescent, "good night", one gentle line
@@ -27844,6 +27888,7 @@
       t.addEventListener("click", () => {
         lightsOn = !lightsOn;
         try { if (lightsOn) localStorage.removeItem(LIGHTS_KEY); else localStorage.setItem(LIGHTS_KEY, "off"); } catch (e) {}
+        if (!lightsOn) { vanLight = true; try { localStorage.removeItem(VL_KEY); } catch (e) {} }   // bedtime: the vanity room's own switch goes back on, so the morning starts lit
         paintLights();
         if (lightsOn) { try { localStorage.removeItem("ao3-nk-curtains"); } catch (e) {} }   // the day starts: the reading nook's curtains open again
         if (lightsOn) goodMorning(); else goodNight();
@@ -28039,12 +28084,12 @@
       for (let i = 0; i <= 12; i++) { const xf = 24 + i * 26, xn = 180 + (xf - 180) * 2.72; line([xf, 410], [xn, 599], { stroke: "#9a7650", "stroke-width": 0.7, opacity: 0.35 }); }
       [424, 442, 466, 500, 548].forEach(y => line([0, y], [360, y], { stroke: "#9a7650", "stroke-width": 0.6, opacity: 0.16 }));
       poly([[18, 118], [342, 118], [346, 140], [14, 140]], { fill: "#d3b890" }); rect(14, 138, 332, 3, { fill: "#a98a64", opacity: 0.5 });
-      // the rattan pendant, as on the bed wall; its glow goes out with the lamp
+      // the rattan pendant, as on the bed wall; its glow goes out with the lamp (the night), or on its own when you tap it (12-10, `vGlows`, the shade below is flagged for the vanity switch too)
       line([180, 51], [180, 118], { stroke: "#8a7458", "stroke-width": 0.8 });
-      glow(circ(180, 140, 40, { fill: "url(#bd-lamp)", opacity: 0.55, "pointer-events": "none" }));
+      vGlows.push(circ(180, 140, 40, { fill: "url(#bd-lamp)", opacity: 0.55, "pointer-events": "none" }));
       path("M154 138 Q154 114 180 114 Q206 114 206 138 Z", { fill: RATTAN, stroke: "#a98650", "stroke-width": 0.7 });
       [162, 171, 180, 189, 198].forEach(x => line([x, 116], [x + (x - 180) * 0.25, 137], { stroke: "#a98650", "stroke-width": 0.5, opacity: 0.7 }));
-      shade(ell(180, 138, 26, 3, { fill: "#ffe2a8" }), "#cdbb98");
+      shade(ell(180, 138, 26, 3, { fill: "#ffe2a8" }), "#cdbb98", true);
       rect(24, 190, 312, 5, { fill: CREAM }); rect(24, 398, 312, 12, { fill: CREAM }); rect(24, 408, 312, 2, { fill: "#cdbba5" });
       [[90, 250, 70, 40], [270, 330, 70, 30], [200, 365, 80, 22]].forEach(([x, y, a, b]) => ell(x, y, a, b, { fill: "#fff7ec", opacity: 0.2 }));
 
@@ -28558,6 +28603,16 @@
       hitB(220, 296, 100, 110, "Your desk", "Your desk: a laptop you can open and close, a mug with a heart on it, pastel books and a pink lamp that makes everything blush.");
       const hitL = rect(227, 308, 36, 30, { fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "Your laptop: tap to open or close it" });   // added after the desk's area so it wins (12-10)
       hitL.style.cursor = "pointer"; hitL.addEventListener("click", laptopTap);
+      // the big light (12-10): its own tap area over the pendant, on or off independent of the bedroom; at night (the lamp's lights-off) nothing here can turn it on
+      const hitBL = rect(150, 100, 60, 44, { fill: "transparent", "pointer-events": "all", role: "button", "aria-label": "The big light. Turns the vanity room's light on or off." });
+      hitBL.style.cursor = "pointer"; hitBL.style.webkitTapHighlightColor = "transparent";
+      hitBL.addEventListener("click", () => {
+        if (!lightsOn) { caption.textContent = "It is night and the whole room is dark. The bedside lamp wakes it all up again."; return; }
+        vanLight = !vanLight;
+        try { if (vanLight) localStorage.removeItem(VL_KEY); else localStorage.setItem(VL_KEY, "off"); } catch (e) {}
+        paintLights();
+        caption.textContent = vanLight ? "Click. The big light is on again." : "Click. The big light goes off. The little lights and the lamp keep the vanity soft.";
+      });
       hitB(256, 216, 34, 36, "The neon heart", "A little pink neon heart. It stays on when everything else goes dark.");
       if (scentId && caption.textContent === "Your bedroom. Quiet, soft, and all yours.") caption.textContent += scentTail();   // the faint scent from today's perfume
       cur = svg;
@@ -28584,7 +28639,7 @@
         sub.textContent = v === "A" ? "your bedroom \u00B7 evening" : "your bedroom \u00B7 the vanity";
         caption.textContent = v === "A"
           ? "Back to the bed, the window and the lamp."
-          : lightsOn ? (vState === "tidy" ? "The other side of your room. The vanity is bare and the day is over; the desk is still entirely yours." : "The other side of your room. A vanity with a ring of little lights, and a desk that is entirely yours.") + scentTail() : "The other side of your room, in the dark. Only the neon heart and the candle are still awake.";
+          : lightsOn ? (vState === "tidy" ? "The other side of your room. The vanity is bare and the day is over; the desk is still entirely yours." : "The other side of your room. A vanity with a ring of little lights, and a desk that is entirely yours.") + scentTail() + (vanLight ? "" : " The big light is off; the little lights keep it soft.") : "The other side of your room, in the dark. Only the neon heart and the candle are still awake.";
       };
     }
 
