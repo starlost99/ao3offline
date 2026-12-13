@@ -5298,58 +5298,48 @@
     const label = (t, extra) => el("div", "font-size:12px;letter-spacing:0.08em;font-style:italic;color:" + LILAC + ";margin:18px 0 8px;text-align:center;" + (extra || ""), "\u2661 " + t + " \u2661");
     const titleOf = f => f.title || ("Work " + f.workId);
 
-    // ── head: the outlook for the whole shelf ──
+    // ── head: one sentence that answers "is anything coming?" ──
+    const GROUPS = [
+      { icon: "☀️", name: "Likely this week", has: fc => fc.p7 != null && fc.p7 >= 0.65 },
+      { icon: "⛅", name: "Maybe", has: fc => fc.p7 != null && fc.p7 >= 0.22 && fc.p7 < 0.65 },
+      { icon: "☁️", name: "Probably not this week", has: fc => fc.p7 != null && fc.p7 < 0.22 },
+      { icon: "\u{1F301}", name: "Can’t tell yet", has: fc => fc.p7 == null }
+    ];
+    const likely = rows.filter(r => GROUPS[0].has(r.fc)).length, maybe = rows.filter(r => GROUPS[1].has(r.fc)).length;
     const head = el("div", "text-align:center;");
-    const sunny = known.filter(r => r.fc.p7 >= 0.65).length, expected = known.reduce((s, r) => s + r.fc.p7, 0);
-    const big = !rows.length ? "\u{1F4D6}" : !known.length ? "\u{1F301}" : skyOf(Math.min(0.99, expected / Math.max(1, known.length) + (sunny ? 0.1 : 0))).icon;
-    const bow = sh.kit.sv("svg", { viewBox: "0 0 60 30", width: 46, height: 23 }); bow.style.cssText = "display:block;margin:0 auto 2px;overflow:visible;";   // a little satin bow
-    sh.kit.sv("path", { d: "M30 15 C20 2 4 2 4 13 C4 24 20 25 30 15 Z", fill: "#f7a8bf", stroke: "#e57a9c", "stroke-width": 1 }, bow);
-    sh.kit.sv("path", { d: "M30 15 C40 2 56 2 56 13 C56 24 40 25 30 15 Z", fill: "#f7a8bf", stroke: "#e57a9c", "stroke-width": 1 }, bow);
-    sh.kit.sv("path", { d: "M26 17 L18 29 L25 26 L28 30 Z M34 17 L42 29 L35 26 L32 30 Z", fill: "#f48fb0", stroke: "#e57a9c", "stroke-width": 0.8 }, bow);
-    sh.kit.sv("circle", { cx: 30, cy: 15, r: 4.2, fill: "#e5799c" }, bow);
-    head.appendChild(bow);
-    head.appendChild(el("div", "font-size:54px;line-height:1.1;margin:2px 0 6px;animation:ufBob 5s ease-in-out infinite;filter:drop-shadow(0 3px 6px rgba(229,121,156,0.35));", big));
-    head.appendChild(el("div", "font-size:12px;letter-spacing:0.2em;text-transform:lowercase;font-style:italic;color:" + LILAC + ";", "\u2661 the fic forecast \u2661"));
-    head.appendChild(el("div", "font-size:23px;letter-spacing:0.03em;font-style:italic;color:" + INK + ";margin-top:3px;",
-      !rows.length ? "A quiet shelf" : !known.length ? "No rhythm yet" : sunny ? (sunny === 1 ? "One bright spot" : sunny + " bright spots") + " this week" : "A still week ahead"));
-    head.appendChild(el("div", "font-size:12.5px;color:" + BODY + ";margin-top:5px;",
-      !rows.length ? "You are not reading any ongoing fics right now." : known.length ? `Expect about ${expected < 0.5 ? "no" : Math.round(expected)} update${Math.round(expected) === 1 ? "" : "s"} from the ${rows.length} fic${rows.length === 1 ? "" : "s"} you are following.` : "Their update history is too thin to guess from."));
+    head.appendChild(el("div", "font-size:50px;line-height:1.1;margin-bottom:6px;animation:ufBob 5s ease-in-out infinite;filter:drop-shadow(0 3px 6px rgba(229,121,156,0.35));",
+      !rows.length ? "\u{1F4D6}" : likely ? "☀️" : maybe ? "⛅" : known.length ? "☁️" : "\u{1F301}"));
+    head.appendChild(el("div", "font-size:12px;letter-spacing:0.2em;font-style:italic;color:" + LILAC + ";", "\u2661 the fic forecast \u2661"));
+    head.appendChild(el("div", "font-size:21px;line-height:1.3;font-style:italic;color:" + INK + ";margin-top:4px;",
+      !rows.length ? "You have no ongoing fics" : likely ? `${likely} fic${likely === 1 ? "" : "s"} likely to update this week` : maybe ? "Maybe an update this week" : known.length ? "No updates expected this week" : "Not enough history to guess yet"));
     card.appendChild(head);
-    if (all && rows.length) card.appendChild(el("div", "font-size:11.5px;line-height:1.4;color:" + LILAC + ";margin-top:8px;text-align:center;font-style:italic;", "You have not started any of them yet, so this shows every ongoing fic."));
+    if (all && rows.length) card.appendChild(el("div", "font-size:11.5px;color:" + LILAC + ";margin-top:6px;text-align:center;font-style:italic;", "None started yet, so all ongoing fics are shown."));
 
-    // ── one row per fic: the weather, the title, how it usually goes, and the next seven days ──
-    if (rows.length) card.appendChild(label("The next seven days"));
-    const dayLetters = Array.from({ length: 7 }, (_, i) => { const d = new Date(now.getTime() + i * 86400000); return i === 0 ? "now" : d.toLocaleDateString("en-GB", { weekday: "narrow", timeZone: "Europe/Prague" }); });
-    const col = el("div", "display:flex;flex-direction:column;gap:8px;");
-    rows.forEach(({ f, fc }) => {
-      const r = el("div", "padding:10px 12px;border-radius:18px;background:rgba(255,255,255,0.72);border:1.5px dashed #f3b6c7;box-shadow:0 2px 8px rgba(229,121,156,0.12);");
-      const top = el("div", "display:flex;align-items:center;gap:10px;");
-      top.appendChild(el("div", "flex:none;font-size:28px;line-height:1;", fc.icon));
-      const mid = el("div", "flex:1 1 auto;min-width:0;");
-      mid.appendChild(el("div", "font-size:14.5px;line-height:1.25;color:#8a3e5c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;", titleOf(f)));
-      mid.appendChild(el("div", "font-size:11.5px;color:" + LILAC + ";margin-top:2px;",
-        fc.p7 == null ? fc.line : `${fc.word} · usually every ${fc.avg}d · quiet ${fc.quiet}d`));
-      top.appendChild(mid);
-      if (fc.p7 != null) top.appendChild(el("div", "flex:none;font-size:20px;font-style:italic;color:" + GOLD + ";", Math.min(99, Math.round(fc.p7 * 100)) + "%"));
-      r.appendChild(top);
-      if (fc.days) {
-        const mx = Math.max(...fc.days, 0.05), strip = el("div", "display:flex;align-items:flex-end;gap:5px;height:34px;margin-top:9px;");
-        fc.days.forEach((v, i) => {
-          const c = el("div", "flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px;");
-          c.appendChild(el("div", `width:100%;max-width:26px;height:${Math.max(2, Math.round(v / mx * 20))}px;border-radius:4px 4px 2px 2px;background:${i === fc.best ? "linear-gradient(180deg,#f7a3bd,#d95f86)" : "#f8d3de"};`));
-          c.appendChild(el("div", "font-size:9px;letter-spacing:0.04em;color:" + (i === fc.best ? GOLD : LILAC) + ";line-height:1;", dayLetters[i]));
-          strip.appendChild(c);
-        });
-        r.appendChild(strip);
-        const bestD = new Date(now.getTime() + fc.best * 86400000);
-        r.appendChild(el("div", "font-size:11.5px;line-height:1.4;font-style:italic;color:" + GOLD + ";margin-top:7px;",
-          fc.p7 < 0.08 ? fc.line : `${fc.line} Most likely ${fc.best === 0 ? "today" : fc.best === 1 ? "tomorrow" : "on " + bestD.toLocaleDateString("en-GB", { weekday: "long", timeZone: "Europe/Prague" })}.`));
-      }
-      col.appendChild(r);
+    // ── the fics, grouped by the answer; each row is a title, two plain facts and one number ──
+    const ago = q => { const n = Math.round(q); return n <= 0 ? "updated today" : n === 1 ? "updated yesterday" : `updated ${n} days ago`; };
+    const every = a => Math.round(a) <= 1 ? "usually daily" : `usually every ${Math.round(a)} days`;
+    const day = i => i === 0 ? "today" : i === 1 ? "tomorrow" : new Date(now.getTime() + i * 86400000).toLocaleDateString("en-GB", { weekday: "long", timeZone: "Europe/Prague" });
+    GROUPS.forEach(g => {
+      const mine = rows.filter(r => g.has(r.fc));
+      if (!mine.length) return;
+      card.appendChild(el("div", "font-size:14px;font-style:italic;color:" + INK + ";margin:18px 2px 8px;", g.icon + "  " + g.name));
+      mine.forEach(({ f, fc }) => {
+        const r = el("div", "display:flex;align-items:center;gap:10px;margin-top:8px;padding:10px 12px;border-radius:18px;background:rgba(255,255,255,0.72);border:1.5px dashed #f3b6c7;box-shadow:0 2px 8px rgba(229,121,156,0.12);");
+        const mid = el("div", "flex:1 1 auto;min-width:0;");
+        mid.appendChild(el("div", "font-size:14.5px;line-height:1.25;color:#8a3e5c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;", titleOf(f)));
+        const facts = [];
+        if (fc.avg) facts.push(every(fc.avg));
+        if (fc.quiet != null) facts.push(ago(fc.quiet));
+        const line = facts.join(", ") || "no update dates yet";
+        mid.appendChild(el("div", "font-size:11.5px;line-height:1.4;color:" + BODY + ";margin-top:3px;", line.charAt(0).toUpperCase() + line.slice(1)));
+        if (g === GROUPS[0]) mid.appendChild(el("div", "font-size:11.5px;font-style:italic;color:" + GOLD + ";margin-top:2px;", "Best guess: " + day(fc.best)));
+        r.appendChild(mid);
+        if (fc.p7 != null) r.appendChild(el("div", "flex:none;font-size:20px;font-style:italic;color:" + GOLD + ";", Math.min(99, Math.round(fc.p7 * 100)) + "%"));
+        card.appendChild(r);
+      });
     });
-    card.appendChild(col);
 
-    card.appendChild(el("div", "font-size:11px;line-height:1.45;color:" + LILAC + ";margin-top:12px;text-align:center;font-style:italic;", "A guess from each fic’s usual gap between updates and how long it has been quiet. It is weather, not a promise."));
+    if (known.length) card.appendChild(el("div", "font-size:11px;line-height:1.45;color:" + LILAC + ";margin-top:12px;text-align:center;font-style:italic;", "% is the chance of an update in the next 7 days, guessed from past gaps."));
 
     const btn = el("button", "display:block;margin:0 auto;padding:10px 26px;border-radius:999px;border:1.5px solid #fff;background:linear-gradient(180deg,#f9a9c1,#e5799c);color:#fff;font:inherit;font-style:italic;letter-spacing:0.08em;cursor:pointer;box-shadow:0 4px 14px rgba(229,121,156,0.45);", "\u2661 close \u2661");
     btn.type = "button";
@@ -25564,6 +25554,27 @@
       let seated = false, busy = false, wrap = null, S = null, turns = 0, fic = null, standBtn = null;
       const HOME_CAP = "The reading nook. Tap the armchair to settle in, or the moon, bookcase or curtains.";
 
+      // real lines only: the ones you saved from this fic in the reading log (same source and matching as Bram's in cottage.js). Nothing is ever made up.
+      const savedLines = f => {
+        try {
+          const log = JSON.parse(localStorage.getItem("ao3_word_log_v4") || "[]");
+          return log.filter(e => e && e.quote && String(e.quote).trim() && (String(e.key || "").split("::")[0] === String(f.workId) || (e.title && e.title === f.title)))
+            .map(e => ({ text: String(e.quote).replace(/\s+/g, " ").trim(), ch: e.chapter ? (/^\d+$/.test(String(e.chapter)) ? "chapter " + e.chapter : String(e.chapter)) : "" }));
+        } catch (e) { return []; }
+      };
+      let qBag = [], qCard = null;
+      const showLine = () => {
+        const q = fic && fic.quotes;
+        qCard.style.display = q && q.length ? "block" : "none";
+        if (!q || !q.length) return;
+        if (!qBag.length) { qBag = q.slice(); for (let i = qBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [qBag[i], qBag[j]] = [qBag[j], qBag[i]]; } }
+        const l = qBag.pop(), t = l.text.length > 420 ? l.text.slice(0, 417).trimEnd() + "\u2026" : l.text;
+        qCard.firstChild.textContent = "\u201c" + t + "\u201d";
+        qCard.firstChild.style.fontSize = t.length > 220 ? "13px" : "15.5px";
+        qCard.lastChild.textContent = [fic.title, l.ch].filter(Boolean).join(", ");
+        qCard.scrollTop = 0;
+      };
+
       // a fic you are really reading: unfinished, started (a chapter read, or the tracker's current chapter)
       const pickFic = () => {
         try {
@@ -25572,9 +25583,11 @@
           let pool = all.filter(f => { let w = true; try { w = core.isWip ? !!core.isWip(f) : true; } catch (e) {} return w && read(f) > 0; });
           if (!pool.length) pool = all.filter(f => read(f) > 0);
           if (!pool.length) return null;
+          const quoted = pool.filter(f => savedLines(f).length);
+          if (quoted.length) pool = quoted;
           const f = pool[Math.floor(Math.random() * pool.length)];
           const t = String(f.title || ("Work " + f.workId));
-          return { title: t.length > 40 ? t.slice(0, 39).trimEnd() + "\u2026" : t, author: f.author ? String(f.author) : "", ch: read(f) };
+          return { title: t.length > 40 ? t.slice(0, 39).trimEnd() + "\u2026" : t, author: f.author ? String(f.author) : "", ch: read(f), quotes: savedLines(f) };
         } catch (e) { return null; }
       };
 
@@ -25850,10 +25863,15 @@
           wrap = document.createElement("div");
           wrap.style.cssText = "position:absolute;inset:0;background:#2b2038;opacity:0;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation;";
           wrap.appendChild(S.ss);
-          wrap.addEventListener("click", () => { if (!seated || busy) return; turns++; S.turn(); caption.textContent = line(); });
+          wrap.addEventListener("click", () => { if (!seated || busy) return; turns++; S.turn(); caption.textContent = line(); showLine(); });
+          qCard = document.createElement("div");   // the page you are on, held up large enough to read
+          qCard.style.cssText = "position:absolute;left:9%;right:9%;bottom:31%;max-height:44%;overflow:hidden;box-sizing:border-box;padding:14px 18px 11px;border-radius:6px 16px 6px 16px;background:linear-gradient(180deg,#fffaf0,#f6ead8);border:1px solid #e3d1b8;box-shadow:0 8px 24px rgba(43,32,56,0.45);font-family:Georgia,'Times New Roman',serif;color:#5a3a44;text-align:center;pointer-events:none;";
+          [ "font-style:italic;line-height:1.5;overflow-wrap:anywhere;", "font-size:11px;color:#a5687c;margin-top:8px;" ].forEach(c => { const d = document.createElement("div"); d.style.cssText = c; qCard.appendChild(d); });
+          wrap.appendChild(qCard);
           field.appendChild(wrap);
         }
         wrap.style.display = "block";
+        qBag = []; showLine();
         svg.style.transformOrigin = "72% 84%";
         if (reduceM) { svg.style.transform = "scale(2.1)"; wrap.style.opacity = "1"; }
         else {
@@ -25862,7 +25880,7 @@
         }
         sub.textContent = "settled in the armchair";
         caption.textContent = fic
-          ? `You sink into the armchair, the throw over your lap. \u201c${fic.title}\u201d, chapter ${fic.ch}. Tap to turn a page.`
+          ? `You sink into the armchair, the throw over your lap. \u201c${fic.title}\u201d, chapter ${fic.ch}. Tap to turn a page.${fic.quotes.length ? "" : " No saved lines from it yet."}`
           : "You sink into the armchair, the throw over your lap. Tap to turn a page.";
         if (standBtn) standBtn.style.display = "";
         later(() => { busy = false; }, reduceM ? 0 : 800);
@@ -27346,7 +27364,7 @@
         pot(g, 28, 22, o.pot || "cream", "band");
         const lv = sw(g, o);
         path("M0 -20 Q-3 -52 1 -98", { stroke: WOOD_D, "stroke-width": 2.4, fill: "none", "stroke-linecap": "round" }, lv);
-        [[-1, -38, -52], [1, -50, 52], [-1, -62, -44], [1, -73, 46], [-1, -85, -36], [1, -95, 32], [0, -102, 0]].forEach(([sd, y, a], i) => lfB(lv, sd * 1.5, y, 34 - i * 1.3, 17 - i * 0.6, a, i % 2 ? "#4a8a4e" : "#3d7a47", "#a7d19a"));
+        [[-1, -38, -52], [1, -50, 52], [-1, -62, -44], [1, -73, 46], [-1, -85, -36], [1, -95, 32], [0, -102, 0]].forEach(([sd, y, a], i) => lfB(lv, sd * 1.5, y, 34 - i * 1.3, 12 - i * 0.45, a, i % 2 ? "#4a8a4e" : "#3d7a47", "#a7d19a"));
       },
       rubber(g, o) {
         pot(g, 24, 20, o.pot || "plum", "moon");
@@ -27381,10 +27399,10 @@
       },
       fern(g, o) {
         pot(g, 26, 22, o.pot || "stone", "none");
-        const lv = sw(g, o), big = o.big || 1;
+        const lv = sw(g, o), big = o.big || 1, lift = o.lift || 1;   // lift stretches it upwards (the tall door palms)
         for (let i = 0; i < 9; i++) {
           const a = (-80 + i * 20) * Math.PI / 180, L = (46 + (i % 3) * 8) * big;
-          const P0 = [0, -20], P1 = [Math.sin(a) * L * 0.4, -20 - L * 0.85], P2 = [Math.sin(a) * L, -20 - Math.cos(a) * L * 0.55];
+          const P0 = [0, -20], P1 = [Math.sin(a) * L * 0.4, -20 - L * 0.85 * lift], P2 = [Math.sin(a) * L, -20 - Math.cos(a) * L * 0.55 * lift];
           path(`M0 -20 Q${f1(P1[0])} ${f1(P1[1])} ${f1(P2[0])} ${f1(P2[1])}`, { fill: "none", stroke: "#3f7d4e", "stroke-width": 1.2 }, lv);
           for (let q = 0.2; q <= 1; q += 0.14) {
             const p = quad(P0, P1, P2, q), q2 = quad(P0, P1, P2, q + 0.02), ang = Math.atan2(q2[1] - p[1], q2[0] - p[0]) * 180 / Math.PI, ll = (7 - q * 3) * big;
@@ -27585,39 +27603,41 @@
     });
 
     // ═════════ 3. THE FAR WALL: BENCHES, DOOR FLANKS, GARLAND, PRISM ═════════
-    [[BK.x0 + 3, BK.x0 + 77], [BK.x1 - 77, BK.x1 - 3]].forEach(([x0, x1], si) => {
-      const y0 = 364;
-      rect(x0, y0 + 6, x1 - x0, 8, { fill: WOOD_D }, svg);
-      [x0 + 3, x1 - 7].forEach(x => rect(x, y0 + 14, 4, BK.bot - y0 - 14, { fill: WOOD_D }));
-      [[x0 + 14, x0 + 36], [x0 + 40, x1 - 14]].forEach(([a, b], bi) => {
-        rect(a, 382, b - a, 28, { fill: "#b88a5e", rx: 3, stroke: "#8a6240", "stroke-width": 0.6 });
-        for (let k = 0; k < 4; k++) line([a + 2, 387 + k * 6], [b - 2, 387 + k * 6], { stroke: "#8a6240", "stroke-width": 0.5, opacity: 0.7 });
+    // The door is the middle bay of the glass. Each bench runs from its side wall to the door frame and stops there, so the doorway stays clear. The mat lies on
+    // the floor in front of the door and the two door palms stand on the floor in front of the benches (nearer than the wall, so they are drawn after it and
+    // scaled like the other floor plants, with their pots standing on the floor and not down among the baskets).
+    const BENCH_Y = 364, DOOR = bays[1];              // the bench tops, on the far wall; the door bay
+    // x0..x1 is the bench; wallSide says which end meets the side wall (-1 left, 1 right); each item is [kind, distance from the wall end, options]
+    function bench(x0, x1, wallSide, items) {
+      rect(x0, BENCH_Y + 6, x1 - x0, 8, { fill: WOOD_D });                                                  // the apron under the top
+      [x0 + 3, x1 - 7].forEach(x => rect(x, BENCH_Y + 14, 4, BK.bot - BENCH_Y - 14, { fill: WOOD_D }));      // the legs, down to the floor
+      const b0 = x0 + 9, bw2 = (x1 - x0 - 18 - 3) / 2;                                                       // two baskets between the legs
+      [b0, b0 + bw2 + 3].forEach(a => {
+        rect(a, 382, bw2, 28, { fill: "#b88a5e", rx: 3, stroke: "#8a6240", "stroke-width": 0.6 });
+        for (let k = 0; k < 4; k++) line([a + 2, 387 + k * 6], [a + bw2 - 2, 387 + k * 6], { stroke: "#8a6240", "stroke-width": 0.5, opacity: 0.7 });
       });
-      rect(x0 - 2, y0, x1 - x0 + 4, 6, { fill: WAL_L, rx: 1 });
-      rect(x0 - 2, y0, x1 - x0 + 4, 1.4, { fill: "#fff", opacity: 0.25 });
-    });
-    {
-      plant(svg, "pothos", BK.x0 + 12, 364, 0.95, { pot: "cream", seed: 3 });
-      plant(svg, "succ", BK.x0 + 30, 364, 1, { pot: "plum" });
-      plant(svg, "flower", BK.x0 + 48, 364, 0.95, { pot: "terra" });
-      plant(svg, "herb", BK.x0 + 64, 364, 0.95, { pot: "cream", seed: 4 });
-      candle(svg, BK.x0 + 73, 364, 10, 7, "#fbf3ea", { jar: true, glow: 16 });
-      candle(svg, BK.x1 - 73, 364, 12, 6, "#e9c4d0", { glow: 16 });
-      plant(svg, "hearts", BK.x1 - 58, 364, 0.95, { pot: "rose", seed: 5 });
-      plant(svg, "cactus", BK.x1 - 42, 364, 0.95, { pot: "terra" });
-      plant(svg, "herb", BK.x1 - 26, 364, 0.95, { pot: "plum", seed: 6 });
-      plant(svg, "spider", BK.x1 - 10, 364, 0.9, { pot: "sage" });
-      // crystals on the bench by the door
-      [[BK.x0 + 80, 364, "#a78bd0"], [BK.x1 - 84, 364, "#e9a7bd"]].forEach(([x, y, c]) => { poly([[x - 3, y], [x - 1, y - 9], [x + 1, y - 9], [x + 3, y]], { fill: c }); poly([[x + 1, y], [x + 3, y - 6], [x + 5, y]], { fill: c, opacity: 0.8 }); });
-      // tall plants either side of the garden door
-      PLANTS.push({ id: "doorL", name: "Door palm (left)", x: 148, y: 408, g: plant(svg, "fern", 148, 408, 1.15, { pot: "stone", big: 1.25, id: null, k: 0.2 }) });
-      PLANTS.push({ id: "doorR", name: "Door palm (right)", x: 212, y: 408, g: plant(svg, "fern", 212, 408, 1.15, { pot: "iron", big: 1.25, id: null, k: 0.7 }) });
+      rect(x0 - 2, BENCH_Y, x1 - x0 + 4, 6, { fill: WAL_L, rx: 1 });                                         // the top plank
+      rect(x0 - 2, BENCH_Y, x1 - x0 + 4, 1.4, { fill: "#fff", opacity: 0.25 });
+      items.forEach(([kind, off, o]) => {
+        const x = wallSide < 0 ? x0 + off : x1 - off;
+        if (kind === "candle") candle(svg, x, BENCH_Y, o.h, o.w, o.col, { jar: o.jar, glow: 16 });
+        else plant(svg, kind, x, BENCH_Y, 0.9, o);
+      });
     }
-    {   // a mat in front of the door, on the floor
-      const a = FL(-0.2, 0.8), b = FL(0.2, 0.8), c = FL(0.2, 0.96), d = FL(-0.2, 0.96);
-      poly([a, b, c, d], { fill: "#e9dcc4", stroke: "#b9a47e", "stroke-width": 0.6 });
-      for (let i = 1; i < 4; i++) line(FL(-0.2 + i * 0.1, 0.8), FL(-0.2 + i * 0.1, 0.96), { stroke: "#c9b48c", "stroke-width": 0.5 });
-      const m = FL(0, 0.88); path(`M${f1(m[0] - 3)} ${f1(m[1] - 3)} a4 4 0 1 0 3 6 a3.2 3.2 0 1 1 -3 -6 Z`, { fill: PLUM, opacity: 0.8 });
+    bench(BK.x0 + 3, DOOR.x0 - 3, -1, [["pothos", 9, { pot: "cream", seed: 3 }], ["succ", 22, { pot: "plum" }], ["flower", 35, { pot: "terra" }], ["candle", 46, { h: 10, w: 7, col: "#fbf3ea", jar: true }]]);
+    bench(DOOR.x1 + 3, BK.x1 - 3, 1, [["spider", 9, { pot: "sage" }], ["cactus", 22, { pot: "terra" }], ["hearts", 35, { pot: "rose", seed: 5 }], ["candle", 46, { h: 12, w: 6, col: "#e9c4d0" }]]);
+    {   // a coir mat in front of the door, flat on the floor (nearer than the door and well behind the table, so it is not mistaken for something on it)
+      const M0 = 0.8, M1 = 0.97, MU = 0.22, MI = 0.025;
+      poly([FL(-MU, M0), FL(MU, M0), FL(MU, M1), FL(-MU, M1)], { fill: "#b39b6e", stroke: "#7a6842", "stroke-width": 0.7 });
+      poly([FL(-MU + 0.04, M0 + MI), FL(MU - 0.04, M0 + MI), FL(MU - 0.04, M1 - MI), FL(-MU + 0.04, M1 - MI)], { fill: "none", stroke: "#8f7a4e", "stroke-width": 0.6 });
+      for (let i = 1; i < 4; i++) line(FL(-MU + i * MU / 2, M0 + MI), FL(-MU + i * MU / 2, M1 - MI), { stroke: "#9c8659", "stroke-width": 0.5 });
+    }
+    {   // tall palms either side of the garden door, standing on the floor in front of the benches
+      const PALM_T = 0.74, PALM_U = 0.4, PALM_K = 1.45;
+      [["doorL", "Door palm (left)", -1, "stone", 0.2], ["doorR", "Door palm (right)", 1, "iron", 0.7]].forEach(([id, name, side, pot, k]) => {
+        const p = FL(side * PALM_U, PALM_T);
+        plant(svg, "fern", p[0], p[1], PALM_K * sc(PALM_T), { pot, big: 0.9, lift: 1.5, id, name, k });
+      });
     }
     // moon-phase garland across the top of the glass, and a prism in the door bay
     {
@@ -27626,8 +27646,7 @@
       [0.06, 0.2, 0.36, 0.5, 0.64, 0.8, 0.94].forEach((q, i) => {
         const p = quad(a, c, b, q), mm = G({ transform: `translate(${f1(p[0])} ${f1(p[1])})` });
         line([0, 0], [0, 6], { stroke: "#d9c6a8", "stroke-width": 0.6 }, mm);
-        const ph2 = [0.5, 0.64, 0.8, 0.0, 0.2, 0.36, 0.5][i];
-        openPlantRoom.moon(mm, 0, 11, 5.2, ph2 === 0 ? 0.0 : ph2, true);
+        openPlantRoom.moon(mm, 0, 11, 5.2, [0.5, 0.64, 0.8, 0.0, 0.2, 0.36, 0.5][i], true);
       });
       const pg = G({ transform: "translate(180 164)" });
       line([0, 0], [0, 22], { stroke: "#fff", "stroke-width": 0.5, opacity: 0.8 }, pg);
@@ -27643,11 +27662,11 @@
         poly(wq(-1, 0.16, 0.97, y, y + 5), { fill: WOOD });
         poly(wq(-1, 0.16, 0.97, y + 5, y + 9), { fill: WOOD_D });
         [0.28, 0.62, 0.92].forEach(t => poly([W(-1, t, y + 9), W(-1, t + 0.02, y + 9), W(-1, t, y + 30)], { fill: WOOD_D }));
-        ts.forEach((t, k) => {
-          const p = W(-1, t, y);
-          if ((ri + k) % 4 === 1 && ri === 1) { candle(svg, p[0] + 2, p[1], 14 * sc(t), 6 * sc(t), "#f1e4d0", { jar: true, glow: 14 }); return; }
+        for (let k = ts.length - 1; k >= 0; k--) {   // the far ones first, so the near ones overlap them
+          const t = ts[k], p = W(-1, t, y);
+          if ((ri + k) % 4 === 1 && ri === 1) { candle(svg, p[0] + 2, p[1], 14 * sc(t), 6 * sc(t), "#f1e4d0", { jar: true, glow: 14 }); continue; }
           plant(svg, kinds[k], p[0] + 4, p[1], 0.92 * sc(t), { pot: pots[(ri * 3 + k) % 6], seed: ri * 7 + k });
-        });
+        }
       });
       // big floor plants along the wall
       plant(svg, "snake", FL(-0.86, 0.46)[0], FL(-0.86, 0.46)[1], 1.05 * sc(0.46), { pot: "iron", id: "snake", name: "Snake plant" });
@@ -27655,67 +27674,92 @@
     }
 
     // ═════════ 5. RIGHT WALL: THE POTTING BENCH, JARS, HERBS DRYING ═════════
+    // Everything on the wall and the bench is drawn from the far end to the near end, so a nearer thing is never hidden behind one that is further away.
+    const CAN_T = 0.3, BENCH_ITEM_S = 1;   // where the copper can stands on the bench (the watering routine flies it from here) and the size of the things on it
     {
-      const T0 = 0.2, T1 = 0.96, UF = 0.74, TOP = 83;
-      // jars and herb rail first (they hang on the wall behind)
-      [[-65], [15]].forEach(([y]) => {
+      const T0 = 0.2, T1 = 0.96, UF = 0.74, TOP = 83, BASE = 226, FLOOR = 233;   // the bench runs T0..T1 along the wall; UF is its front, the edge nearest the room
+      // a plank shelf on the wall, with brackets under it (y is its top edge)
+      const shelf = y => {
         poly(wq(1, 0.2, 0.97, y, y + 5), { fill: WOOD });
         poly(wq(1, 0.2, 0.97, y + 5, y + 8), { fill: WOOD_D });
-        const cols = ["#7fa06a", "#9b84c9", "#d98aa2", "#e8c66a", "#a8764a", "#f1e9df", "#6f9f8a"];
-        [0.27, 0.4, 0.53, 0.66, 0.79, 0.92].forEach((t, k) => {
-          const p = W(1, t, y), s = sc(t), g = G({ transform: `translate(${f1(p[0] - 2)} ${f1(p[1])}) scale(${f1(s)})` });
-          rect(-6, -22, 12, 22, { fill: "#e9efe9", opacity: 0.35, stroke: "#e9efe9", "stroke-width": 0.7, rx: 2 }, g);
-          rect(-5, -16, 10, 15.4, { fill: cols[(k + (y > 0 ? 3 : 0)) % 7], rx: 1.5, opacity: 0.92 }, g);
-          rect(-4.4, -25, 8.8, 3.6, { fill: "#b88a5e", rx: 1 }, g);
-          rect(-4, -14, 8, 6, { fill: CREAM_L, stroke: CREAM_D, "stroke-width": 0.3 }, g); line([-2.6, -11], [2.6, -11], { stroke: PINK_D, "stroke-width": 0.5 }, g);
-        });
+        [0.3, 0.64, 0.93].forEach(t => poly([W(1, t, y + 8), W(1, t + 0.02, y + 8), W(1, t, y + 26)], { fill: WOOD_D }));
+      };
+      // an apothecary jar standing on a shelf whose top edge is y
+      const jar = (t, y, col) => {
+        const p = W(1, t, y), g = G({ transform: `translate(${f1(p[0] - 2)} ${f1(p[1])}) scale(${f1(sc(t))})` });
+        rect(-6, -22, 12, 22, { fill: "#e9efe9", opacity: 0.35, stroke: "#e9efe9", "stroke-width": 0.7, rx: 2 }, g);
+        rect(-5, -16, 10, 15.4, { fill: col, rx: 1.5, opacity: 0.92 }, g);
+        rect(-4.4, -25, 8.8, 3.6, { fill: "#b88a5e", rx: 1 }, g);
+        rect(-4, -14, 8, 6, { fill: CREAM_L, stroke: CREAM_D, "stroke-width": 0.3 }, g); line([-2.6, -11], [2.6, -11], { stroke: PINK_D, "stroke-width": 0.5 }, g);
+      };
+      const JAR_T = [0.27, 0.4, 0.53, 0.66, 0.79, 0.92], JAR_COL = ["#7fa06a", "#9b84c9", "#d98aa2", "#e8c66a", "#a8764a", "#f1e9df", "#6f9f8a"];
+      [-65, 15].forEach(y => {
+        shelf(y);
+        for (let k = JAR_T.length - 1; k >= 0; k--) jar(JAR_T[k], y, JAR_COL[(k + (y > 0 ? 3 : 0)) % 7]);
       });
+      // a rail of drying herb bundles, high on the wall
       poly(wq(1, 0.2, 0.97, -168, -163), { fill: "#a8907e" });
-      [["#9b84c9", 0.3], ["#5f8f62", 0.4], ["#d98aa2", 0.5], ["#d9b66a", 0.6], ["#8fb8a0", 0.7], ["#9b84c9", 0.8], ["#d98aa2", 0.9]].forEach(([c, t], i) => {
-        const p = W(1, t, -164), s = sc(t), g = G({ transform: `translate(${f1(p[0] - 2)} ${f1(p[1])}) scale(${f1(s)})` });
+      const HERBS = [["#9b84c9", 0.3], ["#5f8f62", 0.4], ["#d98aa2", 0.5], ["#d9b66a", 0.6], ["#8fb8a0", 0.7], ["#9b84c9", 0.8], ["#d98aa2", 0.9]];
+      for (let i = HERBS.length - 1; i >= 0; i--) {
+        const [c, t] = HERBS[i], p = W(1, t, -164), g = G({ transform: `translate(${f1(p[0] - 2)} ${f1(p[1])}) scale(${f1(sc(t))})` });
         line([0, 0], [0, 5], { stroke: "#8a7a6e", "stroke-width": 0.8 }, g);
         [-1, 0, 1].forEach(d => line([d * 0.8, 5], [d * 3.4, 36 - Math.abs(d) * 3], { stroke: "#7a6a54", "stroke-width": 0.9 }, g));
-        path(`M-5.4 ${33} Q0 ${46} 5.4 ${33} Q0 ${28} -5.4 ${33} Z`, { fill: c }, g);
+        path(`M-5.4 33 Q0 46 5.4 33 Q0 28 -5.4 33 Z`, { fill: c }, g);
         for (let k = 0; k < 5; k++) circ(-4 + k * 2, 36 + (k % 2) * 3, 1.1, { fill: c, opacity: 0.9 }, g);
-      });
-      // the bench: top, cupboard front in forest green with brass knobs, the end panel
+      }
+
+      // the bench: a soft shadow on the floor, the top, the cupboard front in forest green with brass knobs, a toe-kick, and the end panel facing you
+      poly([FL(UF - 0.06, T0 - 0.03), FL(1, T0 - 0.03), FL(1, T1), FL(UF - 0.06, T1)], { fill: "#000", opacity: 0.16 });
       poly([Pt(1, T0, TOP), Pt(1, T1, TOP), Pt(UF, T1, TOP), Pt(UF, T0, TOP)], { fill: "#b88a62" });
       for (let i = 1; i < 4; i++) line(Pt(1 - i * 0.065, T0, TOP), Pt(1 - i * 0.065, T1, TOP), { stroke: "#8a6240", "stroke-width": 0.5, opacity: 0.6 });
       poly([Pt(UF, T0, TOP), Pt(UF, T1, TOP), Pt(UF, T1, TOP + 9), Pt(UF, T0, TOP + 9)], { fill: WOOD_D });
-      poly([Pt(UF, T0, TOP + 9), Pt(UF, T1, TOP + 9), Pt(UF, T1, 226), Pt(UF, T0, 226)], { fill: "#4a6a52" });
+      poly([Pt(UF, T0, TOP + 9), Pt(UF, T1, TOP + 9), Pt(UF, T1, BASE), Pt(UF, T0, BASE)], { fill: "#4a6a52" });
+      poly([Pt(UF, T0, BASE), Pt(UF, T1, BASE), Pt(UF, T1, FLOOR), Pt(UF, T0, FLOOR)], { fill: WAL_D });
       [0.2, 0.44, 0.68].forEach(a => {
         const t0 = T0 + a * (T1 - T0) + 0.012, t1 = T0 + (a + 0.22) * (T1 - T0) - 0.012;
         poly([Pt(UF, t0, 104), Pt(UF, t1, 104), Pt(UF, t1, 210), Pt(UF, t0, 210)], { fill: "none", stroke: "#2c4538", "stroke-width": f1(1.6 * sc(t0)) });
         const k = Pt(UF, t0 + (t1 - t0) * 0.82, 130); circ(k[0], k[1], 1.9 * sc(t0), { fill: BRASS });
       });
-      poly([Pt(UF, T0, TOP), Pt(1, T0, TOP), Pt(1, T0, 226), Pt(UF, T0, 226)], { fill: "#3a5a42" });
-      // things on the bench
-      const at = (t, fn) => { const p = Pt(0.86, t, TOP), g = G({ transform: `translate(${f1(p[0])} ${f1(p[1])}) scale(${f1(sc(t) * 1.05)})` }); fn(g); return p; };
-      SPOTS.wateringCan = at(0.3, g => {
-        canBench = g;
-        path("M-11 -4 L11 -4 L9 -18 L-9 -18 Z", { fill: "#c98a5a", stroke: "#8a5a3a", "stroke-width": 0.5 }, g);
-        path("M9 -12 L22 -22", { stroke: "#c98a5a", "stroke-width": 3, "stroke-linecap": "round" }, g); ell(23, -23, 3.4, 1.6, { fill: "#8a5a3a", transform: "rotate(-40 23 -23)" }, g);
-        path("M-9 -16 Q-20 -14 -16 -6 Q-14 -3 -10 -5", { fill: "none", stroke: "#c98a5a", "stroke-width": 2 }, g);
-        path("M-8 -18 Q0 -26 8 -18", { fill: "none", stroke: "#8a5a3a", "stroke-width": 1.4 }, g);
-      });
-      SPOTS.mister = at(0.42, g => {
-        rect(-4, -20, 8, 18, { fill: "#cfe3e8", opacity: 0.85, rx: 2, stroke: "#9fbcc4", "stroke-width": 0.5 }, g); rect(-3, -10, 6, 7.4, { fill: "#8fc3d6", opacity: 0.8, rx: 1 }, g);
-        rect(-3, -25, 6, 5, { fill: PINK, rx: 1 }, g); rect(0, -24, 6, 2.2, { fill: PINK_D }, g);
-      });
-      at(0.52, g => { [[0, 0], [1.6, -8], [-0.6, -16]].forEach(([dx, y]) => { path(`M${-10 + dx} ${y} L${10 + dx} ${y} L${8 + dx} ${y - 8} L${-8 + dx} ${y - 8} Z`, { fill: TERRA, stroke: "#9a5a3a", "stroke-width": 0.4 }, g); rect(-11 + dx, y - 10, 22, 3, { fill: "#e0a073", rx: 1 }, g); }); });
-      SPOTS.mortar = at(0.64, g => {
-        path("M-9 -9 L9 -9 Q8 0 0 0 Q-8 0 -9 -9 Z", { fill: "#aab0ae", stroke: "#7a807e", "stroke-width": 0.5 }, g); ell(0, -9, 9, 2, { fill: "#8a908e" }, g);
-        line([2, -8], [10, -21], { stroke: "#d0d4d2", "stroke-width": 3, "stroke-linecap": "round" }, g); circ(10, -21, 2.2, { fill: "#d0d4d2" }, g);
-        for (let k = 0; k < 4; k++) circ(-4 + k * 2.4, -10.5, 1, { fill: "#7fa06a" }, g);
-      });
-      at(0.76, g => {
-        path("M-9 0 L9 0 L10 -24 L-10 -24 Z", { fill: "#c9a77a", stroke: "#9a7a52", "stroke-width": 0.5 }, g); path("M-10 -24 L10 -24 L8 -28 L-8 -28 Z", { fill: "#b8956a" }, g);
-        rect(-5, -17, 10, 8, { fill: CREAM_L, rx: 1 }, g); heart(g, 0, -12.6, 1.8, "#7fa06a", 1);
-        line([13, -2], [20, -14], { stroke: "#8a8a8a", "stroke-width": 1.4, "stroke-linecap": "round" }, g); path("M19 -13 l4 -5 l2 3 l-4 5 Z", { fill: "#aab0ae" }, g);
-      });
-      SPOTS.seedlings = at(0.88, g => {
-        rect(-13, -5, 26, 5, { fill: "#8a6240", rx: 1 }, g);
-        for (let k = 0; k < 4; k++) { const x = -9.5 + k * 6.3; rect(x - 2.6, -10, 5.2, 5, { fill: TERRA }, g); line([x, -10], [x, -14], { stroke: "#4f8f5a", "stroke-width": 0.8 }, g); lf(g, x, -13, 5, 2.4, -50, "#5e9d63"); lf(g, x, -13, 5, 2.4, 50, "#4f8f5a"); }
+      poly([Pt(UF, T0, TOP), Pt(1, T0, TOP), Pt(1, T0, TOP + 9), Pt(UF, T0, TOP + 9)], { fill: WOOD_D });   // the end panel: top edge, panel, toe-kick, an inset
+      poly([Pt(UF, T0, TOP + 9), Pt(1, T0, TOP + 9), Pt(1, T0, BASE), Pt(UF, T0, BASE)], { fill: "#3a5a42" });
+      poly([Pt(UF, T0, BASE), Pt(1, T0, BASE), Pt(1, T0, FLOOR), Pt(UF, T0, FLOOR)], { fill: WAL_D });
+      poly([Pt(UF + 0.05, T0, 108), Pt(1 - 0.05, T0, 108), Pt(1 - 0.05, T0, 210), Pt(UF + 0.05, T0, 210)], { fill: "none", stroke: "#2c4538", "stroke-width": f1(1.6 * sc(T0)) });
+
+      // things on the bench, far end first
+      const ITEMS = [
+        { t: CAN_T, u: 0.9, spot: "wateringCan", draw: g => {
+          canBench = g;
+          path("M-11 -4 L11 -4 L9 -18 L-9 -18 Z", { fill: "#c98a5a", stroke: "#8a5a3a", "stroke-width": 0.5 }, g);
+          path("M9 -12 L22 -22", { stroke: "#c98a5a", "stroke-width": 3, "stroke-linecap": "round" }, g); ell(23, -23, 3.4, 1.6, { fill: "#8a5a3a", transform: "rotate(-40 23 -23)" }, g);
+          path("M-9 -16 Q-20 -14 -16 -6 Q-14 -3 -10 -5", { fill: "none", stroke: "#c98a5a", "stroke-width": 2 }, g);
+          path("M-8 -18 Q0 -26 8 -18", { fill: "none", stroke: "#8a5a3a", "stroke-width": 1.4 }, g);
+        } },
+        { t: 0.42, u: 0.8, spot: "mister", draw: g => {
+          rect(-4, -20, 8, 18, { fill: "#cfe3e8", opacity: 0.85, rx: 2, stroke: "#9fbcc4", "stroke-width": 0.5 }, g); rect(-3, -10, 6, 7.4, { fill: "#8fc3d6", opacity: 0.8, rx: 1 }, g);
+          rect(-3, -25, 6, 5, { fill: PINK, rx: 1 }, g); rect(0, -24, 6, 2.2, { fill: PINK_D }, g);
+        } },
+        { t: 0.54, u: 0.91, draw: g => {   // a stack of terracotta pots
+          [[0, 0], [1.6, -8], [-0.6, -16]].forEach(([dx, y]) => { path(`M${-10 + dx} ${y} L${10 + dx} ${y} L${8 + dx} ${y - 8} L${-8 + dx} ${y - 8} Z`, { fill: TERRA, stroke: "#9a5a3a", "stroke-width": 0.4 }, g); rect(-11 + dx, y - 10, 22, 3, { fill: "#e0a073", rx: 1 }, g); });
+        } },
+        { t: 0.66, u: 0.82, spot: "mortar", draw: g => {
+          path("M-9 -9 L9 -9 Q8 0 0 0 Q-8 0 -9 -9 Z", { fill: "#aab0ae", stroke: "#7a807e", "stroke-width": 0.5 }, g); ell(0, -9, 9, 2, { fill: "#8a908e" }, g);
+          line([2, -8], [10, -21], { stroke: "#d0d4d2", "stroke-width": 3, "stroke-linecap": "round" }, g); circ(10, -21, 2.2, { fill: "#d0d4d2" }, g);
+          for (let k = 0; k < 4; k++) circ(-4 + k * 2.4, -10.5, 1, { fill: "#7fa06a" }, g);
+        } },
+        { t: 0.78, u: 0.92, draw: g => {   // a bag of soil with a trowel
+          path("M-9 0 L9 0 L10 -24 L-10 -24 Z", { fill: "#c9a77a", stroke: "#9a7a52", "stroke-width": 0.5 }, g); path("M-10 -24 L10 -24 L8 -28 L-8 -28 Z", { fill: "#b8956a" }, g);
+          rect(-5, -17, 10, 8, { fill: CREAM_L, rx: 1 }, g); heart(g, 0, -12.6, 1.8, "#7fa06a", 1);
+          line([13, -2], [20, -14], { stroke: "#8a8a8a", "stroke-width": 1.4, "stroke-linecap": "round" }, g); path("M19 -13 l4 -5 l2 3 l-4 5 Z", { fill: "#aab0ae" }, g);
+        } },
+        { t: 0.9, u: 0.86, spot: "seedlings", draw: g => {
+          rect(-13, -5, 26, 5, { fill: "#8a6240", rx: 1 }, g);
+          for (let k = 0; k < 4; k++) { const x = -9.5 + k * 6.3; rect(x - 2.6, -10, 5.2, 5, { fill: TERRA }, g); line([x, -10], [x, -14], { stroke: "#4f8f5a", "stroke-width": 0.8 }, g); lf(g, x, -13, 5, 2.4, -50, "#5e9d63"); lf(g, x, -13, 5, 2.4, 50, "#4f8f5a"); }
+        } }
+      ];
+      ITEMS.sort((a, b) => b.t - a.t).forEach(it => {
+        const p = Pt(it.u, it.t, TOP), g = G({ transform: `translate(${f1(p[0])} ${f1(p[1])}) scale(${f1(sc(it.t) * BENCH_ITEM_S)})` });
+        it.draw(g);
+        if (it.spot) SPOTS[it.spot] = p;
       });
     }
 
@@ -27757,8 +27801,9 @@
       path(`M${f1(c[0] - 8)} ${f1(c[1] - 6)} a11 11 0 1 0 8 15 a9 9 0 1 1 -8 -15 Z`, { fill: "#f6e8c0", opacity: 0.9 });
       [[-34, -3], [30, 4], [-14, 12], [22, -9]].forEach(([dx, dy]) => circ(c[0] + dx, c[1] + dy, 1.5, { fill: "#f6e8c0" }));
     }
+    const TABLE_T = -0.1;   // the witch's table stands in the middle of the rug, well clear of the door mat behind it
     // a warm pool from the table
-    ell(183, 484, 120, 26, { fill: "url(#pl-spot)", opacity: 0.7 });
+    ell(FL(0, TABLE_T)[0] + 3, FL(0, TABLE_T)[1] - 12, 120, 26, { fill: "url(#pl-spot)", opacity: 0.7 });
     {   // the cauldron planter
       const p = FL(-0.36, 0.2), s = sc(0.2) * 1.05, g = G({ transform: `translate(${f1(p[0])} ${f1(p[1])}) scale(${f1(s)})` });
       ell(0, 0, 24, 5, { fill: "#000", opacity: 0.25 }, g);
@@ -27776,32 +27821,40 @@
       an(sp, "pl-sway", "animation:plSway 9s ease-in-out infinite;");
       PLANTS.push({ id: "cauldron", name: "Cauldron ivy", x: p[0], y: p[1], g });
     }
-    {   // the witch's round table
-      const s = sc(0.12), cx = FL(0, 0.12)[0] + 3, fy = FL(0, 0.12)[1], topY = fy - 62 * s, g = G({ transform: `translate(${f1(cx)} ${f1(fy)}) scale(${f1(s)})` });
+    {   // the witch's round table: a plum velvet cloth to the knees, scalloped, with a gold fringe
+      const s = sc(TABLE_T), cx = FL(0, TABLE_T)[0] + 3, fy = FL(0, TABLE_T)[1], topY = fy - 62 * s, g = G({ transform: `translate(${f1(cx)} ${f1(fy)}) scale(${f1(s)})` });
       ell(0, 0, 38, 8, { fill: "#000", opacity: 0.25 }, g);
       [-24, 0, 24].forEach(x => path(`M${x * 0.7} -20 Q${x * 1.1} -8 ${x * 1.1} 0`, { fill: "none", stroke: WAL_D, "stroke-width": 4, "stroke-linecap": "round" }, g));
-      // velvet cloth to the knees, scalloped, gold fringe
       let hem = "M-42 -62 L-42 -18"; for (let x = -42; x < 42; x += 14) hem += ` q7 9 14 0`;
       path(hem + " L42 -62 Z", { fill: PLUM }, g);
       path("M14 -62 L42 -62 L42 -18 q-7 9 -14 0 q-7 9 -14 0 Z", { fill: "#000", opacity: 0.15 }, g);
       for (let x = -35; x <= 35; x += 14) circ(x, -13, 1.6, { fill: GOLD }, g);
       ell(0, -62, 42, 10, { fill: "#6a4a76" }, g); ell(0, -62, 36, 7.6, { fill: PLUM }, g);
       ell(0, -62, 42, 10, { fill: "none", stroke: GOLD, "stroke-width": 1 }, g);
-      // the spellbook
-      const bk = G({ transform: "translate(-6 -63)" }, g);
-      poly([[-16, 2], [16, 2], [17, 4], [-17, 4]], { fill: "#3d2a47" }, bk);
-      poly([[-15, 0], [0, -1.6], [0, -9], [-15, -7.4]], { fill: CREAM_L, stroke: CREAM_D, "stroke-width": 0.4 }, bk); poly([[15, 0], [0, -1.6], [0, -9], [15, -7.4]], { fill: "#f6ecde", stroke: CREAM_D, "stroke-width": 0.4 }, bk);
-      for (let i = 0; i < 4; i++) { line([-13, -2 - i * 1.4], [-2, -3.2 - i * 1.4], { stroke: "#8a6a7a", "stroke-width": 0.4 }, bk); line([2, -3.2 - i * 1.4], [13, -2 - i * 1.4], { stroke: "#8a6a7a", "stroke-width": 0.4 }, bk); }
-      circ(8, -5, 1.6, { fill: "none", stroke: PINK_D, "stroke-width": 0.5 }, bk); line([0, -1.6], [1, 8], { stroke: PINK_D, "stroke-width": 0.8 }, bk);
-      // mortar, crystals, a bottle of lavender, tea, candles
-      const mo = G({ transform: "translate(20 -64)" }, g);
-      path("M-7 -6 L7 -6 Q6 0 0 0 Q-6 0 -7 -6 Z", { fill: "#aab0ae" }, mo); line([1, -6], [7, -16], { stroke: "#d0d4d2", "stroke-width": 2.4, "stroke-linecap": "round" }, mo);
-      [[-26, "#a78bd0"], [-22, "#e9a7bd"]].forEach(([x, c], i) => { const q = G({ transform: `translate(${x} -63)` }, g); poly([[-3, 0], [-1.4, -9 + i * 3], [1.4, -9 + i * 3], [3, 0]], { fill: c }, q); poly([[1, 0], [3, -6], [5.4, 0]], { fill: c, opacity: 0.8 }, q); });
-      const bt = G({ transform: "translate(-34 -62)" }, g); rect(-2.6, -9, 5.2, 9, { fill: "#cfe3e8", opacity: 0.7, rx: 1.4 }, bt); line([0, -9], [0, -16], { stroke: "#7fa06a", "stroke-width": 0.8 }, bt); circ(0, -17, 1.6, { fill: "#9b84c9" }, bt);
-      const cup = G({ transform: "translate(32 -61)" }, g); ell(0, 0, 7, 1.8, { fill: CREAM_L }, cup); path("M-4.4 -1 L4.4 -1 L3.6 -6.4 L-3.6 -6.4 Z", { fill: "#fbf3ea", stroke: PINK, "stroke-width": 0.5 }, cup);
-      [-2, 2].forEach((x, i) => an(path(`M${x} -8 q-2 -3 0 -6`, { fill: "none", stroke: "#fff", "stroke-width": 0.8, opacity: 0.6 }, cup), "", `animation:plSteam ${2.4 + i * 0.6}s ease-out ${i * 0.8}s infinite;`));
-      candle(g, 6, -63, 18, 6.6, "#fbf3ea", { glow: 24 }); candle(g, -16, -62, 11, 8, "#e9c4d0", { jar: true, glow: 20 }); candle(g, 34, -66, 9, 4.6, "#b8788a", { glow: 14 });
-      SPOTS.table = [cx, topY]; SPOTS.candles = [[cx + 6 * s, topY - 20 * s], [cx - 16 * s, topY - 14 * s]];
+      // On the top (an ellipse about 84 wide and 20 deep, centred on y -62) everything stands inside the rim, in two rows, the back row drawn first:
+      // back row: lavender bottle, jar candle, tall candle, small rose candle. Front row: two crystals, the spellbook, the mortar, a cup of tea.
+      const at = (x, y, fn) => fn(G({ transform: `translate(${x} ${y})` }, g));
+      at(-33, -65, bt => { rect(-2.6, -9, 5.2, 9, { fill: "#cfe3e8", opacity: 0.7, rx: 1.4 }, bt); line([0, -9], [0, -16], { stroke: "#7fa06a", "stroke-width": 0.8 }, bt); circ(0, -17, 1.6, { fill: "#9b84c9" }, bt); });
+      candle(g, -16, -67, 11, 8, "#e9c4d0", { jar: true, glow: 20 });
+      candle(g, 0, -68, 18, 6.6, "#fbf3ea", { glow: 24 });
+      candle(g, 25, -67, 9, 4.6, "#b8788a", { glow: 14 });
+      [[-31, "#a78bd0"], [-27.5, "#e9a7bd"]].forEach(([x, c], i) => at(x, -58 + i * 0.5, q => { poly([[-3, 0], [-1.4, -9 + i * 3], [1.4, -9 + i * 3], [3, 0]], { fill: c }, q); poly([[1, 0], [3, -6], [5.4, 0]], { fill: c, opacity: 0.8 }, q); }));
+      at(-8.5, -58, bk => {   // the open spellbook, scaled to fit between the crystals and the mortar
+        bk.setAttribute("transform", bk.getAttribute("transform") + " scale(0.85)");
+        poly([[-16, 2], [16, 2], [17, 4], [-17, 4]], { fill: "#3d2a47" }, bk);
+        poly([[-15, 0], [0, -1.6], [0, -9], [-15, -7.4]], { fill: CREAM_L, stroke: CREAM_D, "stroke-width": 0.4 }, bk); poly([[15, 0], [0, -1.6], [0, -9], [15, -7.4]], { fill: "#f6ecde", stroke: CREAM_D, "stroke-width": 0.4 }, bk);
+        for (let i = 0; i < 4; i++) { line([-13, -2 - i * 1.4], [-2, -3.2 - i * 1.4], { stroke: "#8a6a7a", "stroke-width": 0.4 }, bk); line([2, -3.2 - i * 1.4], [13, -2 - i * 1.4], { stroke: "#8a6a7a", "stroke-width": 0.4 }, bk); }
+        circ(8, -5, 1.6, { fill: "none", stroke: PINK_D, "stroke-width": 0.5 }, bk); line([0, -1.6], [1, 5], { stroke: PINK_D, "stroke-width": 0.8 }, bk);
+      });
+      at(13.3, -58, mo => {
+        mo.setAttribute("transform", mo.getAttribute("transform") + " scale(0.9)");
+        path("M-7 -6 L7 -6 Q6 0 0 0 Q-6 0 -7 -6 Z", { fill: "#aab0ae" }, mo); line([1, -6], [7, -16], { stroke: "#d0d4d2", "stroke-width": 2.4, "stroke-linecap": "round" }, mo);
+      });
+      at(29, -60, cup => {
+        ell(0, 0, 7, 1.8, { fill: CREAM_L }, cup); path("M-4.4 -1 L4.4 -1 L3.6 -6.4 L-3.6 -6.4 Z", { fill: "#fbf3ea", stroke: PINK, "stroke-width": 0.5 }, cup);
+        [-2, 2].forEach((x, i) => an(path(`M${x} -8 q-2 -3 0 -6`, { fill: "none", stroke: "#fff", "stroke-width": 0.8, opacity: 0.6 }, cup), "", `animation:plSteam ${2.4 + i * 0.6}s ease-out ${i * 0.8}s infinite;`));
+      });
+      SPOTS.table = [cx, topY]; SPOTS.candles = [[cx + 0 * s, fy - 91 * s], [cx - 16 * s, fy - 83 * s]];
     }
     {   // the peacock chair
       const p = FL(0.5, 0.1), s = sc(0.1) * 1.02, g = G({ transform: `translate(${f1(p[0] + 4)} ${f1(p[1])}) scale(${f1(s)})` });
@@ -27818,18 +27871,18 @@
       for (let i = 0; i < 4; i++) line([14 + i * 3, -30 + i * 6], [10 + i * 5, -22 + i * 7], { stroke: "#f1e4d0", "stroke-width": 1 }, g);
     }
     {   // floor lantern + small pots on the rug
-      const p = FL(-0.2, 0.08), s = sc(0.08), g = G({ transform: `translate(${f1(p[0] - 20)} ${f1(p[1])}) scale(${f1(s)})` });
+      const p = FL(-0.52, -0.05), s = sc(-0.05), g = G({ transform: `translate(${f1(p[0])} ${f1(p[1])}) scale(${f1(s)})` });
       circ(0, -14, 26, { fill: "url(#pl-candle)" }, g);
       rect(-8, -2, 16, 3, { fill: "#6a5230" }, g); poly([[-7, -3], [7, -3], [6, -24], [-6, -24]], { fill: "#fff3d0", opacity: 0.35, stroke: BRASS, "stroke-width": 1.2 }, g); poly([[-8, -24], [8, -24], [0, -30]], { fill: "#6a5230" }, g); path("M-3 -30 a3 3 0 0 1 6 0", { fill: "none", stroke: BRASS, "stroke-width": 1 }, g);
       candle(g, 0, -3, 10, 5, "#fbf3ea", { glow: 8 });
-      SPOTS.lantern = [p[0] - 20, p[1]];
+      SPOTS.lantern = [p[0], p[1]];
       const q = FL(-0.34, -0.5); plant(svg, "succ", q[0], q[1], 1.2 * sc(-0.5), { pot: "plum" });
       const q2 = FL(0.38, -0.5); plant(svg, "cactus", q2[0], q2[1], 1.15 * sc(-0.5), { pot: "cream" });
     }
     {   // the two big ones in the front corners
       const a = FL(-0.78, -0.3), b = FL(0.68, -0.28);
       plant(svg, "monstera", a[0], a[1], 1.55 * sc(-0.3) / 1.05, { pot: "terra", id: "monstera", name: "Monstera", k: 0.3 });
-      plant(svg, "fig", b[0], b[1], 1.5 * sc(-0.28) / 1.05, { pot: "cream", id: "fig", name: "Fiddle-leaf fig", k: 0.8 });
+      plant(svg, "fig", b[0], b[1], 1.25 * sc(-0.28) / 1.05, { pot: "cream", id: "fig", name: "Fiddle-leaf fig", k: 0.8 });
       SPOTS.monstera = a; SPOTS.fig = b;
     }
     // ═════════ 8. WATERING THE PLANTS (the first routine) ═════════
@@ -27868,7 +27921,7 @@
     const gleamG = G({ "pointer-events": "none" });
     const flyG = G({ "pointer-events": "none" });
     flyG.style.display = "none";
-    const BENCH = SPOTS.wateringCan, S_BENCH = sc(0.3) * 1.05, S_FLY = 1.25;
+    const BENCH = SPOTS.wateringCan, S_BENCH = sc(CAN_T) * BENCH_ITEM_S, S_FLY = 1.25;
     let flyCan = null, busy = false;
     const pose = { x: BENCH[0], y: BENCH[1], r: 0, s: S_BENCH, dir: 1 };
     const setPose = o => { Object.assign(pose, o); flyG.setAttribute("transform", `translate(${f1(pose.x)} ${f1(pose.y)}) scale(${(pose.dir * pose.s).toFixed(3)} ${pose.s.toFixed(3)}) rotate(${f1(pose.r)})`); };
