@@ -25558,21 +25558,29 @@
       const savedLines = f => {
         try {
           const log = JSON.parse(localStorage.getItem("ao3_word_log_v4") || "[]");
-          return log.filter(e => e && e.quote && String(e.quote).trim() && (String(e.key || "").split("::")[0] === String(f.workId) || (e.title && e.title === f.title)))
+          const SKIP = /\b(hips?|waist|thighs?|lips?|teeth|tongue|kiss\w*|groan\w*|moan\w*|grind\w*|thrust\w*|straddl\w*|naked|bare|undress\w*|shirtless|arous\w*|erection|nipples?|cock|dick|sex\w*|cum\w*|orgasm\w*|bed)\b/i;   // strict on purpose: no physical or intimate lines in the book
+          return log.filter(e => e && e.quote && String(e.quote).trim() && (String(e.key || "").split("::")[0] === String(f.workId) || (e.title && e.title === f.title)) && !SKIP.test(String(e.quote)))
             .map(e => ({ text: String(e.quote).replace(/\s+/g, " ").trim(), ch: e.chapter ? (/^\d+$/.test(String(e.chapter)) ? "chapter " + e.chapter : String(e.chapter)) : "" }));
         } catch (e) { return []; }
       };
-      let qBag = [], qCard = null;
+      // the quote is written on the two pages; a long one carries over to the next page turn
+      let qBag = [], qPages = [];
+      const wrapText = (t, n) => t.split(" ").reduce((out, w) => {
+        while (w.length > n) { out.push(w.slice(0, n)); w = w.slice(n); }
+        const i = out.length - 1;
+        if (i >= 0 && (out[i] + " " + w).length <= n) out[i] += " " + w; else out.push(w);
+        return out;
+      }, []);
       const showLine = () => {
         const q = fic && fic.quotes;
-        qCard.style.display = q && q.length ? "block" : "none";
-        if (!q || !q.length) return;
-        if (!qBag.length) { qBag = q.slice(); for (let i = qBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [qBag[i], qBag[j]] = [qBag[j], qBag[i]]; } }
-        const l = qBag.pop(), t = l.text.length > 420 ? l.text.slice(0, 417).trimEnd() + "\u2026" : l.text;
-        qCard.firstChild.textContent = "\u201c" + t + "\u201d";
-        qCard.firstChild.style.fontSize = t.length > 220 ? "13px" : "15.5px";
-        qCard.lastChild.textContent = [fic.title, l.ch].filter(Boolean).join(", ");
-        qCard.scrollTop = 0;
+        if (!q || !q.length) { S.write(null); return; }
+        if (!qPages.length) {
+          if (!qBag.length) { qBag = q.slice(); for (let i = qBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [qBag[i], qBag[j]] = [qBag[j], qBag[i]]; } }
+          const l = qBag.pop(), lines = wrapText("\u201c" + l.text + "\u201d", 25);
+          for (let i = 0; i < lines.length; i += 10) qPages.push({ left: lines.slice(i, i + 5), right: lines.slice(i + 5, i + 10), ch: l.ch });
+        }
+        const pg = qPages.shift();
+        S.write(wrapText(fic.full, 30).slice(0, 3), pg);
       };
 
       // a fic you are really reading: unfinished, started (a chapter read, or the tracker's current chapter)
@@ -25587,7 +25595,7 @@
           if (quoted.length) pool = quoted;
           const f = pool[Math.floor(Math.random() * pool.length)];
           const t = String(f.title || ("Work " + f.workId));
-          return { title: t.length > 40 ? t.slice(0, 39).trimEnd() + "\u2026" : t, author: f.author ? String(f.author) : "", ch: read(f), quotes: savedLines(f) };
+          return { title: t.length > 40 ? t.slice(0, 39).trimEnd() + "\u2026" : t, author: f.author ? String(f.author) : "", ch: read(f), quotes: savedLines(f), full: t };
         } catch (e) { return null; }
       };
 
@@ -25807,6 +25815,7 @@
           return d;
         };
         const polyP = (c, at2, par) => mk("polygon", Object.assign({ points: c.map(p => p.join(",")).join(" ") }, at2), par);
+        const bookFrom = ss.childNodes.length;
         E(180, 560, 110, 7, { fill: "#2b2038", opacity: 0.18 });
         polyP([[88, 466], [180, 474], [272, 466], [274, 541], [180, 557], [86, 541]], { fill: "#8a4a5e", stroke: "#6d3a4a", "stroke-width": 1 });
         polyP([[92, 536], [180, 546], [268, 536], [268, 542], [180, 552], [92, 542]], { fill: "#e8d9c4" });
@@ -25817,22 +25826,43 @@
         const leftL = Pa(mkLines(LP, false), lineAt), rightL = Pa(mkLines(RP, true), lineAt);
         L(180, 477, 180, 548, { stroke: "#c9b49a", "stroke-width": 1.4 });
         Pa("M180 548 L178 578 L180 572 L183 580 L182 548 Z", { fill: ROSE, stroke: "#b8788a", "stroke-width": 0.4 });   // the ribbon bookmark
+        const inkL = mk("g", { transform: "rotate(5.7 136 508)" }, ss), inkR = mk("g", { transform: "rotate(-5.7 224 508)" }, ss);
+        const ink = (par, x, y, size, t, fill) => { const e = mk("text", { x, y, "text-anchor": "middle", "font-size": size, "font-style": "italic", "font-family": "Georgia,'Times New Roman',serif", fill: fill || "#4f3040" }, par); e.textContent = t; };
+        const write = (title, pg) => {
+          inkL.textContent = ""; inkR.textContent = "";
+          leftL.style.display = rightL.style.display = pg ? "none" : "";
+          if (!pg) return;
+          title.forEach((t, i) => ink(inkL, 136, 481 + i * 4.6, 4.2, t, "#a5687c"));
+          if (pg.ch) ink(inkR, 224, 481, 4.2, pg.ch, "#a5687c");
+          pg.left.forEach((t, i) => ink(inkL, 136, 490 + i * 6.4, 5.4, t));
+          pg.right.forEach((t, i) => ink(inkR, 224, 490 + i * 6.4, 5.4, t));
+        };
         // the turning page: a copy of the right page that folds over the spine
         const flipG = G({ opacity: 0 }); flipG.style.transformOrigin = "180px 510px";
         polyP(RP, { fill: "url(#nks-page)", stroke: "#e3d1b8", "stroke-width": 0.8 }, flipG);
         const flipL = Pa("", lineAt, flipG);
-        // your hands: each is ONE shape, the thumb lying on the page's lower outer corner running straight down into the wrist (the fingers are behind the book);
-        // the knit cuff is drawn over its base. The right one is the left one mirrored.
+        // your hands, traced from a photo of a real one (drawn in the photo's own pixels, then fitted so the thumb tip rests low on the page): thumb over the page,
+        // the pad of the palm under the book, fingers behind it, a ribbed rose sleeve. The right hand is the left one mirrored.
         [false, true].forEach(mir => {
-          const g = G(mir ? { transform: "translate(360 0) scale(-1 1)" } : {});
-          const SK = "#efc8ae", SK_D = "#d9a98f", SK_L = "#f7ddd0";
-          Pa("M78 590 Q78 566 86 554 Q92 540 104 532 Q114 524 123 521 Q130 520 130.5 526.5 Q128 535 119 541 Q113 546 113 553 Q118 563 115 575 Q113 583 112 592 Z", { fill: SK, stroke: SK_D, "stroke-width": 0.7, "stroke-linejoin": "round" }, g);
-          Pa("M123 522 Q128.5 520.5 129.5 525.5 Q127 528.5 123.5 527 Z", { fill: "#f6d2c4", stroke: "#e2b09c", "stroke-width": 0.5 }, g);                    // the nail
-          Pa("M92 552 Q100 541 114 531", { fill: "none", stroke: SK_L, "stroke-width": 1.3, opacity: 0.7, "stroke-linecap": "round" }, g);                       // light along the thumb
-          Pa("M104 556 Q110 552 115 556", { fill: "none", stroke: SK_D, "stroke-width": 0.7, opacity: 0.55, "stroke-linecap": "round" }, g);                      // where the thumb meets the palm
-          Pa("M50 640 L56 602 Q62 574 84 568 L113 574 L106 640 Z", { fill: "#efe0cc", stroke: KNIT_D, "stroke-width": 0.8 }, g);                                  // the knit cuff
-          for (let y = 580; y < 640; y += 6) Pa(`M${58 + (640 - y) * 0.1} ${y} l2 3 l2 -3 l2 3 l2 -3 l2 3 l2 -3`, { fill: "none", stroke: KNIT_D, "stroke-width": 0.7, opacity: 0.7 }, g);
+          const side = G(mir ? { transform: "translate(360 0) scale(-1 1)" } : {});
+          const g = mk("g", { transform: "translate(122 522) scale(0.1) translate(-630 -975)" }, side);
+          const line = (d, w, o, c) => Pa(d, { fill: "none", stroke: c || "#a9705c", "stroke-width": w, opacity: o, "stroke-linecap": "round" }, g);
+          Pa("M200 1660 C175 1540 195 1380 255 1270 C290 1200 330 1190 370 1125 C410 1060 470 1020 530 975 C575 935 640 945 652 990 C665 1040 620 1085 580 1130 C545 1170 535 1205 520 1225 C590 1205 700 1200 790 1222 C755 1290 740 1370 728 1450 C710 1540 650 1600 615 1700 L600 1800 Z", { fill: "#d9a089", stroke: "#9c6553", "stroke-width": 8, "stroke-linejoin": "round" }, g);
+          Pa("M250 1450 C245 1330 330 1220 420 1140 C470 1090 540 1010 600 985 C575 1060 505 1110 485 1180 C480 1270 520 1330 500 1450 C480 1560 330 1590 250 1450 Z", { fill: "#eab9a2", opacity: 0.75 }, g);   // light on the thumb and its pad
+          Pa("M540 990 C572 955 628 955 638 988 C642 1022 605 1060 573 1070 C540 1070 520 1030 540 990 Z", { fill: "#ecc0b2", stroke: "#b77f6e", "stroke-width": 6 }, g);   // the nail
+          line("M565 993 C585 975 610 972 622 982", 9, 0.8, "#fbe3da");
+          line("M405 1100 C440 1125 470 1150 490 1190 M425 1085 C455 1105 478 1125 495 1150", 6, 0.6);   // the creases at the joint
+          line("M520 1228 C470 1330 455 1450 500 1640", 9, 0.45);                                         // the fold round the pad of the thumb
+          line("M560 1290 C620 1270 690 1280 740 1320 M580 1370 C630 1350 680 1360 720 1390", 6, 0.35);
+          Pa("M165 1610 Q390 1545 640 1665 L600 2150 L20 2150 Z", { fill: "#97555a", stroke: "#6f3a40", "stroke-width": 8 }, g);   // the sleeve
+          for (let x = 195; x < 630; x += 55) line(`M${x} ${1605 + (x > 400 ? (x - 400) * 0.25 : 0)} L${x - 70} 1800`, 18, 0.45, "#6f3a40");
+          for (let y = 1830; y < 2100; y += 55) line(`M${170 - (y - 1800) * 0.4} ${y} Q370 ${y - 40} 615 ${y + 30}`, 12, 0.4, "#c07d80");
         });
+
+        // the book and hands are held a little closer, so the words can be read
+        const bk = mk("g", { transform: "translate(180 600) scale(1.45) translate(-180 -600)" });
+        Array.from(ss.childNodes).slice(bookFrom).forEach(n => { if (n !== bk) bk.appendChild(n); });
+        ss.appendChild(bk);
 
         // a soft shade into the corners (the same switch as the room: the house dark = the glows go out)
         R(0, 0, 360, 640, { fill: "url(#nks-vig)", "pointer-events": "none" });
@@ -25852,7 +25882,7 @@
           if (a) a.onfinish = () => { flipG.style.opacity = "0"; };
           later(() => { flipG.style.opacity = "0"; }, 560);
         };
-        return { ss, turn };
+        return { ss, turn, write };
       };
 
       const settle = () => {
@@ -25863,15 +25893,11 @@
           wrap = document.createElement("div");
           wrap.style.cssText = "position:absolute;inset:0;background:#2b2038;opacity:0;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation;";
           wrap.appendChild(S.ss);
-          wrap.addEventListener("click", () => { if (!seated || busy) return; turns++; S.turn(); caption.textContent = line(); showLine(); });
-          qCard = document.createElement("div");   // the page you are on, held up large enough to read
-          qCard.style.cssText = "position:absolute;left:9%;right:9%;bottom:31%;max-height:44%;overflow:hidden;box-sizing:border-box;padding:14px 18px 11px;border-radius:6px 16px 6px 16px;background:linear-gradient(180deg,#fffaf0,#f6ead8);border:1px solid #e3d1b8;box-shadow:0 8px 24px rgba(43,32,56,0.45);font-family:Georgia,'Times New Roman',serif;color:#5a3a44;text-align:center;pointer-events:none;";
-          [ "font-style:italic;line-height:1.5;overflow-wrap:anywhere;", "font-size:11px;color:#a5687c;margin-top:8px;" ].forEach(c => { const d = document.createElement("div"); d.style.cssText = c; qCard.appendChild(d); });
-          wrap.appendChild(qCard);
+          wrap.addEventListener("click", () => { if (!seated || busy) return; turns++; S.turn(); caption.textContent = line(); later(showLine, reduceM ? 0 : 260); });
           field.appendChild(wrap);
         }
         wrap.style.display = "block";
-        qBag = []; showLine();
+        qBag = []; qPages = []; showLine();
         svg.style.transformOrigin = "72% 84%";
         if (reduceM) { svg.style.transform = "scale(2.1)"; wrap.style.opacity = "1"; }
         else {
