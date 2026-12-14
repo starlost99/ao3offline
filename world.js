@@ -863,7 +863,29 @@
   // Where Will and Mike are while they are awake: ONE place at a time (Mike's room, the table in the basement, inside the blanket fort, or the kitchen; plus the split place "mom": Mike is in the kitchen with his mother and Will is alone in Mike's room; "byers": the sofa in the Byers' living room; "byerskitchen": the Byers' kitchen across town; and "wills": Will's room at the Byers'), and every other
   // scene is empty until you find them or call them over (the "call them here" pills). They move on by themselves every 12 to 40 minutes, never to the place
   // they just left (saved under "ao3-hk-where"). Asleep, they are in whichever bedroom they went to bed in (hkSleep.at()). A scene asks once, when it opens: hkWhere.here("basement").
-  const WHERE_KEY = "ao3-hk-where", HK_PLACES = ["room", "basement", "fort", "kitchen", "mom", "byers", "byerskitchen", "wills", "dining"];
+  const WHERE_KEY = "ao3-hk-where";
+  // Where they hang out, one per day. A new hangout (the lake, say) is one more line here, once its places have a scene, a HK_HINTS line and a HK_FIND entry.
+  const HK_HANGOUTS = {
+    mike: ["room", "basement", "fort", "kitchen", "mom", "dining"],
+    will: ["byers", "byerskitchen", "wills"]
+  };
+  const HK_PLACES = Object.values(HK_HANGOUTS).flat();
+  // Today's hangout: random, never the same one more than HOUSE_STREAK days running (counted over the days you looked for them). Days turn at 2 am Prague time.
+  // Saved as "ao3-hk-house" ([{ d, h }], newest last). null on a weekday between 2 am and 3 pm: that is before school, so anywhere goes.
+  const HOUSE_KEY = "ao3-hk-house", HOUSE_STREAK = 2;
+  function hkHangoutToday() {
+    const n = hkPrague();
+    let day = n.date;
+    if (n.min < 2 * 60) { const [y, m, d] = day.split("-").map(Number); day = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10); }
+    else if (n.min < SCHOOL_END && hkSchool.weekday(day)) return null;
+    let log = []; try { const v = JSON.parse(localStorage.getItem(HOUSE_KEY) || "[]"); if (Array.isArray(v)) log = v.filter(e => e && HK_HANGOUTS[e.h]); } catch {}
+    const today = log.find(e => e.d === day);
+    if (today) return today.h;
+    const last = log.slice(-HOUSE_STREAK), worn = last.length === HOUSE_STREAK && last.every(e => e.h === last[0].h) ? last[0].h : null;
+    const opts = Object.keys(HK_HANGOUTS).filter(h => h !== worn), h = opts[Math.floor(Math.random() * opts.length)];
+    try { localStorage.setItem(HOUSE_KEY, JSON.stringify([...log, { d: day, h }].slice(-7))); } catch {}
+    return h;
+  }
   const HK_HINTS = { room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, a school bell rings, and a hallway fills with slamming lockers and two boys who are not looking at each other on purpose." };
   const hkWhere = {
     set(p, lo, hi) { try { const a = lo || 12, b = hi || 40; localStorage.setItem(WHERE_KEY, JSON.stringify({ p, until: Date.now() + (a + Math.random() * (b - a)) * 60000 })); } catch {} },
@@ -873,7 +895,7 @@
       if (hkSchool.on()) return "school";                                                                              // weekday morning: at Hawkins High, in no room at all
       let st = null; try { st = JSON.parse(localStorage.getItem(WHERE_KEY) || "null"); } catch {}
       if (st && HK_PLACES.includes(st.p) && Date.now() < st.until) return st.p;
-      const opts = HK_PLACES.filter(x => !st || x !== st.p), p = opts[Math.floor(Math.random() * opts.length)];
+      const house = hkHangoutToday(), opts = (house ? HK_HANGOUTS[house] : HK_PLACES).filter(x => !st || x !== st.p), p = opts[Math.floor(Math.random() * opts.length)];
       hkWhere.set(p); return p;
     },
     here: place => hkWhere.get() === place,
@@ -9637,10 +9659,8 @@
   // status (active / finished / abandoned). Fics you logged on the same day are
   // joined by lines, and the layout pulls connected fics together so they form
   // little constellations. Nothing to do here but look; tap a star to read its name.
-  // Read-only: it stores nothing. Reached from a faint link at the bottom of the tracker, and from the bedroom's "a cosy evening" card.
-  // ⭐ COSY EVENINGS (12-12): bedroom.js saves one day (YYYY-MM-DD) in `ao3-bd-evenings` each time you finish an evening there (vanity tidied, bed turned down, lamp off).
-  //    Each day is one small ROSE star here, placed where it clears the fic stars (deterministic from the date), with a faint dotted line between evenings on consecutive days.
-  //    Tap one to read its date. They are not fics: they never change the fic count or the fic lines, and the sky shows them even with no fic tracked.
+  // Read-only: it stores nothing. Reached from a faint link at the bottom of the tracker.
+  // The bedroom's cosy-evening stars are NOT here: they have their own sky, evening-sky.js (openEveningSky).
   function openConstellation() {
     const old = document.getElementById("ao3-constellation");
     if (old) old.remove();
@@ -9747,29 +9767,6 @@
       });
     }
 
-    // ── cosy evenings (from the bedroom): one small rose star per saved day, kept clear of the fic stars and of each other ──
-    const EVEN_KEY = "ao3-bd-evenings";
-    let evenings = [];
-    try { const a = JSON.parse(localStorage.getItem(EVEN_KEY) || "[]"); if (Array.isArray(a)) evenings = [...new Set(a.filter(x => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x)))].sort(); } catch { /* no evenings */ }
-    const eStars = [];
-    const dayAfter = iso => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-    evenings.forEach(day => {
-      const prev = eStars.find(q => dayAfter(q.day) === day);                                                 // yesterday's star, if there was one: a streak stays together as a little constellation
-      let best = null;
-      for (let k = 0; k < 60; k++) {
-        let x, y;
-        if (prev) { const a = rnd("ea" + day + k) * Math.PI * 2, d = 30 + rnd("ed" + day + k) * 18 + k * 0.4; x = prev.x + Math.cos(a) * d; y = prev.y + Math.sin(a) * d; }
-        else { x = M + rnd("ex" + day + k) * (W - 2 * M); y = M + rnd("ey" + day + k) * (H - 2 * M - 46); }
-        x = Math.max(M, Math.min(W - M, x)); y = Math.max(M, Math.min(H - M - 46, y));                         // the bottom is left for the caption and the legend
-        const spot = { x, y };
-        if (!best) best = spot;                                                                               // fallback: the first try
-        if (nodes.every(n => Math.hypot(n.x - x, n.y - y) > n.r + 16) && eStars.every(q => Math.hypot(q.x - x, q.y - y) > 24)) { best = spot; break; }
-      }
-      eStars.push({ day, x: best.x, y: best.y });
-    });
-    const dayLabel = iso => { try { return new Date(iso + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }); } catch { return iso; } };
-    const ROSE = "#f6a9c4";
-
     // ── shell ──
     const back = el("div", "position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:1000002;");
     back.id = "ao3-constellation";
@@ -9780,7 +9777,7 @@
     const ttl = el("div", "display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;");
     ttl.appendChild(el("div", "font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:15px;letter-spacing:0.08em;text-transform:uppercase;color:#d9d0f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "✦ Fic Constellation"));
     ttl.appendChild(el("div", "font-family:'Courier New',Courier,monospace;font-size:10px;letter-spacing:0.04em;color:rgba(217,208,245,0.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
-      `${nodes.length} star${nodes.length === 1 ? "" : "s"} \u00B7 ${links.length} line${links.length === 1 ? "" : "s"}${eStars.length ? ` \u00B7 ${eStars.length} cosy evening${eStars.length === 1 ? "" : "s"}` : ""}`));
+      `${nodes.length} star${nodes.length === 1 ? "" : "s"} \u00B7 ${links.length} line${links.length === 1 ? "" : "s"}`));
     topbar.appendChild(ttl);
     const xBtn = el("button", "background:none;border:none;color:rgba(217,208,245,0.7);cursor:pointer;font-size:16px;line-height:1;padding:2px 6px;border-radius:6px;", "✕");
     topbar.appendChild(xBtn);
@@ -9795,7 +9792,7 @@
     back.addEventListener("click", e => { if (e.target === back) close(); });
     document.addEventListener("keydown", onKey);
 
-    if (!nodes.length && !eStars.length) {
+    if (!nodes.length) {
       const empty = el("div", "position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;");
       empty.appendChild(el("div", "font-size:34px;", "🌌"));
       empty.appendChild(el("div", "font-family:Georgia,'Times New Roman',serif;font-size:15px;color:#d9d0f5;margin-top:8px;", "The sky is empty."));
@@ -9816,11 +9813,6 @@
       g.appendChild(sv("stop", { offset: "100%", "stop-color": COL[k], "stop-opacity": "0" }));
       defs.appendChild(g);
     });
-    { const g = sv("radialGradient", { id: "cn-g-cosy" });
-      g.appendChild(sv("stop", { offset: "0%", "stop-color": ROSE, "stop-opacity": "0.9" }));
-      g.appendChild(sv("stop", { offset: "45%", "stop-color": ROSE, "stop-opacity": "0.28" }));
-      g.appendChild(sv("stop", { offset: "100%", "stop-color": ROSE, "stop-opacity": "0" }));
-      defs.appendChild(g); }
     svg.appendChild(defs);
 
     // faint background dust
@@ -9834,14 +9826,6 @@
       const ln = sv("line", { x1: l.a.x.toFixed(1), y1: l.a.y.toFixed(1), x2: l.b.x.toFixed(1), y2: l.b.y.toFixed(1), stroke: "#cfc4ff", "stroke-linecap": "round" });
       ln.setAttribute("stroke-opacity", Math.min(0.7, 0.2 + l.w * 0.12).toFixed(2));
       ln.setAttribute("stroke-width", Math.min(1.6, 0.6 + l.w * 0.2).toFixed(2));
-      svg.appendChild(ln);
-    });
-
-    eStars.forEach((q, i) => {
-      const nx = eStars[i + 1];
-      if (!nx || dayAfter(q.day) !== nx.day) return;
-      const ln = sv("line", { x1: q.x.toFixed(1), y1: q.y.toFixed(1), x2: nx.x.toFixed(1), y2: nx.y.toFixed(1), stroke: ROSE, "stroke-linecap": "round", "stroke-dasharray": "1.5 4.5" });
-      ln.setAttribute("stroke-opacity", "0.55"); ln.setAttribute("stroke-width", "1");
       svg.appendChild(ln);
     });
 
@@ -9877,26 +9861,6 @@
       g.appendChild(hit);
       svg.appendChild(g);
     });
-    eStars.forEach((q, i) => {
-      const g = sv("g");
-      const glow = sv("circle", { cx: q.x.toFixed(1), cy: q.y.toFixed(1), r: "10", fill: "url(#cn-g-cosy)" });
-      glow.setAttribute("class", "nv-anim");
-      glow.style.animation = `cnTwinkle ${(3 + rnd("etw" + i) * 3).toFixed(1)}s ease-in-out ${(rnd("etd" + i) * 3).toFixed(1)}s infinite`;
-      g.appendChild(glow);
-      const s2 = 6.5;   // a small four-point sparkle
-      [[q.x - s2, q.y, q.x + s2, q.y], [q.x, q.y - s2, q.x, q.y + s2]].forEach(([x1, y1, x2, y2]) => g.appendChild(sv("line", { x1: x1.toFixed(1), y1: y1.toFixed(1), x2: x2.toFixed(1), y2: y2.toFixed(1), stroke: ROSE, "stroke-opacity": "0.7", "stroke-width": "0.8", "stroke-linecap": "round" })));
-      g.appendChild(sv("circle", { cx: q.x.toFixed(1), cy: q.y.toFixed(1), r: "2.8", fill: ROSE }));
-      g.appendChild(sv("circle", { cx: q.x.toFixed(1), cy: q.y.toFixed(1), r: "1.2", fill: "#fff" }));
-      const hit = sv("circle", { cx: q.x.toFixed(1), cy: q.y.toFixed(1), r: "13", fill: "transparent" });
-      hit.style.cursor = "pointer";
-      hit.addEventListener("click", e => {
-        e.stopPropagation();
-        caption.textContent = "A cosy evening \u00B7 " + dayLabel(q.day);
-        caption.style.animation = "none"; void caption.offsetWidth; caption.style.animation = "cnFade .4s ease both";
-      });
-      g.appendChild(hit);
-      svg.appendChild(g);
-    });
     svg.addEventListener("click", () => showCaption(null));
     sky.appendChild(svg);
 
@@ -9912,12 +9876,6 @@
       it.appendChild(el("span", "", label));
       legend.appendChild(it);
     });
-    if (eStars.length) {
-      const it = el("span", "display:inline-flex;align-items:center;gap:5px;");
-      it.appendChild(el("span", `display:inline-block;width:7px;height:7px;border-radius:50%;background:${ROSE};`));
-      it.appendChild(el("span", "", "cosy evening"));
-      legend.appendChild(it);
-    }
     legend.appendChild(el("span", "", "bigger = more words \u00B7 lines = read on the same day"));
     sky.appendChild(legend);
 
@@ -9925,6 +9883,173 @@
   }
 
   return { openConstellation };
+};
+
+// ════════ evening-sky.js ════════
+// evening-sky.js — ✦ the evening sky (openEveningSky): one rose star per cosy evening, on its own, apart from the fic constellation.
+// Part of the keepsake world: see world.js for how the files fit together.
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["evening-sky"] = function (ctx) {
+  'use strict';
+  const { nvEnsureCss } = ctx.core;
+  const { gyHash } = ctx.shared;
+
+  // ── ⭐ THE EVENING SKY (12-14) ──
+  // bedroom.js saves one day (YYYY-MM-DD) in `ao3-bd-evenings` each time you finish an evening there (vanity tidied, bed turned down, lamp off).
+  // Each day is one rose star here, placed deterministically from its date; evenings on consecutive days are joined by a faint dotted line so a streak
+  // becomes a little constellation. Tap a star to read its date. Read-only: it stores nothing. It has nothing to do with the fic constellation
+  // (constellation.js), which is only about reading. Reached from the "see the stars" button on the bedroom's "a cosy evening" card.
+  function openEveningSky() {
+    const old = document.getElementById("ao3-evening-sky");
+    if (old) old.remove();
+    if (!document.getElementById("ao3-es-css")) {
+      const st = document.createElement("style");
+      st.id = "ao3-es-css";
+      st.textContent = `
+        @keyframes esTwinkle{0%,100%{opacity:.5}50%{opacity:1}}
+        @keyframes esShoot{0%{transform:translate(0,0) rotate(28deg);opacity:0}3%{opacity:1}16%{transform:translate(280px,150px) rotate(28deg);opacity:0}100%{transform:translate(280px,150px) rotate(28deg);opacity:0}}
+        @keyframes esFade{from{opacity:0}to{opacity:1}}
+        @media (prefers-reduced-motion: reduce){.nv-anim{animation:none !important}}
+      `;
+      (document.head || document.documentElement).appendChild(st);
+    }
+    nvEnsureCss(); // provides the .nv-anim reduced-motion rule
+    const el = (tag, css, text) => {
+      const e = document.createElement(tag);
+      if (css) e.style.cssText = css;
+      if (text != null) e.textContent = text;
+      return e;
+    };
+    const NS = "http://www.w3.org/2000/svg";
+    const sv = (tag, attrs) => {
+      const e = document.createElementNS(NS, tag);
+      Object.keys(attrs || {}).forEach(k => e.setAttribute(k, attrs[k]));
+      return e;
+    };
+    const rnd = seed => { const x = Math.sin(gyHash(String(seed)) * 12.9898) * 43758.5453; return x - Math.floor(x); };
+    const ROSE = "#f6a9c4";
+
+    // ── data: the saved evenings ──
+    let evenings = [];
+    try { const a = JSON.parse(localStorage.getItem("ao3-bd-evenings") || "[]"); if (Array.isArray(a)) evenings = [...new Set(a.filter(x => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x)))].sort(); } catch { /* no evenings */ }
+    const dayAfter = iso => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+    const dayLabel = iso => { try { return new Date(iso + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }); } catch { return iso; } };
+
+    // ── layout: a streak stays together, everything else keeps clear of everything else ──
+    const W = 400, H = 640, M = 28, BOT = 56;
+    const stars = [];
+    evenings.forEach(day => {
+      const prev = stars.find(q => dayAfter(q.day) === day);
+      let best = null;
+      for (let k = 0; k < 80; k++) {
+        let x, y;
+        if (prev) { const a = rnd("ea" + day + k) * Math.PI * 2, d = 38 + rnd("ed" + day + k) * 22 + k * 0.4; x = prev.x + Math.cos(a) * d; y = prev.y + Math.sin(a) * d; }
+        else { x = M + rnd("ex" + day + k) * (W - 2 * M); y = M + rnd("ey" + day + k) * (H - 2 * M - BOT); }
+        x = Math.max(M, Math.min(W - M, x)); y = Math.max(M, Math.min(H - M - BOT, y));
+        const spot = { x, y };
+        if (!best) best = spot;
+        if (stars.every(q => Math.hypot(q.x - x, q.y - y) > 30)) { best = spot; break; }
+      }
+      stars.push({ day, x: best.x, y: best.y });
+    });
+    let streak = 0, run = 0;
+    stars.forEach((q, i) => { run = i && dayAfter(stars[i - 1].day) === q.day ? run + 1 : 1; if (run > streak) streak = run; });
+
+    // ── shell ──
+    const back = el("div", "position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:1000002;");
+    back.id = "ao3-evening-sky";
+    const box = el("div", "position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);left:8px;right:8px;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;font-family:inherit;color:#f1e6f6;background:radial-gradient(ellipse at 50% 30%,#2a1840 0%,#140c2a 62%,#0a0618 100%);border:1px solid rgba(246,169,196,0.22);");
+    back.appendChild(box);
+
+    const topbar = el("div", "position:relative;z-index:3;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(246,169,196,0.18);background:rgba(10,6,24,0.55);");
+    const ttl = el("div", "display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;");
+    ttl.appendChild(el("div", "font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:15px;letter-spacing:0.08em;text-transform:uppercase;color:#f6d9e6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "✦ Cosy Evenings"));
+    ttl.appendChild(el("div", "font-family:'Courier New',Courier,monospace;font-size:10px;letter-spacing:0.04em;color:rgba(246,217,230,0.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
+      `${stars.length} star${stars.length === 1 ? "" : "s"}${streak > 1 ? ` \u00B7 longest run ${streak} nights` : ""}`));
+    topbar.appendChild(ttl);
+    const xBtn = el("button", "background:none;border:none;color:rgba(246,217,230,0.7);cursor:pointer;font-size:16px;line-height:1;padding:2px 6px;border-radius:6px;", "✕");
+    topbar.appendChild(xBtn);
+    box.appendChild(topbar);
+
+    const sky = el("div", "position:relative;z-index:1;flex:1 1 auto;min-height:0;overflow:hidden;");
+    box.appendChild(sky);
+
+    const onKey = e => { if (e.key === "Escape") close(); };
+    const close = () => { back.remove(); document.removeEventListener("keydown", onKey); };
+    xBtn.onclick = close;
+    back.addEventListener("click", e => { if (e.target === back) close(); });
+    document.addEventListener("keydown", onKey);
+
+    if (!stars.length) {
+      const empty = el("div", "position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;");
+      empty.appendChild(el("div", "font-size:34px;", "🌌"));
+      empty.appendChild(el("div", "font-family:Georgia,'Times New Roman',serif;font-size:15px;color:#f6d9e6;margin-top:8px;", "No evenings yet."));
+      empty.appendChild(el("div", "max-width:260px;font-size:12px;line-height:1.5;color:rgba(246,217,230,0.6);margin-top:4px;", "Tidy the vanity, turn down the bed and switch off the lamp, and tonight becomes a star."));
+      sky.appendChild(empty);
+      document.body.appendChild(back);
+      return;
+    }
+
+    // ── the sky itself ──
+    const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "xMidYMid meet" });
+    svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+    const defs = sv("defs");
+    { const g = sv("radialGradient", { id: "es-g" });
+      g.appendChild(sv("stop", { offset: "0%", "stop-color": ROSE, "stop-opacity": "0.9" }));
+      g.appendChild(sv("stop", { offset: "45%", "stop-color": ROSE, "stop-opacity": "0.28" }));
+      g.appendChild(sv("stop", { offset: "100%", "stop-color": ROSE, "stop-opacity": "0" }));
+      defs.appendChild(g); }
+    svg.appendChild(defs);
+
+    // faint background dust
+    for (let i = 0; i < 70; i++) {
+      const c = sv("circle", { cx: (rnd("dx" + i) * W).toFixed(1), cy: (rnd("dy" + i) * H).toFixed(1), r: (0.4 + rnd("dr" + i) * 0.7).toFixed(2), fill: "#fff" });
+      c.setAttribute("opacity", (0.15 + rnd("do" + i) * 0.35).toFixed(2));
+      svg.appendChild(c);
+    }
+    // dotted lines between evenings on consecutive days, under the stars
+    stars.forEach((q, i) => {
+      const nx = stars[i + 1];
+      if (!nx || dayAfter(q.day) !== nx.day) return;
+      const ln = sv("line", { x1: q.x.toFixed(1), y1: q.y.toFixed(1), x2: nx.x.toFixed(1), y2: nx.y.toFixed(1), stroke: ROSE, "stroke-linecap": "round", "stroke-dasharray": "1.5 4.5" });
+      ln.setAttribute("stroke-opacity", "0.6"); ln.setAttribute("stroke-width", "1.1");
+      svg.appendChild(ln);
+    });
+
+    const caption = el("div", "position:absolute;left:0;right:0;bottom:36px;text-align:center;padding:0 16px;pointer-events:none;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:13px;color:#fbeef5;text-shadow:0 1px 6px #000;min-height:20px;");
+    const showCaption = q => {
+      if (!q) { caption.textContent = ""; return; }
+      caption.textContent = "A cosy evening \u00B7 " + dayLabel(q.day);
+      caption.style.animation = "none"; void caption.offsetWidth;
+      caption.style.animation = "esFade .4s ease both";
+    };
+    stars.forEach((q, i) => {
+      const g = sv("g");
+      const glow = sv("circle", { cx: q.x.toFixed(1), cy: q.y.toFixed(1), r: "13", fill: "url(#es-g)" });
+      glow.setAttribute("class", "nv-anim");
+      glow.style.animation = `esTwinkle ${(3 + rnd("etw" + i) * 3).toFixed(1)}s ease-in-out ${(rnd("etd" + i) * 3).toFixed(1)}s infinite`;
+      g.appendChild(glow);
+      const s2 = 8;   // a four-point sparkle
+      [[q.x - s2, q.y, q.x + s2, q.y], [q.x, q.y - s2, q.x, q.y + s2]].forEach(([x1, y1, x2, y2]) => g.appendChild(sv("line", { x1: x1.toFixed(1), y1: y1.toFixed(1), x2: x2.toFixed(1), y2: y2.toFixed(1), stroke: ROSE, "stroke-opacity": "0.7", "stroke-width": "0.8", "stroke-linecap": "round" })));
+      g.appendChild(sv("circle", { cx: q.x.toFixed(1), cy: q.y.toFixed(1), r: "3.4", fill: ROSE }));
+      g.appendChild(sv("circle", { cx: q.x.toFixed(1), cy: q.y.toFixed(1), r: "1.4", fill: "#fff" }));
+      const hit = sv("circle", { cx: q.x.toFixed(1), cy: q.y.toFixed(1), r: "15", fill: "transparent" });
+      hit.style.cursor = "pointer";
+      hit.addEventListener("click", e => { e.stopPropagation(); showCaption(q); });
+      g.appendChild(hit);
+      svg.appendChild(g);
+    });
+    svg.addEventListener("click", () => showCaption(null));
+    sky.appendChild(svg);
+
+    // an occasional shooting star
+    sky.appendChild(el("span", "position:absolute;top:8%;left:6%;width:70px;height:1.5px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.9));pointer-events:none;opacity:0;animation:esShoot 16s ease-in 4s infinite;")).className = "nv-anim";
+    sky.appendChild(caption);
+    sky.appendChild(el("div", "position:absolute;left:0;right:0;bottom:10px;text-align:center;padding:0 12px;pointer-events:none;font-size:10px;letter-spacing:0.04em;color:rgba(246,217,230,0.55);", "one star per cosy evening \u00B7 dots join evenings in a row"));
+
+    document.body.appendChild(back);
+  }
+
+  return { openEveningSky };
 };
 
 // ════════ bookshelf.js ════════
@@ -28755,10 +28880,11 @@
     const gnHide = (v, quick) => {
       if (!v) return;
       if (gnVeil === v) gnVeil = null;
+      const nxt = !quick && v._then; v._then = null;   // a card queued behind this one (the evening star card) follows when it is dismissed or fades by itself; being replaced (quick) drops it
       if (!v.parentNode) return;
-      if (quick || calmMotion) { v.remove(); return; }
-      v.style.opacity = "0"; v.style.pointerEvents = "none";
-      setTimeout(() => { if (v.parentNode) v.remove(); }, 1000);
+      if (quick || calmMotion) v.remove();
+      else { v.style.opacity = "0"; v.style.pointerEvents = "none"; setTimeout(() => { if (v.parentNode) v.remove(); }, 1000); }
+      if (nxt) nxt();
     };
     const goodNight = () => {
       if (gnVeil) gnHide(gnVeil, true);
@@ -28830,8 +28956,8 @@
     // ── ⭐ EVENING COMPLETE (12-12): when the vanity is tidied, the bed is turned down AND the lamp is off, a small night card shows and a star is added to the constellation, once per Prague day
     //    (`cryDay()`, turning over at 2 am, so an evening that runs past midnight is still one evening). It is about what you SEE: tidy is the vanity's saved state (`ao3-bd-vanity`, s = tidy),
     //    the bed is `bedDown`, the lights are `lightsOn`. It is checked only at the moment one of the three is DONE (the lamp tap, the bed tap, the end of the vanity wind-down), never when the room is
-    //    reopened, so a room that is already tidy, turned down and dark does not give a star by itself. The days are saved as `ao3-bd-evenings` (a sorted JSON list of "YYYY-MM-DD"); constellation.js
-    //    reads it and draws one small rose star per evening (the dashboard's own keys are never touched). The card replaces the good night card when the lamp is the last step, and it has a
+    //    reopened, so a room that is already tidy, turned down and dark does not give a star by itself. The days are saved as `ao3-bd-evenings` (a sorted JSON list of "YYYY-MM-DD"); evening-sky.js
+    //    reads it and draws one small rose star per evening, in its own sky apart from the fic constellation (the dashboard's own keys are never touched). When the lamp is the last step the good night card shows first and this card follows it once it fades or is tapped away (it never replaces it; turning the lights back on drops it), and it has a
     //    "see the stars" button that opens the constellation. Same veil, timing and tap-to-close as the good night card (it shares `gnVeil`). Under reduced motion: no animation, quick fades. ──
     const EV_KEY = "ao3-bd-evenings";
     const evList = () => { try { const a = JSON.parse(localStorage.getItem(EV_KEY) || "[]"); return Array.isArray(a) ? a.filter(x => typeof x === "string") : []; } catch (e) { return []; } };
@@ -28857,14 +28983,18 @@
       v.appendChild(el("div", "max-width:250px;font-size:15px;line-height:1.55;font-style:italic;color:rgba(240,232,252,0.92);animation:gnRise .9s ease 1.2s both;pointer-events:none;",
         n === 1 ? "Your first cosy evening. It is a star now." : "A star for tonight. " + n + " cosy evenings in your sky."));
       const btn = el("button", "margin-top:4px;background:rgba(246,169,196,0.18);border:1px solid rgba(246,169,196,0.55);color:#ffe2ec;font-family:" + SERIF + ";font-size:13px;letter-spacing:0.08em;padding:7px 16px;border-radius:999px;cursor:pointer;animation:gnRise .9s ease 1.5s both;-webkit-tap-highlight-color:transparent;", "see the stars \u2726");
-      btn.addEventListener("click", e => { e.stopPropagation(); gnHide(v); try { ctx.world.openConstellation(); } catch (err) {} });
+      btn.addEventListener("click", e => { e.stopPropagation(); gnHide(v); try { ctx.world.openEveningSky(); } catch (err) {} });
       v.appendChild(btn);
       v.addEventListener("click", () => gnHide(v));
       sh.back.appendChild(v); gnVeil = v;
       requestAnimationFrame(() => requestAnimationFrame(() => { v.style.opacity = "1"; }));
       setTimeout(() => { if (gnVeil === v) gnHide(v); }, 9500);
     };
-    const eveningCheck = () => {                                        // true when it just gave tonight's star (and showed the card)
+    const showEvening = n => {                                          // the star card never replaces the good night card: if that is still up, this waits for it to close
+      if (gnVeil && gnVeil.hasAttribute("data-gn")) gnVeil._then = () => eveningCard(n);
+      else eveningCard(n);
+    };
+    const eveningCheck = () => {                                        // true when it just gave tonight's star (the card shows after the good night card, if one is up)
       if (lightsOn || !bedDown) return false;
       let tidy = false;
       try { const sv1 = JSON.parse(localStorage.getItem("ao3-bd-vanity") || "null"); tidy = !!sv1 && (sv1.s || "tidy") === "tidy"; } catch (e) {}
@@ -28873,7 +29003,7 @@
       if (list.includes(day)) return false;                             // one star a day
       list.push(day); list.sort();
       try { localStorage.setItem(EV_KEY, JSON.stringify(list.slice(-730))); } catch (e) { return false; }
-      eveningCard(list.length);
+      showEvening(list.length);
       return true;
     };
     paintLights();
@@ -28909,7 +29039,7 @@
         if (!lightsOn) { vanLight = true; try { localStorage.removeItem(VL_KEY); } catch (e) {} }   // bedtime: the vanity room's own switch goes back on, so the morning starts lit
         paintLights();
         if (lightsOn) { try { localStorage.removeItem("ao3-nk-curtains"); } catch (e) {} }   // the day starts: the reading nook's curtains open again
-        if (lightsOn) goodMorning(); else if (!eveningCheck()) goodNight();   // the evening card stands in for the good night card when the lamp finishes the evening
+        if (lightsOn) goodMorning(); else { goodNight(); eveningCheck(); }   // the good night card always shows; when the lamp finishes the evening, the star card follows it
         if (!lightsOn) { try { localStorage.removeItem(PUP_OUT); } catch (e) {} }   // lights out: the puppy may come up again
         const coming = !lightsOn && cat.come();
         if (!lightsOn) pupCome();
@@ -30289,7 +30419,7 @@ window.__ao3WorldInit = function (core) {
   function openStainedGlass() { return world.openChapel(); }
   world.openStainedGlass = openStainedGlass;
 
-  const PUBLIC = ["openGraveyard", "openGraveyardGrounds", "openCelebration", "openConstellation", "openAquarium", "openBookshelf", "openGarden", "openStainedGlass", "openHollowbrook", "openChapel", "openBellTower", "openHawkins", "openWheelers", "openBasement", "openBasementFort", "openFortInside", "openSoftLanding", "openHome"];
+  const PUBLIC = ["openGraveyard", "openGraveyardGrounds", "openCelebration", "openConstellation", "openEveningSky", "openAquarium", "openBookshelf", "openGarden", "openStainedGlass", "openHollowbrook", "openChapel", "openBellTower", "openHawkins", "openWheelers", "openBasement", "openBasementFort", "openFortInside", "openSoftLanding", "openHome"];
   const missing = PUBLIC.filter(n => typeof world[n] !== "function");
   if (missing.length) throw new Error("world: missing " + missing.join(", ") + ". Load every file listed in manifest.json before calling __ao3WorldInit.");
   try { void ctx.lib["hawkins-kit"]; } catch (e) {}      // start the shared environment now so the real Rožnov weather is fetched before any scene opens
