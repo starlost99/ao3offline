@@ -2275,14 +2275,51 @@
     : code <= 67 ? "🌧️ rain" : code <= 77 ? "🌨️ snow" : code <= 82 ? "🌧️ showers" : code <= 86 ? "🌨️ snow showers" : "⛈️ storms";
   const nsPlural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
   const nsMinutes = m => m < 60 ? m + " min" : Math.floor(m / 60) + "h" + (m % 60 ? " " + (m % 60) + "m" : "");
+  const NS_MOONS = [["🌑", "new moon"], ["🌒", "waxing crescent"], ["🌓", "first quarter moon"], ["🌔", "waxing gibbous"], ["🌕", "full moon"], ["🌖", "waning gibbous"], ["🌗", "last quarter moon"], ["🌘", "waning crescent"]];
   const NS_SLEEP = ["", "very poor", "poor", "okay", "good", "great"];
+
+  // Moon or cycle: for mood, energy and sleep, how much of the day-to-day variation each grouping lines up with.
+  // Adjusted R² so that five cycle phases get no head start over four moon phases. Sick days are left out.
+  function nsVersus(phase) {
+    const periods = [...(D.getPeriodLog() || [])].filter(e => e && e.start).sort((a, b) => new Date(a.start) - new Date(b.start));
+    let st = null; try { st = D.getPeriodStats(); } catch {}
+    const days = [];
+    (D.getMoodLog() || []).forEach(e => {
+      if (!e || !e.date || e.sick === true || !st) return;
+      const owner = periods.filter(p => String(p.start).slice(0, 10) <= e.date).pop();
+      if (!owner) return;
+      const cd = D.daysBetween(owner.start, e.date) + 1, m = phase(e.date);
+      if (m == null || (st.avgCycle && cd > st.avgCycle + 10)) return;
+      days.push({ e, moon: ["new moon", "waxing moon", "full moon", "waning moon"][Math.round(m * 4) % 4], cycle: D.getPhaseForCycleDay(cd, st.avgCycle, st.avgPeriod) });
+    });
+    const fit = (rows, by, f) => {
+      const g = {};
+      rows.forEach(r => (g[r[by]] = g[r[by]] || []).push(r.e[f]));
+      const groups = Object.entries(g).filter(x => x[1].length >= 3).map(([name, v]) => ({ name, v, mean: v.reduce((a, n) => a + n, 0) / v.length }));
+      const all = groups.flatMap(x => x.v), N = all.length, k = groups.length;
+      if (k < 3 || N < 30) return null;
+      const mean = all.reduce((a, n) => a + n, 0) / N, total = all.reduce((a, n) => a + (n - mean) * (n - mean), 0);
+      const between = groups.reduce((a, x) => a + x.v.length * (x.mean - mean) * (x.mean - mean), 0);
+      const r2 = total ? Math.max(0, 1 - (1 - between / total) * (N - 1) / (N - k)) : 0;
+      groups.sort((a, b) => b.mean - a.mean);
+      return { r2, hi: groups[0].name, lo: groups[k - 1].name };
+    };
+    const nice = n => { const p = D.PHASE_DEFS.find(x => x.key === n); return p ? (n === "pms" ? p.label : p.label.toLowerCase() + " phase") : n; };
+    return [["mood", "Mood"], ["energy", "Energy"], ["sleep", "Sleep"]].map(([f, label]) => {
+      const rows = days.filter(d => typeof d.e[f] === "number"), c = fit(rows, "cycle", f), m = fit(rows, "moon", f);
+      if (!c || !m) return { label, learning: rows.length };
+      const win = Math.max(c.r2, m.r2) < 0.05 || Math.abs(c.r2 - m.r2) < 0.03 ? null : c.r2 > m.r2 ? "cycle" : "moon";
+      const w = win === "cycle" ? c : m;
+      return { label, c: c.r2, m: m.r2, win, note: win ? "Best in " + nice(w.hi) + ", lowest in " + nice(w.lo) + "." : Math.max(c.r2, m.r2) < 0.05 ? "Neither explains much." : "Too close to call." };
+    });
+  }
 
   // everything on the card, as [{ title, lines: [text] }]; each part fails on its own, so one bad record never blanks the card
   function nsSections() {
     const today = D.getPragueTodayIso();                                                  // the app's day: it turns over at 2 am, Prague time
     const next = D.getPragueNow(); next.setDate(next.getDate() + 1);
     const tomorrow = D.toLocalIso(next);
-    const out = [], part = (icon, title, fn) => { let r; try { r = fn(); } catch { r = ["Couldn’t read this tonight."]; } const o = Array.isArray(r) ? { lines: r } : r; out.push({ icon, title, lines: (o.lines || []).filter(Boolean), big: o.big, pips: o.pips, bar: o.bar, score: o.score, day: o.day, chips: o.chips }); };
+    const out = [], part = (icon, title, fn) => { let r; try { r = fn(); } catch { r = ["Couldn’t read this tonight."]; } const o = Array.isArray(r) ? { lines: r } : r; out.push({ icon, title, lines: (o.lines || []).filter(Boolean), big: o.big, pips: o.pips, score: o.score, day: o.day, chips: o.chips, until: o.until, moon: o.moon, versus: o.versus, ring: o.ring }); };
     const entry = () => D.getMoodForDate(today);
     let stats = null; try { stats = D.getPeriodStats(); } catch {}
 
@@ -2305,11 +2342,37 @@
       if (stats.isOnPeriod) lines.push("On your period.");
       else if (stats.nextPredicted) {
         const n = D.daysBetween(today, stats.nextPredicted);
-        lines.push(n > 0 ? "Next period expected in " + nsPlural(n, "day") + "." : n === 0 ? "Next period expected today." : "Period was expected " + nsPlural(-n, "day") + " ago.");
+        if (n > 0) {
+          const due = new Date(stats.nextPredicted + "T12:00:00");
+          return { until: { n, date: isNaN(due) ? "" : due.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) }, lines };
+        }
+        lines.push(n === 0 ? "🩸 Next period expected today." : "🩸 Period was expected " + nsPlural(-n, "day") + " ago.");
       }
-      const e = entry(), sy = e && Array.isArray(e.symptoms) ? e.symptoms : [];
-      lines.push(sy.length ? "Logged: " + sy.join(", ") : "No symptoms logged.");
       return lines;
+    });
+    // period start dates against the moon's phase that day (0 = new moon, 0.5 = full), with a plain circular-statistics check
+    part("🌕", "Me vs the moon", () => {
+      const phase = iso => { const t = Date.parse(String(iso).slice(0, 10) + "T12:00:00Z"); return isNaN(t) ? null : ((((t / 86400000 - 10962.76) / 29.530588853) % 1) + 1) % 1; };
+      const starts = (D.getPeriodLog() || []).map(e => e && phase(e.start)).filter(v => v != null);
+      if (!starts.length) return ["Log a period and it’ll show up on the moon."];
+      const n = starts.length, x = starts.reduce((a, v) => a + Math.cos(v * 2 * Math.PI), 0) / n, y = starts.reduce((a, v) => a + Math.sin(v * 2 * Math.PI), 0) / n;
+      const R = Math.hypot(x, y), mean = ((Math.atan2(y, x) / (2 * Math.PI)) + 1) % 1;
+      let verdict;
+      if (n < 6) verdict = "Only " + nsPlural(n, "period") + " logged, too few to call it yet.";
+      else if (Math.exp(-n * R * R) < 0.05) verdict = "Your periods lean towards the " + NS_MOONS[Math.round(mean * 8) % 8][1] + ".";
+      else verdict = "No clear moon pattern. You run on your own clock.";
+      const next = stats && !stats.isOnPeriod && stats.nextPredicted && stats.nextPredicted > today ? phase(stats.nextPredicted) : null;
+      // the next full moon (mean lunation, so give or take half a day), and how that cycle day usually goes
+      let full = "";
+      const wait = Math.round(((0.5 - phase(today) + 1) % 1) * 29.530588853);
+      const when = new Date(today + "T12:00:00"); when.setDate(when.getDate() + wait);
+      full = "🌕 " + (wait ? "Next full moon around " + when.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "Full moon tonight");
+      if (stats && stats.currentCycleDay != null && stats.avgCycle) {
+        const day = ((stats.currentCycleDay - 1 + wait) % Math.round(stats.avgCycle)) + 1, p = D.getDayPrediction(day, stats);
+        const usual = p && p.ready ? [["mood", p.avgMood], ["energy", p.avgEnergy]].filter(u => u[1] != null).map(u => u[0] + " " + Math.round(u[1]) + "/5") : [];
+        full += ": you’ll be around cycle day " + day + (usual.length ? ", usually " + usual.join(", ") : "") + ".";
+      }
+      return { moon: { starts, next, tonight: phase(today) }, versus: nsVersus(phase), lines: [verdict, full] };
     });
     // this month's reading goal, worked out the way the dashboard's month-progress popup does
     part("🎯", "Monthly goal", () => {
@@ -2319,15 +2382,16 @@
       const monthWords = log.filter(e => { const d = new Date(e.date); return D.isSameMonth(d, now) && d <= end; }).reduce((a, e) => a + (Number(e.words) || 0), 0);
       const best = D.getBestCompletedMonthWords(now), beat = best > D.MONTHLY_GOAL, target = beat ? best + 1 : D.MONTHLY_GOAL;
       const pct = Math.min(100, monthWords / target * 100), elapsed = Math.min(1, (now.getDate() - 1 + now.getHours() / 24) / last);
-      const diff = monthWords - target * elapsed, lines = [];
-      lines.push(Math.abs(diff) <= target * 0.01 ? "🎯 On track" : diff > 0 ? "🚀 Ahead by " + Math.round(diff).toLocaleString("en-US") + " words (" + nsMinutes(Math.round(diff / D.WPM)) + ")" : "⏳ Behind by " + Math.round(-diff).toLocaleString("en-US") + " words (" + nsMinutes(Math.round(-diff / D.WPM)) + ")");
+      const diff = monthWords - target * elapsed, short = n => n >= 1000 ? Math.round(n / 1000).toLocaleString("en-US") + "k" : String(Math.round(n));
       const left = Math.max(0, target - monthWords), daysLeft = last - now.getDate() + 1;
+      const status = left === 0 ? (beat ? "✦ Best month beaten!" : "✦ Goal reached!") : Math.abs(diff) <= target * 0.01 ? "Right on track" : diff > 0 ? short(diff) + " words ahead 🚀" : short(-diff) + " words behind ⏳";
+      let next = short(monthWords) + " words this month";
       if (left > 0) {
         const todayW = log.filter(inDay).reduce((a, e) => a + (Number(e.words) || 0), 0);
         const perDay = Math.ceil(Math.max(0, target - (monthWords - todayW)) / daysLeft);
-        lines.push(perDay.toLocaleString("en-US") + " words a day (" + nsMinutes(Math.round(perDay / D.WPM)) + ") to " + (beat ? "beat your best month" : "hit " + D.MONTHLY_GOAL.toLocaleString("en-US")) + " · " + nsPlural(daysLeft, "day") + " left");
-      } else lines.push(beat ? "✦ Best month beaten!" : "✦ Monthly goal reached!");
-      return { bar: [pct, monthWords.toLocaleString("en-US") + " / " + target.toLocaleString("en-US") + " words · " + Math.round(pct) + "%"], lines };
+        next = short(perDay) + " a day for " + nsPlural(daysLeft, "more day");
+      }
+      return { ring: { pct: Math.floor(pct), status, next } };
     });
     // how tomorrow goes: the dashboard's day score and the day's phrase (your own title, or the automatic one)
     part("🔮", "How tomorrow goes", () => {
@@ -2401,10 +2465,14 @@
         });
         box.appendChild(g);
       }
-      if (s.bar) {
-        const track = el("div", "height:8px;border-radius:999px;background:rgba(255,255,255,0.1);overflow:hidden;margin:4px 0 5px;");
-        track.appendChild(el("div", "height:100%;width:" + s.bar[0].toFixed(1) + "%;border-radius:999px;background:linear-gradient(90deg,#b9a2ff," + GOLD + ");box-shadow:0 0 10px rgba(255,226,168,0.5);"));
-        box.appendChild(track); box.appendChild(el("div", "font-size:12.5px;color:#e4def8;margin-bottom:3px;", s.bar[1]));
+      if (s.ring) {
+        const g = el("div", "display:flex;align-items:center;gap:14px;margin-top:2px;");
+        const ring = el("div", "flex:none;width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:conic-gradient(#b9a2ff," + GOLD + " " + s.ring.pct * 3.6 + "deg,rgba(255,255,255,0.09) 0);box-shadow:0 0 14px rgba(185,162,255,0.25);");
+        ring.appendChild(el("div", "width:46px;height:46px;border-radius:50%;background:#1d1739;display:flex;align-items:center;justify-content:center;font-size:14px;color:" + GOLD + ";", s.ring.pct + "%"));
+        const tx = el("div", "min-width:0;flex:1;");
+        tx.appendChild(el("div", "font-size:15px;color:#f3ecff;", s.ring.status));
+        tx.appendChild(el("div", "font-size:11.5px;color:" + LILAC + ";margin-top:1px;", s.ring.next));
+        g.appendChild(ring); g.appendChild(tx); box.appendChild(g);
       }
       if (s.score) {
         const g = el("div", "display:flex;align-items:center;gap:12px;margin:2px 0 4px;");
@@ -2425,7 +2493,90 @@
         for (let d = 1; d <= 5; d++) dots.appendChild(el("span", "width:9px;height:9px;border-radius:50%;" + (d <= n ? "background:" + GOLD + ";box-shadow:0 0 6px rgba(255,226,168,0.55);" : "background:rgba(255,255,255,0.12);"), ""));
         r.appendChild(dots); box.appendChild(r);
       });
-      s.lines.forEach(t => box.appendChild(el("div", "color:#e4def8;" + (s.big || s.pips || s.bar ? "font-size:12px;color:" + LILAC + ";margin-top:3px;" : s.score ? "font-style:italic;font-size:14px;color:#f3ecff;" : ""), t)));
+      // countdown to the next period: the number, then one dot per day in rows of a week, ending on the drop
+      if (s.until) {
+        const u = s.until, top = el("div", "display:flex;align-items:baseline;justify-content:center;gap:8px;margin:2px 0 0;");
+        top.appendChild(el("span", "font-size:34px;line-height:1.1;color:" + GOLD + ";", String(u.n)));
+        top.appendChild(el("span", "font-size:13px;color:#e4def8;", (u.n === 1 ? "day" : "days") + " until your period"));
+        box.appendChild(top);
+        if (u.date) box.appendChild(el("div", "text-align:center;font-size:11.5px;color:" + LILAC + ";", "expected " + u.date));
+        if (u.n <= 49) {
+          const grid = el("div", "display:grid;grid-template-columns:repeat(7,22px);justify-content:center;gap:5px;margin:9px 0 5px;");
+          grid.setAttribute("aria-hidden", "true");
+          for (let d = 1; d <= u.n; d++) {
+            const cell = el("span", "display:flex;align-items:center;justify-content:center;width:22px;height:22px;");
+            cell.appendChild(d === u.n
+              ? el("span", "width:13px;height:13px;border-radius:0 50% 50% 50%;transform:rotate(45deg);background:#ff7d96;box-shadow:0 0 10px rgba(255,125,150,0.8);", "")
+              : el("span", "width:10px;height:10px;border-radius:50%;background:rgba(190,170,255," + (0.28 + 0.5 * d / u.n).toFixed(2) + ");", ""));
+            grid.appendChild(cell);
+          }
+          box.appendChild(grid);
+        }
+      }
+      // the moon dial: new moon at the top, running clockwise; a pink dot for every period start, a hollow one for the next
+      if (s.moon) {
+        const m = s.moon, dial = el("div", "position:relative;width:200px;height:200px;margin:4px auto 2px;");
+        dial.setAttribute("data-moon-dial", "");
+        const put = (node, ph, r) => { const a = ph * 2 * Math.PI; node.style.position = "absolute"; node.style.left = (100 + r * Math.sin(a)) + "px"; node.style.top = (100 - r * Math.cos(a)) + "px"; node.style.transform = "translate(-50%,-50%)"; dial.appendChild(node); };
+        dial.appendChild(el("div", "position:absolute;left:34px;top:34px;width:132px;height:132px;box-sizing:border-box;border-radius:50%;border:1px dashed rgba(200,184,255,0.25);", ""));
+        NS_MOONS.forEach(([e], k) => put(el("span", "font-size:19px;line-height:1;", e), k / 8, 88));
+        // starts that land close together step inwards so each one stays visible
+        const placed = [];
+        m.starts.slice(-24).forEach(ph => {
+          const near = placed.filter(q => Math.min(Math.abs(q - ph), 1 - Math.abs(q - ph)) < 0.035).length;
+          placed.push(ph);
+          put(el("span", "width:9px;height:9px;border-radius:50%;background:#ff7d96;box-shadow:0 0 8px rgba(255,125,150,0.7);", ""), ph, 66 - Math.min(near, 3) * 11);
+        });
+        if (m.next != null) put(el("span", "width:11px;height:11px;box-sizing:border-box;border-radius:50%;border:2px solid #ff7d96;", ""), m.next, 66);
+        const mid = el("div", "text-align:center;width:60px;", "");
+        mid.appendChild(el("div", "font-size:24px;line-height:1.1;", NS_MOONS[Math.round(m.tonight * 8) % 8][0]));
+        mid.appendChild(el("div", "font-size:9px;letter-spacing:0.12em;text-transform:uppercase;color:" + LILAC + ";", "tonight"));
+        put(mid, 0, 0);
+        box.appendChild(dial);
+        box.appendChild(el("div", "text-align:center;font-size:10.5px;color:" + LILAC + ";", "● period started" + (m.next != null ? "   ○ next expected" : "")));
+      }
+      // moon vs cycle, one pair of bars per thing you log
+      if (s.versus) {
+        // tucked away until the moon dial is tapped
+        const more = el("div", "");
+        more.style.display = "none";
+        const hint = el("div", "font-size:10.5px;text-align:center;font-style:italic;color:" + LILAC + ";margin-top:4px;", "tap the moon circle for more");
+        box.appendChild(hint); box.appendChild(more);
+        const dial = box.querySelector("[data-moon-dial]");
+        if (dial) {
+          const toggle = () => {
+            const open = more.style.display === "none";
+            more.style.display = open ? "block" : "none";
+            hint.textContent = open ? "tap again to hide" : "tap the moon circle for more";
+            dial.setAttribute("aria-expanded", String(open));
+          };
+          dial.style.cursor = "pointer";
+          dial.setAttribute("role", "button"); dial.setAttribute("tabindex", "0"); dial.setAttribute("aria-expanded", "false"); dial.setAttribute("aria-label", "Moon or cycle details");
+          dial.addEventListener("click", toggle);
+          dial.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); } });
+        }
+        more.appendChild(el("div", "font-size:13px;text-align:center;color:" + GOLD + ";margin:14px 0 2px;", "moon or cycle: who’s running the show?"));
+        more.appendChild(el("div", "font-size:10.5px;text-align:center;color:" + LILAC + ";", "how much of your ups and downs each lines up with"));
+        s.versus.forEach(v => {
+          const row = el("div", "margin-top:9px;");
+          row.appendChild(el("div", "font-size:12.5px;color:#f3ecff;", v.label + (v.win ? " · " + (v.win === "cycle" ? "your cycle" : "the moon") : "")));
+          if (v.learning != null) row.appendChild(el("div", "font-size:11.5px;color:" + LILAC + ";", "Still learning (" + nsPlural(v.learning, "day") + " logged, needs at least 30 spread across phases)."));
+          else {
+            [["cycle", v.c, "#ff7d96"], ["moon", v.m, "#b9a2ff"]].forEach(([name, r, color]) => {
+              const line = el("div", "display:flex;align-items:center;gap:7px;margin-top:3px;font-size:10.5px;color:" + LILAC + ";");
+              line.appendChild(el("span", "width:30px;flex:none;", name));
+              const track = el("span", "flex:1;height:7px;border-radius:999px;background:rgba(255,255,255,0.1);overflow:hidden;");
+              track.appendChild(el("span", "display:block;height:100%;width:" + (r * 100).toFixed(1) + "%;background:" + color + ";", ""));
+              line.appendChild(track);
+              line.appendChild(el("span", "width:28px;flex:none;text-align:right;", Math.round(r * 100) + "%"));
+              row.appendChild(line);
+            });
+            row.appendChild(el("div", "font-size:11.5px;color:" + LILAC + ";margin-top:2px;", v.note));
+          }
+          more.appendChild(row);
+        });
+      }
+      s.lines.forEach(t => box.appendChild(el("div", "color:#e4def8;" + (s.moon ? "font-size:12.5px;text-align:center;margin-top:4px;" : s.until ? "font-size:11.5px;text-align:center;color:" + LILAC + ";margin-top:3px;" : s.big || s.pips ? "font-size:12px;color:" + LILAC + ";margin-top:3px;" : s.score ? "font-style:italic;font-size:14px;color:#f3ecff;" : ""), t)));
       if (s.chips) {
         box.appendChild(el("div", "font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:" + LILAC + ";margin:10px 0 5px;", s.chips.label));
         if (!s.chips.items.length) box.appendChild(el("div", "font-size:12px;color:" + LILAC + ";", "Nothing common logged here yet."));
@@ -30425,5 +30576,16 @@ window.__ao3WorldInit = function (core) {
   try { void ctx.lib["hawkins-kit"]; } catch (e) {}      // start the shared environment now so the real Rožnov weather is fetched before any scene opens
   const api = {};
   PUBLIC.forEach(n => { api[n] = world[n]; });
+  // TEMP night-card preview (delete with its button in app.js)
+  api.openNightPreview = () => {
+    if (document.querySelector("[data-ns-preview]")) return;
+    const back = document.createElement("div");
+    back.setAttribute("data-ns-preview", "");
+    back.style.cssText = "position:fixed;inset:0;z-index:2147483000;";
+    document.body.appendChild(back);
+    const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; };
+    ctx.lib["night-summary"].nsShow({ back, kit: { el } });
+    new MutationObserver((m, o) => { if (!back.querySelector("[data-night-summary]")) { o.disconnect(); back.remove(); } }).observe(back, { childList: true });
+  };
   return api;
 };

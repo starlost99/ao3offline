@@ -2532,6 +2532,16 @@ try {
   });
   window.__ao3Extras = keepsakes;   // the app's Keepsakes menu and Grounds button call these
 
+  // TEMP: floating button to preview the night card without the bedtime scene (delete this block and openNightPreview in world.js)
+  if (window.__ao3WebApp) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "🌙 preview";
+    b.style.cssText = "position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:2147482000;padding:8px 14px;border-radius:999px;border:1px solid #ffe2a8;background:#241c4a;color:#ffe2a8;font:13px Georgia,serif;cursor:pointer;";
+    b.onclick = () => loadWorld().then(w => w.openNightPreview()).catch(() => keepsakeToast("Couldn’t open the preview."));
+    document.body.appendChild(b);
+  }
+
   // ── 🌸 FINISH OR FADE ──
   // Rough odds that a WIP gets finished vs quietly abandoned. Three things move it:
   //  1) is the author still around? (silence compared with the fic's own rhythm)
