@@ -2438,6 +2438,126 @@
     return { sections: out, close: pool[gyHash(today + "ns") % pool.length] };
   }
 
+  // dream calendar + stats: a sheet over the card with a month grid (a dot per logged night, ✦ for lucid), your totals, and a keyword
+  // timeline: tap a word to ring every night it appeared. Read-only; it only draws what the dream log holds.
+  function dgOverview(el, veil, log, today) {
+    const GOLD = "#ffe2a8", LILAC = "rgba(207,198,242,0.72)", PINK = "#ff7d96";
+    const pad = n => String(n).padStart(2, "0"), isoOf = (y, m, d) => y + "-" + pad(m + 1) + "-" + pad(d);
+    const dayNum = iso => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000;
+    const short = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    const lvlOf = iso => { const r = log[iso]; return r && r.lvl != null && r.lvl >= 0 ? r.lvl : -1; };
+    const t = new Date(today + "T12:00:00");
+    let ym = { y: t.getFullYear(), m: t.getMonth() }, sel = today, kw = null;
+    const wrap = el("div", "position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);box-sizing:border-box;background:rgba(4,3,12,0.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:nsVeil .3s ease both;");
+    wrap.setAttribute("data-dream-calendar", "");
+    const frame = el("div", "width:100%;max-width:350px;max-height:100%;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;border-radius:26px;background:radial-gradient(circle at 85% 0%,rgba(120,96,210,0.35),transparent 55%),linear-gradient(170deg,#241c4a,#14102b 60%,#0f0c22);border:1px solid rgba(200,184,255,0.28);box-shadow:0 18px 60px rgba(0,0,0,0.65),0 0 50px rgba(120,96,210,0.18);color:#ece6fb;font:13px/1.45 Georgia,'Times New Roman',serif;");
+    const body = el("div", "overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:14px 14px 18px;box-sizing:border-box;");
+    frame.appendChild(body); wrap.appendChild(frame);
+    const flat = (txt, css) => { const b = el("button", "font:inherit;font-size:12px;border:0;background:none;color:" + LILAC + ";cursor:pointer;padding:4px 6px;" + (css || ""), txt); b.type = "button"; return b; };
+    const label = txt => el("div", "font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:" + LILAC + ";margin:14px 0 6px;", txt);
+
+    function render() {
+      const keep = body.scrollTop; body.textContent = "";
+      const top = el("div", "display:flex;align-items:center;justify-content:space-between;");
+      const back = flat("‹ back", "color:" + GOLD + ";"); back.addEventListener("click", () => wrap.remove());
+      top.appendChild(back); top.appendChild(el("span", "font-size:15px;letter-spacing:0.1em;color:" + GOLD + ";", "dream calendar")); top.appendChild(el("span", "width:48px;"));
+      body.appendChild(top);
+
+      // month grid
+      const nav = el("div", "display:flex;align-items:center;justify-content:space-between;margin:12px 4px 6px;");
+      const prev = flat("‹", "font-size:18px;"), next = flat("›", "font-size:18px;");
+      prev.setAttribute("aria-label", "Previous month"); next.setAttribute("aria-label", "Next month");
+      prev.addEventListener("click", () => { ym = ym.m ? { y: ym.y, m: ym.m - 1 } : { y: ym.y - 1, m: 11 }; render(); });
+      next.addEventListener("click", () => { ym = ym.m < 11 ? { y: ym.y, m: ym.m + 1 } : { y: ym.y + 1, m: 0 }; render(); });
+      nav.appendChild(prev); nav.appendChild(el("span", "font-size:13px;color:#f3ecff;", new Date(ym.y, ym.m, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" }))); nav.appendChild(next);
+      body.appendChild(nav);
+      const grid = el("div", "display:grid;grid-template-columns:repeat(7,1fr);gap:3px;");
+      ["M", "T", "W", "T", "F", "S", "S"].forEach(d => grid.appendChild(el("div", "text-align:center;font-size:9.5px;color:" + LILAC + ";", d)));
+      const first = (new Date(ym.y, ym.m, 1).getDay() + 6) % 7, dim = new Date(ym.y, ym.m + 1, 0).getDate();
+      for (let i = 0; i < first; i++) grid.appendChild(el("div", ""));
+      for (let d = 1; d <= dim; d++) {
+        const iso = isoOf(ym.y, ym.m, d), r = log[iso], l = lvlOf(iso), words = (r && r.words) || [], hit = kw && words.includes(kw), future = iso > today;
+        const c = el("button", "font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:38px;padding:0;border-radius:10px;cursor:" + (future ? "default" : "pointer") + ";color:" + LILAC + ";opacity:" + (future ? "0.3" : "1") + ";background:" + (iso === sel ? "rgba(255,255,255,0.12)" : "transparent") + ";border:" + (hit ? "2px solid " + PINK : iso === today ? "1px solid rgba(200,184,255,0.45)" : "1px solid transparent") + ";" + (hit ? "box-shadow:0 0 8px rgba(255,125,150,0.55);" : ""));
+        c.type = "button"; c.disabled = future;
+        c.appendChild(el("span", "font-size:9.5px;line-height:1;", String(d)));
+        c.appendChild(l === 4 ? el("span", "font-size:13px;line-height:1;color:" + GOLD + ";text-shadow:0 0 6px rgba(255,226,168,0.7);", "✦")
+          : el("span", "width:9px;height:9px;box-sizing:border-box;border-radius:50%;" + (l >= 0 ? "background:rgba(255,226,168," + [0.2, 0.4, 0.65, 0.9][l] + ");" : words.length ? "border:1px solid rgba(255,226,168,0.5);" : ""), ""));
+        c.setAttribute("aria-label", short(iso) + (l >= 0 ? ", " + DREAM_LVLS[l][1] : "") + (words.length ? ", " + words.join(", ") : ""));
+        c.addEventListener("click", () => { sel = iso; render(); });
+        grid.appendChild(c);
+      }
+      body.appendChild(grid);
+      const leg = el("div", "display:flex;justify-content:center;flex-wrap:wrap;gap:4px 10px;margin-top:7px;font-size:10px;color:" + LILAC + ";");
+      leg.appendChild(el("span", "", "brighter = more vivid"));
+      leg.appendChild(el("span", "", "✦ lucid"));
+      leg.appendChild(el("span", "", "○ only a keyword"));
+      body.appendChild(leg);
+
+      // the picked day
+      const r = log[sel] || {}, l = lvlOf(sel), words = r.words || [];
+      const det = el("div", "margin-top:10px;padding:9px 12px;border-radius:14px;background:rgba(255,226,168,0.07);");
+      det.appendChild(el("div", "font-size:11px;color:" + LILAC + ";", new Date(sel + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })));
+      det.appendChild(el("div", "font-size:14px;color:#f3ecff;margin-top:2px;", l >= 0 ? DREAM_LVLS[l][0] + " " + DREAM_LVLS[l][1] : words.length ? "No dream type logged" : "Nothing logged"));
+      if (words.length) det.appendChild(el("div", "font-size:12px;color:" + GOLD + ";margin-top:3px;", words.join(" · ")));
+      body.appendChild(det);
+
+      // stats
+      const days = Object.keys(log).filter(d => lvlOf(d) >= 0).sort();
+      if (!days.length && !Object.keys(log).length) { body.appendChild(el("div", "margin-top:14px;text-align:center;color:" + LILAC + ";", "Log a dream and it’ll show up here.")); body.scrollTop = keep; return; }
+      const counts = [0, 0, 0, 0, 0]; days.forEach(d => counts[lvlOf(d)]++);
+      const got = days.filter(d => lvlOf(d) >= 1), rate = days.length ? Math.round(got.length / days.length * 100) : 0;
+      let best = 0, run = 0, prevN = null;
+      got.forEach(d => { const n = dayNum(d); run = prevN != null && n - prevN === 1 ? run + 1 : 1; prevN = n; if (run > best) best = run; });
+      let cur = 0; const gotSet = new Set(got); let k = dayNum(today) - (gotSet.has(today) ? 0 : 1);
+      while (gotSet.has(new Date(k * 86400000).toISOString().slice(0, 10))) { cur++; k--; }
+      body.appendChild(label("overview"));
+      const tiles = el("div", "display:flex;gap:8px;");
+      [[String(days.length), "nights logged"], [rate + "%", "remembered"], [String(counts[4]), counts[4] === 1 ? "lucid dream" : "lucid dreams"]].forEach(([v, lab]) => {
+        const tile = el("div", "flex:1 1 0;min-width:0;text-align:center;padding:8px 2px;border-radius:12px;background:rgba(255,226,168,0.07);");
+        tile.appendChild(el("div", "font-size:22px;line-height:1.1;color:" + GOLD + ";", v));
+        tile.appendChild(el("div", "font-size:9.5px;letter-spacing:0.06em;text-transform:uppercase;color:" + LILAC + ";margin-top:2px;", lab));
+        tiles.appendChild(tile);
+      });
+      body.appendChild(tiles);
+      body.appendChild(el("div", "text-align:center;font-size:11.5px;color:" + LILAC + ";margin-top:6px;", "remembering streak: " + cur + (cur === 1 ? " night" : " nights") + " · best " + best));
+      const top5 = Math.max(1, ...counts);
+      body.appendChild(label("what your nights were like"));
+      DREAM_LVLS.forEach(([icon, lab], i) => {
+        const row = el("div", "display:flex;align-items:center;gap:8px;margin-top:4px;font-size:11.5px;color:#e4def8;");
+        row.appendChild(el("span", "width:112px;flex:none;", icon + " " + lab));
+        const tr = el("span", "flex:1;height:7px;border-radius:999px;background:rgba(255,255,255,0.1);overflow:hidden;");
+        tr.appendChild(el("span", "display:block;height:100%;width:" + (counts[i] / top5 * 100).toFixed(1) + "%;background:" + (i === 4 ? GOLD : "#b9a2ff") + ";", ""));
+        row.appendChild(tr); row.appendChild(el("span", "width:22px;flex:none;text-align:right;color:" + LILAC + ";", String(counts[i])));
+        body.appendChild(row);
+      });
+
+      // keyword timeline
+      const seen = {};
+      Object.keys(log).sort().forEach(d => (log[d].words || []).forEach(w => (seen[w] = seen[w] || []).push(d)));
+      const ws = Object.keys(seen).sort((a, b) => seen[b].length - seen[a].length || (seen[b][seen[b].length - 1] > seen[a][seen[a].length - 1] ? 1 : -1)).slice(0, 18);
+      if (ws.length) {
+        body.appendChild(label("things that showed up · tap one"));
+        const row = el("div", "display:flex;flex-wrap:wrap;gap:6px;");
+        ws.forEach(w => {
+          const on = kw === w, c = el("button", "font:inherit;font-size:12px;padding:3px 10px;border-radius:999px;cursor:pointer;border:1px solid " + (on ? PINK : "rgba(255,226,168,0.22)") + ";background:" + (on ? "rgba(255,125,150,0.2)" : "rgba(255,226,168,0.1)") + ";color:#f6ecd4;", w + (seen[w].length > 1 ? " · " + seen[w].length + "×" : ""));
+          c.type = "button";
+          c.addEventListener("click", () => { kw = on ? null : w; if (kw) { const last = seen[w][seen[w].length - 1]; ym = { y: +last.slice(0, 4), m: +last.slice(5, 7) - 1 }; sel = last; } render(); });
+          row.appendChild(c);
+        });
+        body.appendChild(row);
+        if (kw) {
+          const list = el("div", "margin-top:8px;font-size:12px;color:#e4def8;");
+          list.appendChild(el("span", "color:" + GOLD + ";", "“" + kw + "” "));
+          list.appendChild(document.createTextNode("showed up " + seen[kw].length + (seen[kw].length === 1 ? " time: " : " times: ") + seen[kw].map(d => short(d) + (lvlOf(d) >= 0 ? " (" + DREAM_LVLS[lvlOf(d)][1] + ")" : "")).join(" · ")));
+          body.appendChild(list);
+        }
+      }
+      body.scrollTop = keep;
+    }
+    render();
+    veil.appendChild(wrap);
+  }
+
   // lays the card over the scene (inside its shell, so closing the scene takes it along); one tap on the button or outside the card closes it
   function nsShow(sh) {
     if (!sh.back.isConnected || sh.back.querySelector("[data-night-summary]")) return;
@@ -2612,10 +2732,15 @@
         const dateOf = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
         const seen = w => Object.keys(log).filter(d => d !== dr.today && (log[d].words || []).includes(w)).sort().reverse();
         box.appendChild(el("div", "font-size:13.5px;font-style:italic;text-align:center;color:" + GOLD + ";margin:2px 4px 10px;", "“" + dr.aff + "”"));
-        box.appendChild(el("div", "font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:" + LILAC + ";margin-bottom:6px;", "last night’s dream"));
+        const openCal = () => dgOverview(el, veil, log, dr.today);
+        const lab = el("div", "display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;");
+        lab.appendChild(el("span", "font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:" + LILAC + ";", "last night’s dream"));
+        const calBtn = el("button", "font:inherit;font-size:11.5px;border:0;background:none;color:" + GOLD + ";cursor:pointer;padding:2px 0 2px 8px;", "📅 calendar & stats");
+        calBtn.type = "button"; calBtn.addEventListener("click", openCal);
+        lab.appendChild(calBtn); box.appendChild(lab);
         const chips = el("div", "display:flex;flex-wrap:wrap;gap:6px;"), btns = [];
         const strip = el("div", "display:flex;justify-content:center;gap:7px;margin-top:10px;");
-        strip.setAttribute("aria-hidden", "true");
+        strip.style.cursor = "pointer"; strip.setAttribute("role", "button"); strip.setAttribute("aria-label", "Open dream calendar"); strip.addEventListener("click", openCal);
         const paint = () => {
           const cur = (log[dr.today] || {}).lvl;
           btns.forEach((b, i) => { const on = cur === i; b.style.background = on ? "rgba(255,226,168,0.22)" : "rgba(255,255,255,0.05)"; b.style.borderColor = on ? "rgba(255,226,168,0.6)" : "rgba(200,184,255,0.2)"; b.style.color = on ? GOLD : "#e4def8"; b.setAttribute("aria-pressed", String(on)); });
