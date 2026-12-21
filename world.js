@@ -2253,7 +2253,7 @@
 
 // ════════ lib/night-summary.js ════════
 // lib/night-summary.js — the "today" card that appears once Will and Mike have fallen asleep (Mike's room and Will's room).
-// Part of the keepsake world: see world.js for how the files fit together. Read-only: it saves nothing.
+// Part of the keepsake world: see world.js for how the files fit together. Saves only the dream log (`ao3-dream-log`: { day: { lvl, words } }).
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["lib/night-summary"] = function (ctx) {
   'use strict';
   const { core } = ctx;
@@ -2276,6 +2276,13 @@
   const nsPlural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
   const nsMinutes = m => m < 60 ? m + " min" : Math.floor(m / 60) + "h" + (m % 60 ? " " + (m % 60) + "m" : "");
   const NS_MOONS = [["🌑", "new moon"], ["🌒", "waxing crescent"], ["🌓", "first quarter moon"], ["🌔", "waxing gibbous"], ["🌕", "full moon"], ["🌖", "waning gibbous"], ["🌗", "last quarter moon"], ["🌘", "waning crescent"]];
+  // dream log: last night's dream is saved under today's day (the app's day turns over at 2 am, so an evening card is the morning's dream)
+  const DREAM_LVLS = [["💨", "can’t remember"], ["🌫️", "vague idea"], ["🎞️", "pretty vivid"], ["🪞", "felt real"], ["✨", "lucid dream"]];
+  const DREAM_AFF = ["Tonight I notice I’m dreaming.", "I remember my dreams, and I wake up knowing them.", "Next time I dream, I’ll know it’s a dream.", "I’m calm, aware and curious inside my dreams.", "Tonight I’ll look at my hands and know I’m dreaming.", "My mind stays awake while my body sleeps."];
+  const DREAM_KEY = "ao3-dream-log";
+  const dgRead = () => { try { const o = JSON.parse(localStorage.getItem(DREAM_KEY)); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+  const dgSave = log => { Object.keys(log).forEach(k => { const r = log[k]; if (!r || (r.lvl == null || r.lvl < 0) && !(r.words && r.words.length)) delete log[k]; }); try { localStorage.setItem(DREAM_KEY, JSON.stringify(log)); } catch {} };
+  const dgWord = v => String(v || "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 30);
   const NS_SLEEP = ["", "very poor", "poor", "okay", "good", "great"];
 
   // Moon or cycle: for mood, energy and sleep, how much of the day-to-day variation each grouping lines up with.
@@ -2319,7 +2326,7 @@
     const today = D.getPragueTodayIso();                                                  // the app's day: it turns over at 2 am, Prague time
     const next = D.getPragueNow(); next.setDate(next.getDate() + 1);
     const tomorrow = D.toLocalIso(next);
-    const out = [], part = (icon, title, fn) => { let r; try { r = fn(); } catch { r = ["Couldn’t read this tonight."]; } const o = Array.isArray(r) ? { lines: r } : r; out.push({ icon, title, lines: (o.lines || []).filter(Boolean), big: o.big, pips: o.pips, bar: o.bar, score: o.score, day: o.day, chips: o.chips, until: o.until, moon: o.moon, versus: o.versus, pace: o.pace, daily: o.daily, full: o.full }); };
+    const out = [], part = (icon, title, fn) => { let r; try { r = fn(); } catch { r = ["Couldn’t read this tonight."]; } const o = Array.isArray(r) ? { lines: r } : r; out.push({ icon, title, lines: (o.lines || []).filter(Boolean), big: o.big, pips: o.pips, bar: o.bar, score: o.score, day: o.day, chips: o.chips, until: o.until, moon: o.moon, versus: o.versus, pace: o.pace, daily: o.daily, full: o.full, week: o.week, dream: o.dream }); };
     const entry = () => D.getMoodForDate(today);
     let stats = null; try { stats = D.getPeriodStats(); } catch {}
 
@@ -2402,11 +2409,21 @@
       return { score: ds ? { n: ds.score, label: ds.label, color: ds.color } : null, day, lines: [phrase], chips: p && p.ready ? { label: p.hasExactSymptomData ? "Common symptoms" : "Common symptoms (phase avg.)", items: sy } : null };
     });
     // the same number as the dashboard's "tomorrow" card: what you most often logged on that cycle day (or in that phase)
+    part("💭", "Dream log", () => ({ dream: { today, aff: DREAM_AFF[gyHash(today + "dream") % DREAM_AFF.length] }, lines: [] }));
     part("😴", "Sleep tomorrow", () => {
       const p = stats && stats.currentCycleDay != null ? D.getDayPrediction(stats.currentCycleDay + 1, stats) : null;
-      if (!p || !p.ready || p.avgSleep == null) return ["Not enough sleep logs to predict yet."];
+      // the next seven nights, the same forecast run one cycle day at a time
+      const week = [];
+      if (stats && stats.currentCycleDay != null) for (let i = 1; i <= 7; i++) {
+        let day = stats.currentCycleDay + i;
+        if (stats.avgCycle && i > 1) day = ((day - 1) % Math.round(stats.avgCycle)) + 1;
+        const q = D.getDayPrediction(day, stats), d = D.getPragueNow(); d.setDate(d.getDate() + i);
+        week.push({ name: d.toLocaleDateString("en-GB", { weekday: "short" }), q: q && q.ready && q.avgSleep != null ? Math.round(q.avgSleep) : null });
+      }
+      const ahead = week.some(n => n.q != null) ? week : null;
+      if (!p || !p.ready || p.avgSleep == null) return { week: ahead, lines: ["Not enough sleep logs to predict yet."] };
       const diff = p.sleepDiff, vs = diff == null ? "" : Math.abs(diff) < 0.15 ? "About your usual." : Math.abs(diff).toFixed(1) + (diff > 0 ? " above" : " below") + " your usual.";
-      return { pips: [["Likely " + (NS_SLEEP[Math.round(p.avgSleep)] || "okay"), Math.round(p.avgSleep)]], lines: [vs] };
+      return { pips: [["Likely " + (NS_SLEEP[Math.round(p.avgSleep)] || "okay"), Math.round(p.avgSleep)]], lines: [vs], week: ahead };
     });
     part("🌤️", "Tomorrow’s weather", () => {
       const f = hkForecast(tomorrow);
@@ -2589,6 +2606,71 @@
         });
       }
       s.lines.forEach(t => box.appendChild(el("div", "color:#e4def8;" + (s.moon ? "font-size:12.5px;text-align:center;margin-top:4px;" : s.until ? "font-size:11.5px;text-align:center;color:" + LILAC + ";margin-top:3px;" : s.big || s.pips || s.bar ? "font-size:12px;color:" + LILAC + ";margin-top:3px;" : s.score ? "font-style:italic;font-size:14px;color:#f3ecff;" : ""), t)));
+      // dream log: an affirmation, how last night's dream felt, and keywords that remember when they last came up
+      if (s.dream) {
+        const dr = s.dream, log = dgRead(), rec = () => log[dr.today] || (log[dr.today] = { lvl: -1, words: [] });
+        const dateOf = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+        const seen = w => Object.keys(log).filter(d => d !== dr.today && (log[d].words || []).includes(w)).sort().reverse();
+        box.appendChild(el("div", "font-size:13.5px;font-style:italic;text-align:center;color:" + GOLD + ";margin:2px 4px 10px;", "“" + dr.aff + "”"));
+        box.appendChild(el("div", "font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:" + LILAC + ";margin-bottom:6px;", "last night’s dream"));
+        const chips = el("div", "display:flex;flex-wrap:wrap;gap:6px;"), btns = [];
+        const strip = el("div", "display:flex;justify-content:center;gap:7px;margin-top:10px;");
+        strip.setAttribute("aria-hidden", "true");
+        const paint = () => {
+          const cur = (log[dr.today] || {}).lvl;
+          btns.forEach((b, i) => { const on = cur === i; b.style.background = on ? "rgba(255,226,168,0.22)" : "rgba(255,255,255,0.05)"; b.style.borderColor = on ? "rgba(255,226,168,0.6)" : "rgba(200,184,255,0.2)"; b.style.color = on ? GOLD : "#e4def8"; b.setAttribute("aria-pressed", String(on)); });
+          strip.textContent = "";
+          for (let k = 6; k >= 0; k--) {
+            const d = new Date(dr.today + "T12:00:00"); d.setDate(d.getDate() - k);
+            const l = (log[D.toLocalIso(d)] || {}).lvl, has = l != null && l >= 0;
+            strip.appendChild(l === 4 ? el("span", "width:11px;height:11px;line-height:11px;text-align:center;font-size:11px;color:" + GOLD + ";text-shadow:0 0 6px rgba(255,226,168,0.7);", "✦")
+              : el("span", "width:9px;height:9px;margin:1px;box-sizing:border-box;border-radius:50%;" + (has ? "background:rgba(255,226,168," + [0.2, 0.4, 0.65, 0.9][l] + ");" : "border:1px dashed rgba(200,184,255,0.3);"), ""));
+          }
+        };
+        DREAM_LVLS.forEach(([icon, label], i) => {
+          const b = el("button", "font:inherit;font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid;cursor:pointer;", icon + " " + label);
+          b.type = "button"; btns.push(b); chips.appendChild(b);
+          b.addEventListener("click", () => { const r = rec(); r.lvl = r.lvl === i ? -1 : i; dgSave(log); paint(); });
+        });
+        box.appendChild(chips); box.appendChild(strip);
+        // keywords
+        box.appendChild(el("div", "font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:" + LILAC + ";margin:12px 0 6px;", "something you remember"));
+        const form = el("div", "display:flex;gap:6px;");
+        const inp = el("input", "flex:1;min-width:0;font:inherit;font-size:16px;padding:6px 11px;border-radius:999px;border:1px solid rgba(200,184,255,0.25);background:rgba(255,255,255,0.06);color:#f3ecff;outline:none;");
+        inp.type = "text"; inp.maxLength = 30; inp.placeholder = "a word, e.g. water"; inp.setAttribute("aria-label", "Dream keyword"); inp.autocomplete = "off";
+        const add = el("button", "flex:none;font:inherit;font-size:12px;padding:6px 13px;border-radius:999px;border:1px solid rgba(255,226,168,0.4);background:rgba(255,226,168,0.14);color:" + GOLD + ";cursor:pointer;", "add");
+        add.type = "button"; form.appendChild(inp); form.appendChild(add); box.appendChild(form);
+        const note = el("div", "font-size:12px;color:" + LILAC + ";margin-top:6px;min-height:0;");
+        const words = el("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;");
+        box.appendChild(note); box.appendChild(words);
+        const recall = w => {
+          note.textContent = "";
+          if (!w) return;
+          const past = seen(w);
+          note.textContent = past.length ? "🔁 you’ve had “" + w + "” before: " + past.slice(0, 4).map(d => dateOf(d) + (log[d].lvl >= 0 ? " (" + DREAM_LVLS[log[d].lvl][1] + ")" : "")).join(" · ") + (past.length > 4 ? " · +" + (past.length - 4) + " more" : "") : "✨ a new one";
+        };
+        const drawWords = () => {
+          words.textContent = "";
+          ((log[dr.today] || {}).words || []).forEach(w => {
+            const n = seen(w).length + 1, c = el("span", "display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 6px 3px 10px;border-radius:999px;background:rgba(255,226,168,0.1);border:1px solid rgba(255,226,168,0.22);color:#f6ecd4;", w + (n > 1 ? " · " + n + "×" : ""));
+            const x = el("button", "font:inherit;font-size:12px;line-height:1;padding:0 3px;border:0;background:none;color:" + LILAC + ";cursor:pointer;", "×");
+            x.type = "button"; x.setAttribute("aria-label", "Remove " + w);
+            x.addEventListener("click", () => { const r = rec(); r.words = r.words.filter(v => v !== w); dgSave(log); drawWords(); });
+            c.appendChild(x); words.appendChild(c);
+          });
+        };
+        const commit = () => {
+          const ws = inp.value.split(",").map(dgWord).filter(Boolean); if (!ws.length) return;
+          const r = rec(); let last = "";
+          ws.forEach(w => { if (!r.words.includes(w) && r.words.length < 12) r.words.push(w); last = w; });
+          const hit = last && seen(last).length ? last : "";
+          dgSave(log); inp.value = ""; drawWords(); recall(hit);
+        };
+        inp.addEventListener("input", () => recall(dgWord(inp.value.split(",").pop())));
+        inp.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); commit(); } });
+        add.addEventListener("click", commit);
+        paint(); drawWords();
+      }
       // the next full moon at a glance: countdown, cycle day, and dots for the usual mood and energy that day
       if (s.full) {
         const f = s.full, tile = el("div", "display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(255,226,168,0.07);");
@@ -2607,6 +2689,19 @@
           r.appendChild(dots); right.appendChild(r);
         });
         tile.appendChild(left); tile.appendChild(right); box.appendChild(tile);
+      }
+      // a week of little moons: fuller and brighter means better sleep, lilac means a rougher night
+      if (s.week) {
+        const row = el("div", "display:flex;justify-content:space-between;margin:10px 4px 0;padding-top:8px;border-top:1px solid rgba(200,184,255,0.12);");
+        s.week.forEach(({ name, q }) => {
+          const night = el("div", "display:flex;flex-direction:column;align-items:center;gap:4px;");
+          night.setAttribute("role", "img"); night.setAttribute("aria-label", name + ": " + (q == null ? "no forecast" : NS_SLEEP[q] + " sleep"));
+          const tint = q != null && q <= 2 ? "#b9a2ff" : GOLD;
+          night.appendChild(el("span", "width:13px;height:13px;box-sizing:border-box;border-radius:50%;" + (q == null ? "border:1px dashed rgba(200,184,255,0.35);" : "transform:rotate(-20deg);box-shadow:inset -" + [0, 3, 4, 6, 9, 13][q] + "px 0 0 0 " + tint + (q >= 4 ? ",0 0 7px rgba(255,226,168,0.5);" : ";")), ""));
+          night.appendChild(el("span", "font-size:9px;color:" + LILAC + ";", name.slice(0, 2).toLowerCase()));
+          row.appendChild(night);
+        });
+        box.appendChild(row);
       }
       if (s.chips) {
         box.appendChild(el("div", "font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:" + LILAC + ";margin:10px 0 5px;", s.chips.label));
