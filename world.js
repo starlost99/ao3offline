@@ -2319,7 +2319,7 @@
     const today = D.getPragueTodayIso();                                                  // the app's day: it turns over at 2 am, Prague time
     const next = D.getPragueNow(); next.setDate(next.getDate() + 1);
     const tomorrow = D.toLocalIso(next);
-    const out = [], part = (icon, title, fn) => { let r; try { r = fn(); } catch { r = ["Couldn’t read this tonight."]; } const o = Array.isArray(r) ? { lines: r } : r; out.push({ icon, title, lines: (o.lines || []).filter(Boolean), big: o.big, pips: o.pips, score: o.score, day: o.day, chips: o.chips, until: o.until, moon: o.moon, versus: o.versus, ring: o.ring }); };
+    const out = [], part = (icon, title, fn) => { let r; try { r = fn(); } catch { r = ["Couldn’t read this tonight."]; } const o = Array.isArray(r) ? { lines: r } : r; out.push({ icon, title, lines: (o.lines || []).filter(Boolean), big: o.big, pips: o.pips, bar: o.bar, score: o.score, day: o.day, chips: o.chips, until: o.until, moon: o.moon, versus: o.versus, pace: o.pace, daily: o.daily, full: o.full }); };
     const entry = () => D.getMoodForDate(today);
     let stats = null; try { stats = D.getPeriodStats(); } catch {}
 
@@ -2363,16 +2363,15 @@
       else verdict = "No clear moon pattern. You run on your own clock.";
       const next = stats && !stats.isOnPeriod && stats.nextPredicted && stats.nextPredicted > today ? phase(stats.nextPredicted) : null;
       // the next full moon (mean lunation, so give or take half a day), and how that cycle day usually goes
-      let full = "";
       const wait = Math.round(((0.5 - phase(today) + 1) % 1) * 29.530588853);
       const when = new Date(today + "T12:00:00"); when.setDate(when.getDate() + wait);
-      full = "🌕 " + (wait ? "Next full moon around " + when.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "Full moon tonight");
+      const full = { wait, date: when.toLocaleDateString("en-GB", { day: "numeric", month: "short" }), day: null, rows: [] };
       if (stats && stats.currentCycleDay != null && stats.avgCycle) {
-        const day = ((stats.currentCycleDay - 1 + wait) % Math.round(stats.avgCycle)) + 1, p = D.getDayPrediction(day, stats);
-        const usual = p && p.ready ? [["mood", p.avgMood], ["energy", p.avgEnergy]].filter(u => u[1] != null).map(u => u[0] + " " + Math.round(u[1]) + "/5") : [];
-        full += ": you’ll be around cycle day " + day + (usual.length ? ", usually " + usual.join(", ") : "") + ".";
+        full.day = ((stats.currentCycleDay - 1 + wait) % Math.round(stats.avgCycle)) + 1;
+        const u = D.getDayPrediction(full.day, stats);
+        if (u && u.ready) full.rows = [["mood", u.avgMood], ["energy", u.avgEnergy]].filter(r => r[1] != null).map(r => [r[0], Math.round(r[1])]);
       }
-      return { moon: { starts, next, tonight: phase(today) }, versus: nsVersus(phase), lines: [verdict, full] };
+      return { moon: { starts, next, tonight: phase(today) }, versus: nsVersus(phase), full, lines: [verdict] };
     });
     // this month's reading goal, worked out the way the dashboard's month-progress popup does
     part("🎯", "Monthly goal", () => {
@@ -2382,16 +2381,17 @@
       const monthWords = log.filter(e => { const d = new Date(e.date); return D.isSameMonth(d, now) && d <= end; }).reduce((a, e) => a + (Number(e.words) || 0), 0);
       const best = D.getBestCompletedMonthWords(now), beat = best > D.MONTHLY_GOAL, target = beat ? best + 1 : D.MONTHLY_GOAL;
       const pct = Math.min(100, monthWords / target * 100), elapsed = Math.min(1, (now.getDate() - 1 + now.getHours() / 24) / last);
-      const diff = monthWords - target * elapsed, short = n => n >= 1000 ? Math.round(n / 1000).toLocaleString("en-US") + "k" : String(Math.round(n));
+      const diff = monthWords - target * elapsed, lines = [];
+      lines.push(Math.abs(diff) <= target * 0.01 ? "🎯 On track" : diff > 0 ? "🚀 Ahead by " + Math.round(diff).toLocaleString("en-US") + " words (" + nsMinutes(Math.round(diff / D.WPM)) + ")" : "⏳ Behind by " + Math.round(-diff).toLocaleString("en-US") + " words (" + nsMinutes(Math.round(-diff / D.WPM)) + ")");
       const left = Math.max(0, target - monthWords), daysLeft = last - now.getDate() + 1;
-      const status = left === 0 ? (beat ? "✦ Best month beaten!" : "✦ Goal reached!") : Math.abs(diff) <= target * 0.01 ? "Right on track" : diff > 0 ? short(diff) + " words ahead 🚀" : short(-diff) + " words behind ⏳";
-      let next = short(monthWords) + " words this month";
       if (left > 0) {
         const todayW = log.filter(inDay).reduce((a, e) => a + (Number(e.words) || 0), 0);
         const perDay = Math.ceil(Math.max(0, target - (monthWords - todayW)) / daysLeft);
-        next = short(perDay) + " a day for " + nsPlural(daysLeft, "more day");
-      }
-      return { ring: { pct: Math.floor(pct), status, next } };
+        lines.push(perDay.toLocaleString("en-US") + " words a day (" + nsMinutes(Math.round(perDay / D.WPM)) + ") to " + (beat ? "beat your best month" : "hit " + D.MONTHLY_GOAL.toLocaleString("en-US")) + " · " + nsPlural(daysLeft, "day") + " left");
+      } else lines.push(beat ? "✦ Best month beaten!" : "✦ Monthly goal reached!");
+      const words = Array(last).fill(0);
+      log.forEach(e => { const d = new Date(e.date); if (D.isSameMonth(d, now) && d <= end) words[d.getDate() - 1] += Number(e.words) || 0; });
+      return { pace: elapsed * 100, daily: { words, need: target / last, today: now.getDate() }, bar: [pct, monthWords.toLocaleString("en-US") + " / " + target.toLocaleString("en-US") + " words · " + Math.round(pct) + "%"], lines };
     });
     // how tomorrow goes: the dashboard's day score and the day's phrase (your own title, or the automatic one)
     part("🔮", "How tomorrow goes", () => {
@@ -2465,14 +2465,28 @@
         });
         box.appendChild(g);
       }
-      if (s.ring) {
-        const g = el("div", "display:flex;align-items:center;gap:14px;margin-top:2px;");
-        const ring = el("div", "flex:none;width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:conic-gradient(#b9a2ff," + GOLD + " " + s.ring.pct * 3.6 + "deg,rgba(255,255,255,0.09) 0);box-shadow:0 0 14px rgba(185,162,255,0.25);");
-        ring.appendChild(el("div", "width:46px;height:46px;border-radius:50%;background:#1d1739;display:flex;align-items:center;justify-content:center;font-size:14px;color:" + GOLD + ";", s.ring.pct + "%"));
-        const tx = el("div", "min-width:0;flex:1;");
-        tx.appendChild(el("div", "font-size:15px;color:#f3ecff;", s.ring.status));
-        tx.appendChild(el("div", "font-size:11.5px;color:" + LILAC + ";margin-top:1px;", s.ring.next));
-        g.appendChild(ring); g.appendChild(tx); box.appendChild(g);
+      if (s.bar) {
+        const track = el("div", "height:8px;border-radius:999px;background:rgba(255,255,255,0.1);overflow:hidden;margin:4px 0 5px;");
+        track.appendChild(el("div", "height:100%;width:" + s.bar[0].toFixed(1) + "%;border-radius:999px;background:linear-gradient(90deg,#b9a2ff," + GOLD + ");box-shadow:0 0 10px rgba(255,226,168,0.5);"));
+        // the white tick is where an even pace would have you by now
+        if (s.pace != null) {
+          const wrap = el("div", "position:relative;");
+          track.style.margin = "0";
+          wrap.style.margin = "4px 0 5px";
+          wrap.appendChild(track);
+          wrap.appendChild(el("span", "position:absolute;top:-3px;bottom:-3px;left:" + s.pace.toFixed(1) + "%;width:2px;margin-left:-1px;border-radius:2px;background:#fff;box-shadow:0 0 6px #fff;", ""));
+          box.appendChild(wrap);
+        } else box.appendChild(track);
+        box.appendChild(el("div", "font-size:12.5px;color:#e4def8;margin-bottom:3px;", s.bar[1]));
+        // one little bar per day: gold when the day reached an even share of the goal, dashed line marks that share
+        if (s.daily) {
+          const d = s.daily, top = Math.max(d.need * 1.6, ...d.words);
+          const chart = el("div", "position:relative;display:flex;align-items:flex-end;gap:2px;height:30px;margin:6px 0 3px;");
+          chart.setAttribute("role", "img"); chart.setAttribute("aria-label", "Words read each day this month");
+          d.words.forEach((w, i) => chart.appendChild(el("span", "flex:1;min-width:0;border-radius:2px;height:" + Math.max(2, w / top * 30).toFixed(1) + "px;background:" + (w >= d.need ? GOLD : i < d.today ? "#8f7fd0" : "rgba(255,255,255,0.1)") + ";" + (i === d.today - 1 ? "outline:1px solid #fff;" : ""), "")));
+          chart.appendChild(el("span", "position:absolute;left:0;right:0;bottom:" + (d.need / top * 30).toFixed(1) + "px;border-top:1px dashed rgba(255,255,255,0.4);", ""));
+          box.appendChild(chart);
+        }
       }
       if (s.score) {
         const g = el("div", "display:flex;align-items:center;gap:12px;margin:2px 0 4px;");
@@ -2540,14 +2554,12 @@
         // tucked away until the moon dial is tapped
         const more = el("div", "");
         more.style.display = "none";
-        const hint = el("div", "font-size:10.5px;text-align:center;font-style:italic;color:" + LILAC + ";margin-top:4px;", "tap the moon circle for more");
-        box.appendChild(hint); box.appendChild(more);
+        box.appendChild(more);
         const dial = box.querySelector("[data-moon-dial]");
         if (dial) {
           const toggle = () => {
             const open = more.style.display === "none";
             more.style.display = open ? "block" : "none";
-            hint.textContent = open ? "tap again to hide" : "tap the moon circle for more";
             dial.setAttribute("aria-expanded", String(open));
           };
           dial.style.cursor = "pointer";
@@ -2576,7 +2588,26 @@
           more.appendChild(row);
         });
       }
-      s.lines.forEach(t => box.appendChild(el("div", "color:#e4def8;" + (s.moon ? "font-size:12.5px;text-align:center;margin-top:4px;" : s.until ? "font-size:11.5px;text-align:center;color:" + LILAC + ";margin-top:3px;" : s.big || s.pips ? "font-size:12px;color:" + LILAC + ";margin-top:3px;" : s.score ? "font-style:italic;font-size:14px;color:#f3ecff;" : ""), t)));
+      s.lines.forEach(t => box.appendChild(el("div", "color:#e4def8;" + (s.moon ? "font-size:12.5px;text-align:center;margin-top:4px;" : s.until ? "font-size:11.5px;text-align:center;color:" + LILAC + ";margin-top:3px;" : s.big || s.pips || s.bar ? "font-size:12px;color:" + LILAC + ";margin-top:3px;" : s.score ? "font-style:italic;font-size:14px;color:#f3ecff;" : ""), t)));
+      // the next full moon at a glance: countdown, cycle day, and dots for the usual mood and energy that day
+      if (s.full) {
+        const f = s.full, tile = el("div", "display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(255,226,168,0.07);");
+        const left = el("div", "flex:none;text-align:center;width:64px;");
+        left.appendChild(el("div", "font-size:28px;line-height:1.1;filter:drop-shadow(0 0 8px rgba(255,226,168,0.6));", "🌕"));
+        left.appendChild(el("div", "font-size:11.5px;color:" + GOLD + ";", f.wait === 0 ? "tonight" : f.wait === 1 ? "tomorrow" : "in " + f.wait + " days"));
+        left.appendChild(el("div", "font-size:10px;color:" + LILAC + ";", f.date));
+        const right = el("div", "flex:1;min-width:0;");
+        if (f.day != null) right.appendChild(el("div", "font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:" + LILAC + ";margin-bottom:3px;", "cycle day " + f.day));
+        f.rows.forEach(([name, n]) => {
+          const r = el("div", "display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px;font-size:12px;");
+          r.setAttribute("aria-label", "usual " + name + " " + n + " out of 5");
+          r.appendChild(el("span", "", name));
+          const dots = el("span", "display:inline-flex;gap:5px;");
+          for (let d = 1; d <= 5; d++) dots.appendChild(el("span", "width:9px;height:9px;border-radius:50%;" + (d <= n ? "background:" + GOLD + ";box-shadow:0 0 6px rgba(255,226,168,0.55);" : "background:rgba(255,255,255,0.12);"), ""));
+          r.appendChild(dots); right.appendChild(r);
+        });
+        tile.appendChild(left); tile.appendChild(right); box.appendChild(tile);
+      }
       if (s.chips) {
         box.appendChild(el("div", "font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:" + LILAC + ";margin:10px 0 5px;", s.chips.label));
         if (!s.chips.items.length) box.appendChild(el("div", "font-size:12px;color:" + LILAC + ";", "Nothing common logged here yet."));
