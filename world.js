@@ -2253,7 +2253,7 @@
 
 // ════════ lib/night-summary.js ════════
 // lib/night-summary.js — the "today" card that appears once Will and Mike have fallen asleep (Mike's room and Will's room).
-// Part of the keepsake world: see world.js for how the files fit together. Saves only the dream log (`ao3-dream-log`: { day: { lvl, words } }).
+// Part of the keepsake world: see world.js for how the files fit together. Saves the dream log (`ao3-dream-log`: { day: { lvl, words } }) and forecast checks (`ao3-day-match`: { day: { n, felt } }).
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["lib/night-summary"] = function (ctx) {
   'use strict';
   const { core } = ctx;
@@ -2283,6 +2283,12 @@
   const dgRead = () => { try { const o = JSON.parse(localStorage.getItem(DREAM_KEY)); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } };
   const dgSave = log => { Object.keys(log).forEach(k => { const r = log[k]; if (!r || (r.lvl == null || r.lvl < 0) && !(r.words && r.words.length)) delete log[k]; }); try { localStorage.setItem(DREAM_KEY, JSON.stringify(log)); } catch {} };
   const dgWord = v => String(v || "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 30);
+  // did today match: the forecast shown the night before, next to how the day really felt ({ day: { n, felt } })
+  const MATCH_KEY = "ao3-day-match";
+  const MATCH_FEELS = [["🌧️", "rough"], ["⛅", "mixed"], ["☀️", "good"]];
+  const dmRead = () => { try { const o = JSON.parse(localStorage.getItem(MATCH_KEY)); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+  const dmSave = log => { try { localStorage.setItem(MATCH_KEY, JSON.stringify(log)); } catch {} };
+  const dmBand = n => n >= 55 ? 2 : n >= 40 ? 1 : 0;   // same cut-offs as the day score labels
   const NS_SLEEP = ["", "very poor", "poor", "okay", "good", "great"];
 
   // Moon or cycle: for mood, energy and sleep, how much of the day-to-day variation each grouping lines up with.
@@ -2326,7 +2332,7 @@
     const today = D.getPragueTodayIso();                                                  // the app's day: it turns over at 2 am, Prague time
     const next = D.getPragueNow(); next.setDate(next.getDate() + 1);
     const tomorrow = D.toLocalIso(next);
-    const out = [], part = (icon, title, fn) => { let r; try { r = fn(); } catch { r = ["Couldn’t read this tonight."]; } const o = Array.isArray(r) ? { lines: r } : r; out.push({ icon, title, lines: (o.lines || []).filter(Boolean), big: o.big, pips: o.pips, bar: o.bar, score: o.score, day: o.day, chips: o.chips, until: o.until, moon: o.moon, versus: o.versus, pace: o.pace, daily: o.daily, full: o.full, week: o.week, dream: o.dream }); };
+    const out = [], part = (icon, title, fn) => { let r; try { r = fn(); } catch { r = ["Couldn’t read this tonight."]; } const o = Array.isArray(r) ? { lines: r } : r; out.push({ icon, title, match: o.match, lines: (o.lines || []).filter(Boolean), big: o.big, pips: o.pips, bar: o.bar, score: o.score, day: o.day, chips: o.chips, until: o.until, moon: o.moon, versus: o.versus, pace: o.pace, daily: o.daily, full: o.full, week: o.week, dream: o.dream }); };
     const entry = () => D.getMoodForDate(today);
     let stats = null; try { stats = D.getPeriodStats(); } catch {}
 
@@ -2401,12 +2407,17 @@
       return { pace: elapsed * 100, daily: { words, need: target / last, today: now.getDate() }, bar: [pct, monthWords.toLocaleString("en-US") + " / " + target.toLocaleString("en-US") + " words · " + Math.round(pct) + "%"], lines };
     });
     part("💭", "Dream log", () => ({ dream: { today, aff: DREAM_AFF[gyHash(today + "dream") % DREAM_AFF.length] }, lines: [] }));
+    part("🪄", "Did today match?", () => ({ match: { today }, lines: [] }));
     // how tomorrow goes: the dashboard's day score and the day's phrase (your own title, or the automatic one)
     part("🔮", "How tomorrow goes", () => {
       if (!stats || stats.currentCycleDay == null) return ["No period logged yet."];
       const day = stats.currentCycleDay + 1, p = D.getDayPrediction(day, stats), ds = p && p.ready ? p.dayScore : null;
       const gt = D.getCycleDayTitle(day, stats), phrase = [...(gt.tags || []), gt.custom ? gt.text : (gt.items || []).map(i => i.label).join(", ")].filter(Boolean).join(" · ") || gt.empty;
       const sy = p && p.ready && Array.isArray(p.repeatingSymptoms) ? p.repeatingSymptoms.map(x => x.name) : [];
+      if (ds) {   // remember it, so tomorrow night can ask whether it came true
+        const seen = dmRead();
+        seen[tomorrow] = { ...seen[tomorrow], n: ds.score }; dmSave(seen);
+      }
       return { score: ds ? { n: ds.score, label: ds.label, color: ds.color } : null, day, lines: [phrase], chips: p && p.ready ? { label: p.hasExactSymptomData ? "Common symptoms" : "Common symptoms (phase avg.)", items: sy } : null };
     });
     // the same number as the dashboard's "tomorrow" card: what you most often logged on that cycle day (or in that phase)
@@ -2726,6 +2737,26 @@
         });
       }
       s.lines.forEach(t => box.appendChild(el("div", "color:#e4def8;" + (s.moon ? "font-size:12.5px;text-align:center;margin-top:4px;" : s.until ? "font-size:11.5px;text-align:center;color:" + LILAC + ";margin-top:3px;" : s.big || s.pips || s.bar ? "font-size:12px;color:" + LILAC + ";margin-top:3px;" : s.score ? "font-style:italic;font-size:14px;color:#f3ecff;" : ""), t)));
+      // did today match: one tap for how it felt; the forecast only shows afterwards, so it can't sway the answer
+      if (s.match) {
+        const day = s.match.today, row = el("div", "display:flex;gap:6px;"), btns = [];
+        const note = el("div", "font-size:11.5px;text-align:center;color:" + LILAC + ";margin-top:6px;");
+        const paint = () => {
+          const all = dmRead(), r = all[day] || {};
+          btns.forEach((b, i) => { const on = r.felt === i; b.style.background = on ? "rgba(255,226,168,0.22)" : "rgba(255,255,255,0.05)"; b.style.borderColor = on ? "rgba(255,226,168,0.6)" : "rgba(200,184,255,0.2)"; b.style.color = on ? GOLD : "#e4def8"; b.setAttribute("aria-pressed", String(on)); });
+          const done = Object.values(all).filter(v => v && v.n != null && v.felt != null);
+          const hits = done.filter(v => dmBand(v.n) === v.felt).length;
+          note.textContent = r.felt == null ? "" : r.n == null ? "Saved. No forecast was made for today."
+            : (dmBand(r.n) === r.felt ? "✦ It matched" : "Not this time") + ": forecast was " + MATCH_FEELS[dmBand(r.n)][1] + " (" + r.n + ") · right " + hits + " of " + done.length;
+          note.style.display = note.textContent ? "block" : "none";
+        };
+        MATCH_FEELS.forEach(([icon, label], i) => {
+          const b = el("button", "flex:1;font:inherit;font-size:12px;padding:5px 6px;border-radius:999px;border:1px solid;cursor:pointer;", icon + " " + label);
+          b.type = "button"; btns.push(b); row.appendChild(b);
+          b.addEventListener("click", () => { const all = dmRead(), r = all[day] || (all[day] = {}); if (r.felt === i) delete r.felt; else r.felt = i; dmSave(all); paint(); });
+        });
+        box.appendChild(row); box.appendChild(note); paint();
+      }
       // dream log: an affirmation, how last night's dream felt, and keywords that remember when they last came up
       if (s.dream) {
         const dr = s.dream, log = dgRead(), rec = () => log[dr.today] || (log[dr.today] = { lvl: -1, words: [] });
@@ -30832,11 +30863,11 @@ window.__ao3WorldInit = function (core) {
   try { void ctx.lib["hawkins-kit"]; } catch (e) {}      // start the shared environment now so the real Rožnov weather is fetched before any scene opens
   const api = {};
   PUBLIC.forEach(n => { api[n] = world[n]; });
-  // TEMP night-card preview (delete with its button in app.js)
-  api.openNightPreview = () => {
-    if (document.querySelector("[data-ns-preview]")) return;
+  // the evening recap on its own, for the "Tonight" button
+  api.openTonight = () => {
+    if (document.querySelector("[data-ns-standalone]")) return;
     const back = document.createElement("div");
-    back.setAttribute("data-ns-preview", "");
+    back.setAttribute("data-ns-standalone", "");
     back.style.cssText = "position:fixed;inset:0;z-index:2147483000;";
     document.body.appendChild(back);
     const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; };

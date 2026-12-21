@@ -699,7 +699,7 @@
 
 // ═════════ PART 0.5: CLOUD SYNC (Supabase) ═════════
 // Paste this block directly ABOVE the line "// ═════════ PART 1: AO3 FIC TRACKER ═════════"
-// Keeps every localStorage key that starts with "ao3_" in sync with Supabase.
+// Keeps every localStorage key that starts with "ao3_" or "ao3-" in sync with Supabase.
 //
 // How two devices agree (sync v2):
 //  - Every synced key is split into "items" (array entries, or the properties of an object).
@@ -719,10 +719,10 @@
   const ITEMS_K = "ao3sync_items";      // local only: per-key item fingerprints + pending edit times
   const TIMES_ROW = "ao3sync_times";    // one extra cloud row: when each item was last edited or deleted
   const KEEP_MS = 60 * 86400000;        // edit/delete times are remembered for 60 days
-  const SKIP = new Set(["ao3_tracker_bg_checked"]);
+  const SKIP = new Set(["ao3_tracker_bg_checked", "ao3-gg-prefs"]);   // gg-prefs: this device only (its shared half is ao3_gg_sync_v1)
   const ATOMIC = /_today|restock/;      // small "record" keys that must always travel as one piece
   const DEVICE = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "device";
-  const eligible = k => typeof k === "string" && k.startsWith("ao3_") && !SKIP.has(k);
+  const eligible = k => typeof k === "string" && /^ao3[_-]/.test(k) && !SKIP.has(k);
   const ls = window.localStorage;
   const rawSet = Storage.prototype.setItem;
   const jget = (k, d) => { try { const v = JSON.parse(ls.getItem(k)); return v == null ? d : v; } catch { return d; } };
@@ -2494,7 +2494,7 @@ try {
   // bookshelf, garden, stained glass) are drawn by world.js, which only the web app ships. It is
   // fetched the first time one is opened, so AO3 pages never carry it and the app's first paint
   // doesn't wait for it. `keepsakes.openX()` is what every button in the app calls.
-  const WORLD_NAMES = ["openGraveyard","openGraveyardGrounds","openCelebration","openConstellation","openAquarium","openBookshelf","openGarden","openStainedGlass","openHollowbrook","openChapel","openWheelers","openSoftLanding","openHome"];
+  const WORLD_NAMES = ["openGraveyard","openGraveyardGrounds","openCelebration","openConstellation","openAquarium","openBookshelf","openGarden","openStainedGlass","openHollowbrook","openChapel","openWheelers","openSoftLanding","openHome","openTonight"];
   const WORLD_URL = (document.currentScript && document.currentScript.src) ? new URL("world.js", document.currentScript.src).href : "world.js";
   let worldPromise = null;
   function loadWorld() {
@@ -2531,16 +2531,6 @@ try {
     });
   });
   window.__ao3Extras = keepsakes;   // the app's Keepsakes menu and Grounds button call these
-
-  // TEMP: floating button to preview the night card without the bedtime scene (delete this block and openNightPreview in world.js)
-  if (window.__ao3WebApp) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = "🌙 preview";
-    b.style.cssText = "position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:2147482000;padding:8px 14px;border-radius:999px;border:1px solid #ffe2a8;background:#241c4a;color:#ffe2a8;font:13px Georgia,serif;cursor:pointer;";
-    b.onclick = () => loadWorld().then(w => w.openNightPreview()).catch(() => keepsakeToast("Couldn’t open the preview."));
-    document.body.appendChild(b);
-  }
 
   // ── 🌸 FINISH OR FADE ──
   // Rough odds that a WIP gets finished vs quietly abandoned. Three things move it:
@@ -25244,6 +25234,18 @@ try {
     homeNavBtn.onclick = () => { try { window.__ao3Extras && window.__ao3Extras.openHome(); } catch (e) { console.error(e); } };
     homeLi.appendChild(homeNavBtn);
     wheelersLi.after(homeLi);
+
+    // and the evening recap, any time (web app only: the card lives in world.js)
+    if (window.__ao3WebApp) {
+      const tonightLi = document.createElement("li");
+      const tonightNavBtn = document.createElement("a");
+      tonightNavBtn.textContent = "Tonight";
+      tonightNavBtn.href = "javascript:void(0)";
+      tonightNavBtn.style.cursor = "pointer";
+      tonightNavBtn.onclick = () => { try { window.__ao3Extras && window.__ao3Extras.openTonight(); } catch (e) { console.error(e); } };
+      tonightLi.appendChild(tonightNavBtn);
+      homeLi.after(tonightLi);
+    }
   }
   periodCloseBtn.onclick  = closePeriodTracker;
   periodOverlay.addEventListener("click", e => { if (e.target === periodOverlay) closePeriodTracker(); });
