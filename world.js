@@ -2731,7 +2731,8 @@
         const dr = s.dream, log = dgRead(), rec = () => log[dr.today] || (log[dr.today] = { lvl: -1, words: [] });
         const dateOf = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
         const seen = w => Object.keys(log).filter(d => d !== dr.today && (log[d].words || []).includes(w)).sort().reverse();
-        box.appendChild(el("div", "font-size:13.5px;font-style:italic;text-align:center;color:" + GOLD + ";margin:2px 4px 10px;", "“" + dr.aff + "”"));
+        const quote = el("div", "font-size:13.5px;font-style:italic;text-align:center;color:" + GOLD + ";margin:2px 4px 10px;cursor:pointer;", "“" + dr.aff + "”");
+        box.appendChild(quote);
         const openCal = () => dgOverview(el, veil, log, dr.today);
         box.appendChild(el("div", "font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:" + LILAC + ";margin-bottom:6px;", "last night’s dream"));
         const dreamIcon = box.querySelector("[data-section-icon]");
@@ -2759,12 +2760,19 @@
         // keywords
         const form = el("div", "display:flex;gap:6px;margin-top:10px;");
         const inp = el("input", "flex:1;min-width:0;font:inherit;font-size:16px;padding:3px 11px;border-radius:999px;border:1px solid rgba(200,184,255,0.25);background:rgba(255,255,255,0.06);color:#f3ecff;outline:none;");
-        inp.type = "text"; inp.maxLength = 30; inp.placeholder = "something you remember…"; inp.setAttribute("aria-label", "Dream keyword"); inp.autocomplete = "off";
+        inp.type = "text"; inp.maxLength = 30; inp.placeholder = "keyword…"; inp.setAttribute("aria-label", "Dream keyword"); inp.autocomplete = "off";
         const add = el("button", "flex:none;font:inherit;font-size:12px;padding:3px 12px;border-radius:999px;border:1px solid rgba(255,226,168,0.4);background:rgba(255,226,168,0.14);color:" + GOLD + ";cursor:pointer;", "add");
-        add.type = "button"; form.appendChild(inp); form.appendChild(add); box.appendChild(form);
+        add.type = "button"; form.appendChild(inp); form.appendChild(add);
+        // the keyword box and saved words stay tucked away until the quote is tapped
+        const tucked = el("div", "display:none;");
+        tucked.appendChild(form); box.appendChild(tucked);
+        const toggleWords = () => { const open = tucked.style.display === "none"; tucked.style.display = open ? "block" : "none"; quote.setAttribute("aria-expanded", String(open)); };
+        quote.setAttribute("role", "button"); quote.setAttribute("tabindex", "0"); quote.setAttribute("aria-expanded", "false");
+        quote.addEventListener("click", toggleWords);
+        quote.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggleWords(); } });
         const note = el("div", "font-size:11px;color:" + LILAC + ";margin-top:4px;");
         const words = el("div", "display:flex;flex-wrap:nowrap;gap:4px;margin-top:4px;overflow-x:auto;scrollbar-width:none;");
-        box.appendChild(note); box.appendChild(words);
+        tucked.appendChild(note); tucked.appendChild(words);
         const recall = w => {
           note.textContent = "";
           if (!w) return;
