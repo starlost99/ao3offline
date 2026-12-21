@@ -2357,7 +2357,9 @@
         const n = D.daysBetween(today, stats.nextPredicted);
         if (n > 0) {
           const due = new Date(stats.nextPredicted + "T12:00:00");
-          return { until: { n, date: isNaN(due) ? "" : due.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) }, lines };
+          // blank cells before tomorrow's dot, so the columns run Monday to Sunday
+          const lead = new Date(today + "T12:00:00").getDay() % 7;
+          return { until: { n, lead, date: isNaN(due) ? "" : due.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) }, lines };
         }
         lines.push(n === 0 ? "🩸 Next period expected today." : "🩸 Period was expected " + nsPlural(-n, "day") + " ago.");
       }
@@ -2629,7 +2631,7 @@
         // one little bar per day: gold when the day reached an even share of the goal, dashed line marks that share
         if (s.daily) {
           const d = s.daily, top = Math.max(d.need * 1.6, ...d.words);
-          const chart = el("div", "position:relative;display:flex;align-items:flex-end;gap:2px;height:30px;margin:6px 0 3px;");
+          const chart = el("div", "position:relative;display:flex;align-items:flex-end;gap:2px;height:30px;margin:6px 0 12px;");
           chart.setAttribute("role", "img"); chart.setAttribute("aria-label", "Words read each day this month");
           d.words.forEach((w, i) => chart.appendChild(el("span", "flex:1;min-width:0;border-radius:2px;height:" + Math.max(2, w / top * 30).toFixed(1) + "px;background:" + (w >= d.need ? GOLD : i < d.today ? "#8f7fd0" : "rgba(255,255,255,0.1)") + ";" + (i === d.today - 1 ? "outline:1px solid #fff;" : ""), "")));
           chart.appendChild(el("span", "position:absolute;left:0;right:0;bottom:" + (d.need / top * 30).toFixed(1) + "px;border-top:1px dashed rgba(255,255,255,0.4);", ""));
@@ -2665,6 +2667,8 @@
         if (u.n <= 49) {
           const grid = el("div", "display:grid;grid-template-columns:repeat(7,22px);justify-content:center;gap:5px;margin:9px 0 5px;");
           grid.setAttribute("aria-hidden", "true");
+          ["M", "T", "W", "T", "F", "S", "S"].forEach(d => grid.appendChild(el("span", "text-align:center;font-size:9.5px;color:" + LILAC + ";", d)));
+          for (let i = 0; i < u.lead; i++) grid.appendChild(el("span", ""));
           for (let d = 1; d <= u.n; d++) {
             const cell = el("span", "display:flex;align-items:center;justify-content:center;width:22px;height:22px;");
             cell.appendChild(d === u.n
@@ -2675,6 +2679,7 @@
           box.appendChild(grid);
         }
       }
+      let showHistory = null;
       // the moon dial: new moon at the top, running clockwise; a pink dot for every period start, a hollow one for the next
       if (s.moon) {
         const m = s.moon, dial = el("div", "position:relative;width:200px;height:200px;margin:4px auto 2px;");
@@ -2683,19 +2688,29 @@
         dial.appendChild(el("div", "position:absolute;left:34px;top:34px;width:132px;height:132px;box-sizing:border-box;border-radius:50%;border:1px dashed rgba(200,184,255,0.25);", ""));
         NS_MOONS.forEach(([e], k) => put(el("span", "font-size:19px;line-height:1;", e), k / 8, 88));
         // starts that land close together step inwards so each one stays visible
-        const placed = [];
+        const placed = [], past = [];   // past starts stay hidden until the full moon tile is tapped
         m.starts.slice(-24).forEach(ph => {
           const near = placed.filter(q => Math.min(Math.abs(q - ph), 1 - Math.abs(q - ph)) < 0.035).length;
           placed.push(ph);
-          put(el("span", "width:9px;height:9px;border-radius:50%;background:#ff7d96;box-shadow:0 0 8px rgba(255,125,150,0.7);", ""), ph, 66 - Math.min(near, 3) * 11);
+          const dot = el("span", "width:9px;height:9px;border-radius:50%;background:#ff7d96;box-shadow:0 0 8px rgba(255,125,150,0.7);", "");
+          put(dot, ph, 66 - Math.min(near, 3) * 11); dot.style.display = "none"; past.push(dot);
         });
+        // where the moon is right now, on the same ring
+        put(el("span", "width:11px;height:11px;border-radius:50%;background:" + GOLD + ";box-shadow:0 0 10px rgba(255,226,168,0.9);", ""), m.tonight, 66);
         if (m.next != null) put(el("span", "width:11px;height:11px;box-sizing:border-box;border-radius:50%;border:2px solid #ff7d96;", ""), m.next, 66);
         const mid = el("div", "text-align:center;width:60px;", "");
         mid.appendChild(el("div", "font-size:24px;line-height:1.1;", NS_MOONS[Math.round(m.tonight * 8) % 8][0]));
         mid.appendChild(el("div", "font-size:9px;letter-spacing:0.12em;text-transform:uppercase;color:" + LILAC + ";", "tonight"));
         put(mid, 0, 0);
         box.appendChild(dial);
-        box.appendChild(el("div", "text-align:center;font-size:10.5px;color:" + LILAC + ";", "● period started" + (m.next != null ? "   ○ next expected" : "")));
+        const legend = el("div", "text-align:center;font-size:10.5px;white-space:pre-wrap;color:" + LILAC + ";");
+        const key = open => {
+          legend.textContent = "";
+          legend.appendChild(el("span", "color:" + GOLD + ";", "●")); legend.appendChild(document.createTextNode(" now" + (m.next != null ? "   ○ next expected" : "")));
+          if (open) { legend.appendChild(document.createTextNode("   ")); legend.appendChild(el("span", "color:#ff7d96;", "●")); legend.appendChild(document.createTextNode(" period started")); }
+        };
+        key(false); box.appendChild(legend);
+        showHistory = open => { past.forEach(d => { d.style.display = open ? "" : "none"; }); key(open); };
       }
       // moon vs cycle, one pair of bars per thing you log
       if (s.versus) {
@@ -2850,6 +2865,14 @@
           r.appendChild(dots); right.appendChild(r);
         });
         tile.appendChild(left); tile.appendChild(right); box.appendChild(tile);
+        const reveal = showHistory;
+        if (reveal) {
+          let open = false;
+          const flip = () => { open = !open; reveal(open); tile.setAttribute("aria-expanded", String(open)); };
+          tile.style.cursor = "pointer"; tile.setAttribute("role", "button"); tile.setAttribute("tabindex", "0"); tile.setAttribute("aria-expanded", "false"); tile.setAttribute("aria-label", "Show every period start on the moon");
+          tile.addEventListener("click", flip);
+          tile.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); flip(); } });
+        }
       }
       // a week of little moons: fuller and brighter means better sleep, lilac means a rougher night
       if (s.week) {
