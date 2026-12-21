@@ -2757,14 +2757,13 @@
         });
         box.appendChild(chips); box.appendChild(strip);
         // keywords
-        box.appendChild(el("div", "font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:" + LILAC + ";margin:12px 0 6px;", "something you remember"));
-        const form = el("div", "display:flex;gap:6px;");
-        const inp = el("input", "flex:1;min-width:0;font:inherit;font-size:16px;padding:6px 11px;border-radius:999px;border:1px solid rgba(200,184,255,0.25);background:rgba(255,255,255,0.06);color:#f3ecff;outline:none;");
-        inp.type = "text"; inp.maxLength = 30; inp.placeholder = "a word, e.g. water"; inp.setAttribute("aria-label", "Dream keyword"); inp.autocomplete = "off";
-        const add = el("button", "flex:none;font:inherit;font-size:12px;padding:6px 13px;border-radius:999px;border:1px solid rgba(255,226,168,0.4);background:rgba(255,226,168,0.14);color:" + GOLD + ";cursor:pointer;", "add");
+        const form = el("div", "display:flex;gap:6px;margin-top:10px;");
+        const inp = el("input", "flex:1;min-width:0;font:inherit;font-size:16px;padding:3px 11px;border-radius:999px;border:1px solid rgba(200,184,255,0.25);background:rgba(255,255,255,0.06);color:#f3ecff;outline:none;");
+        inp.type = "text"; inp.maxLength = 30; inp.placeholder = "something you remember…"; inp.setAttribute("aria-label", "Dream keyword"); inp.autocomplete = "off";
+        const add = el("button", "flex:none;font:inherit;font-size:12px;padding:3px 12px;border-radius:999px;border:1px solid rgba(255,226,168,0.4);background:rgba(255,226,168,0.14);color:" + GOLD + ";cursor:pointer;", "add");
         add.type = "button"; form.appendChild(inp); form.appendChild(add); box.appendChild(form);
-        const note = el("div", "font-size:12px;color:" + LILAC + ";margin-top:6px;min-height:0;");
-        const words = el("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;");
+        const note = el("div", "font-size:11px;color:" + LILAC + ";margin-top:4px;");
+        const words = el("div", "display:flex;flex-wrap:nowrap;gap:4px;margin-top:4px;overflow-x:auto;scrollbar-width:none;");
         box.appendChild(note); box.appendChild(words);
         const recall = w => {
           note.textContent = "";
@@ -2775,8 +2774,8 @@
         const drawWords = () => {
           words.textContent = "";
           ((log[dr.today] || {}).words || []).forEach(w => {
-            const n = seen(w).length + 1, c = el("span", "display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 6px 3px 10px;border-radius:999px;background:rgba(255,226,168,0.1);border:1px solid rgba(255,226,168,0.22);color:#f6ecd4;", w + (n > 1 ? " · " + n + "×" : ""));
-            const x = el("button", "font:inherit;font-size:12px;line-height:1;padding:0 3px;border:0;background:none;color:" + LILAC + ";cursor:pointer;", "×");
+            const n = seen(w).length + 1, c = el("span", "flex:none;display:inline-flex;align-items:center;gap:3px;font-size:11px;line-height:1.3;padding:1px 4px 1px 8px;border-radius:999px;background:rgba(255,226,168,0.1);border:1px solid rgba(255,226,168,0.22);color:#f6ecd4;", w + (n > 1 ? " · " + n + "×" : ""));
+            const x = el("button", "font:inherit;font-size:11px;line-height:1;padding:0 2px;border:0;background:none;color:" + LILAC + ";cursor:pointer;", "×");
             x.type = "button"; x.setAttribute("aria-label", "Remove " + w);
             x.addEventListener("click", () => { const r = rec(); r.words = r.words.filter(v => v !== w); dgSave(log); drawWords(); });
             c.appendChild(x); words.appendChild(c);
