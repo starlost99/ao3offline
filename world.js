@@ -2400,6 +2400,7 @@
       log.forEach(e => { const d = new Date(e.date); if (D.isSameMonth(d, now) && d <= end) words[d.getDate() - 1] += Number(e.words) || 0; });
       return { pace: elapsed * 100, daily: { words, need: target / last, today: now.getDate() }, bar: [pct, monthWords.toLocaleString("en-US") + " / " + target.toLocaleString("en-US") + " words · " + Math.round(pct) + "%"], lines };
     });
+    part("💭", "Dream log", () => ({ dream: { today, aff: DREAM_AFF[gyHash(today + "dream") % DREAM_AFF.length] }, lines: [] }));
     // how tomorrow goes: the dashboard's day score and the day's phrase (your own title, or the automatic one)
     part("🔮", "How tomorrow goes", () => {
       if (!stats || stats.currentCycleDay == null) return ["No period logged yet."];
@@ -2409,7 +2410,6 @@
       return { score: ds ? { n: ds.score, label: ds.label, color: ds.color } : null, day, lines: [phrase], chips: p && p.ready ? { label: p.hasExactSymptomData ? "Common symptoms" : "Common symptoms (phase avg.)", items: sy } : null };
     });
     // the same number as the dashboard's "tomorrow" card: what you most often logged on that cycle day (or in that phase)
-    part("💭", "Dream log", () => ({ dream: { today, aff: DREAM_AFF[gyHash(today + "dream") % DREAM_AFF.length] }, lines: [] }));
     part("😴", "Sleep tomorrow", () => {
       const p = stats && stats.currentCycleDay != null ? D.getDayPrediction(stats.currentCycleDay + 1, stats) : null;
       // the next seven nights, the same forecast run one cycle day at a time
@@ -2589,7 +2589,7 @@
     data.sections.forEach((s, k) => {
       const box = el("div", "margin-top:8px;padding:11px 13px;border-radius:16px;background:rgba(255,255,255,0.045);border:1px solid rgba(200,184,255,0.13);animation:nsRise .55s ease " + (0.12 + k * 0.09) + "s both;");
       const row = el("div", "display:flex;align-items:center;gap:8px;margin-bottom:5px;");
-      row.appendChild(el("span", "display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:rgba(190,170,255,0.16);font-size:13px;line-height:1;", s.icon));
+      row.appendChild(el("span", "display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:rgba(190,170,255,0.16);font-size:13px;line-height:1;", s.icon)).setAttribute("data-section-icon", "");
       row.appendChild(el("span", "font-size:10.5px;letter-spacing:0.16em;text-transform:uppercase;color:" + LILAC + ";", s.title));
       box.appendChild(row);
       if (s.big) {
@@ -2733,11 +2733,9 @@
         const seen = w => Object.keys(log).filter(d => d !== dr.today && (log[d].words || []).includes(w)).sort().reverse();
         box.appendChild(el("div", "font-size:13.5px;font-style:italic;text-align:center;color:" + GOLD + ";margin:2px 4px 10px;", "“" + dr.aff + "”"));
         const openCal = () => dgOverview(el, veil, log, dr.today);
-        const lab = el("div", "display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;");
-        lab.appendChild(el("span", "font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:" + LILAC + ";", "last night’s dream"));
-        const calBtn = el("button", "font:inherit;font-size:11.5px;border:0;background:none;color:" + GOLD + ";cursor:pointer;padding:2px 0 2px 8px;", "📅 calendar & stats");
-        calBtn.type = "button"; calBtn.addEventListener("click", openCal);
-        lab.appendChild(calBtn); box.appendChild(lab);
+        box.appendChild(el("div", "font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:" + LILAC + ";margin-bottom:6px;", "last night’s dream"));
+        const dreamIcon = box.querySelector("[data-section-icon]");
+        if (dreamIcon) { dreamIcon.style.cursor = "pointer"; dreamIcon.setAttribute("role", "button"); dreamIcon.setAttribute("aria-label", "Open dream calendar and stats"); dreamIcon.addEventListener("click", openCal); }
         const chips = el("div", "display:flex;flex-wrap:wrap;gap:6px;"), btns = [];
         const strip = el("div", "display:flex;justify-content:center;gap:7px;margin-top:10px;");
         strip.style.cursor = "pointer"; strip.setAttribute("role", "button"); strip.setAttribute("aria-label", "Open dream calendar"); strip.addEventListener("click", openCal);
