@@ -22427,76 +22427,76 @@
   const HH_MOMENTS = [
     { name: "between bells", beats: [
       ["n", "The bell goes and the main hall fills with slamming lockers and squeaking sneakers. Will and Mike stand perfectly still in the middle of it, like two rocks in a stream."],
-      ["w", "You can’t just stand in the hallway, Mike."],
-      ["m", "I’m not standing. I’m waiting for the crowd to thin out.", { b: { mood: "smirk" } }],
-      ["w", "That’s what standing is."],
-      ["m", "It’s strategic standing."],
+      ["w", "We’re standing in the exact middle of the hallway."],
+      ["m", "Incorrect. We are holding a strategic position.", { b: { mood: "smirk" } }],
+      ["w", "Against what?"],
+      ["m", "Seventh graders. They have numbers, Will, but no leadership."],
       ["n", "A kid with a trombone case clips Mike’s backpack and apologises to the wall."],
-      ["m", "See? Strategy.", { b: { mood: "grin" } }],
-      ["w", "Strategy got you bumped by a trombone.", { a: { mood: "grin" }, jig: true }]] },
+      ["m", "A flanking attack. I expected this.", { b: { mood: "grin" } }],
+      ["w", "You got ambushed by the brass section.", { a: { mood: "grin" }, jig: true }]] },
     { name: "quiz friday", beats: [
       ["n", "Chapter 7 is circuits, the quiz is Friday, and Mike has decided to teach it out loud, in a corridor, to somebody who is trying to walk.", { b: { L: [-12, 27, "book"] } }],
-      ["m", "Okay. Voltage is how hard the electricity pushes. Current is how much actually gets through."],
-      ["w", "And resistance is Mr. Clarke’s face when you ask a question.", { a: { mood: "smirk" } }],
-      ["m", "Resistance is what slows it down. V equals I times R. Write that on your hand."],
-      ["w", "I know V equals I times R. I just like hearing you do the voice.", { a: { mood: "grin" } }],
-      ["m", "I don’t have a voice."],
-      ["w", "You have a teacher voice. It goes up at the end."],
-      ["n", "Mike says the formula again, flat as a board. It still goes up at the end.", { hearts: 1, b: { mood: "o", blush: true } }]] },
+      ["m", "Voltage is the dungeon master pushing. Current is how much of the party actually moves."],
+      ["w", "And resistance is Dustin finding a side room.", { a: { mood: "smirk" } }],
+      ["m", "Exactly. V equals I times R. Write it on your hand."],
+      ["w", "If I write it on my hand and touch the quiz, is that a circuit or cheating?", { a: { mood: "grin" } }],
+      ["m", "It’s cheating with a very low voltage."],
+      ["w", "You’ve got the teacher voice again. It goes up at the end?"],
+      ["n", "Mike says the formula again, flat as a board. It goes up at the end. He hears it this time.", { hearts: 1, b: { mood: "o", blush: true } }]] },
     { name: "the combination", beats: [
       ["n", "They have just walked away from Mike’s locker, which took four tries and one kick."],
       ["w", "Thirty-two, eight, eleven."],
       ["m", "What?", { b: { mood: "o" } }],
-      ["w", "Your combination. You mutter it every morning. Like a spell.", { a: { mood: "smirk" } }],
-      ["m", "Nobody can hear that."],
-      ["w", "I can hear that."],
-      ["m", "Okay. I’m getting a new combination.", { b: { mood: "smirk" } }],
-      ["w", "I’ll still hear it.", { hearts: 1, a: { blush: true, mood: "smile" } }],
+      ["w", "Your combination. You chant it every morning like you’re summoning something.", { a: { mood: "smirk" } }],
+      ["m", "And what did I summon?"],
+      ["w", "A kick, mostly."],
+      ["m", "Fine. I’m changing it, and the new one stays in my head.", { b: { mood: "smirk" } }],
+      ["w", "You move your lips when you think, Mike.", { hearts: 1, a: { blush: true, mood: "smile" } }],
       ["n", "Mike says nothing for four whole steps. For Mike that is a speech.", { b: { blush: true } }]] },
     { name: "the lights", beats: [
       ["n", "One of the long tubes in the ceiling buzzes and stutters, and Will looks up at it a beat too long.", { a: { look: 0, mood: "calm" } }],
-      ["m", "It’s the ballast. Mr. Clarke said."],
-      ["w", "I know."],
-      ["m", "It’s been doing that since September."],
-      ["w", "I know. It’s just loud today."],
+      ["m", "It’s the ballast. It’s a tired little part inside a tired little tube."],
+      ["w", "That’s very scientific."],
+      ["m", "If it was anything else, it would’ve picked a better hallway."],
+      ["w", "Yeah. It’s just loud today."],
       ["n", "Mike steps a little closer, until their shoulders almost touch. The tube settles back into a hum.", { b: { sx: -9, mood: "calm" } }],
       ["m", "Better?"],
       ["w", "Better.", { hearts: 1, a: { mood: "smile", look: 1 } }]] },
     { name: "tater tots", beats: [
       ["n", "Somewhere behind the double doors at the far end, somebody is frying tater tots, and the whole corridor smells like it."],
-      ["m", "Is it sloppy joes today?"],
-      ["w", "Sloppy joes, tots and the chocolate pudding."],
-      ["m", "The pudding that is chocolate, or the one that is mostly brown?", { b: { mood: "smirk" } }],
-      ["w", "Mostly brown."],
-      ["m", "I’ll take the brown one. The brown one has never lied to me."],
-      ["w", "That’s the saddest thing you’ve ever said.", { a: { mood: "grin" } }],
-      ["m", "I’ll eat the tots first. The tots have never hurt anybody.", { b: { mood: "grin" }, jig: true }]] },
+      ["m", "Smell that? Tots. Today has a purpose."],
+      ["w", "Sloppy joes, tots and chocolate pudding."],
+      ["m", "Chocolate flavoured, or just chocolate coloured?", { b: { mood: "smirk" } }],
+      ["w", "The menu says “chocolate style.”"],
+      ["m", "Style. So it’s only dressed as pudding."],
+      ["w", "It’s in disguise. Roll for perception.", { a: { mood: "grin" } }],
+      ["m", "I rolled a two. It looks delicious.", { b: { mood: "grin" }, jig: true }]] },
     { name: "the trophy case", beats: [
       ["n", "Across the hall the trophy case glows like a shop window. Tigers, gold cups and one very small ball."],
-      ["m", "State champions. Nineteen seventy-four."],
-      ["w", "You’ve read that plaque a hundred times."],
-      ["m", "Somebody should put something in there from this decade."],
-      ["w", "Like what?"],
-      ["m", "Us. Best attendance.", { b: { mood: "smirk" } }],
-      ["w", "Nobody gets a trophy for attendance, Mike."],
-      ["m", "That’s what they want you to think.", { b: { mood: "grin" } }],
+      ["m", "State champions, 1974. Those guys have been winning for over a decade without moving."],
+      ["w", "That’s the dream. One good afternoon, then glass."],
+      ["m", "We should get something in there."],
+      ["w", "For what? Your locker kicking?"],
+      ["m", "Longest campaign. Ten hours, one bathroom break.", { b: { mood: "smirk" } }],
+      ["w", "They don’t give trophies for that."],
+      ["m", "Because they know nobody could beat us.", { b: { mood: "grin" } }],
       ["n", "Will laughs once, through his nose, and Mike counts it as a win.", { jig: true, a: { mood: "grin" } }]] },
     { name: "wet floor", beats: [
       ["n", "Behind them a yellow sign says the floor is wet. The floor is not wet. It has not been wet since September."],
-      ["m", "I’m starting a petition."],
-      ["w", "For what?"],
-      ["m", "Either wet the floor or take the sign away. Pick one. This is how kids stop trusting institutions.", { b: { mood: "smirk" } }],
-      ["w", "You’re the one who walks around it every single morning."],
-      ["m", "Because it says wet!", { b: { mood: "o" } }],
-      ["w", "Because it says wet.", { a: { mood: "grin" }, jig: true }]] },
+      ["m", "That sign has one job and it’s been lying since September."],
+      ["w", "Maybe it’s a prophecy."],
+      ["m", "Then it’s a very patient liar. This is how people stop trusting yellow.", { b: { mood: "smirk" } }],
+      ["w", "You still walk around it every single morning."],
+      ["m", "Because what if today’s the day!", { b: { mood: "o" } }],
+      ["w", "So it’s working.", { a: { mood: "grin" }, jig: true }]] },
     { name: "the late bell", beats: [
       ["n", "The hall has emptied. The last locker slams somewhere, and then the late bell rings, one long flat note. Neither of them moves."],
-      ["w", "That was the late bell."],
-      ["m", "I heard it."],
-      ["w", "Mike."],
-      ["m", "Five more seconds. It’s so quiet. I never get to see it quiet."],
+      ["w", "That was the late bell. We are now, legally, late."],
+      ["m", "So there’s no point running. Late is late."],
+      ["w", "That’s not how Mr. Clarke counts it."],
+      ["m", "Five more seconds. I’ve never seen it without people in it."],
       ["n", "It’s true. Without the crowd the corridor looks like another place: the tubes hum, the floor shines, the doors at the end glow gold. They stand in it.", { hearts: 1 }],
-      ["w", "…Okay. Five."],
+      ["w", "…Okay. Five. But count slowly."],
       ["n", "They count to five. It takes about thirty seconds.", { hearts: 2, b: { sx: -9 } }]] }
   ];
 
@@ -22512,7 +22512,7 @@
     const { sv, rnd, anim, el } = sh.kit;
     const { box, sub, field, caption, pill, close, later } = sh;
     const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const asleep = hkSleep.get(), here = !asleep && hkWhere.school(), empty = !here;      // Will and Mike are in the hall only on a school day, between breakfast and three
+    const preview = !!window.__ao3HhPreview, asleep = !preview && hkSleep.get(), here = preview || (!asleep && hkWhere.school()), empty = !here;      // Will and Mike are in the hall only on a school day, between breakfast and three
     const say = t => { caption.textContent = t; };
     let leaving = false, tid = 0;
     sub.textContent = "hawkins · the high school · main hall";
@@ -22827,12 +22827,14 @@
     const hideBubble = () => { if (bub) { bub.remove(); bub = null; } };
     const speak = (who, text) => {                                                                          // the bubble sits over whoever speaks; ask the browser where their head is on screen
       hideBubble();
-      const k = who === "m" ? "b" : "a", F = FIG[k], pt = svg.createSVGPoint(); pt.x = F.cx + (PS[k] ? PS[k].sx || 0 : 0); pt.y = F.sy - 55 * F.s;
+      const k = who === "m" ? "b" : "a", F = FIG[k], pt = svg.createSVGPoint(); pt.x = F.cx + (PS[k] ? PS[k].sx || 0 : 0); pt.y = F.sy - 106 * F.s;
       const m = svg.getScreenCTM(), r = ov.getBoundingClientRect(), sp = m ? pt.matrixTransform(m) : { x: r.left + r.width * 0.7, y: r.top + r.height * 0.45 };
-      const rawX = sp.x - r.left, w = r.width || 360, lo = w * 0.3, hi = w * 0.68, ax = Math.max(lo, Math.min(hi, rawX));
-      bub = el("div", `position:absolute;left:${ax.toFixed(0)}px;top:${Math.max(40, sp.y - r.top).toFixed(0)}px;transform:translate(-50%,-100%);max-width:56%;box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,'Times New Roman',serif;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,0.35);pointer-events:none;z-index:5;animation:bfPop .25s ease-out both;`, text);
-      bub.appendChild(el("div", `position:absolute;bottom:-5px;left:calc(50% + ${(rawX - ax).toFixed(0)}px);width:10px;height:10px;margin-left:-5px;background:#fff6e0;transform:rotate(45deg);`));
+      const rawX = sp.x - r.left, w = r.width || 360;
+      bub = el("div", `position:absolute;left:0px;top:${Math.max(40, sp.y - r.top).toFixed(0)}px;transform:translate(-50%,-100%);width:max-content;max-width:56%;box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,'Times New Roman',serif;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,0.35);pointer-events:none;z-index:5;animation:bfPop .25s ease-out both;`, text);
       ov.appendChild(bub);
+      const half = bub.offsetWidth / 2, cx = Math.max(half + 8, Math.min(w - half - 8, rawX)), tx = Math.max(14 - half, Math.min(half - 14, rawX - cx));     // centre on the speaker, stay on screen, keep the tail on the bubble
+      bub.style.left = cx.toFixed(0) + "px";
+      bub.appendChild(el("div", `position:absolute;bottom:-5px;left:calc(50% + ${tx.toFixed(0)}px);width:10px;height:10px;margin-left:-5px;background:#fff6e0;transform:rotate(45deg);`));
     };
     const setPose = patch => {
       KEYS.forEach(k => { if (!patch[k] || !PS[k]) return; const q = Object.assign({}, patch[k]); if (q.sx != null) { slide(k, q.sx, 900); delete q.sx; } PS[k] = Object.assign({}, PS[k], q); drawFig(k, PS[k]); });
@@ -22942,93 +22944,93 @@
   const HC_MOMENTS = [
     { name: "the note", beats: [
       ["n", "Mr. Clarke is drawing a resistor on the board with great tenderness, back to the class. A folded square of paper skids across the aisle and onto Will’s desk.", { prop: ["noteA"], fly: "ba", b: { head: [0, 1, 0] } }],
-      ["w", "You could just say it out loud, you know.", { a: { head: [1, 1, 5], turn: 1 } }],
-      ["m", "He hears everything. Mr. Clarke has bat ears.", { b: { head: [-1, 1, -4], turn: -1 } }],
+      ["w", "You’re sitting right there. You could whisper.", { a: { head: [1, 1, 5], turn: 1 } }],
+      ["m", "Whispers can be intercepted. Paper can be eaten.", { b: { head: [-1, 1, -4], turn: -1 } }],
       ["n", "Will opens it under the desk. It says: “campaign tonight? i made a map.” There is a very small dragon in the corner.", { prop: [], a: { head: [0, 3, 0], turn: 0 } }],
-      ["w", "You made a map. During quiz review."],
-      ["m", "It’s a working map. It’s multitasking."],
+      ["w", "This map has more detail than your notes."],
+      ["m", "These are my notes. The dragon is resistance."],
       ["n", "Will writes something, folds it twice and flicks it back with two fingers. Mike reads it and sits up as if he’d been handed a medal.", { prop: ["noteB"], fly: "ab", hearts: 1, jig: true, a: { busy: true } }],
-      ["m", "You wrote “obviously.” With a little star."],
-      ["w", "Watch the board, Mike. Resistors.", { a: { busy: false, head: [0, 1, 0] }, hearts: 1 }]] },
+      ["m", "“Obviously.” With a star. I’m keeping this as evidence."],
+      ["w", "Evidence you passed notes. Watch the board.", { a: { busy: false, head: [0, 1, 0] }, hearts: 1 }]] },
     { name: "series and parallel", beats: [
       ["n", "Mr. Clarke is on resistors in series. Mike has been copying everything down in two colours, with a small sigh at every formula.", { prop: ["sheetA", "sheetB"], b: { busy: true, head: [0, 3, 0] }, a: { head: [0, 2, 0] } }],
-      ["m", "Series is one road. Parallel is a highway with exits.", { b: { busy: false, head: [-1, 1, -5], turn: -1 } }],
-      ["w", "…That’s actually good.", { a: { turn: 1 } }],
-      ["m", "I know. I’m saving it for Friday."],
-      ["w", "You can’t save an analogy."],
-      ["m", "Watch me."],
+      ["m", "Series is the party in one tunnel. Parallel is when we split up.", { b: { busy: false, head: [-1, 1, -5], turn: -1 } }],
+      ["w", "You always say never split the party.", { a: { turn: 1 } }],
+      ["m", "For people, yes. Electrons are expendable."],
+      ["w", "Tell that to the electrons’ mothers."],
+      ["m", "They knew the risks."],
       ["n", "Mr. Clarke asks why the second bulb is dimmer than the first. No hand goes up. Will’s pencil goes very, very still.", { a: { busy: false, head: [0, 2, 0], turn: 0 }, b: { turn: 0, head: [0, 1, 0] } }],
-      ["m", "Because they’re sharing."],
+      ["m", "Same tunnel. They have to share the torch."],
       ["n", "Will raises his hand about an inch, thinks better of it, and writes it on his paper. It is correct. Mike pretends not to be proud of him.", { hearts: 1, a: { busy: true } }]] },
     { name: "the window", beats: [
       ["n", wx => HC_WX[wx] || HC_WX.clear, { a: { head: [1, 0, 4], turn: 1 } }],
-      ["w", "The sky has no idea it’s a school day.", { a: { head: [1, 0, 5], turn: 1 } }],
-      ["m", "Lucky sky. No quiz Friday.", { b: { head: [-1, 1, -4], turn: -1 } }],
-      ["w", "No lockers either."],
-      ["m", "No Mr. Clarke asking why you’re looking out of the window."],
+      ["w", "The sky got out of school. How did it manage that?", { a: { head: [1, 0, 5], turn: 1 } }],
+      ["m", "No permanent record. It can do whatever it wants.", { b: { head: [-1, 1, -4], turn: -1 } }],
+      ["w", "It does the same thing every day."],
+      ["m", "And nobody calls that a bad attitude."],
       ["n", "At the front of the room the chalk stops squeaking. “Something out there more interesting than Ohm’s law, Mr. Byers?”", { a: { head: [0, 2, 0], turn: 0 }, b: { head: [0, 1, 0], turn: 0 } }],
-      ["w", "No, sir."],
-      ["m", "The sky’s a little more interesting.", { b: { head: [-1, 1, -5], turn: -1 } }],
+      ["w", "No, sir. It’s about the same amount of interesting."],
+      ["m", "Technically lightning is Ohm’s law, sir. We’re doing fieldwork.", { b: { head: [-1, 1, -5], turn: -1 } }],
       ["n", "Will puts a hand over his mouth. He keeps it there for the whole of one resistor.", { hearts: 1, jig: true }]] },
     { name: "pop quiz", beats: [
       ["n", "Mr. Clarke lifts a stack of papers off his desk. Twenty-two people stop breathing at once."],
-      ["m", "Please be a handout. Please be a handout."],
-      ["w", "It’s not a handout.", { a: { turn: 1 } }],
+      ["m", "Be a permission slip. Be a flyer. Be literally anything."],
+      ["w", "He’s licking his thumb. Nobody licks their thumb for a flyer.", { a: { turn: 1 } }],
       ["n", "It is a quiz. Ten questions, ten minutes. Mike picks up his pencil as if it might bite.", { prop: ["sheetA", "sheetB"], a: { turn: 0, head: [0, 2, 0], busy: true }, b: { turn: 0, head: [0, 3, 0] } }],
-      ["m", "The board says Friday! The board has been lying to me!", { b: { head: [-1, 1, -4], turn: -1 } }],
+      ["m", "It’s Friday’s quiz! He’s time travelling!", { b: { head: [-1, 1, -4], turn: -1 } }],
       ["w", "Shh. Eyes on your own paper.", { a: { turn: 1 } }],
       ["n", "Ten minutes of scratching pencils. Neither of them looks at the other’s paper, which might be the most honest thing that has ever happened in room 104.", { a: { turn: 0 }, b: { turn: 0, busy: true, head: [0, 3, 0] } }],
-      ["m", "Question seven. Is it, um…", { b: { head: [-1, 2, -4], turn: -1 } }],
-      ["w", "I can feel you thinking at me.", { a: { turn: 1 } }],
-      ["m", "Is it working?"],
-      ["w", "It’s not."],
+      ["m", "Question seven. Hypothetically, if a friend didn’t know it…", { b: { head: [-1, 2, -4], turn: -1 } }],
+      ["w", "Hypothetically, his friend is busy.", { a: { turn: 1 } }],
+      ["m", "Hypothetically, that’s cold."],
+      ["w", "Hypothetically, read the diagram."],
       ["n", "Mike hands his paper in last and tucks the pencil behind his ear. It falls out. Will catches it without looking up.", { prop: [], hearts: 1, jig: true, a: { busy: false, turn: 0, head: [0, 1, 0] }, b: { busy: false, turn: 0, head: [0, 1, 0] } }]] },
     { name: "the clock", beats: [
       ["n", "The round clock over the board says eleven minutes are left in the period. It said that a very long time ago."],
-      ["m", "Is it broken?", { b: { head: [-1, 0, -4], turn: -1 } }],
-      ["w", "It isn’t broken. It’s being slow on purpose.", { a: { head: [1, 1, 5], turn: 1 } }],
-      ["m", "I can feel the minute hand. It’s wading."],
-      ["w", "Stop looking at it. It knows."],
+      ["m", "That clock has a personal problem with me.", { b: { head: [-1, 0, -4], turn: -1 } }],
+      ["w", "It’s not personal. It’s slow for everyone.", { a: { head: [1, 1, 5], turn: 1 } }],
+      ["m", "That’s what it wants you to think."],
+      ["w", "Stop looking. Every time you check, it starts over."],
       ["n", "They both look at it. The second hand makes one whole lap. The minute hand does not move.", { a: { head: [0, 0, 0], turn: 0 }, b: { head: [0, 0, 0], turn: 0 } }],
-      ["m", "I’m going to write the clock company a letter."],
-      ["w", "“Dear clock. You are cruel.”", { a: { turn: 1 } }],
-      ["m", "“Yours sincerely, Mike Wheeler, concerned student.”", { hearts: 1, jig: true }],
+      ["m", "I’m writing to the clock company."],
+      ["w", "“Dear sirs. Your product has stopped time.”", { a: { turn: 1 } }],
+      ["m", "“Please advise before I grow a beard. Sincerely, M. Wheeler.”", { hearts: 1, jig: true }],
       ["n", "Eleven minutes later it is ten minutes later. Neither of them says a word. It is almost companionable.", { a: { head: [0, 1, 0], turn: 0 }, b: { head: [0, 1, 0], turn: 0 } }]] },
     { name: "the margin", beats: [
       ["n", "Will’s notes have a margin. In Will’s margin a small, careful wyvern is curled round the words “Ohm’s law.”", { prop: ["sheetA"], a: { busy: true, head: [0, 3, 0] } }],
-      ["m", "Is that a dragon?", { b: { head: [-1, 1, -5], turn: -1 } }],
-      ["w", "It’s a wyvern.", { a: { head: [0, 3, 0] } }],
-      ["m", "What’s the difference?"],
-      ["w", "Two legs instead of four. Everything matters."],
+      ["m", "Why is there a dragon on Ohm’s law?", { b: { head: [-1, 1, -5], turn: -1 } }],
+      ["w", "It’s a wyvern. It’s guarding it.", { a: { head: [0, 3, 0] } }],
+      ["m", "From who?"],
+      ["w", "From you. So you can’t copy it."],
       ["n", "Mike leans over until his shoulder is well across the aisle. Will lets him.", { b: { sx: -24, head: [-1, 2, -7], turn: -1 } }],
-      ["m", "It needs a hat."],
-      ["w", "It does not need a hat.", { a: { head: [1, 2, 4], turn: 1 } }],
-      ["m", "A tiny one. A top hat."],
-      ["n", "A very small top hat appears on the wyvern. It is not in Will’s handwriting.", { prop: ["sheetA", "pencilB"], a: { busy: false } }],
-      ["w", "…It does look better."],
-      ["m", "Told you.", { hearts: 1, b: { sx: 0, head: [0, 1, 0], turn: 0 }, a: { head: [0, 1, 0], turn: 0 }, jig: true }]] },
+      ["m", "A guardian needs authority. It needs a hat."],
+      ["w", "It breathes fire. That’s plenty of authority.", { a: { head: [1, 2, 4], turn: 1 } }],
+      ["m", "Fire is for fighting. A top hat says negotiations are over."],
+      ["n", "A very small top hat appears on the wyvern. It is not Will’s work.", { prop: ["sheetA", "pencilB"], a: { busy: false } }],
+      ["w", "…Now it looks like it charges a toll."],
+      ["m", "One pencil. That’s the toll.", { hearts: 1, b: { sx: 0, head: [0, 1, 0], turn: 0 }, a: { head: [0, 1, 0], turn: 0 }, jig: true }]] },
     { name: "borrowed pencil", beats: [
       ["n", "Mike’s pencil has died. It was a good pencil, it lived a full life, and it is now the length of a thumb.", { b: { head: [0, 3, 0] } }],
       ["m", "Will. Psst. Pencil.", { b: { head: [-1, 1, -5], turn: -1 } }],
-      ["w", "You have eleven pencils.", { a: { turn: 1 } }],
-      ["m", "I have eleven pencils at home. Here I have this."],
-      ["w", "That’s a stub."],
-      ["m", "It has history."],
+      ["w", "You started the week with eleven pencils.", { a: { turn: 1 } }],
+      ["m", "And I ended it with this one. It’s the sole survivor."],
+      ["w", "That’s not a survivor. That’s remains."],
+      ["m", "Show some respect. He’s still writing."],
       ["n", "Will rummages in his pencil case, comes up with a yellow one with a perfect point, and holds it out sideways without looking.", { a: { head: [1, 1, 4], turn: 1 }, prop: ["pencilB"] }],
-      ["m", "Is this your good one?"],
-      ["w", "It’s the one I don’t need."],
-      ["m", "It has teeth marks."],
-      ["w", "Don’t."],
+      ["m", "Is this your good one? I can’t be trusted with your good one."],
+      ["w", "It’s on loan. There’s a late fee."],
+      ["m", "It has teeth marks. Is that the security system?"],
+      ["w", "Yes. Don’t set it off."],
       ["n", "At the bell Mike hands it back, sharper than it came. Will says nothing. He puts it in the pocket of his bag where he keeps the good things.", { hearts: 1, prop: [], a: { head: [0, 1, 0], turn: 0 }, b: { head: [0, 1, 0], turn: 0 } }]] },
     { name: "the bell", beats: [
       ["n", "The bell goes and the room explodes: zips, scraping chairs, twenty-two people discovering that they can talk again. Will and Mike stay exactly where they are.", { a: { head: [0, 1, 0] }, b: { head: [0, 1, 0] } }],
-      ["m", "That was four pages of circuits. I’m so tired.", { b: { head: [-1, 1, -4], turn: -1 } }],
-      ["w", "You wrote four lines.", { a: { head: [1, 1, 4], turn: 1 } }],
-      ["m", "Four lines of V equals I times R. It’s a lot of times."],
+      ["m", "I took four pages of notes in my head.", { b: { head: [-1, 1, -4], turn: -1 } }],
+      ["w", "You wrote four lines on paper.", { a: { head: [1, 1, 4], turn: 1 } }],
+      ["m", "The paper is just the index."],
       ["n", "Mr. Clarke, to the room: “Page two thirty-one. And somebody please tell that ceiling tube it is not a disco.” Nobody laughs except Will."],
-      ["w", "Lunch?", { a: { turn: 1 } }],
-      ["m", "Tater tots."],
-      ["w", "Tater tots."],
+      ["w", "So what’s on page two of your head?", { a: { turn: 1 } }],
+      ["m", "Tater tots. Page two is entirely tater tots."],
+      ["w", "…I can’t argue with the research."],
       ["n", "They pack up slowly, the way you do when you would rather not be the first to leave. A chair scrapes. The tubes hum. They go together.", { hearts: 2, a: { sx: 12 }, b: { sx: -12 } }]] }
   ];
 
@@ -23044,7 +23046,7 @@
     const { sv, rnd, anim, el } = sh.kit;
     const { box, sub, field, caption, pill, close, later } = sh;
     const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const asleep = hkSleep.get(), here = !asleep && hkWhere.school(), empty = !here;      // Will and Mike are in class only on a school day, between breakfast and three
+    const preview = !!window.__ao3HhPreview, asleep = !preview && hkSleep.get(), here = preview || (!asleep && hkWhere.school()), empty = !here;      // Will and Mike are in class only on a school day, between breakfast and three
     const say = t => { caption.textContent = t; };
     let leaving = false, tid = 0;
     sub.textContent = "hawkins · the high school · classroom";
@@ -23381,12 +23383,14 @@
     const hideBubble = () => { if (bub) { bub.remove(); bub = null; } };
     const speak = (who, text) => {                                                                          // the bubble sits over whoever speaks; ask the browser where their head is on screen
       hideBubble();
-      const key = who === "m" ? "b" : "a", F = FIG[key], pt = svg.createSVGPoint(); pt.x = F.cx + (PS[key] ? PS[key].sx || 0 : 0); pt.y = F.sy - 56 * F.s;
+      const key = who === "m" ? "b" : "a", F = FIG[key], pt = svg.createSVGPoint(); pt.x = F.cx + (PS[key] ? PS[key].sx || 0 : 0); pt.y = F.sy - 100 * F.s;
       const m = svg.getScreenCTM(), rc = ov.getBoundingClientRect(), sp = m ? pt.matrixTransform(m) : { x: rc.left + rc.width * 0.5, y: rc.top + rc.height * 0.5 };
-      const rawX = sp.x - rc.left, w = rc.width || 360, lo = w * 0.3, hi = w * 0.7, ax = Math.max(lo, Math.min(hi, rawX));
-      bub = el("div", `position:absolute;left:${ax.toFixed(0)}px;top:${Math.max(40, sp.y - rc.top).toFixed(0)}px;transform:translate(-50%,-100%);max-width:56%;box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,'Times New Roman',serif;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,0.35);pointer-events:none;z-index:5;animation:bfPop .25s ease-out both;`, text);
-      bub.appendChild(el("div", `position:absolute;bottom:-5px;left:calc(50% + ${(rawX - ax).toFixed(0)}px);width:10px;height:10px;margin-left:-5px;background:#fff6e0;transform:rotate(45deg);`));
+      const rawX = sp.x - rc.left, w = rc.width || 360;
+      bub = el("div", `position:absolute;left:0px;top:${Math.max(40, sp.y - rc.top).toFixed(0)}px;transform:translate(-50%,-100%);width:max-content;max-width:56%;box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,'Times New Roman',serif;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,0.35);pointer-events:none;z-index:5;animation:bfPop .25s ease-out both;`, text);
       ov.appendChild(bub);
+      const half = bub.offsetWidth / 2, cx = Math.max(half + 8, Math.min(w - half - 8, rawX)), tx = Math.max(14 - half, Math.min(half - 14, rawX - cx));     // centre on the speaker, stay on screen, keep the tail on the bubble
+      bub.style.left = cx.toFixed(0) + "px";
+      bub.appendChild(el("div", `position:absolute;bottom:-5px;left:calc(50% + ${tx.toFixed(0)}px);width:10px;height:10px;margin-left:-5px;background:#fff6e0;transform:rotate(45deg);`));
     };
     const setPose = patch => {
       KEYS.forEach(key => { if (!patch[key] || !PS[key]) return; const q = Object.assign({}, patch[key]); if (q.sx != null) { slide(key, q.sx, 900); delete q.sx; } PS[key] = Object.assign({}, PS[key], q); drawFig(key, PS[key]); });
@@ -23451,29 +23455,127 @@
 };
 
 // ════════ hawkins-high-dining.js ════════
-// hawkins-high-dining.js — 🍽️ the dining hall at Hawkins High (openHawkinsHighDining). The look only: nothing in it is tappable yet.
+// hawkins-high-dining.js — 🍽️ the dining hall at Hawkins High (openHawkinsHighDining). On a school day Will and Mike have lunch here (eight moments).
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["hawkins-high-dining"] = function (ctx) {
   'use strict';
-  const { hkShell, hkTimeGet, hkWxGet, HK_TIMES, HK_WX, hkWindowSky } = ctx.lib["hawkins-kit"];
+  const { hkShell, hkTimeGet, hkWxGet, HK_TIMES, HK_WX, hkWindowSky, bfFade, hkWhere, hkSleep, hkFindThem } = ctx.lib["hawkins-kit"];
+  const { bsKit } = ctx.lib["figures"];
+  const { hmSteadyCaption } = ctx.lib["house-menu"];
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openHawkinsHighHall = (...args) => world.openHawkinsHighHall(...args);
 
-  // ── THE DINING HALL: THE LOOK ONLY ──
+  // ── Will and Mike at lunch (the school day: hkWhere.school()) ──
+  // They sit side by side on the far bench of a table up front, facing you. Beats are [who, text, patch?] as in the hall; a patch can also carry
+  // food: { a: {...}, b: {...} } (what is on each tray: tots, pudding, milk, sandwich), table: ["die", "map"] and toss: "ab" | "ba" (a tot flies across).
+  const HD_KEY = "ao3-hd-moment";
+  const HD_MOMENTS = [
+    { name: "the pudding", beats: [
+      ["n", "Two trays, two sloppy joes, and one pudding cup each. Mike is studying his as if it owes him money."],
+      ["m", "This says chocolate. I want to see its papers.", { b: { mood: "smirk" } }],
+      ["w", "It’s pudding, Mike. It doesn’t have papers."],
+      ["m", "Exactly what an undocumented pudding would want you to think."],
+      ["w", "Then don’t eat it.", { a: { mood: "smirk" } }],
+      ["m", "And waste it? I’m donating it to science."],
+      ["n", "The pudding slides across the table and stops in front of Will.", { food: { a: { pudding: 2 }, b: { pudding: 0 } } }],
+      ["w", "Am I science?"],
+      ["m", "You’re the most scientific person at this table.", { b: { mood: "grin" } }],
+      ["w", "There are two of us.", { hearts: 1, a: { mood: "grin", blush: true } }]] },
+    { name: "the tot treaty", beats: [
+      ["n", "Mike has six tater tots. Will has three. An international incident is developing.", { food: { a: { tots: 3 }, b: { tots: 6 } } }],
+      ["w", "The lunch lady likes you better."],
+      ["m", "She likes my face. It says “growing boy.”", { b: { mood: "grin" } }],
+      ["w", "It says “didn’t eat breakfast.”", { a: { mood: "smirk" } }],
+      ["m", "I’m prepared to offer one tot, in exchange for your eraser."],
+      ["w", "Two tots. It’s the good eraser."],
+      ["m", "That’s robbery.", { b: { mood: "o" } }],
+      ["w", "That’s the market."],
+      ["n", "A tot crosses the border.", { toss: "ba", food: { a: { tots: 4 }, b: { tots: 5 } } }],
+      ["n", "Then another, which was not part of the treaty. Neither side mentions it.", { toss: "ba", hearts: 1, food: { a: { tots: 5 }, b: { tots: 4 } } }]] },
+    { name: "roll for lunch", beats: [
+      ["n", "Mike checks for teachers, then sets a twenty-sided die down between the trays.", { table: ["die"] }],
+      ["m", "Under ten, I eat the mystery vegetable. Over ten, you do."],
+      ["w", "Why am I in this?"],
+      ["m", "You’re in the party. The party shares danger.", { b: { mood: "smirk" } }],
+      ["n", "The die clatters, spins, and thinks about it.", { jig: true, b: { mood: "o" } }],
+      ["w", "Three.", { a: { mood: "grin" } }],
+      ["m", "That die is cursed."],
+      ["w", "That die is yours."],
+      ["m", "Then it’s disloyal and cursed."],
+      ["n", "Mike eats one green bean with enormous dignity. Will applauds very quietly.", { table: [], hearts: 1, a: { mood: "grin" }, b: { mood: "calm" } }]] },
+    { name: "the napkin map", beats: [
+      ["n", "Will has turned a napkin into a map. It has a river, a ruined tower and a ketchup lake.", { table: ["map"], a: { look: 1 } }],
+      ["m", "What’s in the tower?", { b: { mood: "o" } }],
+      ["w", "If I tell you, it’s not a tower any more. It’s a spoiler."],
+      ["m", "Is it a lich? Blink if it’s a lich."],
+      ["n", "Will does not blink for a very long time.", { a: { mood: "calm" } }],
+      ["m", "That’s worse. That’s so much worse."],
+      ["w", "Eat your lunch. Heroes need hit points.", { a: { mood: "smirk" } }],
+      ["m", "This is the best thing anyone’s ever made on a napkin."],
+      ["w", "…It’s only a napkin.", { a: { blush: true, mood: "smile" } }],
+      ["m", "Then don’t let anybody wipe their mouth on it.", { hearts: 1 }]] },
+    { name: "triangles", beats: [
+      ["n", "Mike unwraps a sandwich from home. It has been cut into triangles.", { food: { b: { sandwich: 1 } } }],
+      ["w", "Triangles.", { a: { mood: "grin" } }],
+      ["m", "Don’t."],
+      ["w", "I didn’t say anything. I said a shape."],
+      ["m", "My mom thinks I’m five.", { b: { mood: "calm", blush: true } }],
+      ["w", "Triangles taste better. It’s more corners."],
+      ["m", "That isn’t how taste works."],
+      ["w", "Then you won’t mind if I test it."],
+      ["n", "Half the sandwich moves to Will’s tray. Mike had already turned it that way.", { hearts: 1, food: { a: { sandwich: 1 } }, b: { mood: "smile" } }]] },
+    { name: "milk", beats: [
+      ["n", "Mike has been wrestling his milk carton for a full minute. It now opens on neither side."],
+      ["m", "It says “open here.” I opened here. It lied.", { b: { mood: "o" } }],
+      ["w", "You opened both heres."],
+      ["m", "There shouldn’t be two heres. That’s a design flaw."],
+      ["n", "Will takes the carton, pinches one corner and hands it back, open, without looking.", { a: { mood: "smirk" }, food: { b: { milk: 2 } } }],
+      ["m", "How."],
+      ["w", "I read the instructions with my fingers."],
+      ["m", "Show-off.", { b: { mood: "grin" } }],
+      ["w", "You’re welcome.", { hearts: 1, a: { mood: "grin" }, jig: true }]] },
+    { name: "the loud table", beats: [
+      ["n", "Somebody drops a whole tray across the room. Two hundred kids cheer. Will’s shoulders jump.", { a: { mood: "calm", look: 0 } }],
+      ["m", "Ten out of ten. Great distance on the peas.", { b: { mood: "smirk" } }],
+      ["w", "It’s really loud in here."],
+      ["n", "Mike stops chewing. He shifts along the bench until their elbows touch.", { b: { sx: -12, mood: "calm" } }],
+      ["m", "Okay. New game. Only listen to me."],
+      ["w", "That’s a terrible game."],
+      ["m", "Fact one. Tots are just potatoes that believed in themselves."],
+      ["w", "Keep going.", { a: { mood: "smile", look: 1 } }],
+      ["m", "Fact two. I have no fact two.", { b: { mood: "grin" } }],
+      ["n", "Will laughs, and the room gets smaller and easier.", { hearts: 2, a: { mood: "grin" } }]] },
+    { name: "five more minutes", beats: [
+      ["n", "The clock over the counter says lunch is nearly over. Neither tray is empty."],
+      ["w", "We’ve got five minutes."],
+      ["m", "Five minutes is loads. You can do a whole campaign in five minutes."],
+      ["w", "You once took five minutes to open a door."],
+      ["m", "It was a suspicious door.", { b: { mood: "smirk" } }],
+      ["w", "It was a pantry."],
+      ["m", "A suspicious pantry."],
+      ["n", "They eat the last tots at the same speed, so that nobody has to finish first.", { hearts: 1, food: { a: { tots: 0 }, b: { tots: 0 } } }]] }
+  ];
+
+  // ── THE DINING HALL ──
   // Seen from the doors, looking down a big, high room (one-point perspective, vanishing point 180, 300 in a 360 x 640 view). It is made to
   // feel roomy: a tall ceiling with steel beams, hanging pendant lamps and a string of pennants, wide aisles, only six long tables, three rows of two
   // facing the front with a wide aisle down the middle, and tall windows down the left wall (the sky follows the live time and weather, and by
   // day sunlight lies across the floor). Far wall: the serving counter with a sneeze guard, hot pans, a tray rail and stacked trays, a
   // kitchen pass-through with a half-raised shutter and hanging pots, a chalk menu board and a round clock. Right wall: banners, steel kitchen
-  // doors with round windows, and a recycling station. A big plant in the near corner. Nobody there yet.
+  // doors with round windows, and a recycling station. A big plant in the near corner. On a school day Will and Mike have lunch up front.
   function openHawkinsHighDining() {
     const sh = hkShell("ao3-hawkins-high-dining", "\u{1F3EB} Hawkins High");
-    const { sv, rnd } = sh.kit;
-    const { box, sub, field, caption, pill, close } = sh;
+    const { sv, rnd, anim, el } = sh.kit;
+    const { box, sub, field, caption, pill, close, later } = sh;
+    const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const preview = !!window.__ao3HhPreview, asleep = !preview && hkSleep.get(), empty = !preview && (asleep || !hkWhere.school());
+    const say = t => { caption.textContent = t; };
+    let leaving = false, tid = 0;
     sub.textContent = "hawkins · the high school · dining hall";
     caption.textContent = "The dining hall. Long tables, tall windows, and room to spare.";
     caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
+    hmSteadyCaption(sh);
     box.style.background = "#242b36";
 
     const VW = 360, VPX = 180, VPY = 300, HW = 250, CH = 330;     // CH: how high the ceiling is (the classroom's is 250)
@@ -23656,7 +23758,7 @@
 
     // ── the long tables, far rows first: they run across the room (facing the front), three rows of two with a wide aisle down the middle.
     //    A bench sits on each long side, so whoever sits on the near bench faces the serving counter ──
-    const table = (u0, u1, t, k) => {
+    const table = (u0, u1, t, k, sit) => {
       const d = 0.028, H = 108, BH = 62, s = sc(t), left = (u0 + u1) < 0, m = 0.03;
       const bench = tb => {                                                                                        // a bench along one long side
         const bd = 0.02;
@@ -23668,6 +23770,7 @@
       };
       bench(t + 0.07);                                                                                             // the far bench, behind the table
       [u0 + 0.05, u1 - 0.05].forEach(uu => [t - d + 0.008, t + d - 0.008].forEach(tt => line(P(uu, tt, H - 6), P(uu, tt, 0), { stroke: STEEL_D, "stroke-width": f1(2.2 * sc(tt)) })));   // the legs
+      if (sit) sit();                                                                                             // drawn behind the table top
       const ex = left ? u1 : u0;
       poly([P(ex, t + d, H), P(ex, t - d, H), P(ex, t - d, H - 9), P(ex, t + d, H - 9)], { fill: BLUE_D });         // the end edge facing the aisle
       poly([P(u0, t - d, H), P(u1, t - d, H), P(u1, t - d, H - 9), P(u0, t - d, H - 9)], { fill: BLUE });            // the long edge facing you
@@ -23711,14 +23814,150 @@
       for (let i = 0; i < 9; i++) { const ang = -80 + i * 20, a = ang * Math.PI / 180, len = (44 + (i % 3) * 14) * s; A("ellipse", { cx: f1(p[0] + Math.sin(a) * len * 0.55), cy: f1(p[1] - 36 * s - Math.cos(a) * len * 0.8), rx: f1(7 * s), ry: f1(16 * s), fill: i % 2 ? "#4a7a52" : "#5a8a5a", transform: `rotate(${ang} ${f1(p[0] + Math.sin(a) * len * 0.55)} ${f1(p[1] - 36 * s - Math.cos(a) * len * 0.8)})` }); }
     }
 
+    // ── Will and Mike at their table, up front ──
+    const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);
+    sv("rect", { width: 16, height: 16, fill: "#d8c9b0" }, plaid); sv("rect", { y: 0, width: 16, height: 1.1, fill: "#8a2c44" }, plaid); sv("rect", { y: 2.1, width: 16, height: 3, fill: "#2b3862" }, plaid); sv("rect", { y: 5.9, width: 16, height: 1, fill: "#8a2c44" }, plaid);
+    const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);
+    sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
+    sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit);
+
+    const TOPY = 482, KEYS = ["a", "b"], PS = { a: null, b: null };                                              // TOPY: the table top, in screen units
+    const FIG = { a: { cx: 145, s: 1, len: 146, u: 21, f: 20, sl: [-21, 5], sr: [21, 5] }, b: { cx: 217, s: 1, len: 149, u: 23, f: 22, sl: [-22.5, 5], sr: [22.5, 5], tw: 0.92 } };
+    const clear = n => { while (n.firstChild) n.removeChild(n.firstChild); };
+    let bodyL = null, armL = null, foodL = null, heartsG = null, kit = null;
+    const FOOD0 = { a: { tots: 4, pudding: 1, milk: 1, sandwich: 0 }, b: { tots: 4, pudding: 1, milk: 1, sandwich: 0 } };
+    let FOOD = null, ON = [];
+    if (!empty) {
+      table(-0.5, 0.5, 0.11, 1, () => {
+        bodyL = A("g", {});
+        KEYS.forEach(k => {
+          const F = FIG[k]; F.sy = TOPY - 52 * F.s;
+          [-1, 1].forEach(d => {                                                                                  // shins and shoes under the table
+            const x = F.cx + d * 11;
+            A("rect", { x: x - 7, y: TOPY + 4, width: 14, height: 84, rx: 5, fill: k === "a" ? "#3f5878" : "#2c3140" }, bodyL);
+            A("ellipse", { cx: x + d * 2, cy: TOPY + 90, rx: 10, ry: 5, fill: k === "a" ? "#e9e4d6" : "#1c1c22" }, bodyL);
+          });
+          F.g1 = A("g", {}, bodyL); F.r1 = A("g", {}, F.g1); F.b1 = anim(A("g", {}, F.r1), `animation:hkBreathe ${k === "a" ? 4.2 : 4.8}s ease-in-out infinite;`);
+        });
+      });
+      armL = A("g", {}); foodL = A("g", { "pointer-events": "none" }); heartsG = A("g", { "pointer-events": "none" });
+      kit = bsKit(sv, anim, FIG);
+      KEYS.forEach(k => { const F = FIG[k]; F.g2 = A("g", {}, armL); F.r2 = A("g", {}, F.g2); F.b2 = anim(A("g", {}, F.r2), `animation:hkBreathe ${k === "a" ? 4.2 : 4.8}s ease-in-out infinite;`); });
+    }
+
+    // the trays: sloppy joe, tots, pudding cup, milk carton (and a sandwich cut into triangles)
+    const TRAY = { a: 146, b: 214 };
+    const drawFood = () => {
+      clear(foodL);
+      KEYS.forEach(k => {
+        const x = TRAY[k], f = FOOD[k], y = TOPY + 3, E = (tag, a) => sv(tag, a, foodL);
+        E("path", { d: `M${x - 25} ${y - 7} H${x + 25} L${x + 29} ${y + 9} H${x - 29} Z`, fill: k === "a" ? "#3c6e9a" : "#c8503c", stroke: "#2a2630", "stroke-width": 0.6 });
+        E("path", { d: `M${x - 18} ${y + 1} q8 -11 16 0 z`, fill: "#d99a4a" }); E("rect", { x: x - 19, y: y + 1, width: 18, height: 2.6, fill: "#8a3a24" }); E("rect", { x: x - 18, y: y + 3.4, width: 16, height: 2.4, rx: 1, fill: "#c8853c" });
+        for (let n = 0; n < f.tots; n++) E("rect", { x: x + 1 + (n % 3) * 5.6, y: y + 2 - Math.floor(n / 3) * 4.4, width: 5, height: 4, rx: 1.6, fill: "#d8a042", stroke: "#9a6a22", "stroke-width": 0.5 });
+        for (let n = 0; n < f.pudding; n++) { const px = x - 23 + n * 10; E("path", { d: `M${px} ${y - 10} h9 l-1.5 8 h-6 z`, fill: "#e8edf0", stroke: "#8a929a", "stroke-width": 0.5 }); E("ellipse", { cx: px + 4.5, cy: y - 10, rx: 4.5, ry: 1.6, fill: "#6a4028" }); }
+        if (f.milk) { E("path", { d: `M${x + 14} ${y - 16} h10 v16 h-10 z`, fill: "#f4f0e8", stroke: "#8a929a", "stroke-width": 0.5 }); E("path", { d: `M${x + 14} ${y - 16} l5 -5 l5 5 z`, fill: f.milk === 2 ? "#3a3a42" : "#d8dce0" }); E("rect", { x: x + 14, y: y - 11, width: 10, height: 5, fill: "#c0392b" }); }
+        if (f.sandwich) E("path", { d: `M${x - 7} ${y - 4} l8 -9 l8 9 z`, fill: "#f0d8a8", stroke: "#b88a50", "stroke-width": 1.2 });
+      });
+      if (ON.includes("die")) { sv("path", { d: "M180 472 l8 4.6 v9 l-8 4.6 l-8 -4.6 v-9 z", fill: "#7a3a8a", stroke: "#e8d0f0", "stroke-width": 0.8 }, foodL); sv("path", { d: "M180 475 l6 10 h-12 z", fill: "none", stroke: "#e8d0f0", "stroke-width": 0.6 }, foodL); }
+      if (ON.includes("map")) { const g = sv("g", { transform: "rotate(-4 180 487)" }, foodL); sv("rect", { x: 162, y: 477, width: 36, height: 20, fill: "#fbf8ee", stroke: "#b8b098", "stroke-width": 0.6 }, g); sv("path", { d: "M165 492 q7 -10 14 -5 t15 -7", stroke: "#3c6e9a", "stroke-width": 1.2, fill: "none" }, g); sv("path", { d: "M168 484 v-4 h2 v1.6 h2 v-1.6 h2 v4 z", fill: "#5a5444" }, g); sv("ellipse", { cx: 190, cy: 490, rx: 4, ry: 2.4, fill: "#c0392b" }, g); }
+    };
+    const toss = dir => {
+      if (reduce) return;
+      const from = TRAY[dir[0]] + 6, to = TRAY[dir[1]] + 6, dot = sv("rect", { x: -3, y: -2.5, width: 6, height: 5, rx: 2, fill: "#d8a042", stroke: "#9a6a22", "stroke-width": 0.6 }, heartsG);
+      const t0 = performance.now(), tick = now => { const u = Math.min(1, (now - t0) / 700); dot.setAttribute("transform", `translate(${(from + (to - from) * u).toFixed(1)} ${(TOPY + 2 - Math.sin(u * Math.PI) * 34).toFixed(1)}) rotate(${(u * 360).toFixed(0)})`); if (u < 1 && dot.isConnected) requestAnimationFrame(tick); else dot.remove(); };
+      requestAnimationFrame(tick);
+    };
+
+    const BASE = { a: { sx: 0, head: [1, 1, 3], mood: "smile", look: 1 }, b: { sx: 0, head: [-1, 1, -3], mood: "smile", look: -1 } };
+    const drawFig = k => {
+      const F = FIG[k], p = PS[k], tr = `translate(${(F.cx + (p.sx || 0)).toFixed(1)} ${F.sy.toFixed(1)}) scale(${F.s})`;
+      clear(F.b1); clear(F.b2); F.g1.setAttribute("transform", tr); F.g2.setAttribute("transform", tr);
+      const tg = sv("g", {}, F.b1);
+      (k === "a" ? kit.torsoA : kit.torsoB)(F.tw ? sv("g", { transform: `scale(${F.tw} 1)` }, tg) : tg);
+      [true, false].forEach(left => kit.drawArm(F.b2, k, left, [(left ? -1 : 1) * 31, 44], 0, 0, 0, left ? F.sl : F.sr));   // hands resting by the tray
+      (k === "a" ? kit.headA : kit.headB)(tg, p);
+    };
+
+    // hearts, the speech bubble and the director
+    const HEART = "M0 2.6 C-7 -2.4 -3.4 -7.6 0 -3.8 C3.4 -7.6 7 -2.4 0 2.6 Z", HCOL = ["#ff8fb1", "#ff6f91", "#ffc0d6"];
+    if (!document.getElementById("ao3-bf-css")) { const st = document.createElement("style"); st.id = "ao3-bf-css"; st.textContent = "@keyframes bfHeart{0%{opacity:0;transform:translate(0,0) scale(.4)}15%{opacity:.95}70%{opacity:.8}100%{opacity:0;transform:translate(var(--dx,0px),-92px) scale(1.15)}}@keyframes bfPop{0%{opacity:0;transform:translate(-50%,-100%) scale(.85)}100%{opacity:1;transform:translate(-50%,-100%) scale(1)}}"; (document.head || document.documentElement).appendChild(st); }
+    const puff = n => {
+      if (reduce) return;
+      for (let i = 0; i < n; i++) later(() => {
+        const w = A("g", { transform: `translate(${(180 + (Math.random() - 0.5) * 30).toFixed(1)} ${(396 + Math.random() * 8).toFixed(1)}) scale(${(1 + Math.random() * 0.5).toFixed(2)})` }, heartsG);
+        anim(sv("path", { d: HEART, fill: HCOL[Math.floor(Math.random() * HCOL.length)] }, w), `--dx:${((Math.random() - 0.5) * 30).toFixed(0)}px;animation:bfHeart 2.4s ease-out forwards;`);
+        later(() => w.remove(), 2600);
+      }, i * 380);
+    };
+    const ov = el("div", "position:absolute;inset:0;pointer-events:none;overflow:hidden;");
+    let bub = null;
+    const hideBubble = () => { if (bub) { bub.remove(); bub = null; } };
+    const speak = (who, text) => {
+      hideBubble();
+      const k = who === "m" ? "b" : "a", F = FIG[k], pt = svg.createSVGPoint(); pt.x = F.cx + (PS[k].sx || 0); pt.y = F.sy - 82 * F.s;
+      const m = svg.getScreenCTM(), rc = ov.getBoundingClientRect(), sp = m ? pt.matrixTransform(m) : { x: rc.left + rc.width / 2, y: rc.top + rc.height / 2 };
+      const rawX = sp.x - rc.left, w = rc.width || 360;
+      bub = el("div", `position:absolute;left:0px;top:${Math.max(40, sp.y - rc.top).toFixed(0)}px;transform:translate(-50%,-100%);width:max-content;max-width:62%;box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,'Times New Roman',serif;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,0.35);z-index:5;animation:bfPop .25s ease-out both;`, text);
+      ov.appendChild(bub);
+      const half = bub.offsetWidth / 2, cx = Math.max(half + 8, Math.min(w - half - 8, rawX)), tx = Math.max(14 - half, Math.min(half - 14, rawX - cx));
+      bub.style.left = cx.toFixed(0) + "px";
+      bub.appendChild(el("div", `position:absolute;bottom:-5px;left:calc(50% + ${tx.toFixed(0)}px);width:10px;height:10px;margin-left:-5px;background:#fff6e0;transform:rotate(45deg);`));
+    };
+    const setPose = patch => {
+      KEYS.forEach(k => { if (patch[k]) { PS[k] = Object.assign({}, PS[k], patch[k]); drawFig(k); } });
+      if (patch.food) KEYS.forEach(k => { if (patch.food[k]) FOOD[k] = Object.assign({}, FOOD[k], patch.food[k]); });
+      if (patch.table) ON = patch.table;
+      if (patch.food || patch.table) drawFood();
+      if (patch.toss) toss(patch.toss);
+      if (patch.jig && !reduce) KEYS.forEach(k => [FIG[k].r1, FIG[k].r2].forEach(n => { try { n.animate([{ transform: "translateY(0)" }, { transform: "translateY(-3px)" }, { transform: "translateY(0)" }], { duration: 420, easing: "ease-out" }); } catch {} }));
+      if (patch.hearts) puff(patch.hearts);
+    };
+    let mi = 0, bi = 0, playing = false;
+    const readTime = t => 2600 + t.length * 48;
+    const step = () => {
+      clearTimeout(tid);
+      const M = HD_MOMENTS[mi];
+      if (bi >= M.beats.length) { playing = false; hideBubble(); say("The moment settles. Tap either of them for another."); tid = setTimeout(another, reduce ? 6000 : 13000); return; }
+      const [who, text, patch] = M.beats[bi++];
+      setPose(patch || {});
+      if (who === "n") { hideBubble(); say(text); } else speak(who, text);
+      tid = setTimeout(step, readTime(text));
+    };
+    const play = i => {
+      clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble();
+      FOOD = { a: Object.assign({}, FOOD0.a), b: Object.assign({}, FOOD0.b) }; ON = []; drawFood();
+      KEYS.forEach(k => { PS[k] = Object.assign({}, BASE[k]); drawFig(k); });
+      try { localStorage.setItem(HD_KEY, String(mi)); } catch {}
+      say("Lunch. Will and Mike have the table up front to themselves.");
+      tid = setTimeout(step, reduce ? 300 : 1100);
+    };
+    const another = () => { let k = Math.floor(Math.random() * (HD_MOMENTS.length - 1)); if (k >= mi) k++; play(k); };
+    const next = () => { if (playing) step(); else another(); };
+    sh.onClose = () => { clearTimeout(tid); hideBubble(); };
+
     // ── a soft shade into the corners and down the walls ──
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hhd-side)", "pointer-events": "none" });
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hhd-vig)", "pointer-events": "none" });
 
-    field.appendChild(svg);
+    // Will and Mike: tap either for the next line
+    if (!empty) KEYS.forEach(k => {
+      const F = FIG[k], hit = A("rect", { x: F.cx - 34, y: F.sy - 56, width: 68, height: 112, fill: "transparent", "pointer-events": "all" });
+      hit.style.cursor = "pointer"; hit.setAttribute("role", "button"); hit.setAttribute("aria-label", k === "a" ? "Will" : "Mike");
+      hit.addEventListener("click", next);
+    });
+
+    field.appendChild(svg); field.appendChild(ov);
+    if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); }
+    else pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
     pill("\u{1F6AA} hallway", "Back out to the hallway", () => { close(); openHawkinsHighHall(); });
     pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { close(); world.openHawkins(); });
     document.body.appendChild(sh.back);
+    if (empty) say(asleep ? "The dining hall is dark and quiet: Will and Mike are fast asleep " + hkSleep.up() + "." : "The dining hall. Long tables, tall windows, and room to spare." + hkWhere.hint());
+    else {
+      let first = Math.floor(Math.random() * HD_MOMENTS.length);
+      try { const last = parseInt(localStorage.getItem(HD_KEY), 10); if (last >= 0 && last < HD_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (HD_MOMENTS.length - 1))) % HD_MOMENTS.length; } catch {}
+      play(first);
+    }
   }
 
   return { openHawkinsHighDining };
@@ -30910,7 +31149,7 @@ window.__ao3WorldInit = function (core) {
   function openStainedGlass() { return world.openChapel(); }
   world.openStainedGlass = openStainedGlass;
 
-  const PUBLIC = ["openGraveyard", "openGraveyardGrounds", "openCelebration", "openConstellation", "openEveningSky", "openAquarium", "openBookshelf", "openGarden", "openStainedGlass", "openHollowbrook", "openChapel", "openBellTower", "openHawkins", "openWheelers", "openBasement", "openBasementFort", "openFortInside", "openSoftLanding", "openHome"];
+  const PUBLIC = ["openHawkinsHighHall", "openGraveyard", "openGraveyardGrounds", "openCelebration", "openConstellation", "openEveningSky", "openAquarium", "openBookshelf", "openGarden", "openStainedGlass", "openHollowbrook", "openChapel", "openBellTower", "openHawkins", "openWheelers", "openBasement", "openBasementFort", "openFortInside", "openSoftLanding", "openHome"];
   const missing = PUBLIC.filter(n => typeof world[n] !== "function");
   if (missing.length) throw new Error("world: missing " + missing.join(", ") + ". Load every file listed in manifest.json before calling __ao3WorldInit.");
   try { void ctx.lib["hawkins-kit"]; } catch (e) {}      // start the shared environment now so the real Rožnov weather is fetched before any scene opens

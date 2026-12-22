@@ -2494,7 +2494,7 @@ try {
   // bookshelf, garden, stained glass) are drawn by world.js, which only the web app ships. It is
   // fetched the first time one is opened, so AO3 pages never carry it and the app's first paint
   // doesn't wait for it. `keepsakes.openX()` is what every button in the app calls.
-  const WORLD_NAMES = ["openGraveyard","openGraveyardGrounds","openCelebration","openConstellation","openAquarium","openBookshelf","openGarden","openStainedGlass","openHollowbrook","openChapel","openWheelers","openSoftLanding","openHome","openTonight"];
+  const WORLD_NAMES = ["openHawkinsHighHall","openGraveyard","openGraveyardGrounds","openCelebration","openConstellation","openAquarium","openBookshelf","openGarden","openStainedGlass","openHollowbrook","openChapel","openWheelers","openSoftLanding","openHome","openTonight"];
   const WORLD_URL = (document.currentScript && document.currentScript.src) ? new URL("world.js", document.currentScript.src).href : "world.js";
   let worldPromise = null;
   function loadWorld() {
@@ -25235,6 +25235,22 @@ try {
     homeLi.appendChild(homeNavBtn);
     wheelersLi.after(homeLi);
 
+    // TEMPORARY: look at the Hawkins High scenes outside school hours (delete this block, and the __ao3HhPreview checks in world.js, when done)
+    const schoolPreviewLi = document.createElement("li");
+    const schoolPreviewBtn = document.createElement("a");
+    schoolPreviewBtn.textContent = "School preview";
+    schoolPreviewBtn.href = "javascript:void(0)";
+    schoolPreviewBtn.style.cursor = "pointer";
+    schoolPreviewBtn.onclick = () => {
+      if (!window.__ao3Extras) return;
+      window.__ao3HhPreview = true;                       // Will and Mike are "at school" until you leave the building
+      window.__ao3Extras.openHawkinsHighHall().then(() => {
+        const watch = setInterval(() => { if (!document.querySelector('[id^="ao3-hawkins-high"]')) { window.__ao3HhPreview = false; clearInterval(watch); } }, 500);
+      });
+    };
+    schoolPreviewLi.appendChild(schoolPreviewBtn);
+    homeLi.after(schoolPreviewLi);
+
     // and the evening recap, any time (web app only: the card lives in world.js)
     if (window.__ao3WebApp) {
       const tonightLi = document.createElement("li");
@@ -25244,7 +25260,7 @@ try {
       tonightNavBtn.style.cursor = "pointer";
       tonightNavBtn.onclick = () => { try { window.__ao3Extras && window.__ao3Extras.openTonight(); } catch (e) { console.error(e); } };
       tonightLi.appendChild(tonightNavBtn);
-      homeLi.after(tonightLi);
+      schoolPreviewLi.after(tonightLi);
     }
   }
   periodCloseBtn.onclick  = closePeriodTracker;
