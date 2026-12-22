@@ -2332,7 +2332,7 @@
     const today = D.getPragueTodayIso();                                                  // the app's day: it turns over at 2 am, Prague time
     const next = D.getPragueNow(); next.setDate(next.getDate() + 1);
     const tomorrow = D.toLocalIso(next);
-    const out = [], part = (icon, title, fn) => { let r; try { r = fn(); } catch { r = ["Couldn’t read this tonight."]; } const o = Array.isArray(r) ? { lines: r } : r; out.push({ icon, title, match: o.match, lines: (o.lines || []).filter(Boolean), big: o.big, pips: o.pips, bar: o.bar, score: o.score, day: o.day, chips: o.chips, until: o.until, moon: o.moon, versus: o.versus, pace: o.pace, daily: o.daily, full: o.full, week: o.week, dream: o.dream }); };
+    const out = [], part = (icon, title, fn) => { let r; try { r = fn(); } catch { r = ["Couldn’t read this tonight."]; } const o = Array.isArray(r) ? { lines: r } : r; out.push({ icon, title, match: o.match, star: o.star, lines: (o.lines || []).filter(Boolean), big: o.big, pips: o.pips, bar: o.bar, score: o.score, day: o.day, chips: o.chips, until: o.until, moon: o.moon, versus: o.versus, pace: o.pace, daily: o.daily, full: o.full, week: o.week, dream: o.dream }); };
     const entry = () => D.getMoodForDate(today);
     let stats = null; try { stats = D.getPeriodStats(); } catch {}
 
@@ -2436,7 +2436,10 @@
       const ahead = week.some(n => n.q != null) ? week : null;
       if (!p || !p.ready || p.avgSleep == null) return { week: ahead, lines: ["Not enough sleep logs to predict yet."] };
       const diff = p.sleepDiff, vs = diff == null ? "" : Math.abs(diff) < 0.15 ? "About your usual." : Math.abs(diff).toFixed(1) + (diff > 0 ? " above" : " below") + " your usual.";
-      return { pips: [["Likely " + (NS_SLEEP[Math.round(p.avgSleep)] || "okay"), Math.round(p.avgSleep)]], lines: [vs], week: ahead };
+      // a small star if that cycle day has ever had a night logged at 2 or lower, however good the usual is
+      const b = D.getMoodStatsByCycleDay()[stats.currentCycleDay + 1];
+      const star = !!b && Object.keys(b.sleepValues).some(v => Number(v) <= 2);
+      return { star, pips: [["Likely " + (NS_SLEEP[Math.round(p.avgSleep)] || "okay"), Math.round(p.avgSleep)]], lines: [vs], week: ahead };
     });
     part("🌤️", "Tomorrow’s weather", () => {
       const f = hkForecast(tomorrow);
@@ -2652,7 +2655,12 @@
       }
       if (s.pips) s.pips.forEach(([label, n]) => {
         const r = el("div", "display:flex;align-items:center;justify-content:space-between;gap:10px;margin:3px 0;min-width:0;");
-        r.appendChild(el("span", "", label));
+        const name = el("span", "", label);
+        if (s.star) {
+          const mark = el("span", "margin-left:5px;font-size:11px;vertical-align:top;color:" + GOLD + ";text-shadow:0 0 6px rgba(255,226,168,0.8);", "★");
+          mark.setAttribute("role", "img"); mark.setAttribute("aria-label", "you have slept badly on this cycle day before"); name.appendChild(mark);
+        }
+        r.appendChild(name);
         const dots = el("span", "display:inline-flex;flex:none;gap:5px;");
         for (let d = 1; d <= 5; d++) dots.appendChild(el("span", "width:9px;height:9px;border-radius:50%;" + (d <= n ? "background:" + GOLD + ";box-shadow:0 0 6px rgba(255,226,168,0.55);" : "background:rgba(255,255,255,0.12);"), ""));
         r.appendChild(dots); box.appendChild(r);
@@ -2818,7 +2826,29 @@
         quote.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggleWords(); } });
         const note = el("div", "font-size:11px;color:" + LILAC + ";margin-top:4px;");
         const words = el("div", "display:flex;flex-wrap:nowrap;gap:4px;margin-top:4px;overflow-x:auto;scrollbar-width:none;");
-        tucked.appendChild(note); tucked.appendChild(words);
+        // words from earlier nights, offered as soon as the box is tapped (most used first)
+        const picks = el("div", "display:none;flex-wrap:wrap;gap:5px;margin-top:6px;");
+        let picking = false;
+        const drawPicks = () => {
+          picks.textContent = "";
+          const today = (log[dr.today] || {}).words || [], typed = dgWord(inp.value.split(",").pop()), uses = {};
+          Object.keys(log).filter(d => d !== dr.today).sort().reverse().forEach(d => (log[d].words || []).forEach(w => { uses[w] = (uses[w] || 0) + 1; }));
+          const list = Object.keys(uses).filter(w => !today.includes(w) && w.includes(typed)).sort((a, b) => uses[b] - uses[a]).slice(0, 10);
+          list.forEach(w => {
+            const b = el("button", "font:inherit;font-size:12px;padding:3px 10px;border-radius:999px;border:1px dashed rgba(200,184,255,0.4);background:rgba(255,255,255,0.05);color:#e4def8;cursor:pointer;", w);
+            b.type = "button";
+            b.addEventListener("click", () => {
+              const r = rec(); if (r.words.length < 12) r.words.push(w);
+              // drop the half-typed word this one replaces, keep anything typed before a comma
+              inp.value = inp.value.slice(0, inp.value.lastIndexOf(",") + 1);
+              dgSave(log); drawWords(); drawPicks(); recall(w);
+            });
+            picks.appendChild(b);
+          });
+          picks.style.display = picking && list.length && today.length < 12 ? "flex" : "none";
+        };
+        inp.addEventListener("focus", () => { picking = true; drawPicks(); });
+        tucked.appendChild(picks); tucked.appendChild(note); tucked.appendChild(words);
         const recall = w => {
           note.textContent = "";
           if (!w) return;
@@ -2831,7 +2861,7 @@
             const n = seen(w).length + 1, c = el("span", "flex:none;display:inline-flex;align-items:center;gap:3px;font-size:11px;line-height:1.3;padding:1px 4px 1px 8px;border-radius:999px;background:rgba(255,226,168,0.1);border:1px solid rgba(255,226,168,0.22);color:#f6ecd4;", w + (n > 1 ? " · " + n + "×" : ""));
             const x = el("button", "font:inherit;font-size:11px;line-height:1;padding:0 2px;border:0;background:none;color:" + LILAC + ";cursor:pointer;", "×");
             x.type = "button"; x.setAttribute("aria-label", "Remove " + w);
-            x.addEventListener("click", () => { const r = rec(); r.words = r.words.filter(v => v !== w); dgSave(log); drawWords(); });
+            x.addEventListener("click", () => { const r = rec(); r.words = r.words.filter(v => v !== w); dgSave(log); drawWords(); drawPicks(); });
             c.appendChild(x); words.appendChild(c);
           });
         };
@@ -2840,9 +2870,9 @@
           const r = rec(); let last = "";
           ws.forEach(w => { if (!r.words.includes(w) && r.words.length < 12) r.words.push(w); last = w; });
           const hit = last && seen(last).length ? last : "";
-          dgSave(log); inp.value = ""; drawWords(); recall(hit);
+          dgSave(log); inp.value = ""; drawWords(); drawPicks(); recall(hit);
         };
-        inp.addEventListener("input", () => recall(dgWord(inp.value.split(",").pop())));
+        inp.addEventListener("input", () => { recall(dgWord(inp.value.split(",").pop())); drawPicks(); });
         inp.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); commit(); } });
         add.addEventListener("click", commit);
         paint(); drawWords();
