@@ -9968,13 +9968,17 @@ try {
           const expectedAtDayStart = monthCap * (now.getDate() - 1) / lastDayOfMonth;
           const steadyWordsLeft   = Math.max(0, monthTarget - expectedAtDayStart);
           const steadyWordsPerDay = Math.ceil(steadyWordsLeft / daysLeft);
-          const paceAdjustment    = steadyWordsPerDay - wordsPerDay;
+          // Once you read past today's target, show what that does from tomorrow,
+          // instead of staying frozen at this morning's lead/deficit.
+          const overToday = todayWords > wordsPerDay && daysLeft > 1;
+          const nextPerDay = overToday ? Math.ceil(wordsLeft / (daysLeft - 1)) : wordsPerDay;
+          const paceAdjustment    = steadyWordsPerDay - nextPerDay;
           const goalDetail =
             `${daysLeft} day${daysLeft !== 1 ? "s" : ""} left · ${formatReadingTime(wordsLeft)} total left` +
             (paceAdjustment > 0
-              ? `  ·  ~${paceAdjustment.toLocaleString()} fewer/day (${formatReadingTime(paceAdjustment)}) thanks to your lead`
+              ? `  ·  ~${paceAdjustment.toLocaleString()} fewer/day (${formatReadingTime(paceAdjustment)}) thanks to your lead${overToday ? " from tomorrow" : ""}`
               : paceAdjustment < 0
-                ? `  ·  ~${(-paceAdjustment).toLocaleString()} more/day (${formatReadingTime(-paceAdjustment)}) to make up your deficit`
+                ? `  ·  ~${(-paceAdjustment).toLocaleString()} more/day (${formatReadingTime(-paceAdjustment)}) to make up your deficit${overToday ? " from tomorrow" : ""}`
                 : "");
 
           addRow(statRow(
@@ -15696,13 +15700,17 @@ try {
       const expectedAtDayStart = monthCap * (now.getDate() - 1) / lastDayOfMonth;
       const steadyWordsLeft   = Math.max(0, monthTarget - expectedAtDayStart);
       const steadyWordsPerDay = Math.ceil(steadyWordsLeft / daysLeft);
-      const paceAdjustment    = steadyWordsPerDay - wordsPerDay;
+      // Once you read past today's target, show what that does from tomorrow,
+      // instead of staying frozen at this morning's lead/deficit.
+      const overToday = todayWords > wordsPerDay && daysLeft > 1;
+      const nextPerDay = overToday ? Math.ceil(wordsLeft / (daysLeft - 1)) : wordsPerDay;
+      const paceAdjustment    = steadyWordsPerDay - nextPerDay;
       const goalDetail =
         `${daysLeft} day${daysLeft !== 1 ? "s" : ""} left · ${formatReadingTime(wordsLeft)} total left` +
         (paceAdjustment > 0
-          ? `  ·  ~${paceAdjustment.toLocaleString()} fewer/day (${formatReadingTime(paceAdjustment)}) thanks to your lead`
+          ? `  ·  ~${paceAdjustment.toLocaleString()} fewer/day (${formatReadingTime(paceAdjustment)}) thanks to your lead${overToday ? " from tomorrow" : ""}`
           : paceAdjustment < 0
-            ? `  ·  ~${(-paceAdjustment).toLocaleString()} more/day (${formatReadingTime(-paceAdjustment)}) to make up your deficit`
+            ? `  ·  ~${(-paceAdjustment).toLocaleString()} more/day (${formatReadingTime(-paceAdjustment)}) to make up your deficit${overToday ? " from tomorrow" : ""}`
             : "");
 
       popup.appendChild(statRow(
@@ -21330,69 +21338,73 @@ try {
     };
     ficPanel.appendChild(journalInner);
 
-    // Additive-only: reflects today's already-logged mood/energy back
-    // through the companion's voice. Doesn't touch mood/trinket/feeding
-    // mechanics or storage — purely a read of today's existing mood entry.
-    ficSectionLabel("Reflections");
-    const affirmationInner = document.createElement("div");
-    affirmationInner.style.cssText = ficDivider();
-    affirmationInner.innerHTML = `<span style="opacity:0.75;">✧ today —</span> ${getDailyAffirmation()}`;
-    ficPanel.appendChild(affirmationInner);
+    // Set to true to bring back the "Reflections" and "Close the day" sections.
+    const SHOW_COMPANION_REFLECTIONS = false;
+    if (SHOW_COMPANION_REFLECTIONS) {
+      // Additive-only: reflects today's already-logged mood/energy back
+      // through the companion's voice. Doesn't touch mood/trinket/feeding
+      // mechanics or storage — purely a read of today's existing mood entry.
+      ficSectionLabel("Reflections");
+      const affirmationInner = document.createElement("div");
+      affirmationInner.style.cssText = ficDivider();
+      affirmationInner.innerHTML = `<span style="opacity:0.75;">✧ today —</span> ${getDailyAffirmation()}`;
+      ficPanel.appendChild(affirmationInner);
 
-    const comfort = getComfortMessage();
-    if (comfort) {
-      const comfortInner = document.createElement("div");
-      comfortInner.style.cssText = ficDivider();
-      const icon = SYMPTOM_ICONS[comfort.symptom] || "🫂";
-      comfortInner.innerHTML = `<span style="opacity:0.75;">${icon} about yesterday —</span> ${comfort.msg}`;
-      ficPanel.appendChild(comfortInner);
-    } else {
-      const emptyInner = document.createElement("div");
-      emptyInner.style.cssText = `${ficDivider()} opacity:0.7;`;
-      emptyInner.textContent = "no symptoms logged yesterday.";
-      ficPanel.appendChild(emptyInner);
-    }
+      const comfort = getComfortMessage();
+      if (comfort) {
+        const comfortInner = document.createElement("div");
+        comfortInner.style.cssText = ficDivider();
+        const icon = SYMPTOM_ICONS[comfort.symptom] || "🫂";
+        comfortInner.innerHTML = `<span style="opacity:0.75;">${icon} about yesterday —</span> ${comfort.msg}`;
+        ficPanel.appendChild(comfortInner);
+      } else {
+        const emptyInner = document.createElement("div");
+        emptyInner.style.cssText = `${ficDivider()} opacity:0.7;`;
+        emptyInner.textContent = "no symptoms logged yesterday.";
+        ficPanel.appendChild(emptyInner);
+      }
 
-    // ── Tomorrow's outlook, once revealed ──
-    // Stays visible here from the moment the pill's tapped, straight through
-    // into the next day, right up until mood gets logged again and a fresh
-    // prediction is drawn + revealed — at which point it's replaced.
-    const revealedPrediction = getRevealedPredictionForToday();
-    if (revealedPrediction) {
-      const predictionInner = document.createElement("div");
-      predictionInner.style.cssText = `${ficDivider()} cursor:pointer;`;
-      const outlookLabel = revealedPrediction.isForToday ? "today's outlook" : "tomorrow's outlook";
-      predictionInner.innerHTML = `<span style="opacity:0.75;">${revealedPrediction.emoji} ${outlookLabel} —</span> ${revealedPrediction.title}: ${revealedPrediction.caption} <span style="opacity:0.6;">(${revealedPrediction.rating}/5)</span>`;
-      predictionInner.onclick = (e) => {
-        e.stopPropagation();
-        // Re-opening this line should just re-display what's already been
-        // revealed, never draw a new prediction on its own.
-        showPredictionPopup(revealedPrediction);
-      };
-      ficPanel.appendChild(predictionInner);
-    }
+      // ── Tomorrow's outlook, once revealed ──
+      // Stays visible here from the moment the pill's tapped, straight through
+      // into the next day, right up until mood gets logged again and a fresh
+      // prediction is drawn + revealed — at which point it's replaced.
+      const revealedPrediction = getRevealedPredictionForToday();
+      if (revealedPrediction) {
+        const predictionInner = document.createElement("div");
+        predictionInner.style.cssText = `${ficDivider()} cursor:pointer;`;
+        const outlookLabel = revealedPrediction.isForToday ? "today's outlook" : "tomorrow's outlook";
+        predictionInner.innerHTML = `<span style="opacity:0.75;">${revealedPrediction.emoji} ${outlookLabel} —</span> ${revealedPrediction.title}: ${revealedPrediction.caption} <span style="opacity:0.6;">(${revealedPrediction.rating}/5)</span>`;
+        predictionInner.onclick = (e) => {
+          e.stopPropagation();
+          // Re-opening this line should just re-display what's already been
+          // revealed, never draw a new prediction on its own.
+          showPredictionPopup(revealedPrediction);
+        };
+        ficPanel.appendChild(predictionInner);
+      }
 
-    ficSectionLabel("Close the day");
-    const reactionText = getCompanionReactionToday();
-    const reactionInner = document.createElement("div");
-    reactionInner.style.cssText = ficDivider();
-    reactionInner.innerHTML = reactionText
-      ? `<span style="opacity:0.75;">💭 noticing you —</span> your companion ${reactionText}`
-      : `<span style="opacity:0.75;">💭 noticing you —</span> hasn't seen how you're doing today yet.`;
-    ficPanel.appendChild(reactionInner);
+      ficSectionLabel("Close the day");
+      const reactionText = getCompanionReactionToday();
+      const reactionInner = document.createElement("div");
+      reactionInner.style.cssText = ficDivider();
+      reactionInner.innerHTML = reactionText
+        ? `<span style="opacity:0.75;">💭 noticing you —</span> your companion ${reactionText}`
+        : `<span style="opacity:0.75;">💭 noticing you —</span> hasn't seen how you're doing today yet.`;
+      ficPanel.appendChild(reactionInner);
 
-    if (dailyCheckin) {
-      const checkinInner = document.createElement("div");
-      const answeredCheckin = getTodaysCheckin();
-      checkinInner.style.cssText = `${ficDivider()} cursor:pointer;`;
-      checkinInner.innerHTML = answeredCheckin
-        ? `<span style="opacity:0.75;">❓ asked today —</span> tap to see today's question (answered ✓)`
-        : `<span style="opacity:0.75;">❓ your companion asks —</span> tap to reveal today's question`;
-      checkinInner.onclick = (e) => {
-        e.stopPropagation();
-        showCheckinPopup(dailyCheckin, phaseColor);
-      };
-      ficPanel.appendChild(checkinInner);
+      if (dailyCheckin) {
+        const checkinInner = document.createElement("div");
+        const answeredCheckin = getTodaysCheckin();
+        checkinInner.style.cssText = `${ficDivider()} cursor:pointer;`;
+        checkinInner.innerHTML = answeredCheckin
+          ? `<span style="opacity:0.75;">❓ asked today —</span> tap to see today's question (answered ✓)`
+          : `<span style="opacity:0.75;">❓ your companion asks —</span> tap to reveal today's question`;
+        checkinInner.onclick = (e) => {
+          e.stopPropagation();
+          showCheckinPopup(dailyCheckin, phaseColor);
+        };
+        ficPanel.appendChild(checkinInner);
+      }
     }
 
     container.appendChild(wrap);
