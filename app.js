@@ -15001,50 +15001,58 @@ try {
       symptomWrap.appendChild(groupRow);
     });
 
-    // ── Symptoms that travel together: a quiet pattern-recognition insight,
-    // not another pill — just sits under the chips. Only appears once a
-    // pair has actually repeated (getSymptomCooccurrences' own threshold),
-    // so it won't show up off a single coincidental day.
-    const cooccurrences = getSymptomCooccurrences();
-    if (cooccurrences.length) {
-      const coWrap = document.createElement("div");
-      coWrap.style.cssText = "display:flex; flex-direction:column; gap:3px; margin-top:2px; border-top:1px solid rgba(255,158,207,0.12); padding-top:8px;";
-      const coLabel = document.createElement("div");
-      coLabel.style.cssText = "font-size:9.5px; font-weight:600; color:rgba(255,234,244,0.45); text-transform:uppercase; letter-spacing:0.05em;";
-      coLabel.textContent = "🔗 tend to show up together";
-      coWrap.appendChild(coLabel);
-      cooccurrences.forEach(({ a, b, count }) => {
-        const line = document.createElement("div");
-        line.style.cssText = "font-size:11px; color:rgba(255,234,244,0.6);";
-        line.textContent = `${symptomIcon(a)} ${a} + ${symptomIcon(b)} ${b} — logged together ${count} times`;
-        coWrap.appendChild(line);
-      });
-      symptomWrap.appendChild(coWrap);
+    // Set to true to bring back "tend to show up together".
+    const SHOW_SYMPTOM_PAIRS = false;
+    if (SHOW_SYMPTOM_PAIRS) {
+      // ── Symptoms that travel together: a quiet pattern-recognition insight,
+      // not another pill — just sits under the chips. Only appears once a
+      // pair has actually repeated (getSymptomCooccurrences' own threshold),
+      // so it won't show up off a single coincidental day.
+      const cooccurrences = getSymptomCooccurrences();
+      if (cooccurrences.length) {
+        const coWrap = document.createElement("div");
+        coWrap.style.cssText = "display:flex; flex-direction:column; gap:3px; margin-top:2px; border-top:1px solid rgba(255,158,207,0.12); padding-top:8px;";
+        const coLabel = document.createElement("div");
+        coLabel.style.cssText = "font-size:9.5px; font-weight:600; color:rgba(255,234,244,0.45); text-transform:uppercase; letter-spacing:0.05em;";
+        coLabel.textContent = "🔗 tend to show up together";
+        coWrap.appendChild(coLabel);
+        cooccurrences.forEach(({ a, b, count }) => {
+          const line = document.createElement("div");
+          line.style.cssText = "font-size:11px; color:rgba(255,234,244,0.6);";
+          line.textContent = `${symptomIcon(a)} ${a} + ${symptomIcon(b)} ${b} — logged together ${count} times`;
+          coWrap.appendChild(line);
+        });
+        symptomWrap.appendChild(coWrap);
+      }
     }
 
-    // ── Early warning signs: symptoms that historically precede your period ──
-    // Same quiet-insight treatment as "tend to show up together" just above,
-    // so the two pattern-recognition callouts read as one family of section
-    // instead of two differently-styled add-ons.
-    const leadTimes = getSymptomLeadTimes();
-    if (leadTimes.length) {
-      const stats = getPeriodStats();
-      const daysUntilNext = stats.nextPredicted ? daysBetween(getPragueTodayIso(), stats.nextPredicted) : null;
-      const leadWrap = document.createElement("div");
-      leadWrap.style.cssText = "display:flex; flex-direction:column; gap:3px; margin-top:2px; border-top:1px solid rgba(255,158,207,0.12); padding-top:8px;";
-      const leadLabel = document.createElement("div");
-      leadLabel.style.cssText = "font-size:9.5px; font-weight:600; color:rgba(255,234,244,0.45); text-transform:uppercase; letter-spacing:0.05em;";
-      leadLabel.textContent = "🔔 early warning signs";
-      leadWrap.appendChild(leadLabel);
-      leadTimes.slice(0, 3).forEach(t => {
-        const roundedLead = Math.round(t.avgLead);
-        const dueNow = daysUntilNext !== null && Math.abs(daysUntilNext - roundedLead) <= 1;
-        const line = document.createElement("div");
-        line.style.cssText = "font-size:11px; color:rgba(255,234,244,0.6);";
-        line.textContent = `${symptomIcon(t.symptom)} ${t.symptom} — shows up ~${roundedLead}d before${dueNow ? " (that's about now)" : ""}`;
-        leadWrap.appendChild(line);
-      });
-      symptomWrap.appendChild(leadWrap);
+    // Set to true to bring back "early warning signs".
+    const SHOW_EARLY_WARNINGS = false;
+    if (SHOW_EARLY_WARNINGS) {
+      // ── Early warning signs: symptoms that historically precede your period ──
+      // Same quiet-insight treatment as "tend to show up together" just above,
+      // so the two pattern-recognition callouts read as one family of section
+      // instead of two differently-styled add-ons.
+      const leadTimes = getSymptomLeadTimes();
+      if (leadTimes.length) {
+        const stats = getPeriodStats();
+        const daysUntilNext = stats.nextPredicted ? daysBetween(getPragueTodayIso(), stats.nextPredicted) : null;
+        const leadWrap = document.createElement("div");
+        leadWrap.style.cssText = "display:flex; flex-direction:column; gap:3px; margin-top:2px; border-top:1px solid rgba(255,158,207,0.12); padding-top:8px;";
+        const leadLabel = document.createElement("div");
+        leadLabel.style.cssText = "font-size:9.5px; font-weight:600; color:rgba(255,234,244,0.45); text-transform:uppercase; letter-spacing:0.05em;";
+        leadLabel.textContent = "🔔 early warning signs";
+        leadWrap.appendChild(leadLabel);
+        leadTimes.slice(0, 3).forEach(t => {
+          const roundedLead = Math.round(t.avgLead);
+          const dueNow = daysUntilNext !== null && Math.abs(daysUntilNext - roundedLead) <= 1;
+          const line = document.createElement("div");
+          line.style.cssText = "font-size:11px; color:rgba(255,234,244,0.6);";
+          line.textContent = `${symptomIcon(t.symptom)} ${t.symptom} — shows up ~${roundedLead}d before${dueNow ? " (that's about now)" : ""}`;
+          leadWrap.appendChild(line);
+        });
+        symptomWrap.appendChild(leadWrap);
+      }
     }
 
     wrap.appendChild(symptomWrap);
@@ -16792,6 +16800,11 @@ try {
     badge.textContent = titleText;
     badge.style.cssText = "font-size:10px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:rgba(158,178,255,0.8); margin-bottom:8px; text-align:center;";
     popup.appendChild(badge);
+
+    // The day's title (yours if you wrote one), same chips as the week-ahead view.
+    if (prediction && prediction.cycleDay) {
+      popup.appendChild(buildCycleDayTitleChips(getCycleDayTitle(prediction.cycleDay), "#9eb2ff", { compact: true }));
+    }
 
     if (!prediction) {
       const empty = document.createElement("div");
@@ -22778,168 +22791,282 @@ try {
     // Moved to the bottom of the Cycle Graphs page (heart icon) — see
     // buildPatternsSection(), called from renderPeriodGraphsBody().
 
+    // ── Visual stats ──
+    const el = (css, text) => { const d = document.createElement("div"); d.style.cssText = css || ""; if (text != null) d.textContent = text; return d; };
+    const PINK = "#ff9ecf", DIM = "rgba(255,234,244,0.5)";
+    const fmtK = n => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(n >= 1e4 ? 0 : 1)}k` : `${Math.round(n)}`;
+    let host = periodBody;
+    // Collapsible section: tap the heading; open/closed is remembered.
+    const section = (title, openByDefault) => {
+      const key = "ao3-stats-open:" + title;
+      let open = openByDefault;
+      try { const saved = localStorage.getItem(key); if (saved !== null) open = saved === "1"; } catch (e) {}
+      const head = sectionHeading(title), arrow = document.createElement("span");
+      const body = el("flex-direction:column; gap:10px;");
+      const paint = () => { arrow.textContent = open ? " ▾" : " ▸"; body.style.display = open ? "flex" : "none"; head.setAttribute("aria-expanded", String(open)); };
+      const toggle = () => { open = !open; try { localStorage.setItem(key, open ? "1" : "0"); } catch (e) {} paint(); };
+      head.style.cursor = "pointer";
+      head.tabIndex = 0;
+      head.setAttribute("role", "button");
+      head.onclick = toggle;
+      head.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } };
+      head.appendChild(arrow);
+      paint();
+      periodBody.appendChild(head);
+      periodBody.appendChild(body);
+      host = body;
+    };
+    const card = title => {
+      const c = el("border:1px solid rgba(255,158,207,0.25); border-radius:10px; padding:12px; background:rgba(255,158,207,0.04); display:flex; flex-direction:column; gap:8px;");
+      if (title) c.appendChild(el("font-size:12px; color:#ffeaf4; font-weight:600;", title));
+      host.appendChild(c);
+      return c;
+    };
+    const tiles = (parent, items) => {
+      const g = el("display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;");
+      items.forEach(([value, label]) => {
+        const t = el("min-width:0;");
+        t.appendChild(el("font-size:19px; font-weight:700; color:#ffeaf4;", value));
+        t.appendChild(el(`font-size:10.5px; color:${DIM};`, label));
+        g.appendChild(t);
+      });
+      parent.appendChild(g);
+    };
+    // Vertical bars. band = [lo, hi] draws a shaded target zone behind them.
+    const columns = (parent, data, { max, band, height = 90 } = {}) => {
+      const top = max || Math.max(1, ...data.map(d => d.value || 0));
+      const plot = el(`position:relative; display:flex; align-items:flex-end; gap:3px; height:${height}px; margin-top:14px;`);
+      if (band) plot.appendChild(el(`position:absolute; left:0; right:0; bottom:${band[0] / top * 100}%; height:${(band[1] - band[0]) / top * 100}%; background:rgba(143,214,255,0.14); border-top:1px dashed #8fd6ff;`));
+      const axis = el("display:flex; gap:3px;");
+      data.forEach(d => {
+        const col = el("flex:1; min-width:0; height:100%; position:relative;");
+        const h = (d.value || 0) / top * 100;
+        col.appendChild(el(`position:absolute; left:12%; right:12%; bottom:0; height:${d.value ? Math.max(h, 2) : 2}%; background:${d.color || PINK}; opacity:${d.value ? 1 : 0.2}; border-radius:4px 4px 0 0;`));
+        if (d.tag) col.appendChild(el(`position:absolute; left:-4px; right:-4px; bottom:calc(${h}% + 2px); font-size:9.5px; text-align:center; color:#ffeaf4;`, d.tag));
+        plot.appendChild(col);
+        axis.appendChild(el(`flex:1; min-width:0; font-size:9.5px; text-align:center; color:${DIM};`, d.label || ""));
+      });
+      parent.appendChild(plot);
+      parent.appendChild(axis);
+    };
+    // Horizontal labelled bar.
+    const meter = (parent, label, valueText, frac, color = PINK) => {
+      const row = el("");
+      const head = el("display:flex; justify-content:space-between; gap:8px; font-size:11px; color:#ffeaf4;");
+      head.appendChild(el("overflow:hidden; text-overflow:ellipsis; white-space:nowrap;", label));
+      head.appendChild(el(`flex:none; color:${DIM};`, valueText));
+      const track = el("height:7px; margin-top:3px; border-radius:4px; background:rgba(255,158,207,0.12); overflow:hidden;");
+      track.appendChild(el(`height:100%; width:${Math.min(100, Math.max(0, frac * 100))}%; background:${color};`));
+      row.appendChild(head);
+      row.appendChild(track);
+      parent.appendChild(row);
+    };
+    const caption = (parent, text) => parent.appendChild(el(`font-size:10.5px; color:${DIM}; line-height:1.4;`, text));
+    const weekday = iso => new Date(iso + "T12:00:00").toLocaleDateString(undefined, { weekday: "narrow" });
+
+    // ── This week ──
+    {
+      const from = getPragueDaysAgoIso(6), prevFrom = getPragueDaysAgoIso(13);
+      const sleep = [[], []], words = [0, 0];
+      getMoodLog().forEach(e => {
+        const h = typeof e.sleepHours === "number" ? sleepHourRangeMidpoint(e.sleepHours) : null;
+        if (h && e.date >= prevFrom) sleep[e.date >= from ? 0 : 1].push(h);
+      });
+      getLog().forEach(e => {
+        const d = new Date(e.date);
+        if (isNaN(d)) return;
+        const iso = toLocalIso(d);
+        if (iso >= prevFrom) words[iso >= from ? 0 : 1] += e.words || 0;
+      });
+      const lines = [];
+      if (sleep[0].length) {
+        const now = average(sleep[0]), diff = sleep[1].length ? now - average(sleep[1]) : null;
+        lines.push(`🛏️ ${now.toFixed(1)}h a night` + (diff === null ? "" : Math.abs(diff) < 0.1 ? ", same as the week before" : `, ${Math.abs(diff).toFixed(1)}h ${diff > 0 ? "more" : "less"} than the week before`));
+      }
+      if (words[0] || words[1]) {
+        const diff = words[0] - words[1];
+        lines.push(`📚 ${fmtK(words[0])} words read` + (words[1] ? `, ${fmtK(Math.abs(diff))} ${diff >= 0 ? "more" : "fewer"} than the week before` : ""));
+      }
+      if (lines.length) {
+        const c = card("This week");
+        lines.forEach(t => c.appendChild(el("font-size:12px; color:#ffeaf4;", t)));
+      }
+    }
+
     // ── Sleep stats ──
     {
       const { totalHours, nightsLogged } = getSleepHoursPastWeek();
       if (nightsLogged) {
-        periodBody.appendChild(sectionHeading("Sleep stats"));
+        section("Sleep stats", true);
+        const byDate = {};
+        getMoodLog().forEach(e => { if (typeof e.sleepHours === "number") byDate[e.date] = sleepHourRangeMidpoint(e.sleepHours); });
+        const nights = [];
+        for (let i = 13; i >= 0; i--) { const iso = getPragueDaysAgoIso(i); nights.push({ iso, h: byDate[iso] || null }); }
+        const week = nights.slice(7), prev = nights.slice(0, 7).filter(n => n.h);
+        const avg = totalHours / nightsLogged;
+        const onTarget = week.filter(n => n.h >= 8).length;
+        const short = IDEAL_SLEEP_HOURS * nightsLogged - totalHours;
+        const change = prev.length ? avg - prev.reduce((s, n) => s + n.h, 0) / prev.length : null;
 
-        const avgPerNight = totalHours / nightsLogged;
-        const diffFromIdeal = avgPerNight - IDEAL_SLEEP_HOURS;
-        const idealWeeklyTotal = IDEAL_SLEEP_HOURS * 7;
-        const diffFromWeeklyIdeal = totalHours - idealWeeklyTotal;
+        const c = card();
+        tiles(c, [
+          [`${avg.toFixed(1)}h`, "average night"],
+          [`${onTarget}/${nightsLogged}`, "nights 8h or more"],
+          [change === null ? "—" : `${change >= 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}h`, "vs. week before"],
+        ]);
+        columns(c, week.map(n => ({
+          value: n.h, label: weekday(n.iso), tag: n.h ? `${n.h}` : "",
+          color: n.h >= 8 ? "#8fd6ff" : n.h >= 7 ? PINK : "#ffb37a",
+        })), { max: Math.max(11, ...week.map(n => n.h || 0)), band: [8, 9], height: 110 });
+        caption(c, "Shaded band is your 8–9h ideal. Blue: 8h+, pink: 7–8h, orange: under 7h.");
+        meter(c, "Week total", `${totalHours.toFixed(1)} of ${(IDEAL_SLEEP_HOURS * nightsLogged).toFixed(1)}h`, totalHours / (IDEAL_SLEEP_HOURS * nightsLogged));
+        caption(c, short > 0.3 ? `${short.toFixed(1)}h behind your ideal across ${nightsLogged} logged night${nightsLogged !== 1 ? "s" : ""}.` : "You're meeting your ideal across the logged nights.");
 
-        const sleepGrid = buildStatGrid();
-        addStatCell(sleepGrid, "Slept, past 7 days", `${totalHours.toFixed(1)} hrs`);
-        addStatCell(sleepGrid, "Avg. per night", `${avgPerNight.toFixed(1)} hrs`);
-        addStatCell(sleepGrid, "Your ideal", `${IDEAL_SLEEP_RANGE} hrs/night`);
-        addStatCell(sleepGrid, "Vs. ideal (per night)",
-          Math.abs(diffFromIdeal) < 0.05
-            ? "Right on target"
-            : `${diffFromIdeal > 0 ? "↑" : "↓"} ${Math.abs(diffFromIdeal).toFixed(1)} hrs ${diffFromIdeal > 0 ? "over" : "under"}`);
-        addStatCell(sleepGrid, "Weekly total vs. ideal", `${totalHours.toFixed(1)} / ${idealWeeklyTotal.toFixed(0)} hrs`);
-        addStatCell(sleepGrid, "Vs. ideal (week)",
-          Math.abs(diffFromWeeklyIdeal) < 0.3
-            ? "Right on target"
-            : `${diffFromWeeklyIdeal > 0 ? "↑" : "↓"} ${Math.abs(diffFromWeeklyIdeal).toFixed(1)} hrs ${diffFromWeeklyIdeal > 0 ? "over" : "under"}`);
-        periodBody.appendChild(sleepGrid);
-
-        const sleepNote = document.createElement("div");
-        sleepNote.style.cssText = "font-size:10.5px; color:rgba(255,234,244,0.35); line-height:1.4;";
-        sleepNote.textContent = `Based on ${nightsLogged} night${nightsLogged !== 1 ? "s" : ""} logged in the last 7 days. Each night uses the midpoint of the range you logged (e.g. "6-7" counts as 6.5); "ideal" compares against an 8–9 hr/night target (${idealWeeklyTotal.toFixed(0)} hrs/week).`;
-        periodBody.appendChild(sleepNote);
+        // Sleep logged on a date counts as the night that ended that morning.
+        const lateNights = new Set();
+        getLog().forEach(e => {
+          if (!String(e.date).includes("T") && typeof e.date !== "number") return;
+          const d = new Date(e.date), hr = d.getHours();
+          if (isNaN(d) || (hr >= 4 && hr < 23)) return;
+          if (hr >= 23) d.setDate(d.getDate() + 1);
+          lateNights.add(toLocalIso(d));
+        });
+        const late = [], other = [];
+        Object.entries(byDate).forEach(([iso, h]) => { if (h) (lateNights.has(iso) ? late : other).push(h); });
+        const v = card("Sleep vs. late-night reading");
+        if (late.length >= 3 && other.length >= 3) {
+          const a = average(late), b = average(other), top = Math.max(a, b);
+          meter(v, `After reading 11pm–4am (${late.length} nights)`, `${a.toFixed(1)}h`, a / top);
+          meter(v, `Other nights (${other.length})`, `${b.toFixed(1)}h`, b / top, "#8fd6ff");
+          caption(v, "A pattern in your logs, which doesn't show that one causes the other.");
+        } else {
+          caption(v, `Needs 3 nights of each kind. So far: ${late.length} after late reading, ${other.length} other.`);
+        }
       }
     }
 
     // ── Fic stats ──
     const readingLog = getLog();
     if (readingLog.length) {
-      periodBody.appendChild(sectionHeading("Fic stats"));
-
-      const overallWords    = readingLog.reduce((s, e) => s + (e.words || 0), 0);
-      const uniqueWorks     = new Set(readingLog.map(e => e.key ? e.key.split("::")[0] : e.title));
-      const overallFandoms  = {};
-      let longestSession    = null;
+      section("Fic stats", false);
+      const totalWords = readingLog.reduce((s, e) => s + (e.words || 0), 0);
+      const works = new Set(readingLog.map(e => e.key ? e.key.split("::")[0] : e.title));
+      const fandoms = {}, byDay = {};
+      let longest = readingLog[0];
       readingLog.forEach(e => {
-        (e.fandoms || []).forEach(f => overallFandoms[f] = (overallFandoms[f] || 0) + 1);
-        if (!longestSession || (e.words || 0) > (longestSession.words || 0)) longestSession = e;
+        (e.fandoms || []).forEach(f => fandoms[f] = (fandoms[f] || 0) + 1);
+        const d = new Date(e.date);
+        if (!isNaN(d)) byDay[toLocalIso(d)] = (byDay[toLocalIso(d)] || 0) + (e.words || 0);
+        if ((e.words || 0) > (longest.words || 0)) longest = e;
       });
+      const days = [];
+      for (let i = 13; i >= 0; i--) { const iso = getPragueDaysAgoIso(i); days.push({ iso, words: byDay[iso] || 0 }); }
+      const sum = list => list.reduce((s, d) => s + d.words, 0);
+      const thisWeek = sum(days.slice(7)), lastWeek = sum(days.slice(0, 7));
 
-      const overallGrid = buildStatGrid();
-      addStatCell(overallGrid, "Fics logged", uniqueWorks.size.toLocaleString());
-      addStatCell(overallGrid, "Total sessions", readingLog.length.toLocaleString());
-      addStatCell(overallGrid, "Words read", overallWords.toLocaleString());
-      addStatCell(overallGrid, "Avg. words/session", Math.round(overallWords / readingLog.length).toLocaleString());
-      if (longestSession) addStatCell(overallGrid, "Longest session", `${(longestSession.words || 0).toLocaleString()} words`);
-      const topFandomOverall = topKey(overallFandoms);
-      if (topFandomOverall) addStatCell(overallGrid, "Top fandom", topFandomOverall);
-      periodBody.appendChild(overallGrid);
+      tiles(card(), [[works.size.toLocaleString(), "fics"], [fmtK(totalWords), "words read"], [readingLog.length.toLocaleString(), "sessions"]]);
+      const trend = card("Words per day, last 2 weeks");
+      const peak = Math.max(...days.map(d => d.words));
+      columns(trend, days.map((d, i) => ({ value: d.words, label: weekday(d.iso), tag: peak && d.words === peak ? fmtK(peak) : "", color: i >= 7 ? PINK : "rgba(255,158,207,0.45)" })));
+      const top = Math.max(thisWeek, lastWeek, 1);
+      meter(trend, "This week", fmtK(thisWeek), thisWeek / top);
+      meter(trend, "Week before", fmtK(lastWeek), lastWeek / top, "rgba(255,158,207,0.45)");
+
+      const fandomList = topKeys(fandoms, 4);
+      if (fandomList.length) {
+        const f = card("Top fandoms");
+        fandomList.forEach(([name, n]) => meter(f, name, `${n} session${n !== 1 ? "s" : ""}`, n / fandomList[0][1]));
+      }
+      const s = card("Session size");
+      const avgWords = totalWords / readingLog.length, longWords = longest.words || 0;
+      meter(s, "Average", `${fmtK(avgWords)} words`, avgWords / (longWords || 1));
+      meter(s, `Longest${longest.title ? `: ${longest.title}` : ""}`, `${fmtK(longWords)} words`, 1, "#8fd6ff");
     }
 
     // ── Reading habits by cycle phase ──
     if (stats.lastEntry && readingLog.length) {
-      periodBody.appendChild(sectionHeading("By cycle phase"));
-
-      const buckets     = getReadingHabitsByPhase();
-      const moodBuckets = getMoodStatsByPhase();
-      const dayTally = getPhaseDayTally(getPeriodLog(), stats.avgCycle, stats.avgPeriod);
-      const totalClassified = PHASE_DEFS.reduce((s, p) => s + buckets[p.key].count, 0);
-
-      if (!totalClassified) {
-        periodBody.appendChild(emptyStateNote("Not enough overlapping data yet between your reading log and period log."));
+      section("By cycle phase", false);
+      const buckets = getReadingHabitsByPhase(), moods = getMoodStatsByPhase();
+      const tally = getPhaseDayTally(getPeriodLog(), stats.avgCycle, stats.avgPeriod);
+      if (!PHASE_DEFS.some(p => buckets[p.key].count)) {
+        host.appendChild(emptyStateNote("Not enough overlapping data yet between your reading log and period log."));
       } else {
-        const habitsGrid = document.createElement("div");
-        habitsGrid.style.cssText = "display:flex; flex-direction:column; gap:8px;";
+        const metrics = [];
+        const chart = (title, get, format, max) => {
+          const vals = PHASE_DEFS.map(p => get(p.key));
+          if (vals.some(v => v)) metrics.push({ title, vals, format, top: max || Math.max(...vals) });
+        };
+        const perDay = (k, n) => tally[k] ? n / tally[k] : 0;
+        const mean = (k, m) => moods[k][`${m}Count`] ? moods[k][`${m}Sum`] / moods[k][`${m}Count`] : 0;
+        chart("Words read per day", k => perDay(k, buckets[k].words), v => fmtK(v));
+        chart("Sessions per day", k => perDay(k, buckets[k].count), v => v.toFixed(2));
+        chart("Words per session", k => buckets[k].count ? buckets[k].words / buckets[k].count : 0, v => fmtK(v));
+        chart("Mood", k => mean(k, "mood"), v => `${v.toFixed(1)}/5`, 5);
+        chart("Energy", k => mean(k, "energy"), v => `${v.toFixed(1)}/5`, 5);
+        chart("Sleep quality", k => mean(k, "sleep"), v => `${v.toFixed(1)}/5`, 5);
+        chart("Hours slept", k => { const m = moods[k]; return m.sleepHoursCount ? sleepHourRangeMidpoint(Math.round(m.sleepHoursSum / m.sleepHoursCount)) : 0; }, v => `${v}h`, 10);
 
+        if (metrics.length) {
+          const c = card();
+          const tabs = el("display:flex; flex-wrap:wrap; gap:5px;"), view = el("display:flex; flex-direction:column; gap:8px;");
+          c.appendChild(tabs);
+          c.appendChild(view);
+          const show = i => {
+            const m = metrics[i];
+            view.textContent = "";
+            [...tabs.children].forEach((t, j) => { t.style.background = i === j ? "rgba(255,158,207,0.25)" : "transparent"; t.setAttribute("aria-pressed", String(i === j)); });
+            PHASE_DEFS.forEach((p, j) => {
+              const few = (tally[p.key] || 0) < 5;
+              meter(view, few ? `${p.label} (few days)` : p.label, m.vals[j] ? m.format(m.vals[j]) : "no data", m.vals[j] / m.top, PHASE_COLORS[p.key]);
+              if (few) view.lastChild.style.opacity = "0.45";
+            });
+            try { localStorage.setItem("ao3-stats-metric", m.title); } catch (e) {}
+          };
+          metrics.forEach((m, i) => {
+            const t = document.createElement("button");
+            t.type = "button";
+            t.textContent = m.title;
+            t.style.cssText = "border:1px solid rgba(255,158,207,0.3); border-radius:12px; padding:3px 9px; font:inherit; font-size:11px; color:#ffeaf4; cursor:pointer;";
+            t.onclick = () => show(i);
+            tabs.appendChild(t);
+          });
+          let last = null;
+          try { last = localStorage.getItem("ao3-stats-metric"); } catch (e) {}
+          show(Math.max(0, metrics.findIndex(m => m.title === last)));
+        }
+
+        const fav = card("What each phase reaches for");
         PHASE_DEFS.forEach(p => {
-          const b = buckets[p.key];
-          const daysInPhase = dayTally[p.key] || 0;
-          const row = document.createElement("div");
-          row.style.cssText = `
-            border:1px solid rgba(255,158,207,0.15); border-left:3px solid ${PHASE_COLORS[p.key]};
-            border-radius:8px; padding:9px 12px;
-            display:flex; flex-direction:column; gap:6px;
-          `;
-
-          // Header line: phase name on the left, day count on the right —
-          // simple two-ends row instead of a cramped multi-line split.
-          const header = document.createElement("div");
-          header.style.cssText = "display:flex; justify-content:space-between; align-items:baseline;";
-          const label = document.createElement("div");
-          label.style.cssText = `color:${PHASE_COLORS[p.key]}; font-weight:600; font-size:12.5px;`;
-          label.textContent = p.label;
-          const daysBadge = document.createElement("div");
-          daysBadge.style.cssText = "color:rgba(255,234,244,0.4); font-size:10.5px;";
-          daysBadge.textContent = `${daysInPhase} day${daysInPhase !== 1 ? "s" : ""} tracked`;
-          header.appendChild(label);
-          header.appendChild(daysBadge);
-          row.appendChild(header);
-
-          // Metric chips wrap freely on narrow screens instead of overflowing.
-          const avgWords = b.count ? Math.round(b.words / b.count) : 0;
-          // Normalized rates — this is what actually makes phases comparable,
-          // since e.g. luteal spans far more days than ovulatory or PMS.
-          const sessionsPerDay = daysInPhase ? b.count / daysInPhase : 0;
-          const wordsPerDay    = daysInPhase ? Math.round(b.words / daysInPhase) : 0;
-          const topRating = topKey(b.ratings);
-          const topFandom = topKey(b.fandoms);
-          const mb = moodBuckets[p.key];
-          const avgMood   = mb.moodCount   ? (mb.moodSum / mb.moodCount).toFixed(1)     : null;
-          const avgEnergy = mb.energyCount ? (mb.energySum / mb.energyCount).toFixed(1) : null;
-          const avgSleep  = mb.sleepCount  ? (mb.sleepSum / mb.sleepCount).toFixed(1)   : null;
-          const avgSleepHours = mb.sleepHoursCount ? (mb.sleepHoursSum / mb.sleepHoursCount) : null;
-          const topSymptom = topKey(mb.symptoms);
-
-          const metrics = document.createElement("div");
-          metrics.style.cssText = `
-            display:flex; flex-wrap:wrap; gap:4px 12px;
-            font-size:11.5px; color:rgba(255,234,244,0.75);
-          `;
-          const chips = [
-            `📚 ${wordsPerDay.toLocaleString()} words/day`,
-            `📖 ${sessionsPerDay.toFixed(2)} sessions/day`,
-            `avg ${avgWords.toLocaleString()}/session`,
-          ];
-          if (topFandom) chips.push(`💕 ${topFandom}`);
-          if (topRating) chips.push(topRating);
-          if (avgMood)   chips.push(`😊 mood ${avgMood}/5`);
-          if (avgEnergy) chips.push(`⚡ energy ${avgEnergy}/5`);
-          if (avgSleep)  chips.push(`😴 sleep ${avgSleep}/5`);
-          if (avgSleepHours) chips.push(`🛏️ ${sleepHoursLabel(Math.round(avgSleepHours))} slept`);
-          if (topSymptom) chips.push(`${symptomIcon(topSymptom)} ${topSymptom}`);
-          metrics.innerHTML = chips.map(c => `<span>${c}</span>`).join("");
-          row.appendChild(metrics);
-
-          habitsGrid.appendChild(row);
+          const b = buckets[p.key], sym = topKey(moods[p.key].symptoms);
+          const bits = [topKey(b.fandoms), topKey(b.ratings), sym && `${symptomIcon(sym)} ${sym}`].filter(Boolean);
+          const row = el(`border-left:3px solid ${PHASE_COLORS[p.key]}; padding-left:8px; font-size:11px; color:#ffeaf4;`);
+          row.appendChild(el(`color:${PHASE_COLORS[p.key]}; font-weight:600;`, `${p.label}, ${tally[p.key] || 0} days tracked`));
+          row.appendChild(el("", bits.join(", ") || "Nothing logged yet"));
+          fav.appendChild(row);
         });
-
-        periodBody.appendChild(habitsGrid);
-
-        const note = document.createElement("div");
-        note.style.cssText = "font-size:10.5px; color:rgba(255,234,244,0.35); line-height:1.4;";
-        note.textContent = "Totals are raw; the /day figures are normalized for how many days each phase actually spans (PMS = last 7 days before your predicted period). Phases are estimates, not a diagnosis.";
-        periodBody.appendChild(note);
+        caption(fav, "Phases are estimates, not a diagnosis.");
       }
     }
 
     // ── Lifetime stats ──
     if (stats.lastEntry) {
       const life = getLifetimeStats();
-      periodBody.appendChild(sectionHeading("Lifetime stats"));
-
-      const lifeGrid = buildStatGrid();
-      addStatCell(lifeGrid, "Longest cycle", life.longestCycle !== null ? `${life.longestCycle} days` : "—");
-      addStatCell(lifeGrid, "Shortest cycle", life.shortestCycle !== null ? `${life.shortestCycle} days` : "—");
-      addStatCell(lifeGrid, "Avg. deviation", life.avgDeviation !== null ? `±${life.avgDeviation.toFixed(1)} days` : "—");
-      addStatCell(lifeGrid, "Total period days", `${life.totalPeriodDays.toLocaleString()} days`);
-      addStatCell(lifeGrid, "Reading during periods", life.periodWords ? `${life.periodWords.toLocaleString()} words (${formatReadingTime(life.periodWords)})` : "—");
-      addStatCell(lifeGrid, "Sessions during periods", life.periodSessions.toLocaleString());
-      periodBody.appendChild(lifeGrid);
-
-      const lifeNote = document.createElement("div");
-      lifeNote.style.cssText = "font-size:10.5px; color:rgba(255,234,244,0.35); line-height:1.4;";
-      lifeNote.textContent = `Based on ${life.cyclesLogged} logged cycle${life.cyclesLogged !== 1 ? "s" : ""}. "During periods" counts reading sessions whose timestamp falls inside a logged period.`;
-      periodBody.appendChild(lifeNote);
+      section("Lifetime stats", false);
+      const lengths = getCycleLengths([...getPeriodLog()].sort((a, b) => new Date(a.start) - new Date(b.start)));
+      const c = card("Cycle length, recent cycles");
+      if (lengths.length) {
+        const recent = lengths.slice(-10), mean = average(lengths);
+        columns(c, recent.map((n, i) => ({ value: n, tag: `${n}`, label: `${lengths.length - recent.length + i + 1}`, color: n > mean + 2 ? "#ffb37a" : n < mean - 2 ? "#8fd6ff" : PINK })), { max: Math.max(...recent) });
+        tiles(c, [[`${life.shortestCycle}d`, "shortest"], [`${life.longestCycle}d`, "longest"], [`±${life.avgDeviation.toFixed(1)}d`, "usual swing"]]);
+        caption(c, "Orange ran long and blue ran short, by more than 2 days from your average.");
+      } else {
+        caption(c, "Log two periods to see your cycle lengths here.");
+      }
+      const r = card("Reading during periods");
+      const allWords = readingLog.reduce((s, e) => s + (e.words || 0), 0);
+      meter(r, "Share of all words", `${fmtK(life.periodWords)} of ${fmtK(allWords)}`, allWords ? life.periodWords / allWords : 0);
+      meter(r, "Share of all sessions", `${life.periodSessions} of ${readingLog.length}`, readingLog.length ? life.periodSessions / readingLog.length : 0);
+      tiles(r, [[`${life.totalPeriodDays}`, "period days"], [life.periodWords ? formatReadingTime(life.periodWords) : "—", "time reading"], [`${life.cyclesLogged}`, "cycles logged"]]);
     }
 
     // ── Cycle History ──
