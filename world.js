@@ -1016,7 +1016,8 @@
     // pajamas (Mike's room, after the lamp goes off): Will in pale blue pinstripe flannel with white piping, Mike in a grey sleep tee with a maroon ringer neck and its tag showing (it is on backwards).
     // setPj(true) swaps both torsos and sleeves; every other scene leaves it off.
     const PJ_A = "#9fbad6", PJ_AD = "#5f7ea3", PJ_B = "#b9bcc8", PJ_BD = "#7f8392", PJ_RED = "#8c3a42", PJ_WHITE = "#e9eef5";
-    let pj = false;
+    let pj = false, swap = false;
+    const ALT = "#4f7a62", ALT_D = "#2f4d3d", ALT_W = "#efe6cc";
     const mixPt = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
     // two-bone arm: the shoulder S and the hand target T (local units), the elbow bends out and down
     const solveArm = (S, T, u, f, left) => {
@@ -1035,7 +1036,7 @@
       const [E, Hd] = solveArm(S, T, F.u, F.f, left);
       const w = isA ? 10.6 : isC ? 10.4 : 11.8, seg = (p, q, col, ww, cap) => sv("path", { d: `M${p[0].toFixed(1)} ${p[1].toFixed(1)} L${q[0].toFixed(1)} ${q[1].toFixed(1)}`, stroke: col, "stroke-width": ww, "stroke-linecap": cap || "round", fill: "none" }, g);
       if (isC) { seg(mixPt(S, E, 0.6), E, "#1b1320", w - 3).setAttribute("opacity", 0.18); seg(E, Hd, "#1b1320", w - 3.4).setAttribute("opacity", 0.18); }   // Karen: a faint shadow under the bare forearm only
-      else if (!(pj && !isA)) { seg(S, E, "#1b1320", w + 1.6).setAttribute("opacity", 0.35); seg(E, Hd, "#1b1320", w - 0.2).setAttribute("opacity", 0.35); }   // Mike in his sleep tee gets no halo: it showed as a dark outline round the sleeve and forearm
+      else if (!(pj && isA === swap)) { seg(S, E, "#1b1320", w + 1.6).setAttribute("opacity", 0.35); seg(E, Hd, "#1b1320", w - 0.2).setAttribute("opacity", 0.35); }   // Mike in his sleep tee gets no halo: it showed as a dark outline round the sleeve and forearm
       if (isC) {                                                                                      // Karen: a short striped sleeve with a turned-up cuff, then a bare forearm
         const M = mixPt(S, E, 0.6), ddx = M[0] - S[0], ddy = M[1] - S[1], dl = Math.hypot(ddx, ddy) || 1, ux = ddx / dl, uy = ddy / dl, nx = -uy, ny = ux, hw = w / 2;
         const P = (a, b) => `${(a).toFixed(1)} ${(b).toFixed(1)}`, T0 = [S[0] - ux * 4.5, S[1] - uy * 4.5];
@@ -1043,8 +1044,8 @@
         sv("path", { d: `M${P(T0[0] + nx * hw, T0[1] + ny * hw)} Q${P(T0[0] - ux * 2.2, T0[1] - uy * 2.2)} ${P(T0[0] - nx * hw, T0[1] - ny * hw)} L${P(M[0] - nx * (hw + 0.6), M[1] - ny * (hw + 0.6))} L${P(M[0] + nx * (hw + 0.6), M[1] + ny * (hw + 0.6))} Z`, fill: KB_SLEEVE, stroke: KB_CUFF, "stroke-width": 0.5, "stroke-linejoin": "round" }, g);   // a short sleeve that starts at the shoulder line and flares slightly
         seg([M[0] - ux * 3.2, M[1] - uy * 3.2], [M[0] + ux * 0.6, M[1] + uy * 0.6], KB_CUFF, w + 1.2, "butt");   // the turned-up cuff
       } else if (pj) {
-        if (isA) { seg(S, E, PJ_A, w); seg(E, Hd, PJ_A, w - 1.6); seg(mixPt(E, Hd, 0.74), mixPt(E, Hd, 0.97), PJ_WHITE, w - 1.1, "butt"); }   // long flannel sleeves with a white cuff
-        else { const M = mixPt(S, E, 0.72); seg(mixPt(S, E, 0.5), E, SKIN_B, w - 3); seg(E, Hd, SKIN_B, w - 3.6); seg(S, M, PJ_B, w, "butt"); sv("circle", { cx: S[0].toFixed(1), cy: S[1].toFixed(1), r: (w / 2).toFixed(1), fill: PJ_B }, g); seg(mixPt(S, E, 0.62), M, PJ_RED, w - 0.3, "butt"); }   // short tee sleeves, bare forearms: the skin is drawn first, starting under the sleeve, so the sleeve hem (square cut) sits on top of the arm and nothing floats
+        if (isA !== swap) { seg(S, E, isA ? PJ_A : ALT, w); seg(E, Hd, isA ? PJ_A : ALT, w - 1.6); seg(mixPt(E, Hd, 0.74), mixPt(E, Hd, 0.97), isA ? PJ_WHITE : ALT_W, w - 1.1, "butt"); }   // long flannel sleeves with a white cuff
+        else { const M = mixPt(S, E, swap ? 0.95 : 0.72); seg(mixPt(S, E, 0.5), E, SKIN_B, w - 3); seg(E, Hd, SKIN_B, w - 3.6); seg(S, M, PJ_B, w, "butt"); sv("circle", { cx: S[0].toFixed(1), cy: S[1].toFixed(1), r: (w / 2).toFixed(1), fill: PJ_B }, g); seg(mixPt(S, E, swap ? 0.84 : 0.62), M, PJ_RED, w - 0.3, "butt"); }   // short tee sleeves, bare forearms: the skin is drawn first, starting under the sleeve, so the sleeve hem (square cut) sits on top of the arm and nothing floats
       } else {
       seg(S, E, isA ? "url(#bs-plaid)" : "url(#bs-knit)", w); seg(E, Hd, isA ? "url(#bs-plaid)" : "url(#bs-knit)", w - 1.6);
       if (!isA) { const k = 0.74, cp = [E[0] + (Hd[0] - E[0]) * k, E[1] + (Hd[1] - E[1]) * k]; seg(cp, [E[0] + (Hd[0] - E[0]) * 0.97, E[1] + (Hd[1] - E[1]) * 0.97], "#1f2331", w - 0.6, "butt"); }
@@ -1105,8 +1106,16 @@
       sv("path", { d: "M-1.3 3.2 H1.3 M-1.3 4.5 H0.8", stroke: "#a9a493", "stroke-width": 0.35 }, g);
       sv("path", { d: "M-19 14 Q-22 36 -20 60 M19 14 Q22 36 20 60", stroke: PJ_BD, "stroke-width": 0.7, fill: "none", opacity: 0.5 }, g);
     };
+    const altTorsoB = g => {                                // Mike's other pajamas: green button-ups with cream piping
+      sv("path", { d: "M-27 9 Q-27 -3 -14 -6 L14 -6 Q27 -3 27 9 L28 62 L-28 62 Z", fill: ALT, stroke: ALT_D, "stroke-width": 0.8 }, g);
+      sv("rect", { x: -5, y: -13, width: 10, height: 9, fill: NECK_B }, g);
+      sv("path", { d: "M-9 -8.6 Q0 -4 9 -8.6 L0 1.5 Z", fill: NECK_B }, g);          // a shallow opening, so the neck sits as short as in his other tops
+      [-1, 1].forEach(sd => sv("path", { d: `M${sd * 5} -10.4 Q${sd * 10} -10 ${sd * 13} -6 L${sd * 9} 2.6 L0 1.5 Z`, fill: ALT, stroke: ALT_W, "stroke-width": 0.9, "stroke-linejoin": "round" }, g));
+      sv("path", { d: "M0 1.5 V62", stroke: ALT_W, "stroke-width": 0.9 }, g);
+      [10, 23, 36, 49].forEach(y => sv("circle", { cx: 2.6, cy: y, r: 1.4, fill: ALT_W }, g));
+    };
     const torsoA = g => {
-      if (pj) { pjTorsoA(g); return; }                                   // the striped sweater: cream with navy and maroon bands, a navy ribbed crew neck
+      if (pj) { if (swap) pjTorsoB(sv("g", { transform: "scale(.93 1)" }, g)); else pjTorsoA(g); return; }                                   // the striped sweater: cream with navy and maroon bands, a navy ribbed crew neck
       sv("path", { d: "M-24 9 Q-24 -3 -12 -5 L12 -5 Q24 -3 24 9 L25 58 L-25 58 Z", fill: "url(#bs-plaid)", stroke: "#5a2e3c", "stroke-width": 0.8 }, g).setAttribute("stroke-opacity", 0.55);
       sv("rect", { x: -4.6, y: -12, width: 9.2, height: 8, fill: NECK_A }, g);
       sv("path", { d: "M-10.4 -5.4 Q0 4.6 10.4 -5.4 L9 -10.4 Q0 -3.8 -9 -10.4 Z", fill: "#2b3862" }, g);
@@ -1114,7 +1123,7 @@
       sv("path", { d: "M-17 12 Q-19.4 34 -17.6 58 M17 12 Q19.4 34 17.6 58", stroke: "#7a6a5e", "stroke-width": 0.7, fill: "none", opacity: 0.5 }, g);
     };
     const torsoB = g => {
-      if (pj) { pjTorsoB(g); return; }                                   // a chunky dark knit with maroon patches, a ribbed navy crew neck over a white tee
+      if (pj) { if (swap) altTorsoB(g); else pjTorsoB(g); return; }                                   // a chunky dark knit with maroon patches, a ribbed navy crew neck over a white tee
       sv("path", { d: "M-27 9 Q-27 -3 -14 -6 L14 -6 Q27 -3 27 9 L28 62 L-28 62 Z", fill: "url(#bs-knit)", stroke: "#171b28", "stroke-width": 0.8 }, g);
       sv("rect", { x: -5, y: -13, width: 10, height: 9, fill: NECK_B }, g);
       sv("path", { d: "M-11 -5 Q0 7 11 -5 L9.4 -9.4 Q0 -2.6 -9.4 -9.4 Z", fill: "#1f2331" }, g);
@@ -1323,7 +1332,7 @@
       ["base", "mid", "light"].forEach(tone => sv("path", { d: H.hair[tone], "fill-rule": "evenodd", stroke: fill, "stroke-width": 0.25, "stroke-linejoin": "round" }, hair));
       return { root, head };
     };
-    return { solveArm, drawArm, face, torsoA, torsoB, torsoC, headA, headB, headC, torsoBackA, torsoBackB, headBackA, headBackB, headShift, silhouette, setPj: v => { pj = !!v; } };
+    return { solveArm, drawArm, face, torsoA, torsoB, torsoC, headA, headB, headC, torsoBackA, torsoBackB, headBackA, headBackB, headShift, silhouette, setPj: (v, s) => { pj = !!v; swap = !!s; } };
   }
 
   return { bsKit };
@@ -16403,7 +16412,8 @@
       }
       if (MK) {          // Mike comes in: body and near arm behind Will, his face (and, for a hug, his other arm) in front
         const [mx, my, tilt] = MK, at = `translate(${mx} ${my}) scale(1.25)`;
-        setPj(true);
+        setPj(true, big);
+        const top = big ? "#4f7a62" : "#b9bcc8", edge = big ? "#2f4d3d" : "#7f8392", trim = big ? "#efe6cc" : "#8c3a42";
         const behind = sv("g", { class: "wr-mike" });
         root.insertBefore(behind, root.children[2]);          // after the pattern and floor shadow, before Will
         const b = sv("g", { transform: at }, behind), foot = (262 - my) / 1.25;
@@ -16415,15 +16425,15 @@
           const d = `M${S} Q${E} ${H}`, k = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
           line(g, d, 9, "#b98f72"); line(g, d, 7.8, "#eec4a2");
           const a1 = k(S, E, 0.4), c1 = k(S, E, 0.8), e1 = k(a1, k(E, H, 0.4), 0.4);          // the upper part of the same curve
-          const sl = `M${S} Q${a1} ${e1}`;
-          line(g, sl, 12.4, "#7f8392"); line(g, sl, 11, "#b9bcc8");
+          const sl = big ? d : `M${S} Q${a1} ${e1}`;          // the green pajamas have long sleeves
+          line(g, sl, 12.4, edge); line(g, sl, 11, top);
           const ux = e1[0] - a1[0], uy = e1[1] - a1[1], n = Math.hypot(ux, uy) || 1;
-          line(g, `M${e1[0] - ux / n * 2.6} ${e1[1] - uy / n * 2.6} L${e1}`, 11.6, "#8c3a42", "butt");
+          if (!big) line(g, `M${e1[0] - ux / n * 2.6} ${e1[1] - uy / n * 2.6} L${e1}`, 11.6, trim, "butt");
         };
         // the very same round hand as Will's, at the same size
         const hand = (g, [x, y]) => sv("circle", { cx: x, cy: y, r: 4.4, fill: "#eec4a2", stroke: "#b98f72", "stroke-width": 0.6 }, g);
         [-1, 1].forEach(sd => {
-          sv("path", { d: `M${sd * 1} 56 L${sd * 21} 56 L${sd * 18} ${foot - 8} L${sd * 6} ${foot - 8} Z`, fill: "#4a5068", stroke: "#2c3048", "stroke-width": 0.7, "stroke-linejoin": "round" }, b);
+          sv("path", { d: `M${sd * 1} 56 L${sd * 21} 56 L${sd * 18} ${foot - 8} L${sd * 6} ${foot - 8} Z`, fill: big ? top : "#4a5068", stroke: big ? edge : "#2c3048", "stroke-width": 0.7, "stroke-linejoin": "round" }, b);
           sv("ellipse", { cx: sd * 12, cy: foot - 4, rx: 8, ry: 4.4, fill: "#e8e4da", stroke: "#8a7f6a", "stroke-width": 0.7 }, b);
         });
         // for a kiss his near arm is simply hidden behind Will's back; the other rests at his side
@@ -16441,9 +16451,10 @@
           const bend = `M${S} L${k(S, E, 0.72)} Q${E} ${k(E, H, 0.3)} Q${k(E, H, 0.65)} ${H}`;          // a soft elbow
           line(f, bend, 9, "#b98f72"); line(f, bend, 7.8, "#eec4a2");
           const hem = [S[0] + (E[0] - S[0]) * 0.72, S[1] + (E[1] - S[1]) * 0.72], cuff = [S[0] + (E[0] - S[0]) * 0.62, S[1] + (E[1] - S[1]) * 0.62];
-          line(f, `M${S} L${hem}`, 12.4, "#7f8392", "butt"); line(f, `M${S} L${hem}`, 11, "#b9bcc8", "butt");
-          sv("circle", { cx: S[0], cy: S[1], r: 6.4, fill: "#b9bcc8" }, f);          // rounds off the shoulder, no seam
-          line(f, `M${cuff} L${hem}`, 12, "#8c3a42", "butt");
+          if (big) { line(f, bend, 12.4, edge); line(f, bend, 11, top); }
+          line(f, `M${S} L${hem}`, 12.4, edge, "butt"); line(f, `M${S} L${hem}`, 11, top, "butt");
+          sv("circle", { cx: S[0], cy: S[1], r: 6.4, fill: top }, f);          // rounds off the shoulder, no seam
+          if (!big) line(f, `M${cuff} L${hem}`, 12, trim, "butt");
           hand(f, H);
         } else {          // puckered lips, right where they meet Will
           const lips = sv("g", { transform: `rotate(${tilt} 0 -8) translate(${LIPS})` }, f);
@@ -16526,7 +16537,7 @@
       showerFx = fx; draw();
       const later = (ms, f) => setTimeout(() => { if (back.isConnected) f(); }, ms);
       later(650, () => { underWater = true; draw(); });     // curtain shut: only his head is drawn while the water runs
-      later(3900, () => { underWater = false; st.towel = 1; st.wet = 4; st.fluffy = 0; st.pj = 0; st.hug = 0; draw(); });     // water off: the towel goes on
+      later(3900, () => { underWater = false; st.towel = 1; st.wet = 4; st.fluffy = 0; st.pj = 0; keepShirt(false); st.hug = 0; draw(); });     // water off: the towel goes on
       later(4200, () => cur.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: 600, easing: "ease-in-out", fill: "both" }));
       later(4850, () => { showerFx = null; showering = false; draw(); say.textContent = "All warm, bundled up in a big towel."; });
     };
@@ -16671,10 +16682,11 @@
       const n = held(); n.style.left = "84%"; n.style.top = "44%";
     };
     const draw = () => { art.innerHTML = `<svg viewBox="${mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280"}" style="display:block;width:100%;height:${mike || hugging ? "44vh" : "auto"};max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
+    const keepShirt = on => { try { if (on) localStorage.setItem("ao3-will-shirt", String(Date.now())); else localStorage.removeItem("ao3-will-shirt"); } catch {} };   // kept apart from the closet state, which "all ready" wipes
     const btn = (label, fn) => { const b = el("button", "box-sizing:border-box;width:100%;height:34px;min-height:0;margin:0;background:#262f52;border:1px solid #5a5f8a;border-radius:17px;padding:0 4px;color:inherit;font:inherit;font-size:13px;line-height:1;white-space:nowrap;-webkit-text-size-adjust:100%;text-size-adjust:100%", label, row); b.onclick = () => { if (showering && label !== "close") return; audio(); if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } const wasTowel = st.towel; const line = fn(); draw(); if (!wasTowel && /pyjamas|socks|hold/.test(label) || wasTowel && /pyjamas/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
     btn("🚿 shower", () => { hold(""); if (st.towel) return "He’s already showered and snug in his towel."; setTimeout(shower); return "The curtain swishes shut and the water comes on."; });
     btn("💨 dry hair", () => { hold(tool === "dry" ? "" : "dry"); return !tool ? "You put the hair dryer down." : st.wet ? "Move the hair dryer over his head." : "His hair is already dry."; });
-    btn("👕 pyjamas", () => { st.towel = 0; const others = [1, 2, 3, 4].filter(n => n !== st.pj); st.pj = others[Math.floor(Math.random() * others.length)]; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
+    btn("👕 pyjamas", () => { st.towel = 0; const others = [1, 2, 3, 4].filter(n => n !== st.pj); st.pj = others[Math.floor(Math.random() * others.length)]; keepShirt(st.pj === 4); return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
     btn("🪮 brush hair", () => { hold(tool === "brush" ? "" : "brush"); draw(); return !tool ? "You put the brush down." : st.hair < 3 ? "Drag the brush through his hair." : "It’s already smooth, but he likes being brushed."; });
     btn("🪥 teeth", () => { hold(tool === "tooth" ? "" : "tooth"); return !tool ? "You put the toothbrush down." : "Brush back and forth over his teeth."; });
     btn("🫧 wash face", () => { hold(tool === "towel" ? "" : "towel"); return !tool ? "You put the towel down." : st.face ? "His face is already clean, but the towel is warm." : "Rub the towel over his face."; });
@@ -16706,7 +16718,7 @@
     });
     goodnight.style.gridColumn = "span 2";
     btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = "yawn"; SFX.ready(); setTimeout(() => { back.remove(); Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return "He yawns. “Okay. Bed.”"; });
-    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0 }); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
+    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0 }); keepShirt(false); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
       if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your finger. “Stay a little?” (Tap close again to go.)"; }
@@ -17287,6 +17299,7 @@
     const FIG = { a: { cx: 160, sy: 302, s: 1.1, u: 21, f: 20, sl: [-21, 5], sr: [21, 5] }, b: { cx: 222, sy: 299, s: 1.1, u: 23, f: 22, sl: [-24, 5], sr: [24, 5] } };
     const clear = n => { while (n.firstChild) n.removeChild(n.firstChild); };
     const { drawArm, torsoA, torsoB, headA, headB, headShift, setPj } = bsKit(sv, anim, FIG);
+    const inShirt = () => { try { return Date.now() - Number(localStorage.getItem("ao3-will-shirt")) < 24 * 3600e3; } catch { return false; } };   // did Will go to bed in Mike's shirt?
     [["a", 4.2], ["b", 4.8]].forEach(([key, br]) => {
       const F = FIG[key]; F.brT = br;
       F.g1 = sv("g", {}, bodyL); F.g2 = sv("g", {}, armL); F.r1 = sv("g", {}, F.g1); F.r2 = sv("g", {}, F.g2);
@@ -17746,7 +17759,7 @@
     let voice = null;                                                                                                   // Karen's call from downstairs, while it plays (see hkVoice)
     const P = { a: null, b: null };
     const setPose = patch => {
-      if ("pj" in patch) { setPj(patch.pj); patch = Object.assign({ a: {}, b: {} }, patch); }                         // pajamas on or off (beat key `pj`): both figures are redrawn in the new clothes
+      if ("pj" in patch) { setPj(patch.pj, inShirt()); patch = Object.assign({ a: {}, b: {} }, patch); }              // pajamas on or off (beat key `pj`): both figures are redrawn in the new clothes
       if (patch.unpile) showLumps(false);                                                                               // the shed sweaters leave the heap (`unpile: true`)
       if (patch.heave) heave();
       if (patch.toss) toss(patch.toss);
@@ -17879,7 +17892,7 @@
       else onBreath();                                                                                                  // the first z, on the first exhale
     };
     sh.onClose = () => { clearTimeout(tid); clearTimeout(tmTick); clearTimeout(tmDone); hideBubble(); if (voice) voice.stop(); amb.stop(); snd.stop(); };
-    if (asleep) { setPj(true); showLumps(true); P.a = Object.assign({}, MR_BASE.a, MR_SLEEP.a); P.b = Object.assign({}, MR_BASE.b, MR_SLEEP.b); drawFig("a", P.a); drawFig("b", P.b); setLamp("off"); setZz(true); }   // still asleep from last time: lamp out, z's rising
+    if (asleep) { setPj(true, inShirt()); showLumps(true); P.a = Object.assign({}, MR_BASE.a, MR_SLEEP.a); P.b = Object.assign({}, MR_BASE.b, MR_SLEEP.b); drawFig("a", P.a); drawFig("b", P.b); setLamp("off"); setZz(true); }   // still asleep from last time: lamp out, z's rising
     else { start(); if (away) [FIG.a, FIG.b].forEach(F => { F.g1.style.display = F.g2.style.display = "none"; }); }    // otherwise they are in the bed from the moment you walk in (or nowhere in sight: they are elsewhere)
     let first = Math.floor(Math.random() * MOMS.length);
     try { const last = parseInt(localStorage.getItem(MKEY), 10); if (Number.isFinite(last) && last >= 0 && last < MOMS.length) first = (last + 1 + Math.floor(Math.random() * (MOMS.length - 1))) % MOMS.length; } catch {}
