@@ -860,10 +860,24 @@
     const t = new Date(Date.now() - 5 * 3600e3), d = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"), all = diaryNights();
     if (!all.some(n => n.d === d)) { all.push({ d, r: where }); try { localStorage.setItem(NIGHTS_KEY, JSON.stringify(all)); } catch {} }
   };
+  // Tonight's pajamas. w: Will's (1 stripes, 2 stars, 3 plaid, 4 Mike's shirt); m: Mike's ("tee" is his shirt, or "green"), never the shirt on both.
+  // ready: Will was got ready from Mike's closet, so they are already changed and in bed. Kept until they wake; an unused ready night ends at 5 am.
+  const PJ_KEY = "ao3-night-pj", pjDay = () => new Date(Date.now() - 5 * 3600e3).toDateString();
+  const hkPj = {
+    get() { try { const v = JSON.parse(localStorage.getItem(PJ_KEY) || "null"); return v && (hkSleep.at() || v.day === pjDay()) ? v : null; } catch { return null; } },
+    ready() { const v = hkPj.get(); return !!v && !!v.ready; },
+    move(place) { const v = hkPj.get(); if (!v) return; if (place !== "room" && place !== "wills") return hkPj.end(); v.room = place; try { localStorage.setItem(PJ_KEY, JSON.stringify(v)); } catch {} },
+    pick(chosen, room) {      // chosen: what you put Will in at the closet; without it, both are random
+      const w = chosen || 1 + Math.floor(Math.random() * 4), v = { w, m: w === 4 || Math.random() < 0.5 ? "green" : "tee", ready: !!chosen, room: room || "room", day: pjDay() };
+      try { localStorage.setItem(PJ_KEY, JSON.stringify(v)); } catch {}
+      return v;
+    },
+    end() { try { localStorage.removeItem(PJ_KEY); } catch {} }
+  };
   const hkSleep = {
     at: () => { try { const v = localStorage.getItem(SLEEP_KEY); return v === "1" ? "room" : v === "w" ? "wills" : null; } catch { return null; } },
     get: () => hkSleep.at() !== null,
-    set: (on, where) => { try { if (on) { localStorage.setItem(SLEEP_KEY, where === "wills" ? "w" : "1"); hkSchool.end(); diaryNight(where === "wills" ? "wills" : "room"); } else { localStorage.removeItem(SLEEP_KEY); localStorage.removeItem("ao3-ws-tucked"); } } catch {} },
+    set: (on, where) => { try { if (on) { localStorage.setItem(SLEEP_KEY, where === "wills" ? "w" : "1"); hkSchool.end(); diaryNight(where === "wills" ? "wills" : "room"); } else { hkPj.end(); localStorage.removeItem(SLEEP_KEY); localStorage.removeItem("ao3-ws-tucked"); } } catch {} },
     up: () => hkSleep.at() === "wills" ? "at Will\u2019s" : "upstairs"                                         // for the empty rooms' captions: where everyone is asleep
   };
 
@@ -900,6 +914,7 @@
       const sa = hkSleep.at();
       if (sa) return sa;
       if (hkSchool.on()) return "school";                                                                              // weekday morning: at Hawkins High, in no room at all
+      if (hkPj.ready()) return hkPj.get().room || "room";                                                                 // got ready from the closet: they stay in bed
       let st = null; try { st = JSON.parse(localStorage.getItem(WHERE_KEY) || "null"); } catch {}
       if (st && HK_PLACES.includes(st.p) && Date.now() < st.until) return st.p;
       const house = hkHangoutToday(), opts = (house ? HK_HANGOUTS[house] : HK_PLACES).filter(x => !st || x !== st.p), p = opts[Math.floor(Math.random() * opts.length)];
@@ -907,7 +922,7 @@
     },
     here: place => hkWhere.get() === place,
     school: () => hkSchool.on(),                                                                                       // true while they are at school: the "call them here" pills hide
-    call(place) { if (hkSchool.on()) return; hkWhere.set(place, 20, 45); },                                                                      // you called them over: they stay a good while
+    call(place) { if (hkSchool.on()) return; hkPj.move(place); hkWhere.set(place, 20, 45); },                                                                      // you called them over: they stay a good while
     hint() { const p = hkWhere.get(); return Math.random() < 0.6 ? " " + ((hkSleep.get() && HK_HINTS[p + "Asleep"]) || HK_HINTS[p]) : ""; }   // a faint clue, now and then, for an empty room
   };
 
@@ -999,7 +1014,7 @@
   }
   hkLiveRefresh();                                                                  // warm the cache as soon as the world loads
 
-  return { hkForecast, hkWxOverlay, hkEnvWatch, hkPrague, hkShell, hkTimeGet, HK_TIMES, hkTimeSet, hkTimeNext, hkSeason, hkWxGet, hkWxNext, hkKnock, hkVoice, HK_WX, HK_SEASON_TAG, hkWxSet, hkCrackle, bfFade, hkWindowSky, hkThunder, hkAmbience, hkBike, hkSoundPill, hkSleep, hkSleepSound, hkWhere, hkSchool, hkVisit, hkFindThem, hkArrow };
+  return { hkForecast, hkWxOverlay, hkEnvWatch, hkPrague, hkShell, hkTimeGet, HK_TIMES, hkTimeSet, hkTimeNext, hkSeason, hkWxGet, hkWxNext, hkKnock, hkVoice, HK_WX, HK_SEASON_TAG, hkWxSet, hkCrackle, bfFade, hkWindowSky, hkThunder, hkAmbience, hkBike, hkSoundPill, hkPj, hkSleep, hkSleepSound, hkWhere, hkSchool, hkVisit, hkFindThem, hkArrow };
 };
 
 // ════════ lib/figures.js ════════
@@ -1016,7 +1031,8 @@
     // pajamas (Mike's room, after the lamp goes off): Will in pale blue pinstripe flannel with white piping, Mike in a grey sleep tee with a maroon ringer neck and its tag showing (it is on backwards).
     // setPj(true) swaps both torsos and sleeves; every other scene leaves it off.
     const PJ_A = "#9fbad6", PJ_AD = "#5f7ea3", PJ_B = "#b9bcc8", PJ_BD = "#7f8392", PJ_RED = "#8c3a42", PJ_WHITE = "#e9eef5";
-    let pj = false, swap = false;
+    let pj = false, wPj = 1, mPj = "tee";
+    const WPJ = [null, ["#9fbad6", "#5f7ea3", "#e9eef5"], ["#2f3b66", "#2a2236", "#ffe39a"], ["#a8454f", "#2a2236", "#e9d9c4"]];   // Will's main, edge, trim (as at the closet)
     const ALT = "#4f7a62", ALT_D = "#2f4d3d", ALT_W = "#efe6cc";
     const mixPt = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
     // two-bone arm: the shoulder S and the hand target T (local units), the elbow bends out and down
@@ -1036,7 +1052,7 @@
       const [E, Hd] = solveArm(S, T, F.u, F.f, left);
       const w = isA ? 10.6 : isC ? 10.4 : 11.8, seg = (p, q, col, ww, cap) => sv("path", { d: `M${p[0].toFixed(1)} ${p[1].toFixed(1)} L${q[0].toFixed(1)} ${q[1].toFixed(1)}`, stroke: col, "stroke-width": ww, "stroke-linecap": cap || "round", fill: "none" }, g);
       if (isC) { seg(mixPt(S, E, 0.6), E, "#1b1320", w - 3).setAttribute("opacity", 0.18); seg(E, Hd, "#1b1320", w - 3.4).setAttribute("opacity", 0.18); }   // Karen: a faint shadow under the bare forearm only
-      else if (!(pj && isA === swap)) { seg(S, E, "#1b1320", w + 1.6).setAttribute("opacity", 0.35); seg(E, Hd, "#1b1320", w - 0.2).setAttribute("opacity", 0.35); }   // Mike in his sleep tee gets no halo: it showed as a dark outline round the sleeve and forearm
+      else if (!(pj && (isA ? wPj === 4 : mPj === "tee"))) { seg(S, E, "#1b1320", w + 1.6).setAttribute("opacity", 0.35); seg(E, Hd, "#1b1320", w - 0.2).setAttribute("opacity", 0.35); }   // Mike in his sleep tee gets no halo: it showed as a dark outline round the sleeve and forearm
       if (isC) {                                                                                      // Karen: a short striped sleeve with a turned-up cuff, then a bare forearm
         const M = mixPt(S, E, 0.6), ddx = M[0] - S[0], ddy = M[1] - S[1], dl = Math.hypot(ddx, ddy) || 1, ux = ddx / dl, uy = ddy / dl, nx = -uy, ny = ux, hw = w / 2;
         const P = (a, b) => `${(a).toFixed(1)} ${(b).toFixed(1)}`, T0 = [S[0] - ux * 4.5, S[1] - uy * 4.5];
@@ -1044,8 +1060,8 @@
         sv("path", { d: `M${P(T0[0] + nx * hw, T0[1] + ny * hw)} Q${P(T0[0] - ux * 2.2, T0[1] - uy * 2.2)} ${P(T0[0] - nx * hw, T0[1] - ny * hw)} L${P(M[0] - nx * (hw + 0.6), M[1] - ny * (hw + 0.6))} L${P(M[0] + nx * (hw + 0.6), M[1] + ny * (hw + 0.6))} Z`, fill: KB_SLEEVE, stroke: KB_CUFF, "stroke-width": 0.5, "stroke-linejoin": "round" }, g);   // a short sleeve that starts at the shoulder line and flares slightly
         seg([M[0] - ux * 3.2, M[1] - uy * 3.2], [M[0] + ux * 0.6, M[1] + uy * 0.6], KB_CUFF, w + 1.2, "butt");   // the turned-up cuff
       } else if (pj) {
-        if (isA !== swap) { seg(S, E, isA ? PJ_A : ALT, w); seg(E, Hd, isA ? PJ_A : ALT, w - 1.6); seg(mixPt(E, Hd, 0.74), mixPt(E, Hd, 0.97), isA ? PJ_WHITE : ALT_W, w - 1.1, "butt"); }   // long flannel sleeves with a white cuff
-        else { const M = mixPt(S, E, swap ? 0.95 : 0.72); seg(mixPt(S, E, 0.5), E, SKIN_B, w - 3); seg(E, Hd, SKIN_B, w - 3.6); seg(S, M, PJ_B, w, "butt"); sv("circle", { cx: S[0].toFixed(1), cy: S[1].toFixed(1), r: (w / 2).toFixed(1), fill: PJ_B }, g); seg(mixPt(S, E, swap ? 0.84 : 0.62), M, PJ_RED, w - 0.3, "butt"); }   // short tee sleeves, bare forearms: the skin is drawn first, starting under the sleeve, so the sleeve hem (square cut) sits on top of the arm and nothing floats
+        if (isA ? wPj !== 4 : mPj !== "tee") { const c = isA ? WPJ[wPj][0] : ALT; seg(S, E, c, w); seg(E, Hd, c, w - 1.6); seg(mixPt(E, Hd, 0.74), mixPt(E, Hd, 0.97), isA ? WPJ[wPj][2] : ALT_W, w - 1.1, "butt"); }   // long flannel sleeves with a white cuff
+        else { const M = mixPt(S, E, isA ? 0.95 : 0.72); seg(mixPt(S, E, 0.5), E, SKIN_B, w - 3); seg(E, Hd, SKIN_B, w - 3.6); seg(S, M, PJ_B, w, "butt"); sv("circle", { cx: S[0].toFixed(1), cy: S[1].toFixed(1), r: (w / 2).toFixed(1), fill: PJ_B }, g); seg(mixPt(S, E, isA ? 0.84 : 0.62), M, PJ_RED, w - 0.3, "butt"); }   // short tee sleeves, bare forearms: the skin is drawn first, starting under the sleeve, so the sleeve hem (square cut) sits on top of the arm and nothing floats
       } else {
       seg(S, E, isA ? "url(#bs-plaid)" : "url(#bs-knit)", w); seg(E, Hd, isA ? "url(#bs-plaid)" : "url(#bs-knit)", w - 1.6);
       if (!isA) { const k = 0.74, cp = [E[0] + (Hd[0] - E[0]) * k, E[1] + (Hd[1] - E[1]) * k]; seg(cp, [E[0] + (Hd[0] - E[0]) * 0.97, E[1] + (Hd[1] - E[1]) * 0.97], "#1f2331", w - 0.6, "butt"); }
@@ -1114,7 +1130,15 @@
       [10, 23, 36, 49].forEach(y => sv("circle", { cx: 2.6, cy: y, r: 1.4, fill: ALT_W }, g));
     };
     const torsoA = g => {
-      if (pj) { if (swap) pjTorsoB(sv("g", { transform: "scale(.93 1)" }, g)); else pjTorsoA(g); return; }                                   // the striped sweater: cream with navy and maroon bands, a navy ribbed crew neck
+      if (pj) {
+        if (wPj === 4) { pjTorsoB(sv("g", { transform: "scale(.93 1)" }, g)); return; }
+        const t = sv("g", {}, g), c = WPJ[wPj];
+        pjTorsoA(t);
+        if (wPj > 1) t.querySelectorAll("*").forEach(e => ["fill", "stroke"].forEach(k => { const i = [PJ_A, PJ_AD, PJ_WHITE].indexOf(e.getAttribute(k)); if (i >= 0) e.setAttribute(k, c[i]); }));
+        if (wPj === 2) [[-15, 20], [11, 28], [-10, 42], [15, 47], [-19, 53], [8, 14]].forEach(([x, y]) => { sv("text", { x, y, fill: c[2], "font-size": 6 }, t).textContent = "★"; });
+        if (wPj === 3) [20, 34, 48].forEach(y => sv("path", { d: `M-24 ${y} H24`, stroke: c[2], "stroke-width": 1.6, opacity: 0.8 }, t));
+        return;
+      }                                   // the striped sweater: cream with navy and maroon bands, a navy ribbed crew neck
       sv("path", { d: "M-24 9 Q-24 -3 -12 -5 L12 -5 Q24 -3 24 9 L25 58 L-25 58 Z", fill: "url(#bs-plaid)", stroke: "#5a2e3c", "stroke-width": 0.8 }, g).setAttribute("stroke-opacity", 0.55);
       sv("rect", { x: -4.6, y: -12, width: 9.2, height: 8, fill: NECK_A }, g);
       sv("path", { d: "M-10.4 -5.4 Q0 4.6 10.4 -5.4 L9 -10.4 Q0 -3.8 -9 -10.4 Z", fill: "#2b3862" }, g);
@@ -1122,7 +1146,7 @@
       sv("path", { d: "M-17 12 Q-19.4 34 -17.6 58 M17 12 Q19.4 34 17.6 58", stroke: "#7a6a5e", "stroke-width": 0.7, fill: "none", opacity: 0.5 }, g);
     };
     const torsoB = g => {
-      if (pj) { if (swap) altTorsoB(g); else pjTorsoB(g); return; }                                   // a chunky dark knit with maroon patches, a ribbed navy crew neck over a white tee
+      if (pj) { if (mPj === "green") altTorsoB(g); else pjTorsoB(g); return; }                                   // a chunky dark knit with maroon patches, a ribbed navy crew neck over a white tee
       sv("path", { d: "M-27 9 Q-27 -3 -14 -6 L14 -6 Q27 -3 27 9 L28 62 L-28 62 Z", fill: "url(#bs-knit)", stroke: "#171b28", "stroke-width": 0.8 }, g);
       sv("rect", { x: -5, y: -13, width: 10, height: 9, fill: NECK_B }, g);
       sv("path", { d: "M-11 -5 Q0 7 11 -5 L9.4 -9.4 Q0 -2.6 -9.4 -9.4 Z", fill: "#1f2331" }, g);
@@ -1202,7 +1226,7 @@
         skin: SKIN_A, neck: NECK_A, neckW: 4.6, neckTop: -16, chin: -8.5,
         face: { cy: -24, rx: 13.6, ry: 15.5 }, ear: { x: 15.2, y: -19, rx: 2.5, ry: 3.1 },
         hair: WILL_HAIR, hairFill: ["#3c2821", "#4a3127", "#674834"], hairShift: [0.7, 0],
-        look: { ex: 5.9, ey: -22.4, by: -26.8, my: -13.4, brow: "#26170f", er: 1.32, bw: 1.6, eye: "#3a2018", cheek: true, open: true },
+        look: { ex: 5.9, ey: -22.4, by: -26.8, my: -13.4, brow: "#4a3022", er: 1.32, bw: 1.6, eye: "#3a2018", cheek: true, open: true },
         mole: [6.8, -15.6]
       },
       b: {   // Mike: loose waves, a centre-parted fringe over the brows, flyaways at the edges
@@ -1336,7 +1360,7 @@
       ["base", "mid", "light"].forEach(tone => sv("path", { d: H.hair[tone], "fill-rule": "evenodd", stroke: fill, "stroke-width": 0.25, "stroke-linejoin": "round" }, hair));
       return { root, head };
     };
-    return { solveArm, drawArm, face, torsoA, torsoB, torsoC, headA, headB, headC, torsoBackA, torsoBackB, headBackA, headBackB, headShift, silhouette, setPj: (v, s) => { pj = !!v; swap = !!s; } };
+    return { solveArm, drawArm, face, torsoA, torsoB, torsoC, headA, headB, headC, torsoBackA, torsoBackB, headBackA, headBackB, headShift, silhouette, setPj: (v, o) => { pj = !!v; const n = o === true ? { w: 4, m: "green" } : o || {}; wPj = n.w || 1; mPj = n.m || "tee"; } };
   }
 
   return { bsKit };
@@ -16228,7 +16252,9 @@
     };
 
   // ── getting Will ready for bed: a little dress-up screen behind Mike's closet ──
-  window.__ao3WillReady = () => {
+  window.__ao3WillReady = (onClose, room) => {
+    // box, its edge, wall, floor, buttons, their edge: blue at Mike's, pine and rug at Will's
+    const [C_BOX, C_EDGE, C_WALL, C_FLOOR, C_BTN, C_BTNE] = room === "wills" ? ["#2b1d14", "#7a5630", "#8c6236", "#37415e", "#47301d", "#96703f"] : ["#1b2340", "#4a4f7a", "#35527e", "#5a2a30", "#262f52", "#5a5f8a"];
     if (document.getElementById("ao3-will-ready")) return;
     const KEY = "ao3-will-ready", day = new Date(Date.now() - 5 * 3600e3).toDateString();
     let st = {}; try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
@@ -16276,7 +16302,9 @@
       ["I missed somebody today, even though they were only gone for the afternoon.", [["That’s allowed", "“Yeah?” His shoulders come down."], ["Did you tell them?", "“Not yet. Maybe I’ll draw it.”"], ["I miss you too sometimes", "He looks up, surprised, and hugs your arm."]]],
     ];
     const TONIGHT = (() => { const d = new Date(Date.now() - 5 * 3600e3); return DAYS[(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % DAYS.length]; })();
-    let telling = false;
+    let telling = false, chosen = 0, finished = false;
+    // closes the screen once; pj is what he went to bed in (0: closed without "all ready")
+    const finish = pj => { if (finished) return; finished = true; back.remove(); if (onClose) onClose(pj); };
     let showing = false, praised = false;
     const will = () => {
       const pj = PJ[st.pj], big = st.pj === 4, cocoa = act === "blow" || act === "sip" || act === "mug";
@@ -16393,9 +16421,11 @@
         + [-1, 1].map(d => E(100 + d * 17, 169, 6.5, 12, fur, OL + ` transform="rotate(${-d * 40} ${100 + d * 17} 169)"`)).join("")        // arms
         + C(100, 147, 16, fur, OL) + E(100, 153, 8, 6.5, pale) + E(100, 150.5, 3, 2.2, "#3a2c2a") + `<path d="M100 152.5V156M100 156Q97 158.5 95.5 156.5M100 156Q103 158.5 104.5 156.5" stroke="#3a2c2a" stroke-width="1" fill="none" stroke-linecap="round"/>`
         + C(93.5, 143.5, 2.1, "#3a2c2a") + C(106.5, 143.5, 2.1, "#3a2c2a");
-      if (st.hug === 2) h = P("M80 148Q100 140 120 148L126 192Q100 199 74 192Z", "#272d41")                                                // Mike's knit, clutched to his chest
-        + P("M89 145Q100 158 111 145L107 143Q100 150 93 143Z", "#1f2331") + P("M80 160L93 156L95 171L82 174Z", "#6a2c3a") + P("M105 176L119 174L120 188L107 190Z", "#6a2c3a")
-        + P("M80 150Q66 168 70 204L80 206Q80 182 88 166Z", "#272d41") + P("M70 199L80 201L80 206L70 204Z", "#1f2331");
+      if (st.hug === 2) h = P("M67 147Q66 140 74 140L126 139Q134 139 134 147L136 190Q136 198 128 198L72 199Q64 199 65 191Z", "#2a3148")          // Mike's knit, folded into a soft square
+        + P("M82 140Q100 166 118 139L111 139Q100 154 89 140Z", "#4a5378")                                                              // ribbed neckline on top
+        + P("M66 164Q96 158 124 165L122 179Q94 172 65.500 178Z", "#3b4466") + P("M120 164.500L133 166L131 180L118 178.500Z", "#4a5378")  // one sleeve folded across, ribbed cuff
+        + P("M76 163.500L93 162.500L92 173L77 174Z", "#7d3444")                                                                        // the elbow patch
+        + `<path d="M124 167L122.500 177M128.500 167.500L127 178" stroke="#2a3148" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M66 189Q100 194 135 188" stroke="#66709a" stroke-width="2" fill="none" stroke-linecap="round"/>`;   // the bottom fold
       if (st.hug === 3) h = P("M66 150Q100 140 134 150Q126 170 134 188Q100 196 66 188Q74 170 66 150Z", "#f4f1e8");
       if (h && !cocoa && !showing) { const hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); hg.innerHTML = h; root.insertBefore(hg, arms); }
       }
@@ -16526,9 +16556,9 @@
     const el = (tag, css, text, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; if (parent) parent.appendChild(e); return e; };
     const back = el("div", "position:fixed;inset:0;z-index:2147483647;background:rgba(8,12,26,.88);display:flex;align-items:center;justify-content:center;padding:6px;font-family:Georgia,serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation", "", document.body);
     back.id = "ao3-will-ready";
-    const box = el("div", "width:100%;max-width:360px;max-height:100%;overflow:auto;background:#1b2340;border:1px solid #4a4f7a;border-radius:18px;padding:8px;color:#e6dcf5", "", back);
+    const box = el("div", `width:100%;max-width:360px;max-height:100%;overflow:auto;background:${C_BOX};border:1px solid ${C_EDGE};border-radius:18px;padding:8px;color:#e6dcf5`, "", back);
     el("div", "text-align:center;font-size:16px;margin-bottom:4px", "Getting Will ready for bed", box);
-    const stage = el("div", "background:linear-gradient(#35527e 78%,#5a2a30 78%);border-radius:12px", "", box);
+    const stage = el("div", `background:linear-gradient(${C_WALL} 78%,${C_FLOOR} 78%);border-radius:12px`, "", box);
     const say = el("div", "text-align:center;font-style:italic;font-size:14px;min-height:34px;line-height:1.2;padding:5px 4px 1px", "He’s still in yesterday’s shirt, hair everywhere.", box);
     const row = el("div", "display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin-top:2px", "", box);
     // ── sounds for each task, all made here with Web Audio (no files). The context is opened on the first tap, as phones require ──
@@ -16598,7 +16628,7 @@
       showerFx = fx; draw();
       const later = (ms, f) => setTimeout(() => { if (back.isConnected) f(); }, ms);
       later(650, () => { underWater = true; draw(); });     // curtain shut: only his head is drawn while the water runs
-      later(3900, () => { underWater = false; st.towel = 1; st.wet = 4; st.fluffy = 0; st.pj = 0; keepShirt(false); st.hug = 0; draw(); });     // water off: the towel goes on
+      later(3900, () => { underWater = false; st.towel = 1; st.wet = 4; st.fluffy = 0; st.pj = 0; st.hug = 0; draw(); });     // water off: the towel goes on
       later(4200, () => cur.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: 600, easing: "ease-in-out", fill: "both" }));
       later(4850, () => { showerFx = null; showering = false; draw(); say.textContent = "All warm, bundled up in a big towel."; });
     };
@@ -16762,11 +16792,10 @@
       const n = held(); n.style.left = "84%"; n.style.top = "44%";
     };
     const draw = () => { art.innerHTML = `<svg viewBox="${mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280"}" style="display:block;width:100%;height:${mike || hugging ? "44vh" : "auto"};max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
-    const keepShirt = on => { try { if (on) localStorage.setItem("ao3-will-shirt", String(Date.now())); else localStorage.removeItem("ao3-will-shirt"); } catch {} };   // kept apart from the closet state, which "all ready" wipes
-    const btn = (label, fn) => { const b = el("button", "box-sizing:border-box;grid-column:span 2;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;overflow-wrap:break-word;min-width:0;width:100%;height:44px;min-height:0;margin:0;background:#262f52;border:1px solid #5a5f8a;border-radius:14px;padding:0 3px;color:inherit;font:inherit;font-size:12px;line-height:1.1;white-space:normal;-webkit-text-size-adjust:100%;text-size-adjust:100%", label, row); b.onclick = () => { if (showering && label !== "close") return; audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } const wasTowel = st.towel; const line = fn(); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; draw(); if (!wasTowel && /pyjamas|socks|hold/.test(label) || wasTowel && /pyjamas/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
+    const btn = (label, fn) => { const b = el("button", `box-sizing:border-box;grid-column:span 2;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;overflow-wrap:break-word;min-width:0;width:100%;height:44px;min-height:0;margin:0;background:${C_BTN};border:1px solid ${C_BTNE};border-radius:14px;padding:0 3px;color:inherit;font:inherit;font-size:12px;line-height:1.1;white-space:normal;-webkit-text-size-adjust:100%;text-size-adjust:100%`, label, row); b.onclick = () => { if (showering && label !== "close") return; audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } const wasTowel = st.towel; const line = fn(); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; draw(); if (!wasTowel && /pyjamas|socks|hold/.test(label) || wasTowel && /pyjamas/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
     btn("🚿 shower", () => { hold(""); if (st.towel) return "He’s already showered and snug in his towel."; setTimeout(shower); return "The curtain swishes shut and the water comes on."; });
     btn("💨 dry hair", () => { hold(tool === "dry" ? "" : "dry"); return !tool ? "You put the hair dryer down." : st.wet ? "Move the hair dryer over his head." : "His hair is already dry."; });
-    btn("👕 pyjamas", () => { st.towel = 0; const others = [1, 2, 3, 4].filter(n => n !== st.pj); st.pj = others[Math.floor(Math.random() * others.length)]; keepShirt(st.pj === 4); if (st.fixed < 4) st.fixed = 0; if (wrongButtons()) return "The " + PJ[st.pj][0] + " pyjamas, buttoned all wrong. Tap his front to redo them."; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
+    btn("👕 pyjamas", () => { st.towel = 0; const others = [1, 2, 3, 4].filter(n => n !== st.pj); st.pj = others[Math.floor(Math.random() * others.length)]; if (st.fixed < 4) st.fixed = 0; if (wrongButtons()) return "The " + PJ[st.pj][0] + " pyjamas, buttoned all wrong. Tap his front to redo them."; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
     btn("🪮 brush hair", () => { hold(tool === "brush" ? "" : "brush"); draw(); return !tool ? "You put the brush down." : st.hair < 3 ? "Drag the brush through his hair." : "It’s already smooth, but he likes being brushed."; });
     btn("🪥 teeth", () => { hold(tool === "tooth" ? "" : "tooth"); return !tool ? "You put the toothbrush down." : "Brush back and forth over his teeth."; });
     btn("🫧 wash face", () => { hold(tool === "towel" ? "" : "towel"); return !tool ? "You put the towel down." : st.face ? "His face is already clean, but the towel is warm." : "Rub the towel over his face."; });
@@ -16812,12 +16841,12 @@
       mikeT = setTimeout(() => { if (!back.isConnected) return; mike = ""; draw(); say.textContent = "Mike heads out. Will is still smiling."; }, 4200);
       return line;
     });
-    btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = "yawn"; SFX.ready(); setTimeout(() => { back.remove(); Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0, crooked: rollButtons(), fixed: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return "He yawns. “Okay. Bed.”"; });
-    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0, crooked: rollButtons(), fixed: 0 }); keepShirt(false); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
+    btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = "yawn"; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0, crooked: rollButtons(), fixed: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return "He yawns. “Okay. Bed.”"; });
+    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0, crooked: rollButtons(), fixed: 0 }); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
       if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your finger. “Stay a little?” (Tap close again to go.)"; }
-      back.remove();
+      finish(chosen);
     });
     [praise, talk].forEach(g => { g.firstElementChild.style.gridColumn = "2 / span 2"; });      // three replies, centred, same size as the rest
     draw();
@@ -16837,7 +16866,7 @@
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["mikes-room"] = function (ctx) {
   'use strict';
-  const { hkShell, HK_TIMES, hkTimeGet, HK_WX, hkWxGet, bfFade, hkWindowSky, hkAmbience, hkSoundPill, hkSleep, hkSleepSound, hkSeason, hkVoice, hkWhere, hkFindThem } = ctx.lib["hawkins-kit"];
+  const { hkShell, HK_TIMES, hkTimeGet, HK_WX, hkWxGet, bfFade, hkWindowSky, hkAmbience, hkSoundPill, hkPj, hkSleep, hkSleepSound, hkSeason, hkVoice, hkWhere, hkFindThem } = ctx.lib["hawkins-kit"];
   // Other scenes are reached through the router, at call time (the scenes open each other, so none can capture another up front).
   const { bsKit } = ctx.lib["figures"];
   const { gyHash } = ctx.shared;
@@ -17395,7 +17424,6 @@
     const FIG = { a: { cx: 160, sy: 302, s: 1.1, u: 21, f: 20, sl: [-21, 5], sr: [21, 5] }, b: { cx: 222, sy: 299, s: 1.1, u: 23, f: 22, sl: [-24, 5], sr: [24, 5] } };
     const clear = n => { while (n.firstChild) n.removeChild(n.firstChild); };
     const { drawArm, torsoA, torsoB, headA, headB, headShift, setPj } = bsKit(sv, anim, FIG);
-    const inShirt = () => { try { return Date.now() - Number(localStorage.getItem("ao3-will-shirt")) < 24 * 3600e3; } catch { return false; } };   // did Will go to bed in Mike's shirt?
     [["a", 4.2], ["b", 4.8]].forEach(([key, br]) => {
       const F = FIG[key]; F.brT = br;
       F.g1 = sv("g", {}, bodyL); F.g2 = sv("g", {}, armL); F.r1 = sv("g", {}, F.g1); F.r2 = sv("g", {}, F.g2);
@@ -17672,10 +17700,8 @@
       const back = stage === "carpet" ? [["n", "They scramble up off the carpet and back under the comforter, one after the other. It’s late.", { reset: true }]] : [];
       const sunk = { dy: 22, L: "lap", R: "lap" };                                                                    // sunk down under the comforter, only their heads on the pillows
       const up = { dy: 0, mood: "smile", blush: true };
-      runBeats([
-        ...back,
-        ["n", "Will reaches past Mike and clicks the lamp off.", { reset: true, lamp: "off", ms: 1500, a: { L: [118, 306], look: -1, mood: "calm" } }],
-        ["w", "Okay. Lights out.", { a: { L: "lap", look: 1, mood: "smile" } }],
+      const ready = hkPj.ready(), outfit = ready ? hkPj.get() : hkPj.pick();                                            // not got ready at the closet: tonight's pajamas are picked at random
+      const changing = ready ? [] : [
         ["m", "Wait. We’re still in our clothes.", { ms: 1700, b: { look: -1, mood: "o" } }],
         ["w", "Pajamas. Right.", { ms: 1200, a: { mood: "calm", look: 1 } }],
         ["n", "Under the comforter, there is a lot of wriggling.", { heave: true, jig: true, ms: 1700, a: Object.assign({ mood: "o", look: 1, head: [3, 2, 7] }, sunk), b: Object.assign({ mood: "o", look: -1, head: [-3, 2, -7] }, sunk) }],
@@ -17684,8 +17710,14 @@
         ["n", "A striped sweater sails out of the covers and lands on the heap.", { toss: "a", ms: 1600 }],
         ["n", "A dark knit follows. It lands on top.", { toss: "b", ms: 1500 }],
         ["n", "Two heads surface, hair everywhere, in pajamas.", { pj: true, ms: 1700, a: Object.assign({ sx: 3, head: [2, 1, 4], look: 1 }, up), b: Object.assign({ sx: -3, head: [-2, 1, -4], look: -1 }, up) }],
-        ["w", "Mike. Your shirt’s on backwards.", { ms: 1700, a: { mood: "smirk", look: 1 }, b: { look: 1 } }],
+        ["w", outfit.m === "tee" ? "Mike. Your shirt’s on backwards." : "Mike. Your buttons are done up wrong.", { ms: 1700, a: { mood: "smirk", look: 1 }, b: { look: 1 } }],
         ["m", "It’s a style.", { ms: 1100, b: { mood: "smirk", look: -1 }, hearts: 1 }],
+      ];
+      runBeats([
+        ...back,
+        ["n", "Will reaches past Mike and clicks the lamp off.", { reset: true, lamp: "off", ms: 1500, a: { L: [118, 306], look: -1, mood: "calm" } }],
+        ["w", "Okay. Lights out.", { a: { L: "lap", look: 1, mood: "smile" } }],
+        ...changing,
         ["m", "Come here. You’re cold.", Object.assign({ hearts: 3 }, MR_CUDDLE)],
         ["n", "They shuffle together until there’s no space left. A head on a shoulder, two hands on the comforter.", {}],
         ...gn.beats,
@@ -17766,9 +17798,16 @@
     hit(MR.bed.x - 2, MR.bed.y + 4, MR.bed.w + 4, 212, "The bed", () => say("A big red metal bed under a checked comforter and a striped knit blanket. Plenty of room for two, and a stack of comics."));
     hit(156, 44, 106, 28, "The ONE WAY sign", () => say(["A ONE WAY street sign over the closet. Nobody knows where it came from.", "It points to the closet. Somewhere in there is a lot of mess."][nSign++ % 2]));
     hit(MR.closet.x - 4, MR.closet.y + 8, MR.closet.w + 8, MR.closet.h - 8, "The closet", () => {
-      // TESTING: the closet opens even while they are asleep. Put this line back when done:
-      // if (asleep) { say("Shh. Will’s already in bed. The closet can wait."); return; }
-      say("Mike’s closet. Time to get Will ready for bed."); window.__ao3WillReady();
+      if (leaving || headingDown) return;
+      if (scene) { say("They’re settling in. Give them a moment."); return; }
+      if (asleep || sleptAtWills) { say("Shh. Will’s already in bed. The closet can wait."); return; }
+      if (hkWhere.school()) { say("Will’s at school. Getting him ready for bed can wait until he’s home."); return; }
+      say("Mike’s closet. Time to get Will ready for bed.");
+      window.__ao3WillReady(pj => {
+        if (pj) hkPj.pick(pj);
+        else if (!away && !solo) return;      // closed early and they were already here: nothing changes
+        leaving = true; hkWhere.call("room"); bfFade(sh, () => openMikesRoom());
+      });
     });
     hit(200, 462, 70, 36, "The pile of clothes", () => say(asleep ? "A striped sweater and a dark knit, shed in a hurry, lie on top of the heap." : "A heap of clothes at the foot of the bed. Clean or dirty is anyone’s guess."));
     hit(120, 440, 150, 80, "The carpet", () => say("The carpet in the lamplight. The best spot in the room."));
@@ -17855,7 +17894,7 @@
     let voice = null;                                                                                                   // Karen's call from downstairs, while it plays (see hkVoice)
     const P = { a: null, b: null };
     const setPose = patch => {
-      if ("pj" in patch) { setPj(patch.pj, inShirt()); patch = Object.assign({ a: {}, b: {} }, patch); }              // pajamas on or off (beat key `pj`): both figures are redrawn in the new clothes
+      if ("pj" in patch) { setPj(patch.pj, hkPj.get()); patch = Object.assign({ a: {}, b: {} }, patch); }              // pajamas on or off (beat key `pj`): both figures are redrawn in the new clothes
       if (patch.unpile) showLumps(false);                                                                               // the shed sweaters leave the heap (`unpile: true`)
       if (patch.heave) heave();
       if (patch.toss) toss(patch.toss);
@@ -17876,7 +17915,8 @@
       if (patch.notes) notes(patch.notes);
     };
     const start = st => { setStage(st === "carpet" ? "carpet" : "bed"); P.a = Object.assign({}, MR_BASE.a); P.b = Object.assign({}, MR_BASE.b); comicG.setAttribute("display", "none"); drawFig("a", P.a); drawFig("b", P.b); };   // carpet: they come down onto the carpet; bed: they are in the bed
-    const MOMS = solo ? MR_WILL : MR_MOMENTS, MKEY = solo ? MR_WILL_KEY : MR_KEY;
+    const MOMS = solo ? MR_WILL : hkPj.ready() ? MR_MOMENTS.filter(m => m.stage !== "carpet") : MR_MOMENTS,   // ready for bed: they stay in it
+       MKEY = solo ? MR_WILL_KEY : MR_KEY;
     let mi = 0, bi = 0, playing = false;
     const readTime = t => 2600 + t.length * 48;
     const step = () => {
@@ -17988,7 +18028,8 @@
       else onBreath();                                                                                                  // the first z, on the first exhale
     };
     sh.onClose = () => { clearTimeout(tid); clearTimeout(tmTick); clearTimeout(tmDone); hideBubble(); if (voice) voice.stop(); amb.stop(); snd.stop(); };
-    if (asleep) { setPj(true, inShirt()); showLumps(true); P.a = Object.assign({}, MR_BASE.a, MR_SLEEP.a); P.b = Object.assign({}, MR_BASE.b, MR_SLEEP.b); drawFig("a", P.a); drawFig("b", P.b); setLamp("off"); setZz(true); }   // still asleep from last time: lamp out, z's rising
+    if (!asleep && hkPj.ready()) { setPj(true, hkPj.get()); showLumps(true); }
+    if (asleep) { setPj(true, hkPj.get()); showLumps(true); P.a = Object.assign({}, MR_BASE.a, MR_SLEEP.a); P.b = Object.assign({}, MR_BASE.b, MR_SLEEP.b); drawFig("a", P.a); drawFig("b", P.b); setLamp("off"); setZz(true); }   // still asleep from last time: lamp out, z's rising
     else { start(); if (away) [FIG.a, FIG.b].forEach(F => { F.g1.style.display = F.g2.style.display = "none"; }); }    // otherwise they are in the bed from the moment you walk in (or nowhere in sight: they are elsewhere)
     let first = Math.floor(Math.random() * MOMS.length);
     try { const last = parseInt(localStorage.getItem(MKEY), 10); if (Number.isFinite(last) && last >= 0 && last < MOMS.length) first = (last + 1 + Math.floor(Math.random() * (MOMS.length - 1))) % MOMS.length; } catch {}
@@ -18016,7 +18057,7 @@
     };
     if (away) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
     if (away && !sleptAtWills && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike up to the room", () => { if (leaving) return; leaving = true; hkWhere.call("room"); say("You shout down the stairs. Two sets of feet come thumping up…"); bfFade(sh, () => openMikesRoom()); });
-    if (!asleep && !solo && !sleptAtWills && !hkWhere.school()) pill("\u{1F469} Mike & Karen", "Send Mike down to the kitchen with his mother (Will stays up here)", () => { if (leaving) return; leaving = true; hkWhere.call("mom"); say("Downstairs, a voice calls: “Michael! A word, please.”"); bfFade(sh, () => openKitchen()); });
+    if (!asleep && !solo && !sleptAtWills && !hkWhere.school() && !hkPj.ready()) pill("\u{1F469} Mike & Karen", "Send Mike down to the kitchen with his mother (Will stays up here)", () => { if (leaving) return; leaving = true; hkWhere.call("mom"); say("Downstairs, a voice calls: “Michael! A word, please.”"); bfFade(sh, () => openKitchen()); });
     if (solo && !hkWhere.school()) pill("✦ call Mike up", "Bring Mike back up to the room", () => { if (leaving) return; leaving = true; hkWhere.call("room"); say("You shout down the stairs. Mike comes thumping up…"); bfFade(sh, () => openMikesRoom()); });
     pill("▦ kitchen", "Down the stairs and into the kitchen", goKitchen);
     pill("\u{1FA9C} downstairs", "Down the stairs to the basement", goDown);
@@ -21116,7 +21157,7 @@
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["wills-room"] = function (ctx) {
   'use strict';
-  const { hkShell, HK_WX, HK_TIMES, hkTimeGet, hkEnvWatch, hkWindowSky, hkWxGet, bfFade, hkAmbience, hkSoundPill, hkSleep, hkSleepSound, hkVoice, hkWhere, hkFindThem } = ctx.lib["hawkins-kit"];
+  const { hkShell, HK_WX, HK_TIMES, hkTimeGet, hkEnvWatch, hkWindowSky, hkWxGet, bfFade, hkAmbience, hkSoundPill, hkPj, hkSleep, hkSleepSound, hkVoice, hkWhere, hkFindThem } = ctx.lib["hawkins-kit"];
   const { bsKit } = ctx.lib["figures"];
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
@@ -21725,7 +21766,7 @@
     let voice = null;
     const PS = { a: null, b: null };
     const setPose = patch => {
-      if ("pj" in patch) { setPj(patch.pj); patch = Object.assign({ a: {}, b: {} }, patch); }
+      if ("pj" in patch) { setPj(patch.pj, hkPj.get()); patch = Object.assign({ a: {}, b: {} }, patch); }
       if (patch.unpile) showLumps(false);
       if (patch.heave) heave();
       if (patch.toss) toss(patch.toss);
@@ -21801,9 +21842,11 @@
     const lampScene = () => {
       asleep = true; hkSleep.set(true, "wills"); nLamp = 1; hkWhere.set("wills");
       const sunk = { dy: 22, L: "lap", R: "lap" }, up = { dy: 0, mood: "smile", blush: true };
+      const ready = hkPj.ready(), outfit = ready ? hkPj.get() : hkPj.pick(0, "wills");   // not got ready at the drawers: random pajamas
       runBeats([
         ["n", "Will leans over and clicks his lamp off. Mike gets the one on his side, and then the little green one by the door.", { reset: true, lamp: "off", ms: 1700, a: { L: [120, 268], lean: -5, look: -1, mood: "calm" }, b: { R: [262, 262], lean: 4, look: 1 } }],
         ["w", "Okay. Lights out.", { a: { L: "lap", lean: 0, look: 1, mood: "smile" }, b: { R: "lap", lean: 0 } }],
+        ...(ready ? [] : [
         ["m", "Wait. We’re still in our clothes.", { ms: 1700, b: { look: -1, mood: "o" } }],
         ["w", "Pajamas. Right.", { ms: 1200, a: { mood: "calm", look: 1 } }],
         ["n", "Under the fish comforter, there is a lot of wriggling.", { heave: true, jig: true, ms: 1700, a: Object.assign({ mood: "o", look: 1, head: [3, 2, 7] }, sunk), b: Object.assign({ mood: "o", look: -1, head: [-3, 2, -7] }, sunk) }],
@@ -21812,8 +21855,9 @@
         ["n", "A striped sweater sails out of the covers and lands on the heap.", { toss: "a", ms: 1600 }],
         ["n", "A dark knit follows. It lands on top.", { toss: "b", ms: 1500 }],
         ["n", "Two heads surface, hair everywhere, in pajamas.", { pj: true, ms: 1700, a: Object.assign({ sx: 3, head: [2, 1, 4], look: 1 }, up), b: Object.assign({ sx: -3, head: [-2, 1, -4], look: -1 }, up) }],
-        ["w", "Mike. Your shirt’s on backwards.", { ms: 1700, a: { mood: "smirk", look: 1 }, b: { look: 1 } }],
+        ["w", outfit.m === "tee" ? "Mike. Your shirt’s on backwards." : "Mike. Your buttons are done up wrong.", { ms: 1700, a: { mood: "smirk", look: 1 }, b: { look: 1 } }],
         ["m", "It’s a style.", { ms: 1100, b: { mood: "smirk", look: -1 }, hearts: 1 }],
+        ]),
         ["m", "Come here. You’re cold.", Object.assign({ hearts: 3 }, WR_CUDDLE)],
         ["n", "They shuffle together until there’s no space left, and the afghan goes over both of them. A head on a shoulder, two hands on the comforter.", {}],
         ...goodnightBeats(HK_WX[hkWxGet()][0]),
@@ -21924,7 +21968,18 @@
 
     // ── taps ──
     hit(9, 58, 52, 82, "The shark poster", () => say("A shark rising out of dark water over the chest of drawers. It looks a good deal more cheerful than it should."));
-    hit(0, 198, 64, 142, "The chest of drawers", () => say("A pine chest of drawers. The bottom drawer sticks, and everybody in the house knows it."));
+    hit(0, 198, 64, 142, "The chest of drawers: get Will ready for bed", () => {
+      if (leaving || headingDown) return;
+      if (scene) { say("They’re settling in. Give them a moment."); return; }
+      if (asleep || sleptElsewhere) { say("Shh. Will’s already in bed. The drawers can wait."); return; }
+      if (hkWhere.school()) { say("Will’s at school. Getting him ready for bed can wait until he’s home."); return; }
+      say("Will’s drawers. Time to get him ready for bed.");
+      window.__ao3WillReady(pj => {
+        if (pj) hkPj.pick(pj, "wills");
+        else if (!away) return;      // closed early and they were already here: nothing changes
+        leaving = true; hkWhere.call("wills"); bfFade(sh, () => openWillsRoom());
+      }, "wills");
+    });
     hit(62, 60, 36, 282, "The tall bookshelf", () => say("A tall bookshelf: a globe, a bowling pin on top, a clock, and books going in every direction."));
     hit(112, 56, 80, 144, "The window", () => say(skyLine()));
     const toggleCurtains = () => {
@@ -22035,7 +22090,8 @@
     wrap.appendChild(svg); wrap.appendChild(ov); field.appendChild(wrap);
     sh.onClose = () => { clearTimeout(tid); clearTimeout(tmTick); clearTimeout(tmDone); hideBubble(); if (voice) voice.stop(); amb.stop(); snd.stop(); };
 
-    if (asleep) { setPj(true); showLumps(true); PS.a = Object.assign({}, WR_BASE.a, WR_SLEEP.a); PS.b = Object.assign({}, WR_BASE.b, WR_SLEEP.b); drawFig("a", PS.a); drawFig("b", PS.b); setLamp("off"); setZz(true); }
+    if (!asleep && !away && hkPj.ready()) { setPj(true, hkPj.get()); showLumps(true); }
+    if (asleep) { setPj(true, hkPj.get()); showLumps(true); PS.a = Object.assign({}, WR_BASE.a, WR_SLEEP.a); PS.b = Object.assign({}, WR_BASE.b, WR_SLEEP.b); drawFig("a", PS.a); drawFig("b", PS.b); setLamp("off"); setZz(true); }
     else { start(); if (away) [FIG.a, FIG.b].forEach(F => { F.g1.style.display = F.g2.style.display = "none"; }); }
     let first = Math.floor(Math.random() * MOMS.length);
     try { const last = parseInt(localStorage.getItem(MKEY), 10); if (Number.isFinite(last) && last >= 0 && last < MOMS.length) first = (last + 1 + Math.floor(Math.random() * (MOMS.length - 1))) % MOMS.length; } catch {}
