@@ -1087,11 +1087,11 @@
       else sv("path", Object.assign({ d: `M-2.8 ${m + 0.4} Q0 ${m + 0.9} 2.8 ${m + 0.4}` }, MS), g);
       if (p.blush || o.cheek || mood === "smile" || mood === "grin" || mood === "cheer") [-1, 1].forEach(sd => sv("ellipse", { cx: sd * (o.ex + 2.6), cy: m - 2.4, rx: p.blush ? 3.2 : o.cheek ? 3.1 : 2.4, ry: p.blush ? 2 : o.cheek ? 2 : 1.4, fill: p.blush ? "#e86a7a" : o.cheek ? "#ea8f8f" : "#e8908a", opacity: p.blush ? 0.6 : o.cheek ? 0.62 : 0.3 }, g));
     };
+    const softNeck = (g, fill, y, n = 4.23) => sv("path", { d: `M${-n} -13 V-7 L-6 -5 L0 ${y} L6 -5 L${n} -7 V-13 Z`, fill }, g);   // neck and open collar in one piece, no edges under the chin
     const pjTorsoA = g => {                                 // pale blue pinstripe flannel, white collar and placket, buttons, a breast pocket
       sv("path", { d: "M-24 9 Q-24 -3 -12 -5 L12 -5 Q24 -3 24 9 L25 58 L-25 58 Z", fill: PJ_A, stroke: PJ_AD, "stroke-width": 0.8 }, g);
       [-15, -7.5, 7.5, 15].forEach(x => sv("path", { d: `M${x} -3 V58`, stroke: PJ_WHITE, "stroke-width": 0.5, opacity: 0.4 }, g));
-      sv("rect", { x: -4.6, y: -12, width: 9.2, height: 8, fill: NECK_A }, g);
-      sv("path", { d: "M-5.6 -5 L0 6.4 L5.6 -5 Z", fill: NECK_A }, g);
+      softNeck(g, SKIN_A, 6.4);
       sv("path", { d: "M-11 -5.6 Q-8 -11 -4.4 -11.4 L0.2 5.8 L-2.6 8.8 Z", fill: PJ_WHITE, stroke: PJ_AD, "stroke-width": 0.5, "stroke-linejoin": "round" }, g);
       sv("path", { d: "M11 -5.6 Q8 -11 4.4 -11.4 L-0.2 5.8 L2.6 8.8 Z", fill: PJ_WHITE, stroke: PJ_AD, "stroke-width": 0.5, "stroke-linejoin": "round" }, g);
       sv("path", { d: "M0 9 V58", stroke: PJ_WHITE, "stroke-width": 1, opacity: 0.85 }, g);
@@ -1100,7 +1100,7 @@
     };
     const pjTorsoB = g => {                                 // a heather grey sleep tee, maroon ringer neck, the care tag poking out at the front
       sv("path", { d: "M-27 9 Q-27 -3 -14 -6 L14 -6 Q27 -3 27 9 L28 62 L-28 62 Z", fill: PJ_B, stroke: PJ_BD, "stroke-width": 0.8 }, g);
-      sv("rect", { x: -5, y: -13, width: 10, height: 9, fill: NECK_B }, g);
+      softNeck(g, SKIN_B, 0, 4.6);
       sv("path", { d: "M-11 -5 Q0 7 11 -5 L9.4 -9.4 Q0 -2.6 -9.4 -9.4 Z", fill: PJ_RED }, g);
       sv("rect", { x: -2.5, y: 1.6, width: 5, height: 4, rx: 0.6, fill: "#f3f1ea", stroke: "#c9c4b4", "stroke-width": 0.3 }, g);
       sv("path", { d: "M-1.3 3.2 H1.3 M-1.3 4.5 H0.8", stroke: "#a9a493", "stroke-width": 0.35 }, g);
@@ -1108,8 +1108,7 @@
     };
     const altTorsoB = g => {                                // Mike's other pajamas: green button-ups with cream piping
       sv("path", { d: "M-27 9 Q-27 -3 -14 -6 L14 -6 Q27 -3 27 9 L28 62 L-28 62 Z", fill: ALT, stroke: ALT_D, "stroke-width": 0.8 }, g);
-      sv("rect", { x: -5, y: -13, width: 10, height: 9, fill: NECK_B }, g);
-      sv("path", { d: "M-9 -8.6 Q0 -4 9 -8.6 L0 1.5 Z", fill: NECK_B }, g);          // a shallow opening, so the neck sits as short as in his other tops
+      softNeck(g, SKIN_B, 1.5, 4.6);
       [-1, 1].forEach(sd => sv("path", { d: `M${sd * 5} -10.4 Q${sd * 10} -10 ${sd * 13} -6 L${sd * 9} 2.6 L0 1.5 Z`, fill: ALT, stroke: ALT_W, "stroke-width": 0.9, "stroke-linejoin": "round" }, g));
       sv("path", { d: "M0 1.5 V62", stroke: ALT_W, "stroke-width": 0.9 }, g);
       [10, 23, 36, 49].forEach(y => sv("circle", { cx: 2.6, cy: y, r: 1.4, fill: ALT_W }, g));
@@ -1160,7 +1159,11 @@
       const pts = a => a.map(q => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ");
       const w = H.neckW, baseY = -8;
       const bl = [-w, baseY], br = [w, baseY], tl = toHead(-w, H.neckTop), tr = toHead(w, H.neckTop);
-      sv("polygon", { points: pts([bl, br, tr, tl]), fill: H.neck }, g);
+      if (pj) {          // bedtime: a slightly narrowed neck in the face colour, so no dark block shows under the chin
+        const n = w * 0.92;
+        sv("polygon", { points: pts([[-n, baseY], [n, baseY], toHead(n, H.neckTop), toHead(-n, H.neckTop)]), fill: H.skin }, g);
+        return;
+      }
       const chinY = toHead(0, H.chin)[1], drop = Math.max(0, Math.min(3, baseY - chinY));     // how far the shadow reaches below the chin
       if (drop > 0.2) {
         const at = (a, b, y) => { const t = Math.max(0, Math.min(1, (y - a[1]) / (b[1] - a[1] || 1))); return [a[0] + (b[0] - a[0]) * t, y]; };
@@ -1236,6 +1239,7 @@
       neckTo(g, p, H);
       const h = sv("g", { transform: tf }, g);
       sv("ellipse", { cx: 0, cy: H.face.cy, rx: H.face.rx, ry: H.face.ry, fill: H.skin }, h);
+      if (pj && who !== "c") { const y = H.face.cy + H.face.ry; sv("path", { d: `M-4.4 ${y - 0.85} Q0 ${y + 0.75} 4.4 ${y - 0.85}`, fill: "none", stroke: H.neck, "stroke-width": 0.8, "stroke-linecap": "round" }, h); }   // a fine chin line in place of the neck shadow
       if (who !== "c" && p.hairFn) p.hairFn(h, H);   // hairFn: the caller draws its own hair here, in head units (the bike ride, with the hair traced from its own picture); the traced front-view hair below is skipped
       else if (who !== "c") {
         // sideHair (with turn): the front-view hair is slid back over the skull and cut off in front of the face, so a head seen from the side has no hair hanging past the forehead or cheek (the bike ride)
@@ -16229,6 +16233,10 @@
     const KEY = "ao3-will-ready", day = new Date(Date.now() - 5 * 3600e3).toDateString();
     let st = {}; try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
     if (st.day !== day) st = { day, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0 };      // a fresh, rumpled Will every evening
+    // his buttons: about one night in three he does them up wrong (st.crooked), and each tap redoes one, from the top (st.fixed)
+    const rollButtons = () => Math.random() < 1 / 3 ? 1 : 0;
+    if (st.crooked === undefined) { st.crooked = rollButtons(); st.fixed = 0; }
+    const wrongButtons = () => !!st.crooked && st.fixed < 4 && st.pj >= 1 && st.pj <= 3 && !st.towel;
     const PJ = [null, ["stripes", "#8fb4dc", "#f4f1e8"], ["stars", "#2f3b66", "#ffe39a"], ["plaid", "#a8454f", "#e9d9c4"], ["Mike’s shirt", "#4f6fa8", "#4f6fa8"]];
     const SOCKS = ["#e8e4da", "#d9a441", "#6c8a6a", "#b5434a"], HUG = ["nothing", "a bear", "Mike’s sweater", "a pillow"];
     const P = (d, f, o = "") => `<path d="${d}" fill="${f}" stroke="#3a2c2a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" ${o}/>`;
@@ -16238,6 +16246,38 @@
     const FIG = {};
     // this screen lives outside the scene modules, so it asks lib/figures for the drawing kit itself
     const { torsoA, torsoB, headA, headB, setPj } = window.__ao3WorldModules["lib/figures"]({}).bsKit(sv, n => n, FIG);
+    // today's drawing: picked from the date, so it changes every day and nothing is saved. Each is drawn on a 66 x 50 sheet.
+    const L = (d, c, w = 1.6, f = "none") => `<path d="${d}" fill="${f}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const DRAWINGS = [
+      ["a dragon", "“He’s friendly. He only breathes fire to toast marshmallows.”", L("M12 36 Q14 22 28 24 Q36 25 38 16 Q46 8 54 16 L48 20 Q44 20 44 28 Q42 40 26 40 Q16 40 8 44", "#3f8f55", 2, "#8fce8a") + L("M24 25 L18 9 L30 17 L33 8 L35 24", "#3f8f55", 1.5, "#b7e0a0") + C(47, 15, 1.3, "#222") + L("M55 17 Q61 15 60 22 Q58 19 55 20 Z", "#d9532c", 1.2, "#f6a53a")],
+      ["a wizard", "“That’s a wizard. His staff only works if a friend is close by.”", L("M24 44 L30 22 L40 22 L46 44 Z", "#4a4fa8", 1.6, "#8f93dd") + C(35, 19, 5, "#f3caa6") + L("M27 16 L35 3 L43 16 Z", "#4a4fa8", 1.6, "#8f93dd") + L("M52 44 L50 14", "#8a5a2c", 2) + C(50, 11, 3.5, "#ffd94a")],
+      ["you and Mike", "“That’s me, and that’s Mike. He’s the taller one. He’d want you to know.”", [[23, 20, "#d9a441"], [43, 15, "#4f7a62"]].map(([x, y, c]) => C(x, y, 5.5, "#f3caa6") + L(`M${x} ${y + 6} V36 M${x} 36 L${x - 5} 44 M${x} 36 L${x + 5} 44 M${x - 8} 31 L${x} ${y + 11} L${x + 8} 31`, c, 2)).join("") + L("M22 16 Q24 11 29 17 M37 12 q2 -5 5 -1 q3 -4 6 2", "#3c2821", 2.4) + L("M33 9 C28 5 30 1 33 4 C36 1 38 5 33 9 Z", "#d94f6a", 1, "#f08aa0")],
+      ["a castle", "“It has a room for everybody. Yours is the one with the flag.”", L("M14 44 V18 h6 v5 h5 v-5 h6 v10 h6 V14 h15 v30 Z", "#6a6f8a", 1.6, "#c5c8da") + L("M29 44 v-8 q4 -6 8 0 v8", "#6a4a2c", 1.4, "#a9764a") + L("M45 14 V4 l10 3 l-10 4", "#c0392b", 1.4, "#e8695a")],
+      ["a dog", "“He doesn’t have a name yet. You can pick one.”", L("M18 40 V28 Q18 22 28 24 H40 Q40 12 50 12 Q60 14 57 24 Q54 30 46 29 V40 M26 34 V40 M39 34 V40 M18 28 Q10 26 11 18", "#8a5a2c", 2, "#d9a86a") + L("M46 14 Q40 14 42 24", "#6a4020", 3) + C(52, 19, 1.3, "#222") + C(58, 22, 1.8, "#222")],
+      ["a rocket", "“It goes to the moon and back before breakfast.”", L("M33 6 Q44 18 40 36 H26 Q22 18 33 6 Z", "#5a6fa0", 1.6, "#e6e9f4") + C(33, 19, 4, "#8fc4ee") + L("M26 28 L18 40 L27 36 M40 28 L48 40 L39 36", "#c0392b", 1.6, "#e8695a") + L("M28 37 L33 47 L38 37 Z", "#d9772c", 1.2, "#ffd94a") + `<text x="52" y="15" font-size="10" fill="#e0a92c">★</text><text x="8" y="22" font-size="8" fill="#e0a92c">★</text>`],
+      ["your house at night", "“The window with the light on is where we are.”", L("M16 44 V24 L33 10 L50 24 V44 Z", "#7a4a3a", 1.6, "#d99a7a") + L("M29 44 V33 h8 v11", "#5a3020", 1.4, "#8a5a3c") + L("M20 28 h8 v7 h-8 Z", "#8a6a1c", 1.2, "#ffd94a") + L("M55 7 a6 6 0 1 0 5 9 a5 5 0 0 1 -5 -9 Z", "#c9a227", 1, "#ffe58a")],
+      ["a rainbow", "“I used every crayon. Even the broken one.”", ["#e8564a", "#f0973a", "#f2d23c", "#62b25a", "#4f86d0", "#8a63b8"].map((c, i) => L(`M${9 + i * 3.4} 40 A${24 - i * 3.4} ${24 - i * 3.4} 0 0 1 ${57 - i * 3.4} 40`, c, 3.2)).join("") + L("M4 44 Q33 40 62 44", "#62b25a", 2)],
+    ];
+    const TODAY = (() => { const d = new Date(Date.now() - 5 * 3600e3); return DRAWINGS[(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 * 3) % DRAWINGS.length]; })();
+    const DAYS = [
+      ["I found a really smooth rock. I gave it to Mike and he put it in his pocket like it was important.", [["It is important", "“Yeah.” He smiles down at his socks. “I think so too.”"], ["What colour is it?", "“Grey, with one white stripe. All the way round.”"], ["He’ll keep it forever", "“Don’t.” He’s gone pink. “…You think?”"]]],
+      ["I drew for so long my hand went all funny. I forgot to eat my sandwich.", [["Show me your hand", "He holds it out. You rub his palm and he goes quiet and happy."], ["What did you draw?", "“A wizard. He kept needing a better hat.”"], ["Eat first next time", "“Okay, okay.” He almost means it."]]],
+      ["A dog followed me for a whole block. I told him I couldn’t keep him, but I said it very politely.", [["That was kind", "“He looked like he understood.”"], ["What did he look like?", "“One ear up, one ear down. Sort of like a biscuit colour.”"], ["Did you want to keep him?", "“A lot.” He holds his thumb and finger wide apart. “This much.”"]]],
+      ["Mike explained a rule for ten whole minutes and then found out he had it backwards.", [["What did you do?", "“I let him finish. It seemed nicer.”"], ["Oh, poor Mike", "“He threw a cushion at me. He’s fine.”"], ["Did you laugh?", "“Only with my face.” He does the face."]]],
+      ["I was nervous about something and then I did it anyway, and it was only a little bit bad.", [["I’m proud of you", "He stands very still, letting that one sink in."], ["What was it?", "“Making a phone call.” He shudders. “They answered.”"], ["A little bit bad is okay", "“Yeah. I could do a little bit bad again.”"]]],
+      ["I made a tape. It took all afternoon because the order has to be right.", [["Who’s it for?", "“…Somebody.” He looks at the door Mike comes through."], ["What’s the first song?", "“The loud one. So you know it started.”"], ["Can I hear it?", "“When it’s finished. You can hear it second.”"]]],
+      ["It was a quiet day. I sat by the window and nothing happened and I liked it.", [["Those are good days", "“Really good.” He leans against you."], ["What did you see?", "“A squirrel losing an argument with a bird.”"], ["Want more quiet now?", "He nods, and you stay quiet together for a bit."]]],
+      ["I lost at the game three times. The dice hate me personally.", [["Rude dice", "“Very rude. I put them in the corner to think.”"], ["Next time you’ll win", "“You have to say that.” He looks pleased anyway."], ["Was it still fun?", "“Yeah. My wizard died really dramatically.”"]]],
+      ["I helped make pancakes. One stuck to the ceiling. I’m not allowed to say who flipped it.", [["Was it you?", "He looks up at the ceiling, then very carefully at you. “No comment.”"], ["Is it still up there?", "“It came down during the news.”"], ["Your secret’s safe", "“Good.” He links his little finger with yours."]]],
+      ["Somebody said my drawing was weird. I kept thinking about it.", [["I like your weird", "He breathes out. “…It is a pretty good weird.”"], ["That sounds like it hurt", "“Kind of.” He lets you put an arm round him. “Less now.”"], ["What did Mike say?", "“He said they’re wrong. Loudly. Twice.”"]]],
+      ["I saw the first star before anybody else did. I’m pretty sure it counts.", [["It counts", "“Good, because I already used the wish.”"], ["What did you wish?", "“Can’t say. It’s still working.”"], ["Show me tomorrow", "“Okay. You have to look near the chimney.”"]]],
+      ["I fell asleep on the sofa by accident and woke up with a blanket on me.", [["Who do you think it was?", "“Mom tucks the feet in. This one didn’t.” He smiles. “Mike.”"], ["Best kind of nap", "“The best. I didn’t even drool much.”"], ["Still sleepy?", "“No.” He yawns enormously."]]],
+      ["I tried to whistle all day. I can only do it breathing in.", [["Let’s hear it", "He breathes in. A tiny squeak comes out. He is thrilled."], ["Keep practising", "“Mike says please don’t.”"], ["That still counts", "“Thank you. Finally.”"]]],
+      ["I missed somebody today, even though they were only gone for the afternoon.", [["That’s allowed", "“Yeah?” His shoulders come down."], ["Did you tell them?", "“Not yet. Maybe I’ll draw it.”"], ["I miss you too sometimes", "He looks up, surprised, and hugs your arm."]]],
+    ];
+    const TONIGHT = (() => { const d = new Date(Date.now() - 5 * 3600e3); return DAYS[(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % DAYS.length]; })();
+    let telling = false;
+    let showing = false, praised = false;
     const will = () => {
       const pj = PJ[st.pj], big = st.pj === 4, cocoa = act === "blow" || act === "sip" || act === "mug";
       const root = sv("svg", {});
@@ -16286,7 +16326,7 @@
         const tee = { fill: "#b9bcc8", stroke: "#7f8392", "stroke-width": 0.8, "stroke-linejoin": "round" };
         sv("path", Object.assign({ d: "M-10 -7 Q-19 -6 -24 -1 Q-28 4 -33 21 L-23.5 24.5 L-21 15 Q-23 55 -29 97 Q0 102 29 97 Q23 55 21 15 L23.5 24.5 L33 21 Q28 4 24 -1 Q19 -6 10 -7 Z" }, tee), g);
         sv("path", { d: "M-32 20 L-23 23.4 M32 20 L23 23.4", stroke: "#8c3a42", "stroke-width": 2.6, fill: "none" }, g);
-        sv("rect", { x: -4.6, y: -12, width: 9.2, height: 9, fill: "#dfb391" }, g);
+        sv("path", { d: "M-4.2 -13 Q-3.8 -8 -6.4 -5.4 Q0 1 6.4 -5.4 Q3.8 -8 4.2 -13 Z", fill: "#ecc6a6" }, g);
         sv("path", { d: "M-10 -7 Q0 6 10 -7 L8.4 -9.6 Q0 -1.5 -8.4 -9.6 Z", fill: "#8c3a42" }, g);
         sv("rect", { x: -2.5, y: 1.6, width: 5, height: 4, rx: 0.6, fill: "#f3f1ea", stroke: "#c9c4b4", "stroke-width": 0.3 }, g);
         sv("path", { d: "M-12 62 Q-14 80 -17 95 M13 68 Q15 82 14 97", stroke: "#7f8392", "stroke-width": 0.7, fill: "none", opacity: 0.6 }, g);
@@ -16301,7 +16341,7 @@
       const cloth = !pj ? "url(#bs-plaid)" : big ? "#b9bcc8" : st.pj === 1 ? "#9fbad6" : pj[1];
       const line = !pj ? "#5a2e3c" : big ? "#7f8392" : st.pj === 1 ? "#5f7ea3" : "#2a2236";
       const cuff = !pj ? "#2b3862" : big ? "#8c3a42" : st.pj === 1 ? "#e9eef5" : pj[2];
-      const held2 = st.hug || hugging;
+      const held2 = !showing && (st.hug || hugging);
       [-1, 1].forEach(sd => {
         if (cocoa || sd === 1 && (act === "rub" || act === "cling")) {          // that arm is busy: drawn after the head
           if (big) {          // in the tee, its upper half starts inside the sleeve, behind the shirt, down to the elbow
@@ -16329,6 +16369,20 @@
       });
       if (st.pj === 2) [[-15, 20], [11, 28], [-10, 42], [15, 47], [-19, 53], [8, 14]].forEach(([x, y]) => { sv("text", { x, y, fill: pj[2], "font-size": 6 }, body).textContent = "★"; });
       if (st.pj === 3) [20, 34, 48].forEach(y => sv("path", { d: `M-24 ${y} H24`, stroke: pj[2], "stroke-width": 1.6, opacity: 0.8 }, body));
+      if (wrongButtons()) {          // every button still to do sits one hole out: a slanting front, gaps, a lopsided hem and collar
+        const main = st.pj === 1 ? "#9fbad6" : pj[1], edge = st.pj === 1 ? "#5f7ea3" : "#2a2236", trim = st.pj === 1 ? "#e9eef5" : pj[2];
+        body.querySelectorAll('circle[r="1.3"], path[d="M0 9 V58"]').forEach(n => n.remove());
+        const add = (d, fill, stroke, w) => sv("path", { d, fill, stroke, "stroke-width": w, "stroke-linejoin": "round", "stroke-linecap": "round" }, body);
+        const ys = [14, 26, 38, 50], n = st.fixed, from = n ? ys[n - 1] : 8;
+        add("M1 56 L17 56 L16 68 Q8 67 2 64 Z", main, edge, 0.8);          // one front hangs lower than the other
+        if (n) add(`M0 9 V${from}`, "none", trim, 1);
+        add(`M0 ${from}` + ys.slice(n).map(y => ` Q-1 ${y - 3} 4 ${y + 4} Q5 ${y + 7} 1 ${y + 8}`).join("") + " L2 64", "none", trim, 1.4);
+        ys.forEach((y, i) => {
+          if (i >= n) add(`M0 ${y - 4} Q-7 ${y + 1} 1 ${y + 4} Q-2 ${y} 0 ${y - 4} Z`, "#3a2c3c", edge, 0.6);          // the gap where the cloth bunches
+          sv("circle", { cx: i < n ? 0 : 3.5, cy: i < n ? y : y + 5, r: 1.3, fill: "#f6f2e8", stroke: edge, "stroke-width": 0.5 }, body);
+        });
+        if (!n) add("M4.4 -11.4 Q9 -15 13 -11 L4 3 Z", trim, edge, 0.5);          // one collar point sticks up until the top button is right
+      }
       // whatever he is holding sits between his chest and his hands
       let h = "";
       const E = (x, y, rx, ry, f, o = "") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${o}/>`;
@@ -16343,11 +16397,11 @@
         + P("M89 145Q100 158 111 145L107 143Q100 150 93 143Z", "#1f2331") + P("M80 160L93 156L95 171L82 174Z", "#6a2c3a") + P("M105 176L119 174L120 188L107 190Z", "#6a2c3a")
         + P("M80 150Q66 168 70 204L80 206Q80 182 88 166Z", "#272d41") + P("M70 199L80 201L80 206L70 204Z", "#1f2331");
       if (st.hug === 3) h = P("M66 150Q100 140 134 150Q126 170 134 188Q100 196 66 188Q74 170 66 150Z", "#f4f1e8");
-      if (h && !cocoa) { const hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); hg.innerHTML = h; root.insertBefore(hg, arms); }
+      if (h && !cocoa && !showing) { const hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); hg.innerHTML = h; root.insertBefore(hg, arms); }
       }
       // the head, exactly as drawn elsewhere
       const head = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
-      headA(head, { head: [0, 0, mike ? (mike === "hug" ? 10 : 4) : hugging ? 9 : st.hair === 3 ? 3 : 0], mood: tool === "tooth" || mike ? "smile" : "calm", eyes: mike || hugging || showering || act === "mug" ? "happy" : onFace || act === "yawn" || act === "rub" || act === "sip" ? "closed" : "open", blush: !!mike || hugging || act === "cling" });
+      headA(head, { head: [0, 0, mike ? (mike === "hug" ? 10 : 4) : tickled ? tickled * 9 : hugging ? 9 : st.hair === 3 ? 3 : 0], mood: tool === "tooth" || mike || showing || tickled ? "smile" : "calm", eyes: praised || tickled || mike || hugging || showering || act === "mug" ? "happy" : onFace || act === "yawn" || act === "rub" || act === "sip" ? "closed" : "open", blush: praised || !!tickled || !!mike || hugging || act === "cling" });
       // his normal hair, only a little fluffy or messy: a copy of the same hair tucked behind it, a touch bigger, so just the edge shows with the same texture
       const hairBase = head.querySelector('path[fill="#3c2821"]');
       const fluff = transform => { const c = hairBase.cloneNode(); const g2 = sv("g", { transform }, null); g2.appendChild(c); hairBase.parentNode.insertBefore(g2, hairBase); };
@@ -16409,6 +16463,11 @@
           sv("circle", { cx: 45, cy: 31.5, r: 5, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.6 }, arm);
           sv("path", { d: "M43 29.5 h5 M43 32 h5.4 M43 34.5 h5", stroke: "#b98f72", "stroke-width": 0.6, fill: "none" }, arm);
         }
+      }
+      if (showing) {          // the sheet held out between his hands
+        const sheet = sv("g", { transform: "translate(100 141) rotate(-3) translate(-33 -25)" }, root);
+        sheet.innerHTML = `<rect width="66" height="50" rx="1.5" fill="#fffdf4" stroke="#b9ae94" stroke-width="1"/>` + TODAY[2];
+        [-1, 1].forEach(sd => sv("circle", { cx: 100 + sd * 33.5, cy: 142, r: 5.2, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.7 }, root));
       }
       if (MK) {          // Mike comes in: body and near arm behind Will, his face (and, for a hug, his other arm) in front
         const [mx, my, tilt] = MK, at = `translate(${mx} ${my}) scale(1.25)`;
@@ -16501,6 +16560,8 @@
       face: () => every("face", 260, () => hiss("lowpass", 900, 0.16, 0.22)),
       rustle: () => [0, 0.2].forEach(d => hiss("lowpass", 650, 0.055, 0.3, d, 0.13)),      // a soft fabric whisper
       sparkle: () => [1319, 1568, 1976, 2637].forEach((f, i) => note(f, 0.022, 0.45, i * 0.09)),
+      button: () => { hiss("lowpass", 650, 0.05, 0.22); note(880 + st.fixed * 110, 0.035, 0.12, 0.08); },
+      giggle: () => [880, 1175, 988, 1319, 1109].forEach((f, i) => note(f, 0.04, 0.09, i * 0.11)),
       cuddle: () => [392, 494, 587].forEach((f, i) => note(f, 0.07, 1.2, i * 0.18)),
       ready: () => [659, 587, 523, 392].forEach((f, i) => note(f, 0.08, 0.6, i * 0.32))
     };
@@ -16517,7 +16578,7 @@
       g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.06); n.stop(ac.currentTime + 0.3); o.stop(ac.currentTime + 0.3);
     };
     // brushing by hand: pick up the brush, then drag it through his hair
-    let act = "", clung = false, turn = 0, actT = 0, tool = "", down = null, stroked = 0, scrubbed = 0, brushed = 0, onFace = false, toothAt = null, hugging = false, hugT = 0, mike = "", mikeT = 0, mikeN = 0, usedTool = false, showering = false, underWater = false, showerFx = null, rubbed = 0;
+    let act = "", clung = false, turn = 0, actT = 0, tool = "", down = null, stroked = 0, scrubbed = 0, brushed = 0, onFace = false, toothAt = null, hugging = false, hugT = 0, mike = "", mikeT = 0, mikeN = 0, usedTool = false, showering = false, underWater = false, showerFx = null, rubbed = 0, tickled = 0, tickT = 0, tickN = 0;
     // the shower: a curtain swishes across below his chin, the water runs, and he comes out wrapped in a towel
     const shower = () => {
       const fx = sv("g", { "pointer-events": "none" });
@@ -16632,6 +16693,25 @@
       const root = art.querySelector("svg"), m = root && root.getScreenCTM(); if (usedTool || showering || tool || !m) return;
       const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
       if (q.x < 62 || q.x > 138 || q.y < 8 || q.y > 265) return;
+      if (wrongButtons() && !showing && !mike && !hugging && act !== "blow" && act !== "sip" && act !== "mug" && q.x > 86 && q.x < 114 && q.y > 85 && q.y < 165) {
+        if (st.hug) { say.textContent = "His buttons are hiding behind " + HUG[st.hug] + ". Tap “to hold” until his arms are free."; return; }
+        st.fixed++; SFX.button(); draw();
+        say.textContent = ["One done. He lifts his chin so you can see.", "Two. He watches your fingers very seriously.", "Three. “I was in a hurry,” he mumbles.", "All four, each in its own hole. He pats the front flat."][st.fixed - 1];
+        if (st.fixed === 4) hearts(100, 100, 3);
+        return;
+      }
+      // tickle: a tap on either side of his middle and he squirms away from your finger, giggling
+      const off = q.x - 100;
+      if (Math.abs(off) >= 14 && Math.abs(off) <= 34 && q.y > 90 && q.y < 155 && !showing && !mike && !hugging && act !== "blow" && act !== "sip" && act !== "mug") {
+        const d = off < 0 ? 1 : -1;          // away from the side you touched
+        clearTimeout(actT); clearTimeout(tickT); act = ""; tickled = d; SFX.giggle(); draw();
+        const pic = art.querySelector("svg");
+        if (!still) pic.animate([0, 5, -2, 4, -1, 2, 0].map(k => ({ transform: `translateX(${k * d * 1.6}px) rotate(${k * d * 0.7}deg)` })), { duration: 1100, easing: "ease-in-out" });
+        hearts(100 + off, q.y - 20, 2);
+        say.textContent = ["He squirms and giggles. “Stop, that tickles!”", "He folds sideways, giggling into his shoulder.", "“No fair!” He’s laughing too hard to get away.", "He snorts, then looks very embarrassed about snorting."][tickN++ % 4];
+        tickT = setTimeout(() => { tickled = 0; if (back.isConnected) draw(); }, 1600);
+        return;
+      }
       hearts(q.x, q.y - 8, 1);
       if (st.milk && !act) { st.milk = 0; draw(); say.textContent = "You wipe his milk moustache with your thumb. He giggles."; return; }
       say.textContent = ["He smiles at you.", "He leans into your hand.", "His ears go a little pink."][Math.floor(Math.random() * 3)];
@@ -16676,17 +16756,17 @@
     });
     ["pointerup", "pointercancel"].forEach(t => stage.addEventListener(t, () => { down = null; dryerOff(); if (onFace) { onFace = false; draw(); } }));
     const hold = name => {             // "brush", "towel", "tooth" or "" for nothing
-      dryerOff(); tool = name; down = null; onFace = false; hugging = false; clearTimeout(hugT); mike = ""; clearTimeout(mikeT); brushed = 0; toothAt = { x: 132, y: 74 };
+      dryerOff(); tool = name; tickled = 0; down = null; onFace = false; hugging = false; clearTimeout(hugT); mike = ""; clearTimeout(mikeT); brushed = 0; toothAt = { x: 132, y: 74 };
       stage.style.touchAction = name ? "none" : "";                // so a stroke doesn't scroll the screen
       brush.style.display = name === "brush" ? "block" : "none"; towel.style.display = name === "towel" ? "block" : "none"; dryer.style.display = name === "dry" ? "block" : "none";
       const n = held(); n.style.left = "84%"; n.style.top = "44%";
     };
     const draw = () => { art.innerHTML = `<svg viewBox="${mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280"}" style="display:block;width:100%;height:${mike || hugging ? "44vh" : "auto"};max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
     const keepShirt = on => { try { if (on) localStorage.setItem("ao3-will-shirt", String(Date.now())); else localStorage.removeItem("ao3-will-shirt"); } catch {} };   // kept apart from the closet state, which "all ready" wipes
-    const btn = (label, fn) => { const b = el("button", "box-sizing:border-box;width:100%;height:34px;min-height:0;margin:0;background:#262f52;border:1px solid #5a5f8a;border-radius:17px;padding:0 4px;color:inherit;font:inherit;font-size:13px;line-height:1;white-space:nowrap;-webkit-text-size-adjust:100%;text-size-adjust:100%", label, row); b.onclick = () => { if (showering && label !== "close") return; audio(); if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } const wasTowel = st.towel; const line = fn(); draw(); if (!wasTowel && /pyjamas|socks|hold/.test(label) || wasTowel && /pyjamas/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
+    const btn = (label, fn) => { const b = el("button", "box-sizing:border-box;width:100%;height:40px;min-height:0;margin:0;background:#262f52;border:1px solid #5a5f8a;border-radius:17px;padding:0 4px;color:inherit;font:inherit;font-size:13px;line-height:1.15;white-space:normal;-webkit-text-size-adjust:100%;text-size-adjust:100%", label, row); b.onclick = () => { if (showering && label !== "close") return; audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } const wasTowel = st.towel; const line = fn(); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; draw(); if (!wasTowel && /pyjamas|socks|hold/.test(label) || wasTowel && /pyjamas/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
     btn("🚿 shower", () => { hold(""); if (st.towel) return "He’s already showered and snug in his towel."; setTimeout(shower); return "The curtain swishes shut and the water comes on."; });
     btn("💨 dry hair", () => { hold(tool === "dry" ? "" : "dry"); return !tool ? "You put the hair dryer down." : st.wet ? "Move the hair dryer over his head." : "His hair is already dry."; });
-    btn("👕 pyjamas", () => { st.towel = 0; const others = [1, 2, 3, 4].filter(n => n !== st.pj); st.pj = others[Math.floor(Math.random() * others.length)]; keepShirt(st.pj === 4); return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
+    btn("👕 pyjamas", () => { st.towel = 0; const others = [1, 2, 3, 4].filter(n => n !== st.pj); st.pj = others[Math.floor(Math.random() * others.length)]; keepShirt(st.pj === 4); if (st.fixed < 4) st.fixed = 0; if (wrongButtons()) return "The " + PJ[st.pj][0] + " pyjamas, buttoned all wrong. Tap his front to redo them."; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
     btn("🪮 brush hair", () => { hold(tool === "brush" ? "" : "brush"); draw(); return !tool ? "You put the brush down." : st.hair < 3 ? "Drag the brush through his hair." : "It’s already smooth, but he likes being brushed."; });
     btn("🪥 teeth", () => { hold(tool === "tooth" ? "" : "tooth"); return !tool ? "You put the toothbrush down." : "Brush back and forth over his teeth."; });
     btn("🫧 wash face", () => { hold(tool === "towel" ? "" : "towel"); return !tool ? "You put the towel down." : st.face ? "His face is already clean, but the towel is warm." : "Rub the towel over his face."; });
@@ -16706,7 +16786,23 @@
       setTimeout(() => { const g = art.querySelector("svg"); if (g) g.animate([{ transform: "rotate(0deg) scale(.94)" }, { transform: "rotate(-1.6deg) scale(1)", offset: 0.3 }, { transform: "rotate(1.6deg)", offset: 0.65 }, { transform: "rotate(0deg)" }], { duration: 2800, easing: "ease-in-out" }); hearts(134, 62, 3); });
       return "You wrap him up in a hug. He tucks his head against you.";
     });
-    const goodnight = btn("🚪 Mike says goodnight", () => {
+    const drawingBtn = btn("🖍️ drawing", () => {
+      if (st.towel) return "Let’s get him dressed first.";
+      hold(""); hugging = false; praised = false; showing = !showing;
+      return showing ? "He shyly holds it up. “I made this today. It’s " + TODAY[0] + ".”" : "He folds it carefully and keeps it close.";
+    });
+    drawingBtn.dataset.art = "1"; 
+    const praise = el("div", "display:none;grid-template-columns:repeat(3,1fr)", "", box);
+    praise.style.gap = getComputedStyle(row).gap; praise.style.marginBottom = praise.style.gap; box.insertBefore(praise, row);      // its own row above the buttons, only while the drawing is up
+    [["🥰 I love it", "He goes pink all the way to his ears. “Really?”"], ["🎨 great colours", "“I picked them really carefully.” He stands a little taller."], ["💬 tell me more", TODAY[1]]].forEach(([label, line]) => {
+      const b = btn(label, () => { praised = true; setTimeout(() => hearts(134, 62, 3)); return line; });
+      b.dataset.art = "1"; praise.appendChild(b);
+    });
+    const dayBtn = btn("💬 tell me about your day", () => { hold(""); telling = true; return "“" + TONIGHT[0] + "”"; });
+    dayBtn.dataset.talk = "1"; 
+    const talk = el("div", "display:none;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 6px", "", box); box.insertBefore(talk, row);
+    TONIGHT[1].forEach(([label, line]) => talk.appendChild(btn(label, () => { praised = true; setTimeout(() => hearts(134, 62, 3)); return line; })));
+    const goodnight = btn("🚪 goodnight", () => {
       if (st.towel) return "Let’s get him dressed first.";
       hold(""); clearTimeout(actT); act = "";
       const [kind, line] = [["forehead", "Mike slips in and kisses Will’s forehead. “Night, Will.”"], ["side", "Mike comes in and presses a kiss to the side of Will’s head."], ["hug", "Mike comes in and gives Will a little hug. Will leans into him."]][mikeN++ % 3];
@@ -16716,20 +16812,20 @@
       mikeT = setTimeout(() => { if (!back.isConnected) return; mike = ""; draw(); say.textContent = "Mike heads out. Will is still smiling."; }, 4200);
       return line;
     });
-    goodnight.style.gridColumn = "span 2";
-    btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = "yawn"; SFX.ready(); setTimeout(() => { back.remove(); Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return "He yawns. “Okay. Bed.”"; });
-    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0 }); keepShirt(false); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
+    btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = "yawn"; SFX.ready(); setTimeout(() => { back.remove(); Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0, crooked: rollButtons(), fixed: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return "He yawns. “Okay. Bed.”"; });
+    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0, crooked: rollButtons(), fixed: 0 }); keepShirt(false); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
       if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your finger. “Stay a little?” (Tap close again to go.)"; }
       back.remove();
     });
-    closer.style.gridColumn = "1 / -1";
+    closer.style.gridColumn = "2";      // sixteen buttons in threes: the last one sits in the middle
     draw();
+    if (wrongButtons()) say.textContent = "His buttons are done up wrong. Tap his front to redo them.";
     // now and then, once he’s in pyjamas and you aren’t busy with him, he gets sleepy
     const drowsy = setInterval(() => {
       if (!back.isConnected) return clearInterval(drowsy);
-      if (act || tool || showering || hugging || mike || st.towel || !st.pj) return;
+      if (act || tool || showering || telling || tickled || hugging || showing || mike || st.towel || !st.pj) return;
       act = turn++ % 2 ? "rub" : "yawn"; draw();
       say.textContent = act === "yawn" ? "He gives a big, squeaky yawn." : "He rubs his eye with his fist.";
       actT = setTimeout(() => { act = ""; draw(); }, 2400);
