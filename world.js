@@ -16540,9 +16540,6 @@
     sv("path", { d: "M117 128 L119 108 L123 100 L127 108 L129 128 M119 108 L113 98 M127 108 L135 92", stroke: "#f0b45a", "stroke-width": 2.4, fill: "none", "stroke-linecap": "round" }, A);
     sv("rect", { x: 112, y: 134, width: 22, height: 3, fill: "#e0a032", opacity: 0.8 }, A);
     // the corkboard, crowded
-    sv("rect", { x: 142, y: 104, width: 44, height: 34, fill: "#b8803c", stroke: "#8a5a28", "stroke-width": 2.4 }, A);
-    [[146, 108, 12, 9, "#efe8d6"], [160, 108, 9, 9, "#c9482e"], [171, 109, 11, 8, "#e0a032"], [147, 120, 10, 8, "#9ac6e0"], [159, 119, 13, 9, "#e6dcc4"], [174, 120, 8, 10, "#efe8d6"], [150, 129, 12, 6, "#c9482e"], [166, 129, 14, 6, "#3f7fd0"]].forEach(([x, y, w, h, c]) => sv("rect", { x, y, width: w, height: h, fill: c, opacity: 0.92 }, A));
-    // the big monster poster over the headboard: colour blocks and a green beast
     const mp = { x: 190, y: 82, w: 46, h: 90 };
     sv("rect", { x: mp.x, y: mp.y, width: mp.w, height: mp.h, fill: "#efe8d6" }, A);
     [["#c9482e", 0], ["#e0a032", 1], ["#2c5a86", 2], ["#e0a032", 3]].forEach(([c, i]) => sv("rect", { x: mp.x + 2, y: mp.y + 2 + i * 21.5, width: mp.w - 4, height: 20.5, fill: c, opacity: 0.92 }, A));
@@ -16552,14 +16549,58 @@
     sv("circle", { cx: 219, cy: 117, r: 1.6, fill: "#ffd98a" }, mg); sv("circle", { cx: 227, cy: 117, r: 1.6, fill: "#ffd98a" }, mg);
     sv("path", { d: "M212 156 q10 8 20 0", stroke: "#7ad6ff", "stroke-width": 3, fill: "none" }, mg);
     // an optical-illusion print of stairs, small, by the closet
-    paper("242,118 262,116 263,148 243,150", "#d8d2c4");
-    sv("path", { d: "M246 145 V130 H251 V136 H256 V124 H260 M248 145 H259", stroke: "#2a2a36", "stroke-width": 1.2, fill: "none" }, A);
+    const stairs = sv("g", { transform: "translate(164 121) scale(1.45) translate(-252.5 -133)" }, A);   // the print, moved to where the board was
+    stairs.appendChild(paper("242,118 262,116 263,148 243,150", "#d8d2c4"));
+    sv("path", { d: "M246 145 V130 H251 V136 H256 V124 H260 M248 145 H259", stroke: "#2a2a36", "stroke-width": 1.2, fill: "none" }, stairs);
+    // the corkboard above the nightstand: their party of two
+    const cb = (tag, at, text) => { const e = sv(tag, at, A); if (text) e.textContent = text; return e; };
+    const tape = (x, y, turn) => cb("rect", { x: x - 6, y: y - 2.5, width: 12, height: 5, fill: "#e9b7b0", opacity: 0.85, transform: `rotate(${turn} ${x} ${y})` });
+    cb("rect", { x: 91, y: 166, width: 76, height: 52, rx: 3, fill: "#000", opacity: 0.28 });
+    cb("rect", { x: 89, y: 162, width: 76, height: 52, rx: 3, fill: "#c99b66", stroke: "#6e462a", "stroke-width": 3 });
+    for (let i = 0; i < 40; i++) cb("circle", { cx: (93 + rnd("cka" + i) * 68).toFixed(1), cy: (166 + rnd("ckb" + i) * 44).toFixed(1), r: 0.6, fill: "#a5764a" });
+    // a polaroid of a paladin and a wizard holding hands under a starry sky
+    const ph = cb("g", { transform: "rotate(-5 110 187)" }), P2 = (tag, at) => sv(tag, at, ph);
+    P2("rect", { x: 95, y: 169, width: 31, height: 37, rx: 1, fill: "#fbf6ea" });
+    P2("rect", { x: 97.5, y: 171.5, width: 26, height: 26, fill: "#2b3862" });
+    [[101, 176], [119, 174], [111, 179], [121, 184]].forEach(([x, y]) => P2("circle", { cx: x, cy: y, r: 0.7, fill: "#ffe3a3" }));
+    P2("path", { d: "M101.5 197.5 L103 187 H107.5 L109 197.5 Z", fill: "#7fb0d8" }); P2("circle", { cx: 105.3, cy: 184, r: 3, fill: "#f1cfae" });
+    P2("path", { d: "M112 197.5 L116 186.5 L120 197.5 Z", fill: "#b48ad0" }); P2("circle", { cx: 116, cy: 184.5, r: 3, fill: "#f1cfae" }); P2("path", { d: "M111.5 183 L116 175 L120.5 183 Z", fill: "#b48ad0" });
+    P2("path", { d: "M107.5 191 L110.5 193 L113.5 191", stroke: "#f1cfae", "stroke-width": 1.2, fill: "none", "stroke-linecap": "round" });
+    P2("path", { d: "M110.5 204 C106 201 108 197.5 110.5 200 C113 197.5 115 201 110.5 204 Z", fill: "#c9482e" });
+    tape(110, 169, -8);
+    // the note
+    const nt = cb("g", { transform: "rotate(5 146 180)" });
+    sv("rect", { x: 133, y: 170, width: 26, height: 20, rx: 1, fill: "#fbe7a1" }, nt);
+    sv("text", { x: 146, y: 183, "text-anchor": "middle", "font-family": "Georgia,serif", "font-style": "italic", "font-size": 7.5, fill: "#5a3a26" }, nt).textContent = "M + W";
+    tape(146, 170, 6);
+    // a red string from the polaroid to their lucky d20
+    cb("path", { d: "M121 172 Q138 200 147 200", stroke: "#c9482e", "stroke-width": 0.8, fill: "none" });
+    cb("path", { d: "M147 193 L154 197 V205 L147 209 L140 205 V197 Z", fill: "#8a2c44", stroke: "#e8b4bc", "stroke-width": 0.7 });
+    cb("path", { d: "M147 196 L151.5 204 H142.5 Z", fill: "none", stroke: "#e8b4bc", "stroke-width": 0.6 });
+    [[121, 172], [147, 193]].forEach(([x, y]) => cb("circle", { cx: x, cy: y, r: 1.7, fill: "#f4e3c1", stroke: "#8a5a28", "stroke-width": 0.5 }));
 
     // ── the guitar on the wall, behind the lamp, and the nightstand with the lamp (red base, glowing shade) ──
-    sv("ellipse", { cx: 70, cy: 262, rx: 7, ry: 9, fill: "#8a5a34" }, A);
-    sv("rect", { x: 68.5, y: 220, width: 3, height: 40, fill: "#4a3326" }, A);
-    sv("rect", { x: 66, y: 214, width: 8, height: 9, rx: 1, fill: "#3a2418" }, A);
-    sv("circle", { cx: 70, cy: 262, r: 2.4, fill: "#2a1a10" }, A);
+    // the left side of the room: a fantasy poster, a shelf of books, an acoustic guitar leaning on the wall, a stack of comics
+    const decoP = (d, fill, o, p) => sv("path", Object.assign({ d, fill }, o || {}), p || A);
+    const decoQ = (x, y, w, h, fill, p) => sv("rect", { x, y, width: w, height: h, fill }, p || A);
+    decoQ(10, 68, 40, 78, "#1d1417"); decoQ(13, 71, 34, 60, "#7a2a24");
+    decoP("M13 131 L13 112 L24 100 L33 114 L40 106 L47 116 V131 Z", "#2a1418");
+    decoP("M30 78 L32.5 82 V110 H27.5 V82 Z", "#e6dcc4"); decoP("M22 110 H38 M30 110 V122", "none", { stroke: "#f0b45a", "stroke-width": 2.6, "stroke-linecap": "round" });
+    decoQ(15, 136, 30, 3, "#e0a032");
+    decoQ(4, 188, 50, 4, "#6e462a"); decoQ(9, 192, 3, 6, "#4a2f1e"); decoQ(46, 192, 3, 6, "#4a2f1e");
+    [[8, 20, "#8a2c44"], [14, 24, "#2f5d4a"], [20, 18, "#c58a35"], [26, 22, "#2b3862"]].forEach(([x, h, f]) => decoQ(x, 188 - h, 5, h, f));
+    decoP("M37 188 L35 179 L41 174 L47 179 L45 188 Z", "#c9482e"); decoP("M35 179 H47 M41 174 V188", "none", { stroke: "#efe8d6", "stroke-width": 0.7 });
+    const G = sv("g", { transform: "translate(30 340) rotate(7)" }, A);
+    decoP("M0 -68 C-12 -68 -17 -59 -15 -50 C-14 -44 -10 -43 -11 -39 C-13 -35 -22 -30 -22 -18 C-22 -5 -12 0 0 0 C12 0 22 -5 22 -18 C22 -30 13 -35 11 -39 C10 -43 14 -44 15 -50 C17 -59 12 -68 0 -68 Z", "#c5843c", { stroke: "#5a3418", "stroke-width": 2 }, G);
+    sv("circle", { cx: 0, cy: -42, r: 7.5, fill: "#2a1a10", stroke: "#efe3c8", "stroke-width": 1.2 }, G);
+    decoP("M7 -40 q10 4 6 16 q-8 0 -10 -8 Z", "#5a2a1c", {}, G);
+    decoQ(-3.5, -118, 7, 70, "#4a2f1e", G);
+    for (let y = -110; y < -52; y += 8) decoQ(-3.5, y, 7, 0.8, "#c9b48a", G);
+    decoP("M-4 -118 L-6 -134 Q0 -137 6 -134 L4 -118 Z", "#7a4a26", {}, G);
+    [-130, -124].forEach(y => [-7.5, 7.5].forEach(x => sv("circle", { cx: x, cy: y, r: 1.8, fill: "#d9d4c4" }, G)));
+    decoQ(-9, -18, 18, 4, "#2a1a10", G);
+    decoP("M-1.6 -128 V-16 M0 -128 V-16 M1.6 -128 V-16", "none", { stroke: "#efe8d6", "stroke-width": 0.45, opacity: 0.85 }, G);
+    [["#2c8aa6", 0], ["#e0a032", -5], ["#8a2c44", -10], ["#efe8d6", -15]].forEach(([f, y], i) => { decoQ(58 + (i % 2) * 3, 356 + y, 34, 5, f); });
     sv("rect", { x: 52, y: 292, width: 54, height: 6, fill: "#5a3a26" }, A);
     sv("rect", { x: 56, y: 298, width: 46, height: 42, fill: "#4a2f1e" }, A);
     sv("rect", { x: 60, y: 306, width: 38, height: 14, fill: "#5a3a26", stroke: "#3a2418", "stroke-width": 1 }, A);
@@ -16574,16 +16615,22 @@
 
     // ── the closet, on the right: a cream door with a full-length mirror, ties on the rail ──
     const cl = MR.closet;
-    sv("rect", { x: cl.x - 4, y: cl.y - 4, width: cl.w + 8, height: cl.h + 4, fill: "#b8b2a2" }, A);
-    sv("rect", { x: cl.x, y: cl.y, width: cl.w, height: cl.h, fill: "#e4ddcb" }, A);
-    sv("rect", { x: cl.x + 12, y: cl.y + 20, width: 40, height: 4, fill: "#8a6a3a" }, A);                              // a peg rail
-    [[cl.x + 20, "#2c8aa6", 60], [cl.x + 30, "#7a2f3a", 52], [cl.x + 40, "#3a4a7a", 46]].forEach(([tx, tc, tl]) => { sv("path", { d: `M${tx} ${cl.y + 24} l5 ${tl} l-3.4 8 l-4.6 -8 Z`, fill: tc }, A); });   // ties
-    sv("rect", { x: cl.x + 14, y: cl.y + 104, width: 46, height: 164, fill: "#14202f" }, A);                             // the mirror, in a dark frame
-    sv("rect", { x: cl.x + 18, y: cl.y + 108, width: 38, height: 156, fill: "#3c6a8e" }, A);
-    sv("rect", { x: cl.x + 20, y: cl.y + 112, width: 12, height: 22, fill: "#d9c3a0", opacity: 0.8 }, A);              // a bit of curtain reflected
-    sv("polygon", { points: `${cl.x + 18},${cl.y + 108} ${cl.x + 40},${cl.y + 108} ${cl.x + 18},${cl.y + 170}`, fill: "#e8f2ff", opacity: 0.16 }, A);
-    sv("rect", { x: cl.x + 66, y: cl.y + 150, width: 5, height: 28, rx: 1, fill: "#c9a850" }, A);                      // handle
-    // the ONE WAY sign, on the wall just left of the closet (it stops at the door frame)
+    // the white door from the show: a long black-framed mirror, with ties slung over a wooden hanger at the top
+    const R = (x, y, w, h, fill, o) => sv("rect", Object.assign({ x, y, width: w, height: h, fill }, o || {}), A);
+    const X = cl.x, Y = cl.y;
+    R(X - 4, Y - 4, cl.w + 8, cl.h + 4, "#c9c6bc");
+    R(X, Y, cl.w, cl.h, "#f1eee4");
+    R(X + 2, Y + 44, 3, 12, "#c9a850"); R(X + 2, Y + 210, 3, 12, "#c9a850");
+    R(X + 14, Y + 34, 40, 196, "#15151b", { rx: 1.5 });
+    R(X + 18, Y + 38, 32, 188, "#3d6488");
+    R(X + 20, Y + 80, 13, 62, "#f6e3b4", { opacity: 0.85 });                                    // the window, reflected
+    for (let y = 84; y < 140; y += 6) R(X + 20, Y + y, 13, 1.2, "#b89a68", { opacity: 0.7 });
+    R(X + 31, Y + 76, 7, 72, "#e8d9a8", { opacity: 0.75 });
+    sv("path", { d: `M${X + 18} ${Y + 190} Q${X + 34} ${Y + 178} ${X + 50} ${Y + 188} V${Y + 226} H${X + 18} Z`, fill: "#22395f" }, A);
+    sv("polygon", { points: `${X + 18},${Y + 38} ${X + 36},${Y + 38} ${X + 18},${Y + 96}`, fill: "#fff", opacity: 0.14 }, A);
+    sv("path", { d: `M${X + 8} ${Y + 30} L${X + 68} ${Y + 22}`, stroke: "#b08a5a", "stroke-width": 4, "stroke-linecap": "round" }, A);
+    [[40, "#1f5560", 88], [46, "#16323e", 104], [52, "#4a2a38", 72]].forEach(([dx, tc, tl]) => sv("path", { d: `M${X + dx} ${Y + 25} h7 l1 ${tl} l-4.5 8 l-4.5 -8 Z`, fill: tc }, A));
+    R(X + 64, Y + 150, 6, 22, "#c9a850", { rx: 2 });
     const sg = { x: 156, y: 44, w: 104, h: 26 };
     sv("rect", { x: sg.x, y: sg.y, width: sg.w, height: sg.h, rx: 3, fill: "#2a4a7a", stroke: "#e8e8ee", "stroke-width": 1.6 }, A);
     const st = sv("text", { x: sg.x + 36, y: sg.y + 18, "text-anchor": "middle", "font-family": "Arial Black,Arial,Helvetica,sans-serif", "font-weight": 900, "font-size": 15, fill: "#f4f4f8" }, A); st.textContent = "ONE WAY";
@@ -16591,7 +16638,15 @@
 
     // ── the bed: turned 3/4 so the whole top shows. Red arched headboard at the wall, pillows, a blue sheet, a checked comforter folded
     //    down, the striped knit blanket over the foot-left corner. The top is big enough for two to sit or lie on (see MR.bedTop). ──
+    sv("path", { d: "M0 38 Q48 56 96 39 Q144 56 192 39 Q240 56 288 39 Q336 56 380 38", stroke: "#1c2a1c", "stroke-width": 1, fill: "none" }, A);   // string lights
+    for (let i = 0; i < 16; i++) {
+      const x = 12 + i * 24, t = (x % 96) / 96, y = 39 + 34 * t * (1 - t) + 3;
+      sv("circle", { cx: x, cy: y, r: 7, fill: "#ffcf73", opacity: 0.2 }, A);
+      const d = sv("circle", { cx: x, cy: y, r: 2.6, fill: "#ffe3a3" }, A);
+      if (!reduce) anim(d, `animation:hkFlicker ${3 + (i % 4)}s ease-in-out infinite;`);
+    }
     const bd = MR.bed;
+    sv("circle", { cx: 86, cy: 250, r: 120, fill: "url(#mr-lampglow)", opacity: 0.28, "pointer-events": "none" }, A);   // lamplight on the wall
     sv("ellipse", { cx: 190, cy: 430, rx: 112, ry: 10, fill: "#000", opacity: 0.3 }, A);                               // shadow on the carpet
     sv("path", { d: "M120 300 V232 Q190 208 260 232 V300", stroke: "#c9482e", "stroke-width": 6, fill: "none", "stroke-linecap": "round" }, A);      // arched headboard
     sv("path", { d: "M120 262 Q190 240 260 262", stroke: "#c9482e", "stroke-width": 4, fill: "none" }, A);
@@ -17005,10 +17060,10 @@
     hit(318, 452, 38, 52, "Turn to the window wall", () => setView("B"));
     hit(60, 62, 44, 64, "The black-and-white print", () => say("A black-and-white print of a hand holding a glass ball. Everything in it is upside down."));
     hit(106, 80, 32, 72, "The action poster", () => say("A warrior poster, a bit curled at the corners. It has been read to death."));
-    hit(142, 104, 44, 34, "The corkboard", () => say("A corkboard crowded with scraps, photos and maps, all pinned on top of each other."));
+    hit(89, 162, 76, 52, "The corkboard", () => say("A polaroid of a paladin and a wizard holding hands, a note that says M + W, and their lucky d20 tied to it with red string."));
     hit(190, 82, 46, 90, "The monster poster", () => say("A big green monster poster over the bed. It watches while somebody sleeps."));
-    hit(240, 114, 26, 38, "A print on the wall", () => say("A black-and-white print of stairs that go nowhere. Somebody likes it a lot."));
-    hit(62, 212, 18, 56, "The guitar", () => say("A guitar hanging on the wall behind the lamp. Nobody has played it in months."));
+    hit(149, 98, 30, 46, "A print on the wall", () => say("A black-and-white print of stairs that go nowhere. Somebody likes it a lot."));
+    hit(8, 205, 46, 136, "The guitar", () => say("An acoustic guitar leaning against the wall. Nobody has played it in months."));
     hit(52, 236, 56, 106, "The nightstand and lamp", () => say(asleep ? "A lamp with a red base, switched off for once." : "A lamp with a red base, left on. Nobody here turns it off."));
     hit(74, 238, 28, 54, "The lamp: tap for a blue or yellow glow, again to put them to bed, again to wake them", tapLamp);
     let diaryBusy = false;                                                                                              // added after the lamp's area so it wins where they overlap
