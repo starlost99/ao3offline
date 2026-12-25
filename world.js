@@ -16219,7 +16219,7 @@
     if (document.getElementById("ao3-will-ready")) return;
     const KEY = "ao3-will-ready", day = new Date(Date.now() - 5 * 3600e3).toDateString();
     let st = {}; try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-    if (st.day !== day) st = { day, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0 };      // a fresh, rumpled Will every evening
+    if (st.day !== day) st = { day, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0 };      // a fresh, rumpled Will every evening
     const PJ = [null, ["stripes", "#8fb4dc", "#f4f1e8"], ["stars", "#2f3b66", "#ffe39a"], ["plaid", "#a8454f", "#e9d9c4"], ["Mike’s shirt", "#4f6fa8", "#4f6fa8"]];
     const SOCKS = ["#e8e4da", "#d9a441", "#6c8a6a", "#b5434a"], HUG = ["nothing", "a bear", "Mike’s sweater", "a pillow"];
     const P = (d, f, o = "") => `<path d="${d}" fill="${f}" stroke="#3a2c2a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" ${o}/>`;
@@ -16236,6 +16236,17 @@
       [[0, 16, "#d8c9b0"], [0, 1.1, "#8a2c44"], [2.1, 3, "#2b3862"], [5.9, 1, "#8a2c44"]].forEach(([y, h, f]) => sv("rect", { y, width: 16, height: h, fill: f }, plaid));
       sv("ellipse", { cx: 100, cy: 263, rx: 40, ry: 6, fill: "#0005" }, root);
       const g = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
+      if (st.towel) {      // fresh from the shower: bundled from shoulders to shins in a big fluffy towel
+        [-1, 1].forEach(sd => {
+          sv("path", { d: `M${sd * 5} 96 L${sd * 17} 96 L${sd * 15} 138 L${sd * 7} 138 Z`, fill: "#f3caa6", stroke: "#b98f72", "stroke-width": 0.7 }, g);
+          sv("ellipse", { cx: sd * 12, cy: 141, rx: 7, ry: 4.6, fill: "#f3caa6", stroke: "#b98f72", "stroke-width": 0.7 }, g);
+        });
+        sv("rect", { x: -4.6, y: -12, width: 9.2, height: 12, fill: "#dfb391" }, g);
+        sv("path", { d: "M-10 -6 Q-25 -4 -27 12 L-31 108 Q-15 114 0 109 Q16 114 31 108 L27 12 Q25 -4 10 -6 Q0 3 -10 -6 Z", fill: "#5b93d6", stroke: "#2f5c96", "stroke-width": 1.2, "stroke-linejoin": "round" }, g);
+        sv("path", { d: "M10 -6 Q4 22 -16 38 Q-10 70 -13 110", fill: "none", stroke: "#2f5c96", "stroke-width": 1.2 }, g);
+        sv("path", { d: "M-30 98 Q0 106 30 98", fill: "none", stroke: "#a9cbf0", "stroke-width": 3 }, g);
+        [[-15, 14], [15, 24], [8, 56], [-20, 68], [17, 82], [-3, 88]].forEach(([x, y]) => { sv("text", { x, y, fill: "#ffd94a", "font-size": 9, "text-anchor": "middle" }, g).textContent = "★"; });
+      } else {
       // legs: the same standing shape as at Hawkins High (jeans, or pyjama bottoms), with socks on his feet
       const legs = pj && !big ? (st.pj === 1 ? "#9fbad6" : pj[1]) : "#3f5878", skin = big;
       [-1, 1].forEach(sd => {
@@ -16305,12 +16316,14 @@
         + P("M80 150Q66 168 70 204L80 206Q80 182 88 166Z", "#272d41") + P("M70 199L80 201L80 206L70 204Z", "#1f2331");
       if (st.hug === 3) h = P("M66 150Q100 140 134 150Q126 170 134 188Q100 196 66 188Q74 170 66 150Z", "#f4f1e8");
       if (h) { const hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); hg.innerHTML = h; root.insertBefore(hg, arms); }
+      }
       // the head, exactly as drawn elsewhere
       const head = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
-      headA(head, { head: [0, 0, hugging ? 9 : st.hair === 3 ? 3 : 0], mood: tool === "tooth" ? "smile" : "calm", eyes: hugging ? "happy" : onFace ? "closed" : "open", blush: hugging });
+      headA(head, { head: [0, 0, hugging ? 9 : st.hair === 3 ? 3 : 0], mood: tool === "tooth" ? "smile" : "calm", eyes: hugging || showering ? "happy" : onFace ? "closed" : "open", blush: hugging });
       // bedhead: loose tufts that the brush takes down one at a time
       ["M-12 -45 Q-16 -52 -21 -48", "M-1 -48 Q0 -55 6 -53", "M13 -43 Q19 -49 22 -43"].slice(st.hair).forEach(d => sv("path", { d, fill: "none", stroke: "#4a3127", "stroke-width": 2.2, "stroke-linecap": "round" }, head));
       if (!st.face) [[8, -17, 2.4], [11, -19, 1.3]].forEach(([cx, cy, r]) => sv("circle", { cx, cy, r, fill: "#6a5a4a", opacity: scrubbed >= 110 ? 0.22 : 0.5 }, head));
+      if (st.towel) [[-17, -30], [15, -38], [-4, -47], [21, -19]].forEach(([x, y]) => sv("path", { d: `M${x} ${y} q3 4.4 0 6 q-3 -1.6 0 -6 Z`, fill: "#bfe0ff" }, head));      // still-wet hair
       return root.innerHTML;
     };
     const el = (tag, css, text, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; if (parent) parent.appendChild(e); return e; };
@@ -16322,7 +16335,27 @@
     const say = el("div", "text-align:center;font-style:italic;font-size:14px;min-height:38px;padding:8px 4px 2px", "He’s still in yesterday’s shirt, hair everywhere.", box);
     const row = el("div", "display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px", "", box);
     // brushing by hand: pick up the brush, then drag it through his hair
-    let tool = "", down = null, stroked = 0, scrubbed = 0, brushed = 0, onFace = false, toothAt = null, hugging = false, hugT = 0, usedTool = false;
+    let tool = "", down = null, stroked = 0, scrubbed = 0, brushed = 0, onFace = false, toothAt = null, hugging = false, hugT = 0, usedTool = false, showering = false;
+    // the shower: a curtain swishes across below his chin, the water runs, and he comes out wrapped in a towel
+    const shower = () => {
+      const root = art.querySelector("svg"), m = root && root.getScreenCTM(); if (!m) return;
+      const r = stage.getBoundingClientRect(), at = (x, y) => { const q = new DOMPoint(x, y).matrixTransform(m); return [q.x - r.left, q.y - r.top]; };
+      const [left, top] = at(50, 73), [right] = at(150, 73), [mid, high] = at(100, 4);
+      showering = true;
+      const wrap = el("div", "position:absolute;inset:0;pointer-events:none", "", stage);
+      el("div", `position:absolute;left:${left - 6}px;top:${top - 3}px;width:${right - left + 12}px;height:3px;background:#c9ced8;border-radius:2px`, "", wrap);
+      const cur = el("div", `position:absolute;left:${left}px;top:${top}px;width:${right - left}px;bottom:0;transform-origin:left;background:repeating-linear-gradient(90deg,#f0e3e8 0 12px,#d9bcc8 12px 20px);border-radius:0 0 10px 10px`, "", wrap);
+      cur.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 600, easing: "ease-in-out", fill: "both" });
+      el("div", `position:absolute;left:${mid - 17}px;top:${high}px;width:34px;height:11px;border-radius:17px 17px 3px 3px;background:#c9ced8`, "", wrap);
+      for (let i = 0; i < 22; i++) {
+        const d = el("div", `position:absolute;left:${mid - 34 + (i * 31) % 68}px;top:${high + 12}px;width:3px;height:9px;border-radius:2px;background:#bfe0ff;opacity:0`, "", wrap);
+        d.animate([{ transform: "translateY(0)", opacity: 0.9 }, { transform: `translateY(${top - high - 16}px)`, opacity: 0.5 }], { duration: 520, delay: 600 + (i * 97) % 520, iterations: 5 });
+      }
+      const later = (ms, f) => setTimeout(() => { if (back.isConnected) f(); }, ms);
+      later(800, () => { st.towel = 1; st.pj = 0; st.face = 1; st.hug = 0; scrubbed = 0; draw(); });     // behind the curtain
+      later(3900, () => cur.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: 600, easing: "ease-in-out", fill: "both" }));
+      later(4500, () => { wrap.remove(); showering = false; draw(); say.textContent = "All warm and clean, bundled up in a big towel."; });
+    };
     // little hearts that float up from a spot (in the picture's units); they live outside the picture so a redraw doesn't wipe them
     const hearts = (x, y, n) => {
       const root = art.querySelector("svg"), m = root && root.getScreenCTM(); if (!m) return;
@@ -16364,7 +16397,7 @@
     const moveTool = e => { if (tool === "tooth") return; const r = stage.getBoundingClientRect(), n = held(); n.style.left = (e.clientX - r.left) + "px"; n.style.top = (e.clientY - r.top) + "px"; };
     stage.appendChild(brush); stage.appendChild(towel);
     stage.addEventListener("click", e => {             // a tap on Will when you aren't holding anything
-      const root = art.querySelector("svg"), m = root && root.getScreenCTM(); if (usedTool || tool || !m) return;
+      const root = art.querySelector("svg"), m = root && root.getScreenCTM(); if (usedTool || showering || tool || !m) return;
       const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
       if (q.x < 62 || q.x > 138 || q.y < 8 || q.y > 265) return;
       hearts(q.x, q.y - 8, 1);
@@ -16405,23 +16438,25 @@
       const n = held(); n.style.left = "84%"; n.style.top = "44%";
     };
     const draw = () => { art.innerHTML = `<svg viewBox="${hugging ? "40 14 120 168" : "0 0 200 280"}" style="display:block;width:100%;height:${hugging ? "44vh" : "auto"};max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); };
-    const btn = (label, fn) => { const b = el("button", "box-sizing:border-box;width:100%;height:34px;min-height:0;margin:0;background:#262f52;border:1px solid #5a5f8a;border-radius:17px;padding:0 4px;color:inherit;font:inherit;font-size:13px;line-height:1;white-space:nowrap;-webkit-text-size-adjust:100%;text-size-adjust:100%", label, row); b.onclick = () => { const line = fn(); draw(); if (line) say.textContent = line; }; };
-    btn("👕 pyjamas", () => { st.pj = st.pj % 4 + 1; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
+    const btn = (label, fn) => { const b = el("button", "box-sizing:border-box;width:100%;height:34px;min-height:0;margin:0;background:#262f52;border:1px solid #5a5f8a;border-radius:17px;padding:0 4px;color:inherit;font:inherit;font-size:13px;line-height:1;white-space:nowrap;-webkit-text-size-adjust:100%;text-size-adjust:100%", label, row); b.onclick = () => { if (showering && label !== "close") return; const line = fn(); draw(); if (line) say.textContent = line; }; };
+    btn("👕 pyjamas", () => { st.towel = 0; st.pj = st.pj % 4 + 1; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
     btn("🪮 brush hair", () => { hold(tool === "brush" ? "" : "brush"); draw(); return !tool ? "You put the brush down." : st.hair < 3 ? "Drag the brush through his hair." : "It’s already smooth, but he likes being brushed."; });
     btn("🪥 teeth", () => { hold(tool === "tooth" ? "" : "tooth"); return !tool ? "You put the toothbrush down." : "Brush back and forth over his teeth."; });
     btn("🫧 wash face", () => { hold(tool === "towel" ? "" : "towel"); return !tool ? "You put the towel down." : st.face ? "His face is already clean, but the towel is warm." : "Rub the towel over his face."; });
-    btn("🧦 socks", () => { st.socks = (st.socks + 1) % SOCKS.length; return "Warm socks, so his feet don’t freeze."; });
-    btn("🧸 to hold", () => { st.hug = (st.hug + 1) % HUG.length; return st.hug ? "He hugs " + HUG[st.hug] + " close." : "Arms free again."; });
+    btn("🚿 shower", () => { hold(""); if (st.towel) return "He’s already clean and snug in his towel."; setTimeout(shower); return "The curtain swishes shut and the water comes on."; });
+    btn("🧦 socks", () => { if (st.towel) return "Let’s get him dressed first."; st.socks = (st.socks + 1) % SOCKS.length; return "Warm socks, so his feet don’t freeze."; });
+    btn("🧸 to hold", () => { if (st.towel) return "Let’s get him dressed first."; st.hug = (st.hug + 1) % HUG.length; return st.hug ? "He hugs " + HUG[st.hug] + " close." : "Arms free again."; });
     btn("♡ cuddle", () => {
+      if (st.towel) return "Let’s get him dressed first."; 
       hold(""); hugging = true;
       hugT = setTimeout(() => { hugging = false; draw(); say.textContent = "He doesn’t quite want to let go."; }, 3200);
       setTimeout(() => { const g = art.querySelector("svg"); if (g) g.animate([{ transform: "rotate(0deg) scale(.94)" }, { transform: "rotate(-1.6deg) scale(1)", offset: 0.3 }, { transform: "rotate(1.6deg)", offset: 0.65 }, { transform: "rotate(0deg)" }], { duration: 2800, easing: "ease-in-out" }); hearts(134, 62, 3); });
       return "You wrap him up in a hug. He tucks his head against you.";
     });
     btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; setTimeout(() => back.remove(), 1600); return "He yawns. “Okay. Bed.”"; });
-    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0 }); hold(""); stroked = scrubbed = brushed = 0; return "Rumpled again, hair everywhere."; });
+    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0 }); hold(""); stroked = scrubbed = brushed = 0; return "Rumpled again, hair everywhere."; });
     btn("close", () => { back.remove(); });
-    row.lastChild.style.gridColumn = "1 / -1";          // close sits on its own full-width line
+    row.lastChild.style.gridColumn = "span 2";            // close fills out the last line
     draw();
   };
 
