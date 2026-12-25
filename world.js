@@ -32100,6 +32100,8 @@ window.__ao3WorldInit = function (core) {
   const api = {};
   PUBLIC.forEach(n => { api[n] = world[n]; });
   // the evening recap on its own, for the "Tonight" button
+  // getting Will ready for bed from the home page: just the screen, nothing in Hawkins changes (no one moves, no school or bedtime check)
+  api.openWillReady = () => window.__ao3WillReady();
   api.openTonight = () => {
     if (document.querySelector("[data-ns-standalone]")) return;
     const back = document.createElement("div");

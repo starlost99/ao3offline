@@ -2494,7 +2494,7 @@ try {
   // bookshelf, garden, stained glass) are drawn by world.js, which only the web app ships. It is
   // fetched the first time one is opened, so AO3 pages never carry it and the app's first paint
   // doesn't wait for it. `keepsakes.openX()` is what every button in the app calls.
-  const WORLD_NAMES = ["openHawkinsHighHall","openGraveyard","openGraveyardGrounds","openCelebration","openConstellation","openAquarium","openBookshelf","openGarden","openStainedGlass","openHollowbrook","openChapel","openWheelers","openSoftLanding","openHome","openTonight"];
+  const WORLD_NAMES = ["openHawkinsHighHall","openGraveyard","openGraveyardGrounds","openCelebration","openConstellation","openAquarium","openBookshelf","openGarden","openStainedGlass","openHollowbrook","openChapel","openWheelers","openSoftLanding","openHome","openTonight","openWillReady"];
   const WORLD_URL = (document.currentScript && document.currentScript.src) ? new URL("world.js", document.currentScript.src).href : "world.js";
   let worldPromise = null;
   function loadWorld() {
@@ -25400,6 +25400,16 @@ try {
       tonightNavBtn.onclick = () => { try { window.__ao3Extras && window.__ao3Extras.openTonight(); } catch (e) { console.error(e); } };
       tonightLi.appendChild(tonightNavBtn);
       schoolPreviewLi.after(tonightLi);
+
+      // getting Will ready for bed, any time, without going into Hawkins
+      const bedtimeLi = document.createElement("li");
+      const bedtimeNavBtn = document.createElement("a");
+      bedtimeNavBtn.textContent = "Will\u2019s bedtime";
+      bedtimeNavBtn.href = "javascript:void(0)";
+      bedtimeNavBtn.style.cursor = "pointer";
+      bedtimeNavBtn.onclick = () => { try { window.__ao3Extras && window.__ao3Extras.openWillReady(); } catch (e) { console.error(e); } };
+      bedtimeLi.appendChild(bedtimeNavBtn);
+      tonightLi.after(bedtimeLi);
     }
   }
   periodCloseBtn.onclick  = closePeriodTracker;
