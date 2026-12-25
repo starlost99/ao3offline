@@ -1251,7 +1251,7 @@
       }
       const fg = turn ? sv("g", { transform: `translate(${(turn * H.face.rx * (p.turnAmt || 0.34)).toFixed(2)} 0) scale(${p.turnW || 0.8} 1)` }, h) : h;
       face(fg, p, H.look);
-      if (turn && p.mood === "kiss") {
+      if (turn && p.mood === "kiss" && !p.ownLips) {
         const lx = turn * (H.face.rx - 0.2), ly = H.look.my + 0.1;
         sv("ellipse", { cx: lx, cy: ly, rx: 1.7, ry: 2.3, fill: "#c4525e", stroke: "#8a2f3a", "stroke-width": 0.4 }, h);
         sv("path", { d: `M${lx - turn * 0.2} ${ly - 1.3} Q${lx + turn * 0.6} ${ly} ${lx - turn * 0.2} ${ly + 1.3}`, stroke: "#8a2f3a", "stroke-width": 0.5, fill: "none", "stroke-linecap": "round" }, h);
@@ -16228,13 +16228,23 @@
     const sv = (tag, attrs, parent) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
     const FIG = {};
     // this screen lives outside the scene modules, so it asks lib/figures for the drawing kit itself
-    const { torsoA, headA, setPj } = window.__ao3WorldModules["lib/figures"]({}).bsKit(sv, n => n, FIG);
+    const { torsoA, torsoB, headA, headB, setPj } = window.__ao3WorldModules["lib/figures"]({}).bsKit(sv, n => n, FIG);
     const will = () => {
       const pj = PJ[st.pj], big = st.pj === 4, cocoa = act === "blow" || act === "sip" || act === "mug";
       const root = sv("svg", {});
       const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, sv("defs", {}, root));
       [[0, 16, "#d8c9b0"], [0, 1.1, "#8a2c44"], [2.1, 3, "#2b3862"], [5.9, 1, "#8a2c44"]].forEach(([y, h, f]) => sv("rect", { y, width: 16, height: h, fill: f }, plaid));
       sv("ellipse", { cx: 100, cy: 263, rx: 40, ry: 6, fill: "#0005" }, root);
+      // Mike comes in just beside Will. For a kiss: [spot on Will it lands, Mike's head tilt], and Mike is placed so his lips meet that spot.
+      // For the hug: where he stands.
+      const LIPS = [-6.6, -16.8];          // Mike's puckered mouth, in his own head units
+      let MK = null;
+      if (mike === "hug") MK = [128, 66, -15];
+      else if (mike) {
+        const [tx, ty, tilt] = mike === "forehead" ? [106, 38.5, -23] : [119, 49, -5];
+        const r = tilt * Math.PI / 180, dx = LIPS[0], dy = LIPS[1] + 8;          // the head turns about (0, -8)
+        MK = [tx - 1.25 * (dx * Math.cos(r) - dy * Math.sin(r)), ty - 1.25 * (dx * Math.sin(r) + dy * Math.cos(r) - 8), tilt];
+      }
       const g = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
       if (underWater) {      // in the shower: nothing but his neck above the curtain
         sv("rect", { x: -4.6, y: -12, width: 9.2, height: 12, fill: "#dfb391" }, g);
@@ -16284,7 +16294,13 @@
       const cuff = !pj ? "#2b3862" : big ? "#8c3a42" : st.pj === 1 ? "#e9eef5" : pj[2];
       const held2 = st.hug || hugging;
       [-1, 1].forEach(sd => {
-        if (cocoa || sd === 1 && (act === "rub" || act === "cling")) return;          // that arm is busy: drawn after the head
+        if (cocoa || sd === 1 && (act === "rub" || act === "cling")) {          // that arm is busy: drawn after the head
+          if (big) {          // in the tee, its upper half starts inside the sleeve, behind the shirt, down to the elbow
+            const under = sv("g", { transform: `scale(${sd} 1)` }); g.insertBefore(under, body);
+            [[7.6, "#b98f72"], [6.4, "#ecc6a6"]].forEach(([w, c]) => sv("path", { d: "M25 10 L28 31", fill: "none", stroke: c, "stroke-width": w, "stroke-linecap": "round" }, under));
+          }
+          return;
+        }
         const a = sv("g", { transform: `scale(${sd} 1)` }, ag);
         const shape = (d, f) => sv("path", { d, fill: f, stroke: line, "stroke-width": 0.8, "stroke-linejoin": "round" }, a);
         const skin = d => sv("path", { d, fill: "none", stroke: "#ecc6a6", "stroke-width": 6.4, "stroke-linecap": "round", "stroke-linejoin": "round" }, a);
@@ -16322,7 +16338,7 @@
       }
       // the head, exactly as drawn elsewhere
       const head = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
-      headA(head, { head: [0, 0, hugging ? 9 : st.hair === 3 ? 3 : 0], mood: tool === "tooth" ? "smile" : "calm", eyes: hugging || showering || act === "mug" ? "happy" : onFace || act === "yawn" || act === "rub" || act === "sip" ? "closed" : "open", blush: hugging || act === "cling" });
+      headA(head, { head: [0, 0, mike ? (mike === "hug" ? 10 : 4) : hugging ? 9 : st.hair === 3 ? 3 : 0], mood: tool === "tooth" || mike ? "smile" : "calm", eyes: mike || hugging || showering || act === "mug" ? "happy" : onFace || act === "yawn" || act === "rub" || act === "sip" ? "closed" : "open", blush: !!mike || hugging || act === "cling" });
       // his normal hair, only a little fluffy or messy: a copy of the same hair tucked behind it, a touch bigger, so just the edge shows with the same texture
       const hairBase = head.querySelector('path[fill="#3c2821"]');
       const fluff = transform => { const c = hairBase.cloneNode(); const g2 = sv("g", { transform }, null); g2.appendChild(c); hairBase.parentNode.insertBefore(g2, hairBase); };
@@ -16350,7 +16366,7 @@
         const edge = big3 ? "#7f8392" : st.pj === 1 ? "#5f7ea3" : "#2a2236";
         const cup = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
         const limb = (d, w, c) => sv("path", { d, fill: "none", stroke: c, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, cup);
-        [-1, 1].forEach(sd => { const d = `M${sd * 19} 3 L${sd * 26} ${act === "sip" ? 20 : 27} L${sd * 12} ${y + 5}`; if (big3) limb(d, 6.4, "#ecc6a6"); else { limb(d, 9.4, edge); limb(d, 8, cloth); } });
+        [-1, 1].forEach(sd => { const d = `M${sd * 19} 3 L${sd * 26} ${act === "sip" ? 20 : 27} L${sd * 12} ${y + 5}`; if (big3) { const fore = `M${sd * 28} 31 L${sd * 12} ${y + 5}`; limb(fore, 7.6, "#b98f72"); limb(fore, 6.4, "#ecc6a6"); } else { limb(d, 9.4, edge); limb(d, 8, cloth); } });
         sv("path", { d: `M-9 ${y - 4} L9 ${y - 4} L8 ${y + 11} Q0 ${y + 14} -8 ${y + 11} Z`, fill: "#c4525c", stroke: "#8a2f3a", "stroke-width": 0.9, "stroke-linejoin": "round" }, cup);
         sv("ellipse", { cx: 0, cy: y - 4, rx: 9, ry: 2.3, fill: "#8a5a3c", stroke: "#8a2f3a", "stroke-width": 0.9 }, cup);
         [[-3, -4.3], [2.5, -3.6]].forEach(([mx, my]) => sv("rect", { x: mx - 1.6, y: y + my - 1.2, width: 3.2, height: 2.4, rx: 1, fill: "#fff6ea" }, cup));      // marshmallows
@@ -16374,7 +16390,7 @@
         const arm = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
         const limb = (d, w, c) => sv("path", { d, fill: "none", stroke: c, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, arm);
         const d = act === "rub" ? "M19 3 L27 22 L10 -17" : "M19 3 L29 24 L43 31";
-        if (big2) limb(d, 6.4, "#ecc6a6"); else { limb(d, 9.4, edge); limb(d, 8, cloth); }
+        if (big2) { const fore = act === "rub" ? "M28 31 L10 -17" : "M28 31 L43 31"; limb(fore, 7.6, "#b98f72"); limb(fore, 6.4, "#ecc6a6"); } else { limb(d, 9.4, edge); limb(d, 8, cloth); }
         if (act === "rub") {
           const fist = sv("g", {}, arm);
           sv("circle", { cx: 8, cy: -20, r: 4.6, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.6 }, fist);
@@ -16383,6 +16399,56 @@
           sv("path", { d: "M66 27 L46 28 Q41 28.5 41 32 Q41 35.5 46 36 L66 37 Z", fill: "#f0c9ad", stroke: "#b98f72", "stroke-width": 0.7 }, arm);
           sv("circle", { cx: 45, cy: 31.5, r: 5, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.6 }, arm);
           sv("path", { d: "M43 29.5 h5 M43 32 h5.4 M43 34.5 h5", stroke: "#b98f72", "stroke-width": 0.6, fill: "none" }, arm);
+        }
+      }
+      if (MK) {          // Mike comes in: body and near arm behind Will, his face (and, for a hug, his other arm) in front
+        const [mx, my, tilt] = MK, at = `translate(${mx} ${my}) scale(1.25)`;
+        setPj(true);
+        const behind = sv("g", { class: "wr-mike" });
+        root.insertBefore(behind, root.children[2]);          // after the pattern and floor shadow, before Will
+        const b = sv("g", { transform: at }, behind), foot = (262 - my) / 1.25;
+        const front = sv("g", { class: "wr-mike" }, root), f = sv("g", { transform: at }, front);
+        const local = (x, y) => [(x - mx) / 1.25, (y - my) / 1.25];          // a spot in the picture, in Mike's units
+        const line = (g, d, w, c, cap = "round") => sv("path", { d, fill: "none", stroke: c, "stroke-width": w, "stroke-linecap": cap, "stroke-linejoin": "round" }, g);
+        // a tee arm from shoulder S through elbow E to hand H: bare skin, with the short sleeve and its maroon hem over the top
+        const teeArm = (g, S, E, H) => {
+          const d = `M${S} Q${E} ${H}`, k = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+          line(g, d, 9, "#b98f72"); line(g, d, 7.8, "#eec4a2");
+          const a1 = k(S, E, 0.4), c1 = k(S, E, 0.8), e1 = k(a1, k(E, H, 0.4), 0.4);          // the upper part of the same curve
+          const sl = `M${S} Q${a1} ${e1}`;
+          line(g, sl, 12.4, "#7f8392"); line(g, sl, 11, "#b9bcc8");
+          const ux = e1[0] - a1[0], uy = e1[1] - a1[1], n = Math.hypot(ux, uy) || 1;
+          line(g, `M${e1[0] - ux / n * 2.6} ${e1[1] - uy / n * 2.6} L${e1}`, 11.6, "#8c3a42", "butt");
+        };
+        // the very same round hand as Will's, at the same size
+        const hand = (g, [x, y]) => sv("circle", { cx: x, cy: y, r: 4.4, fill: "#eec4a2", stroke: "#b98f72", "stroke-width": 0.6 }, g);
+        [-1, 1].forEach(sd => {
+          sv("path", { d: `M${sd * 1} 56 L${sd * 21} 56 L${sd * 18} ${foot - 8} L${sd * 6} ${foot - 8} Z`, fill: "#4a5068", stroke: "#2c3048", "stroke-width": 0.7, "stroke-linejoin": "round" }, b);
+          sv("ellipse", { cx: sd * 12, cy: foot - 4, rx: 8, ry: 4.4, fill: "#e8e4da", stroke: "#8a7f6a", "stroke-width": 0.7 }, b);
+        });
+        // for a kiss his near arm is simply hidden behind Will's back; the other rests at his side
+        const hugging2 = mike === "hug";
+        if (!hugging2) teeArm(b, [21, 7], [30, 31], [31, 54]);
+        torsoB(b);
+        if (!hugging2) hand(b, [31, 55]);
+        // head: the neck stays behind Will, only the head itself comes round in front
+        const tmp = sv("g", {}, f);
+        headB(tmp, { head: [0, 0, tilt], turn: -1, mood: hugging2 ? "smile" : "kiss", ownLips: true, eyes: "closed", blush: true });
+        while (tmp.children.length > 1) b.appendChild(tmp.firstChild);
+        if (hugging2) {          // one arm comes round Will's front, bent at the elbow, at a true arm's length
+          const S = [20, 9], E = local(143, 110), H = local(108, 107);
+          const k = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+          const bend = `M${S} L${k(S, E, 0.72)} Q${E} ${k(E, H, 0.3)} Q${k(E, H, 0.65)} ${H}`;          // a soft elbow
+          line(f, bend, 9, "#b98f72"); line(f, bend, 7.8, "#eec4a2");
+          const hem = [S[0] + (E[0] - S[0]) * 0.72, S[1] + (E[1] - S[1]) * 0.72], cuff = [S[0] + (E[0] - S[0]) * 0.62, S[1] + (E[1] - S[1]) * 0.62];
+          line(f, `M${S} L${hem}`, 12.4, "#7f8392", "butt"); line(f, `M${S} L${hem}`, 11, "#b9bcc8", "butt");
+          sv("circle", { cx: S[0], cy: S[1], r: 6.4, fill: "#b9bcc8" }, f);          // rounds off the shoulder, no seam
+          line(f, `M${cuff} L${hem}`, 12, "#8c3a42", "butt");
+          hand(f, H);
+        } else {          // puckered lips, right where they meet Will
+          const lips = sv("g", { transform: `rotate(${tilt} 0 -8) translate(${LIPS})` }, f);
+          sv("path", { d: "M1.2 -1.9 Q-1.5 -1.7 -0.1 0 Q-1.5 1.7 1.2 1.9 Q2.4 0 1.2 -1.9 Z", fill: "#d98a84", opacity: 0.55 }, lips);          // a soft touch of lip colour
+          line(lips, "M1.2 -1.9 Q-1.8 -1.7 -0.1 0 Q-1.8 1.7 1.2 1.9", 0.95, "#7a3a30");          // a little pucker, the same line as their other mouths
         }
       }
       return root.innerHTML;
@@ -16440,7 +16506,7 @@
       g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.06); n.stop(ac.currentTime + 0.3); o.stop(ac.currentTime + 0.3);
     };
     // brushing by hand: pick up the brush, then drag it through his hair
-    let act = "", clung = false, turn = 0, actT = 0, tool = "", down = null, stroked = 0, scrubbed = 0, brushed = 0, onFace = false, toothAt = null, hugging = false, hugT = 0, usedTool = false, showering = false, underWater = false, showerFx = null, rubbed = 0;
+    let act = "", clung = false, turn = 0, actT = 0, tool = "", down = null, stroked = 0, scrubbed = 0, brushed = 0, onFace = false, toothAt = null, hugging = false, hugT = 0, mike = "", mikeT = 0, mikeN = 0, usedTool = false, showering = false, underWater = false, showerFx = null, rubbed = 0;
     // the shower: a curtain swishes across below his chin, the water runs, and he comes out wrapped in a towel
     const shower = () => {
       const fx = sv("g", { "pointer-events": "none" });
@@ -16599,12 +16665,12 @@
     });
     ["pointerup", "pointercancel"].forEach(t => stage.addEventListener(t, () => { down = null; dryerOff(); if (onFace) { onFace = false; draw(); } }));
     const hold = name => {             // "brush", "towel", "tooth" or "" for nothing
-      dryerOff(); tool = name; down = null; onFace = false; hugging = false; clearTimeout(hugT); brushed = 0; toothAt = { x: 132, y: 74 };
+      dryerOff(); tool = name; down = null; onFace = false; hugging = false; clearTimeout(hugT); mike = ""; clearTimeout(mikeT); brushed = 0; toothAt = { x: 132, y: 74 };
       stage.style.touchAction = name ? "none" : "";                // so a stroke doesn't scroll the screen
       brush.style.display = name === "brush" ? "block" : "none"; towel.style.display = name === "towel" ? "block" : "none"; dryer.style.display = name === "dry" ? "block" : "none";
       const n = held(); n.style.left = "84%"; n.style.top = "44%";
     };
-    const draw = () => { art.innerHTML = `<svg viewBox="${hugging ? "40 14 120 168" : "0 0 200 280"}" style="display:block;width:100%;height:${hugging ? "44vh" : "auto"};max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
+    const draw = () => { art.innerHTML = `<svg viewBox="${mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280"}" style="display:block;width:100%;height:${mike || hugging ? "44vh" : "auto"};max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
     const btn = (label, fn) => { const b = el("button", "box-sizing:border-box;width:100%;height:34px;min-height:0;margin:0;background:#262f52;border:1px solid #5a5f8a;border-radius:17px;padding:0 4px;color:inherit;font:inherit;font-size:13px;line-height:1;white-space:nowrap;-webkit-text-size-adjust:100%;text-size-adjust:100%", label, row); b.onclick = () => { if (showering && label !== "close") return; audio(); if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } const wasTowel = st.towel; const line = fn(); draw(); if (!wasTowel && /pyjamas|socks|hold/.test(label) || wasTowel && /pyjamas/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
     btn("🚿 shower", () => { hold(""); if (st.towel) return "He’s already showered and snug in his towel."; setTimeout(shower); return "The curtain swishes shut and the water comes on."; });
     btn("💨 dry hair", () => { hold(tool === "dry" ? "" : "dry"); return !tool ? "You put the hair dryer down." : st.wet ? "Move the hair dryer over his head." : "His hair is already dry."; });
@@ -16628,6 +16694,17 @@
       setTimeout(() => { const g = art.querySelector("svg"); if (g) g.animate([{ transform: "rotate(0deg) scale(.94)" }, { transform: "rotate(-1.6deg) scale(1)", offset: 0.3 }, { transform: "rotate(1.6deg)", offset: 0.65 }, { transform: "rotate(0deg)" }], { duration: 2800, easing: "ease-in-out" }); hearts(134, 62, 3); });
       return "You wrap him up in a hug. He tucks his head against you.";
     });
+    const goodnight = btn("🚪 Mike says goodnight", () => {
+      if (st.towel) return "Let’s get him dressed first.";
+      hold(""); clearTimeout(actT); act = "";
+      const [kind, line] = [["forehead", "Mike slips in and kisses Will’s forehead. “Night, Will.”"], ["side", "Mike comes in and presses a kiss to the side of Will’s head."], ["hug", "Mike comes in and gives Will a little hug. Will leans into him."]][mikeN++ % 3];
+      mike = kind;
+      setTimeout(() => { art.querySelectorAll(".wr-mike").forEach(n => n.animate([{ transform: "translateX(70px)", opacity: 0 }, { transform: "translateX(0px)", opacity: 1 }], { duration: 700, easing: "ease-out" })); SFX.cuddle(); });
+      setTimeout(() => { if (back.isConnected && mike) hearts(mike === "side" ? 124 : 104, mike === "side" ? 38 : 30, 3); }, 750);
+      mikeT = setTimeout(() => { if (!back.isConnected) return; mike = ""; draw(); say.textContent = "Mike heads out. Will is still smiling."; }, 4200);
+      return line;
+    });
+    goodnight.style.gridColumn = "span 2";
     btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = "yawn"; SFX.ready(); setTimeout(() => { back.remove(); Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return "He yawns. “Okay. Bed.”"; });
     btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0 }); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
@@ -16640,7 +16717,7 @@
     // now and then, once he’s in pyjamas and you aren’t busy with him, he gets sleepy
     const drowsy = setInterval(() => {
       if (!back.isConnected) return clearInterval(drowsy);
-      if (act || tool || showering || hugging || st.towel || !st.pj) return;
+      if (act || tool || showering || hugging || mike || st.towel || !st.pj) return;
       act = turn++ % 2 ? "rub" : "yawn"; draw();
       say.textContent = act === "yawn" ? "He gives a big, squeaky yawn." : "He rubs his eye with his fist.";
       actT = setTimeout(() => { act = ""; draw(); }, 2400);
