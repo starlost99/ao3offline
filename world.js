@@ -16524,13 +16524,13 @@
       return root.innerHTML;
     };
     const el = (tag, css, text, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; if (parent) parent.appendChild(e); return e; };
-    const back = el("div", "position:fixed;inset:0;z-index:2147483647;background:rgba(8,12,26,.88);display:flex;align-items:center;justify-content:center;padding:14px;font-family:Georgia,serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation", "", document.body);
+    const back = el("div", "position:fixed;inset:0;z-index:2147483647;background:rgba(8,12,26,.88);display:flex;align-items:center;justify-content:center;padding:6px;font-family:Georgia,serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation", "", document.body);
     back.id = "ao3-will-ready";
-    const box = el("div", "width:100%;max-width:360px;max-height:100%;overflow:auto;background:#1b2340;border:1px solid #4a4f7a;border-radius:18px;padding:12px;color:#e6dcf5", "", back);
-    el("div", "text-align:center;font-size:17px;margin-bottom:8px", "Getting Will ready for bed", box);
+    const box = el("div", "width:100%;max-width:360px;max-height:100%;overflow:auto;background:#1b2340;border:1px solid #4a4f7a;border-radius:18px;padding:8px;color:#e6dcf5", "", back);
+    el("div", "text-align:center;font-size:16px;margin-bottom:4px", "Getting Will ready for bed", box);
     const stage = el("div", "background:linear-gradient(#35527e 78%,#5a2a30 78%);border-radius:12px", "", box);
-    const say = el("div", "text-align:center;font-style:italic;font-size:14px;min-height:38px;padding:8px 4px 2px", "He’s still in yesterday’s shirt, hair everywhere.", box);
-    const row = el("div", "display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px", "", box);
+    const say = el("div", "text-align:center;font-style:italic;font-size:14px;min-height:34px;line-height:1.2;padding:5px 4px 1px", "He’s still in yesterday’s shirt, hair everywhere.", box);
+    const row = el("div", "display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin-top:2px", "", box);
     // ── sounds for each task, all made here with Web Audio (no files). The context is opened on the first tap, as phones require ──
     let ac = null, noiseBuf = null, motor = null; const last = {};
     const audio = () => {
@@ -16763,7 +16763,7 @@
     };
     const draw = () => { art.innerHTML = `<svg viewBox="${mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280"}" style="display:block;width:100%;height:${mike || hugging ? "44vh" : "auto"};max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
     const keepShirt = on => { try { if (on) localStorage.setItem("ao3-will-shirt", String(Date.now())); else localStorage.removeItem("ao3-will-shirt"); } catch {} };   // kept apart from the closet state, which "all ready" wipes
-    const btn = (label, fn) => { const b = el("button", "box-sizing:border-box;width:100%;height:40px;min-height:0;margin:0;background:#262f52;border:1px solid #5a5f8a;border-radius:17px;padding:0 4px;color:inherit;font:inherit;font-size:13px;line-height:1.15;white-space:normal;-webkit-text-size-adjust:100%;text-size-adjust:100%", label, row); b.onclick = () => { if (showering && label !== "close") return; audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } const wasTowel = st.towel; const line = fn(); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; draw(); if (!wasTowel && /pyjamas|socks|hold/.test(label) || wasTowel && /pyjamas/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
+    const btn = (label, fn) => { const b = el("button", "box-sizing:border-box;grid-column:span 2;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;overflow-wrap:break-word;min-width:0;width:100%;height:44px;min-height:0;margin:0;background:#262f52;border:1px solid #5a5f8a;border-radius:14px;padding:0 3px;color:inherit;font:inherit;font-size:12px;line-height:1.1;white-space:normal;-webkit-text-size-adjust:100%;text-size-adjust:100%", label, row); b.onclick = () => { if (showering && label !== "close") return; audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } const wasTowel = st.towel; const line = fn(); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; draw(); if (!wasTowel && /pyjamas|socks|hold/.test(label) || wasTowel && /pyjamas/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
     btn("🚿 shower", () => { hold(""); if (st.towel) return "He’s already showered and snug in his towel."; setTimeout(shower); return "The curtain swishes shut and the water comes on."; });
     btn("💨 dry hair", () => { hold(tool === "dry" ? "" : "dry"); return !tool ? "You put the hair dryer down." : st.wet ? "Move the hair dryer over his head." : "His hair is already dry."; });
     btn("👕 pyjamas", () => { st.towel = 0; const others = [1, 2, 3, 4].filter(n => n !== st.pj); st.pj = others[Math.floor(Math.random() * others.length)]; keepShirt(st.pj === 4); if (st.fixed < 4) st.fixed = 0; if (wrongButtons()) return "The " + PJ[st.pj][0] + " pyjamas, buttoned all wrong. Tap his front to redo them."; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
@@ -16792,7 +16792,7 @@
       return showing ? "He shyly holds it up. “I made this today. It’s " + TODAY[0] + ".”" : "He folds it carefully and keeps it close.";
     });
     drawingBtn.dataset.art = "1"; 
-    const praise = el("div", "display:none;grid-template-columns:repeat(3,1fr)", "", box);
+    const praise = el("div", "display:none;grid-template-columns:repeat(8,minmax(0,1fr))", "", box);
     praise.style.gap = getComputedStyle(row).gap; praise.style.marginBottom = praise.style.gap; box.insertBefore(praise, row);      // its own row above the buttons, only while the drawing is up
     [["🥰 I love it", "He goes pink all the way to his ears. “Really?”"], ["🎨 great colours", "“I picked them really carefully.” He stands a little taller."], ["💬 tell me more", TODAY[1]]].forEach(([label, line]) => {
       const b = btn(label, () => { praised = true; setTimeout(() => hearts(134, 62, 3)); return line; });
@@ -16800,7 +16800,7 @@
     });
     const dayBtn = btn("💬 tell me about your day", () => { hold(""); telling = true; return "“" + TONIGHT[0] + "”"; });
     dayBtn.dataset.talk = "1"; 
-    const talk = el("div", "display:none;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 6px", "", box); box.insertBefore(talk, row);
+    const talk = el("div", "display:none;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:0 0 5px", "", box); box.insertBefore(talk, row);
     TONIGHT[1].forEach(([label, line]) => talk.appendChild(btn(label, () => { praised = true; setTimeout(() => hearts(134, 62, 3)); return line; })));
     const goodnight = btn("🚪 goodnight", () => {
       if (st.towel) return "Let’s get him dressed first.";
@@ -16819,7 +16819,7 @@
       if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your finger. “Stay a little?” (Tap close again to go.)"; }
       back.remove();
     });
-    closer.style.gridColumn = "2";      // sixteen buttons in threes: the last one sits in the middle
+    [praise, talk].forEach(g => { g.firstElementChild.style.gridColumn = "2 / span 2"; });      // three replies, centred, same size as the rest
     draw();
     if (wrongButtons()) say.textContent = "His buttons are done up wrong. Tap his front to redo them.";
     // now and then, once he’s in pyjamas and you aren’t busy with him, he gets sleepy
