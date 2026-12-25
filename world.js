@@ -16271,6 +16271,9 @@
     // plaster and a kiss: about one evening in four he has a paper cut on his arm (st.cut: 1 cut, 2 plaster on, 3 kissed)
     const rollCut = () => Math.random() < 1 / 4 ? 1 : 0;
     if (st.cut === undefined) st.cut = rollCut();
+    // Mike's surprise: about one evening in three he drops in early with a comic (1) or a second mug of cocoa (2), once
+    const rollVisit = () => Math.random() < 1 / 3 ? 1 + (Math.random() < 0.5 ? 1 : 0) : 0;
+    if (st.visit === undefined) st.visit = rollVisit();
     const wrongButtons = () => !!st.crooked && st.fixed < 4 && st.pj >= 1 && st.pj <= 3 && !st.towel;
     const PJ = [null, ["stripes", "#8fb4dc", "#f4f1e8"], ["stars", "#2f3b66", "#ffe39a"], ["plaid", "#a8454f", "#e9d9c4"], ["Mike’s shirt", "#4f6fa8", "#4f6fa8"]];
     const SOCKS = ["#e8e4da", "#d9a441", "#6c8a6a", "#b5434a"], HUG = ["nothing", "a bear", "Mike’s sweater", "a pillow"];
@@ -16318,6 +16321,18 @@
     const will = () => {
       const pj = PJ[st.pj], big = st.pj === 4, cocoa = act === "blow" || act === "sip" || act === "mug";
       const root = sv("svg", {});
+      // the little red nick, then the plaster (with a heart once it is kissed): drawn at a spot on whichever way his arm is just now
+      const patch = (parent, x, y, turnBy) => {
+        const c = sv("g", { transform: `translate(${x} ${y}) rotate(${turnBy})` }, parent);
+        if (st.cut === 1) {
+          sv("ellipse", { cx: 0, cy: 0, rx: 3, ry: 2, fill: "#e8837f", opacity: 0.45 }, c);
+          sv("path", { d: "M-2.4 1 L2.4 -1", stroke: "#b8323c", "stroke-width": 1, "stroke-linecap": "round", fill: "none" }, c);
+        } else {
+          sv("rect", { x: -3.1, y: -2, width: 6.2, height: 4, rx: 1.2, fill: "#e9b98a", stroke: "#a8744c", "stroke-width": 0.6 }, c);
+          sv("rect", { x: -1.6, y: -1.7, width: 3.2, height: 3.4, fill: "#f6d9b4" }, c);
+          if (st.cut === 3) sv("text", { x: 0, y: 1.3, fill: "#d9566f", "font-size": 3.6, "text-anchor": "middle" }, c).textContent = "♥";
+        }
+      };
       const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, sv("defs", {}, root));
       [[0, 16, "#d8c9b0"], [0, 1.1, "#8a2c44"], [2.1, 3, "#2b3862"], [5.9, 1, "#8a2c44"]].forEach(([y, h, f]) => sv("rect", { y, width: 16, height: h, fill: f }, plaid));
       sv("ellipse", { cx: 100, cy: 263, rx: 40, ry: 6, fill: "#0005" }, root);
@@ -16325,7 +16340,9 @@
       // For the hug: where he stands.
       const LIPS = [-6.6, -16.8];          // Mike's puckered mouth, in his own head units
       let MK = null;
+      const gift = mike === "comic" || mike === "cocoa";
       if (mike === "hug") MK = [128, 66, -15];
+      else if (gift) MK = [158, 66, -5];          // beside Will, holding out what he brought
       else if (mike) {
         const [tx, ty, tilt] = mike === "forehead" ? [106, 38.5, -23] : [119, 49, -5];
         const r = tilt * Math.PI / 180, dx = LIPS[0], dy = LIPS[1] + 8;          // the head turns about (0, -8)
@@ -16395,6 +16412,10 @@
           const under = sv("g", { transform: `scale(${sd} 1)` }); g.insertBefore(under, body);
           sv("path", { d: held2 ? "M26 12 L28 32" : "M26 12 L27 46", fill: "none", stroke: "#ecc6a6", "stroke-width": 6.4, "stroke-linecap": "round" }, under);
           if (held2) skin("M28 32 L12 35");          // the forearm crosses in front
+        } else if (held2 && st.cut && sd === -1) {
+          skin("M27 34 L11 35.5");
+          shape("M11 -5 Q23 -4 25.5 8 L31 28 Q33 37 25 39 L22 39.2 L21 29 L18 12 Z", cloth);
+          shape("M20 29.5 L24.6 28.6 L26 39 L21.4 39.6 Z", cuff);
         } else if (held2) {
           shape("M11 -5 Q23 -4 25.5 8 L31 28 Q33 37 25 39 L13 40 L12 31 L22 28 L18 12 Z", cloth);
           shape("M14.6 30.6 L15.4 39.8 L11.4 40 L10.6 31 Z", cuff);
@@ -16408,17 +16429,8 @@
         }
         sv("circle", { cx: held2 ? 9 : 26.8, cy: held2 ? 35.5 : 49.5, r: 4.4, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.6 }, a);
       });
-      if (st.cut && !held2 && !showing) {          // on his forearm: the little red nick, then the plaster (with a heart once it is kissed)
-        const c = sv("g", { transform: `translate(-25.9 ${big ? 37 : 38}) rotate(${big ? 2 : 6})` }, ag);
-        if (st.cut === 1) {
-          sv("ellipse", { cx: 0, cy: 0, rx: 3, ry: 2, fill: "#e8837f", opacity: 0.45 }, c);
-          sv("path", { d: "M-2.4 1 L2.4 -1", stroke: "#b8323c", "stroke-width": 1, "stroke-linecap": "round", fill: "none" }, c);
-        } else {
-          sv("rect", { x: -3.1, y: -2, width: 6.2, height: 4, rx: 1.2, fill: "#e9b98a", stroke: "#a8744c", "stroke-width": 0.6 }, c);
-          sv("rect", { x: -1.6, y: -1.7, width: 3.2, height: 3.4, fill: "#f6d9b4" }, c);
-          if (st.cut === 3) sv("text", { x: 0, y: 1.3, fill: "#d9566f", "font-size": 3.6, "text-anchor": "middle" }, c).textContent = "♥";
-        }
-      }
+      if (st.cut && !held2 && !showing && !cocoa) patch(ag, -25.9, big ? 37 : 38, big ? 2 : 6);          // arm hanging
+      if (st.cut && held2 && !cocoa) patch(ag, -17, big ? 34 : 35, big ? -79 : -85);                  // arm bent round what he holds
       if (st.pj === 2) [[-15, 20], [11, 28], [-10, 42], [15, 47], [-19, 53], [8, 14]].forEach(([x, y]) => { sv("text", { x, y, fill: pj[2], "font-size": 6 }, body).textContent = "★"; });
       if (st.pj === 3) [20, 34, 48].forEach(y => sv("path", { d: `M-24 ${y} H24`, stroke: pj[2], "stroke-width": 1.6, opacity: 0.8 }, body));
       if (wrongButtons()) {          // every button still to do sits one hole out: a slanting front, gaps, a lopsided hem and collar
@@ -16499,7 +16511,18 @@
         const edge = big3 ? "#7f8392" : st.pj === 1 ? "#5f7ea3" : "#2a2236";
         const cup = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
         const limb = (d, w, c) => sv("path", { d, fill: "none", stroke: c, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, cup);
-        [-1, 1].forEach(sd => { const d = `M${sd * 19} 3 L${sd * 26} ${act === "sip" ? 20 : 27} L${sd * 12} ${y + 5}`; if (big3) { const fore = `M${sd * 28} 31 L${sd * 12} ${y + 5}`; limb(fore, 7.6, "#b98f72"); limb(fore, 6.4, "#ecc6a6"); } else { limb(d, 9.4, edge); limb(d, 8, cloth); } });
+        [-1, 1].forEach(sd => { const d = `M${sd * 19} 3 L${sd * 26} ${act === "sip" ? 20 : 27} L${sd * 12} ${y + 5}`; const bare = st.cut && sd === -1, ex = sd * (big3 ? 28 : 26), ey = big3 ? 31 : act === "sip" ? 20 : 27, hx = sd * 12, hy = y + 5;
+          if (big3 || bare) {
+            const fore = `M${ex} ${ey} L${hx} ${hy}`; limb(fore, 7.6, "#b98f72"); limb(fore, 6.4, "#ecc6a6");
+            if (bare) {
+              if (!big3) {          // the sleeve runs round the elbow and ends in its rolled-up cuff
+                const at = t => `${ex + (hx - ex) * t} ${ey + (hy - ey) * t}`, butt = n => n.setAttribute("stroke-linecap", "butt");
+                [[9.4, edge], [8, cloth]].forEach(([w, c]) => { sv("circle", { cx: sd * 19, cy: 3, r: w / 2, fill: c }, cup); butt(limb(`M${sd * 19} 3 L${ex} ${ey} L${at(0.18)}`, w, c)); });
+                butt(limb(`M${at(0.12)} L${at(0.3)}`, 10, edge)); butt(limb(`M${at(0.135)} L${at(0.285)}`, 8.6, st.pj === 1 ? "#e9eef5" : pj3[2]));
+              }
+              patch(cup, ex + (hx - ex) * 0.48, ey + (hy - ey) * 0.48, Math.atan2(hy - ey, hx - ex) * 180 / Math.PI - 90);
+            }
+          } else { limb(d, 9.4, edge); limb(d, 8, cloth); } });
         sv("path", { d: `M-9 ${y - 4} L9 ${y - 4} L8 ${y + 11} Q0 ${y + 14} -8 ${y + 11} Z`, fill: "#c4525c", stroke: "#8a2f3a", "stroke-width": 0.9, "stroke-linejoin": "round" }, cup);
         sv("ellipse", { cx: 0, cy: y - 4, rx: 9, ry: 2.3, fill: "#8a5a3c", stroke: "#8a2f3a", "stroke-width": 0.9 }, cup);
         [[-3, -4.3], [2.5, -3.6]].forEach(([mx, my]) => sv("rect", { x: mx - 1.6, y: y + my - 1.2, width: 3.2, height: 2.4, rx: 1, fill: "#fff6ea" }, cup));      // marshmallows
@@ -16572,7 +16595,7 @@
         if (!hugging2) hand(b, [31, 55]);
         // head: the neck stays behind Will, only the head itself comes round in front
         const tmp = sv("g", {}, f);
-        headB(tmp, { head: [0, 0, tilt], turn: -1, mood: hugging2 ? "smile" : "kiss", ownLips: true, eyes: "closed", blush: true });
+        headB(tmp, { head: [0, 0, tilt], turn: -1, mood: hugging2 || gift ? "smile" : "kiss", ownLips: !gift, eyes: gift ? "open" : "closed", blush: !gift });
         while (tmp.children.length > 1) b.appendChild(tmp.firstChild);
         if (hugging2) {          // one arm comes round Will's front, bent at the elbow, at a true arm's length
           const S = [20, 9], E = local(143, 110), H = local(108, 107);
@@ -16585,6 +16608,30 @@
           sv("circle", { cx: S[0], cy: S[1], r: 6.4, fill: top }, f);          // rounds off the shoulder, no seam
           if (!big) line(f, `M${cuff} L${hem}`, 12, trim, "butt");
           hand(f, H);
+        } else if (gift) {          // his near arm reaches out with the comic or the mug
+          // elbow down by his side, forearm held out to Will: a soft bend, with the short sleeve over the upper arm
+          const S = [-20, 8], E = [-27, 36], H = [-38, 33];
+          const k = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+          const bend = `M${S} L${k(S, E, 0.75)} Q${E} ${k(E, H, 0.35)} L${H}`;
+          line(f, bend, 9, "#b98f72"); line(f, bend, 7.8, "#eec4a2");
+          const hem = k(S, E, 0.6);
+          if (big) { line(f, bend, 12.4, edge); line(f, bend, 11, top); }          // the green pajamas have long sleeves
+          if (!big) { line(f, `M${S} L${hem}`, 12.4, edge, "butt"); line(f, `M${S} L${hem}`, 11, top, "butt"); }
+          sv("circle", { cx: S[0], cy: S[1], r: 6.3, fill: top }, f);          // rounds off the shoulder, no seam
+          if (!big) line(f, `M${k(S, E, 0.5)} L${hem}`, 12, trim, "butt");
+          // what he brought, held from his side of it
+          const held = sv("g", { transform: `translate(${mike === "comic" ? "-8 1" : "-10 5"})` }, f);
+          if (mike === "comic") {
+            const c = sv("g", { transform: "translate(-37 22) rotate(-8)" }, held);
+            sv("rect", { x: -10, y: -13, width: 20, height: 26, rx: 1.2, fill: "#f2d23c", stroke: "#3a2c2a", "stroke-width": 0.9 }, c);
+            sv("rect", { x: -8, y: -11, width: 16, height: 6, fill: "#c0392b" }, c);
+            sv("text", { x: 0, y: 8, fill: "#3b5fa8", "font-size": 14, "text-anchor": "middle" }, c).textContent = "★";
+          } else {
+            sv("path", { d: "M-44 18 L-26 18 L-27 33 Q-35 36 -43 33 Z", fill: "#c4525c", stroke: "#8a2f3a", "stroke-width": 0.9, "stroke-linejoin": "round" }, held);
+            sv("ellipse", { cx: -35, cy: 18, rx: 9, ry: 2.3, fill: "#8a5a3c", stroke: "#8a2f3a", "stroke-width": 0.9 }, held);
+            [-38, -32].forEach(x => sv("path", { d: `M${x} 13 q-3 -3 0 -6 q3 -3 0 -6`, fill: "none", stroke: "#fff", "stroke-width": 1, "stroke-linecap": "round", opacity: 0.6 }, held));
+          }
+          hand(f, H);
         } else {          // puckered lips, right where they meet Will
           const lips = sv("g", { transform: `rotate(${tilt} 0 -8) translate(${LIPS})` }, f);
           sv("path", { d: "M1.2 -1.9 Q-1.5 -1.7 -0.1 0 Q-1.5 1.7 1.2 1.9 Q2.4 0 1.2 -1.9 Z", fill: "#d98a84", opacity: 0.55 }, lips);          // a soft touch of lip colour
@@ -16595,6 +16642,12 @@
         const z = sv("text", { x, y, fill: "#fff3c4", "font-size": size, "font-style": "italic", opacity: still ? 0.9 : 0 }, root); z.textContent = "z";
         if (!still) sv("animate", { attributeName: "opacity", values: "0;1;0", dur: "3s", begin: i * 0.6 + "s", repeatCount: "indefinite" }, z);
       });
+      if (st.comic && !mike && !hugging) {
+        const c = sv("g", { transform: "translate(52 256) rotate(-14)" }, root);
+        sv("rect", { x: -11, y: -7, width: 22, height: 14, rx: 1, fill: "#f2d23c", stroke: "#3a2c2a", "stroke-width": 0.9 }, c);
+        sv("rect", { x: -9, y: -5, width: 5, height: 10, fill: "#c0392b" }, c);
+        sv("text", { x: 3, y: 4, fill: "#3b5fa8", "font-size": 11, "text-anchor": "middle" }, c).textContent = "★";
+      }
       return root.innerHTML;
     };
     const el = (tag, css, text, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; if (parent) parent.appendChild(e); return e; };
@@ -16885,8 +16938,22 @@
       brush.style.display = name === "brush" ? "block" : "none"; towel.style.display = name === "towel" ? "block" : "none"; dryer.style.display = name === "dry" ? "block" : "none";
       const n = held(); n.style.left = "84%"; n.style.top = "44%";
     };
-    const draw = () => { art.innerHTML = `<svg viewBox="${mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280"}" style="display:block;width:100%;height:${mike || hugging ? "44vh" : "auto"};max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
-    const btn = (label, fn) => { const b = el("button", `box-sizing:border-box;grid-column:span 2;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;overflow-wrap:break-word;min-width:0;width:100%;height:44px;min-height:0;margin:0;background:${C_BTN};border:1px solid ${C_BTNE};border-radius:14px;padding:0 3px;color:inherit;font:inherit;font-size:12px;line-height:1.1;white-space:normal;-webkit-text-size-adjust:100%;text-size-adjust:100%`, label, row); b.onclick = () => { if (showering && label !== "close") return; audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } if (!/blanket|hold|goodnight|all ready|close/.test(label)) blanket = false; const wasTowel = st.towel; const line = fn(); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; draw(); if (!wasTowel && /pyjamas|socks|hold/.test(label) || wasTowel && /pyjamas/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
+    const draw = () => { art.innerHTML = `<svg viewBox="${mike === "comic" || mike === "cocoa" ? "55 -12 150 188" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280"}" style="display:block;width:100%;height:${mike || hugging ? "44vh" : "auto"};max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
+    const btn = (label, fn) => { const b = el("button", `box-sizing:border-box;grid-column:span 2;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;overflow-wrap:break-word;min-width:0;width:100%;height:44px;min-height:0;margin:0;background:${C_BTN};border:1px solid ${C_BTNE};border-radius:14px;padding:0 3px;color:inherit;font:inherit;font-size:12px;line-height:1.1;white-space:normal;-webkit-text-size-adjust:100%;text-size-adjust:100%`, label, row); b.onclick = () => { if (showering && label !== "close") return; audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } if (!/blanket|hold|goodnight|all ready|close/.test(label)) blanket = false; const wasTowel = st.towel; const line = fn(); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; draw(); clearTimeout(visitT); if (/pyjamas|socks|hold|cuddle/.test(label)) visitT = setTimeout(visit, 2600); if (!wasTowel && /pyjamas|socks|hold/.test(label) || wasTowel && /pyjamas/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
+    let visitT = 0;
+    const visit = () => {          // only when nothing else is going on; otherwise it waits for a later tap
+      if (!back.isConnected || !st.visit || !st.pj || st.towel || mike || tool || showering || showing || telling || act) return;
+      const mug = st.visit === 2;
+      st.visit = 0; mike = mug ? "cocoa" : "comic"; hugging = blanket = false; draw(); SFX.cuddle();
+      art.querySelectorAll(".wr-mike").forEach(n => n.animate([{ transform: "translateX(70px)", opacity: 0 }, { transform: "translateX(0px)", opacity: 1 }], { duration: 700, easing: "ease-out" }));
+      say.textContent = mug ? "Mike edges in early with a second mug. “I made too much.” He did not." : "Mike pops in early. “Found the one you wanted.” He holds out a comic.";
+      mikeT = setTimeout(() => {
+        if (!back.isConnected) return;
+        mike = "";
+        if (mug) { cocoaBtn.onclick(); say.textContent = "Mike heads back out. Will wraps both hands round the mug and blows on it."; }
+        else { st.comic = 1; draw(); say.textContent = "Mike heads back out. Will sets the comic down where he can reach it."; }
+      }, 4600);
+    };
     btn("🚿 shower", () => { hold(""); if (st.towel) return "He’s already showered and snug in his towel."; setTimeout(shower); return "The curtain swishes shut and the water comes on."; });
     btn("💨 dry hair", () => { hold(tool === "dry" ? "" : "dry"); return !tool ? "You put the hair dryer down." : st.wet ? "Move the hair dryer over his head." : "His hair is already dry."; });
     btn("👕 pyjamas", () => { st.towel = 0; const others = [1, 2, 3, 4].filter(n => n !== st.pj); st.pj = others[Math.floor(Math.random() * others.length)]; if (st.fixed < 4) st.fixed = 0; if (wrongButtons()) return "The " + PJ[st.pj][0] + " pyjamas, buttoned all wrong. Tap his front to redo them."; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
@@ -16895,7 +16962,7 @@
     btn("🫧 wash face", () => { hold(tool === "towel" ? "" : "towel"); return !tool ? "You put the towel down." : st.face ? "His face is already clean, but the towel is warm." : "Rub the towel over his face."; });
     btn("🧦 socks", () => { if (st.towel) return "Let’s get him dressed first."; st.socks = (st.socks + 1) % SOCKS.length; return "Warm socks, so his feet don’t freeze."; });
     btn("🧸 to hold", () => { if (st.towel) return "Let’s get him dressed first."; st.hug = (st.hug + 1) % HUG.length; return st.hug ? "He hugs " + HUG[st.hug] + " close." : "Arms free again."; });
-    btn("☕ cocoa", () => {
+    const cocoaBtn = btn("☕ cocoa", () => {
       if (st.towel || !st.pj) return "Pyjamas first, then cocoa.";
       hold(""); act = "blow"; st.milk = 0;
       const next = (ms, a, line) => { actT = setTimeout(() => { if (!back.isConnected) return; act = a; if (a === "mug") st.milk = 1; draw(); say.textContent = line; if (a === "sip") next(2200, "mug", "Mmm. He has a little milk moustache. Tap him to wipe it."); if (a === "mug") next(2800, "", "All gone. Tap him to wipe his moustache."); }, ms); };
@@ -16934,14 +17001,14 @@
       if (st.towel) return "Let’s get him dressed first.";
       hold(""); clearTimeout(actT); act = "";
       const [kind, line] = [["forehead", "Mike slips in and kisses Will’s forehead. “Night, Will.”"], ["side", "Mike comes in and presses a kiss to the side of Will’s head."], ["hug", "Mike comes in and gives Will a little hug. Will leans into him."]][mikeN++ % 3];
-      mike = kind;
+      clearTimeout(mikeT); mike = kind;
       setTimeout(() => { art.querySelectorAll(".wr-mike").forEach(n => n.animate([{ transform: "translateX(70px)", opacity: 0 }, { transform: "translateX(0px)", opacity: 1 }], { duration: 700, easing: "ease-out" })); SFX.cuddle(); });
       setTimeout(() => { if (back.isConnected && mike) hearts(mike === "side" ? 124 : 104, mike === "side" ? 38 : 30, 3); }, 750);
       mikeT = setTimeout(() => { if (!back.isConnected) return; mike = ""; draw(); say.textContent = "Mike heads out. Will is still smiling."; }, 4200);
       return line;
     });
-    btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = "yawn"; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0, crooked: rollButtons(), fixed: 0, cut: rollCut() }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return "He yawns. “Okay. Bed.”"; });
-    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0, crooked: rollButtons(), fixed: 0, cut: rollCut() }); blanket = false; hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
+    btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = "yawn"; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return "He yawns. “Okay. Bed.”"; });
+    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
       if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your finger. “Stay a little?” (Tap ✕ again to go.)"; }
