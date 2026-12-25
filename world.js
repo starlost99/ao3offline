@@ -16242,8 +16242,9 @@
         const X = v => sd * v;
         // bare legs get their own slimmer shape with a knee and calf; trousers keep the roomier cut
         sv("path", { d: skin ? `M${X(3)} 54 L${X(19)} 54 Q${X(18.5)} 78 ${X(16.2)} 96 Q${X(18.2)} 108 ${X(15)} 135 L${X(7)} 135 Q${X(4.8)} 110 ${X(5.8)} 96 Q${X(3.4)} 76 ${X(3)} 54 Z` : `M${X(0.9)} 54 L${X(22.5)} 54 L${X(21)} 96 L${X(17.2)} 135 L${X(5.6)} 135 L${X(1.9)} 96 Z`, fill: skin ? "#f3caa6" : legs, stroke: skin ? "#b98f72" : "#2c4058", "stroke-width": 0.7, "stroke-linejoin": "round" }, g);
-        const top = skin ? 131 : 134;                 // fitted socks: up over the bare ankle, or just under a trouser hem
-        sv("path", { d: `M${X(7)} ${top} L${X(15)} ${top} Q${X(15.2)} 138 ${X(17.8)} 141 Q${X(20)} 146 ${X(14.5)} 146 L${X(9)} 146 Q${X(5.6)} 146 ${X(6.2)} 141 Q${X(7.2)} 137 ${X(7)} ${top} Z`, fill: SOCKS[st.socks], stroke: "#8a7f6a", "stroke-width": 0.7, "stroke-linejoin": "round" }, g);
+        const top = 131, leg = g.lastChild;           // fitted socks: over the bare ankle, but tucked UNDER a trouser hem
+        const sock = sv("path", { d: `M${X(7)} ${top} L${X(15)} ${top} Q${X(15.2)} 138 ${X(17.8)} 141 Q${X(20)} 146 ${X(14.5)} 146 L${X(9)} 146 Q${X(5.6)} 146 ${X(6.2)} 141 Q${X(7.2)} 137 ${X(7)} ${top} Z`, fill: SOCKS[st.socks], stroke: "#8a7f6a", "stroke-width": 0.7, "stroke-linejoin": "round" }, g);
+        if (!skin) g.insertBefore(sock, leg);
         if (skin) sv("path", { d: `M${X(7.1)} 133.2 L${X(14.9)} 133.2`, stroke: "#8a7f6a", "stroke-width": 0.5, opacity: 0.7 }, g);      // the ribbed cuff
       });
       // body: sweater as he arrives, then the pyjamas. "Mike's shirt" is Mike's own sleep tee, hanging to his knees
@@ -16305,10 +16306,10 @@
       if (h) { const hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); hg.innerHTML = h; root.insertBefore(hg, arms); }
       // the head, exactly as drawn elsewhere
       const head = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
-      headA(head, { head: [0, 0, st.hair === 3 ? 3 : 0], mood: st.teeth ? "smile" : "calm", eyes: st.hair === 3 && st.face ? "happy" : "open" });
+      headA(head, { head: [0, 0, st.hair === 3 ? 3 : 0], mood: st.teeth ? "smile" : "calm", eyes: onFace ? "closed" : st.hair === 3 && st.face ? "happy" : "open" });
       // bedhead: loose tufts that the brush takes down one at a time
       ["M-12 -45 Q-16 -52 -21 -48", "M-1 -48 Q0 -55 6 -53", "M13 -43 Q19 -49 22 -43"].slice(st.hair).forEach(d => sv("path", { d, fill: "none", stroke: "#4a3127", "stroke-width": 2.2, "stroke-linecap": "round" }, head));
-      if (!st.face) [[8, -17, 2.4], [11, -19, 1.3]].forEach(([cx, cy, r]) => sv("circle", { cx, cy, r, fill: "#6a5a4a", opacity: 0.5 }, head));
+      if (!st.face) [[8, -17, 2.4], [11, -19, 1.3]].forEach(([cx, cy, r]) => sv("circle", { cx, cy, r, fill: "#6a5a4a", opacity: scrubbed >= 110 ? 0.22 : 0.5 }, head));
       return root.innerHTML;
     };
     const el = (tag, css, text, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; if (parent) parent.appendChild(e); return e; };
@@ -16320,47 +16321,64 @@
     const say = el("div", "text-align:center;font-style:italic;font-size:14px;min-height:38px;padding:8px 4px 2px", "He’s still in yesterday’s shirt, hair everywhere.", box);
     const row = el("div", "display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:6px", "", box);
     // brushing by hand: pick up the brush, then drag it through his hair
-    let brushing = false, down = null, stroked = 0;
+    let tool = "", down = null, stroked = 0, scrubbed = 0, onFace = false;
     stage.style.position = "relative"; stage.style.overflow = "hidden";
-    const brush = el("div", "position:absolute;display:none;width:44px;height:92px;margin:-27px 0 0 -22px;pointer-events:none;transform:rotate(-35deg);transform-origin:22px 27px;filter:drop-shadow(0 3px 3px #0006)", "", stage.parentNode);
-    // an everyday paddle brush: wooden back and handle, a soft oval pad, rows of ball-tipped bristles
-    const pins = [[13, [16, 22, 28]], [20, [12, 19, 25, 32]], [27, [10, 16, 22, 28, 34]], [34, [12, 19, 25, 32]], [41, [16, 22, 28]]]
-      .map(([y, xs]) => xs.map(x => `<circle cx="${x}" cy="${y}" r="1.7" fill="#3b2a24"/><circle cx="${x - .5}" cy="${y - .6}" r=".6" fill="#fff" opacity=".7"/>`).join("")).join("");
-    brush.innerHTML = `<svg viewBox="0 0 44 92" width="44" height="92"><path d="M17 48Q19 56 17.500 64L16 83Q16 90 22 90Q28 90 28 83L26.500 64Q25 56 27 48Z" fill="#b9814f" stroke="#6b4426" stroke-width="1.400"/><path d="M20.500 56L19.500 82" stroke="#d9a975" stroke-width="2" stroke-linecap="round" fill="none"/><ellipse cx="22" cy="27" rx="20" ry="25" fill="#b9814f" stroke="#6b4426" stroke-width="1.400"/><ellipse cx="22" cy="27" rx="15.500" ry="20" fill="#e7a6a1" stroke="#b9706d" stroke-width="1"/>${pins}</svg>`;
+    // (GRIP is the spot on the handle that sits under the finger; HEAD is where the bristles end up from there, in screen px)
+    const GRIP = [31, 90], HEAD = [-45, -40];
+    const brush = el("div", `position:absolute;display:none;width:44px;height:108px;margin:-${GRIP[1]}px 0 0 -${GRIP[0]}px;pointer-events:none;transform:rotate(-35deg);transform-origin:${GRIP[0]}px ${GRIP[1]}px;filter:drop-shadow(0 3px 3px #0006)`, "", stage.parentNode);
+    // a hair brush seen side on: wooden back and handle, a pink pad, and long ball-tipped spikes standing out from it
+    const spikes = [11, 17, 23, 29, 35, 41, 47, 53].map(y => `<path d="M24 ${y}L7 ${y - 2}" stroke="#3b2a24" stroke-width="2.2" stroke-linecap="round"/><circle cx="6.5" cy="${y - 2}" r="2.1" fill="#3b2a24"/>`).join("");
+    brush.innerHTML = `<svg viewBox="0 0 44 108" width="44" height="108">${spikes}<rect x="21" y="5" width="9" height="54" rx="4.5" fill="#e7a6a1" stroke="#b9706d" stroke-width="1.2"/><path d="M27 5Q40 6 40 30Q40 48 35 57Q33 64 35 72L36 97Q36 104 31 104Q26 104 26 97L27 72Q28 62 27 57Z" fill="#b9814f" stroke="#6b4426" stroke-width="1.4" stroke-linejoin="round"/><path d="M35 14Q37.500 30 33 50M31 70V96" stroke="#d9a975" stroke-width="2" stroke-linecap="round" fill="none"/></svg>`;
+    // a little blue towel with yellow stars, held by its bottom corner the same way
+    const towel = el("div", `position:absolute;display:none;width:60px;height:60px;margin:-54px 0 0 -52px;pointer-events:none;filter:drop-shadow(0 3px 3px #0006)`, "", stage.parentNode);
+    const stars = [[17, 17], [38, 14], [28, 30], [13, 39], [43, 34], [34, 45]].map(([x, y]) => `<text x="${x}" y="${y}" font-size="11" text-anchor="middle" dominant-baseline="middle" fill="#ffd94a">★</text>`).join("");
+    towel.innerHTML = `<svg viewBox="0 0 60 60" width="60" height="60"><path d="M8 7Q22 2 34 6Q46 10 53 6Q51 20 54 31Q57 44 53 53Q40 50 30 54Q18 58 7 52Q10 40 6 29Q3 18 8 7Z" fill="#5b93d6" stroke="#2f5c96" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 47Q20 51 30 48Q42 45 52 47" stroke="#a9cbf0" stroke-width="2.5" fill="none"/>${stars}</svg>`;
     const art = el("div", "", "", stage);
     const point = e => {                                    // where the finger is, in the picture's own units
       const sv0 = art.querySelector("svg"), m = sv0 && sv0.getScreenCTM(); if (!m) return null;
-      const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); return { x: q.x, y: q.y };
+      const q = new DOMPoint(e.clientX + HEAD[0], e.clientY + HEAD[1]).matrixTransform(m.inverse()); return { x: q.x, y: q.y };
     };
-    const moveBrush = e => { const r = stage.getBoundingClientRect(); brush.style.left = (e.clientX - r.left) + "px"; brush.style.top = (e.clientY - r.top) + "px"; };
-    stage.appendChild(brush);
-    stage.addEventListener("pointerdown", e => { if (!brushing) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); down = point(e); moveBrush(e); });
+    const held = () => tool === "towel" ? towel : brush;
+    const moveTool = e => { const r = stage.getBoundingClientRect(), n = held(); n.style.left = (e.clientX - r.left) + "px"; n.style.top = (e.clientY - r.top) + "px"; };
+    stage.appendChild(brush); stage.appendChild(towel);
+    stage.addEventListener("pointerdown", e => { if (!tool) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); down = point(e); moveTool(e); });
     stage.addEventListener("pointermove", e => {
-      if (!brushing || !down) return;
-      const q = point(e); moveBrush(e); if (!q) return;
-      if (st.hair < 3 && q.x > 62 && q.x < 138 && q.y > 0 && q.y < 70) stroked += Math.min(30, Math.hypot(q.x - down.x, q.y - down.y));
+      if (!tool || !down) return;
+      const q = point(e); moveTool(e); if (!q) return;
+      const step = Math.min(30, Math.hypot(q.x - down.x, q.y - down.y));
       down = q;
+      if (tool === "towel") {             // his eyes stay shut while the towel is on his face
+        const on = q.x > 76 && q.x < 124 && q.y > 28 && q.y < 80;
+        if (on !== onFace) { onFace = on; draw(); }
+        if (!on || st.face) return;
+        const before = scrubbed; scrubbed += step;
+        if (scrubbed >= 220) { st.face = 1; scrubbed = 0; draw(); say.textContent = "All clean. The pencil smudge is gone."; }
+        else if (before < 110 && scrubbed >= 110) { draw(); say.textContent = "He scrunches up his nose. Nearly there."; }
+        return;
+      }
+      if (st.hair < 3 && q.x > 62 && q.x < 138 && q.y > 0 && q.y < 70) stroked += step;
       if (stroked >= 130) {
         stroked = 0; st.hair++; draw();
         say.textContent = st.hair < 3 ? "Gently, from the ends. He leans into the brush." : "All smooth and shiny. His eyes are getting heavy.";
       }
     });
-    ["pointerup", "pointercancel"].forEach(t => stage.addEventListener(t, () => { down = null; }));
-    const holdBrush = on => {
-      brushing = on; down = null;
-      stage.style.touchAction = on ? "none" : "";                  // so a brush stroke doesn't scroll the screen
-      brush.style.display = on ? "block" : "none"; brush.style.left = "82%"; brush.style.top = "22%";
+    ["pointerup", "pointercancel"].forEach(t => stage.addEventListener(t, () => { down = null; if (onFace) { onFace = false; draw(); } }));
+    const hold = name => {             // "brush", "towel" or "" for nothing
+      tool = name; down = null; onFace = false;
+      stage.style.touchAction = name ? "none" : "";                // so a stroke doesn't scroll the screen
+      brush.style.display = name === "brush" ? "block" : "none"; towel.style.display = name === "towel" ? "block" : "none";
+      const n = held(); n.style.left = "84%"; n.style.top = "44%";
     };
     const draw = () => { art.innerHTML = `<svg viewBox="0 0 200 280" style="display:block;width:100%;max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
     const btn = (label, fn) => { const b = el("button", "background:#262f52;border:1px solid #5a5f8a;border-radius:18px;padding:9px 13px;color:inherit;font:inherit;font-size:14px", label, row); b.onclick = () => { const line = fn(); draw(); if (line) say.textContent = line; }; };
     btn("👕 pyjamas", () => { st.pj = st.pj % 4 + 1; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
-    btn("🪮 brush hair", () => { holdBrush(!brushing); return !brushing ? "You put the brush down." : st.hair < 3 ? "Drag the brush through his hair." : "It’s already smooth, but he likes being brushed."; });
+    btn("🪮 brush hair", () => { hold(tool === "brush" ? "" : "brush"); draw(); return !tool ? "You put the brush down." : st.hair < 3 ? "Drag the brush through his hair." : "It’s already smooth, but he likes being brushed."; });
     btn("🪥 teeth", () => { st.teeth = 1; return "He brushes, then grins to show you."; });
-    btn("🫧 wash face", () => { st.face = 1; return "The pencil smudge is gone. He scrunches up his nose."; });
+    btn("🫧 wash face", () => { hold(tool === "towel" ? "" : "towel"); return !tool ? "You put the towel down." : st.face ? "His face is already clean, but the towel is warm." : "Rub the towel over his face."; });
     btn("🧦 socks", () => { st.socks = (st.socks + 1) % SOCKS.length; return "Warm socks, so his feet don’t freeze."; });
     btn("🧸 to hold", () => { st.hug = (st.hug + 1) % HUG.length; return st.hug ? "He hugs " + HUG[st.hug] + " close." : "Arms free again."; });
     btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; setTimeout(() => back.remove(), 1600); return "He yawns. “Okay. Bed.”"; });
-    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0 }); holdBrush(false); stroked = 0; return "Rumpled again, hair everywhere."; });
+    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0 }); hold(""); stroked = scrubbed = 0; return "Rumpled again, hair everywhere."; });
     btn("close", () => { back.remove(); });
     draw();
   };
