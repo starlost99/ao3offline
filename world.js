@@ -856,7 +856,7 @@
   const hkSleep = {
     at: () => { try { const v = localStorage.getItem(SLEEP_KEY); return v === "1" ? "room" : v === "w" ? "wills" : null; } catch { return null; } },
     get: () => hkSleep.at() !== null,
-    set: (on, where) => { try { if (on) { localStorage.setItem(SLEEP_KEY, where === "wills" ? "w" : "1"); hkSchool.end(); } else localStorage.removeItem(SLEEP_KEY); } catch {} },
+    set: (on, where) => { try { if (on) { localStorage.setItem(SLEEP_KEY, where === "wills" ? "w" : "1"); hkSchool.end(); } else { localStorage.removeItem(SLEEP_KEY); localStorage.removeItem("ao3-ws-tucked"); } } catch {} },
     up: () => hkSleep.at() === "wills" ? "at Will\u2019s" : "upstairs"                                         // for the empty rooms' captions: where everyone is asleep
   };
 
@@ -16612,11 +16612,13 @@
     sv("path", { d: "M112 308 Q150 299 190 311 Q230 299 268 308 L269.4 317 Q230 309 190 320 Q150 309 110.6 317 Z", fill: "#c9b48a" }, tuckB);
     sv("path", { d: "M130 352 Q190 346 250 354 M116 366 Q190 360 270 368", stroke: "#a89870", "stroke-width": 1, fill: "none", opacity: 0.7 }, tuckB);
     let tucked = false, nUntuck = 0;
-    const setTuck = on => { tucked = on; tuckG.style.opacity = on ? "1" : "0"; tuckG.style.transform = on ? "none" : "translateY(22px)"; if (!on) tuckB.style.animation = "none"; };
+    const setTuck = on => { tucked = on; tuckG.style.opacity = on ? "1" : "0"; tuckG.style.transform = on ? "none" : "translateY(22px)"; tuckB.style.cssText = on ? "transform-box:fill-box;transform-origin:50% 100%;animation:mrCover " + BREATH + "s ease-in-out infinite" : ""; };
+    const keepTuck = on => { try { if (on) localStorage.setItem("ao3-ws-tucked", "1"); else localStorage.removeItem("ao3-ws-tucked"); } catch {} };
+    const wasTucked = () => { try { return localStorage.getItem("ao3-ws-tucked") === "1"; } catch { return false; } };
     const tuckIn = () => {
       if (!asleep || scene) { say("The comforter is soft and a bit rumpled. Once they’re asleep, you can tuck them in."); return; }
       if (tucked) {                                                                                   // tap again: untuck, and Will snuggles in closer to Mike
-        setTuck(false);
+        setTuck(false); keepTuck(false);
         later(() => {
           if (!asleep || scene) return;
           drawFig("a", Object.assign({}, MR_BASE.a, MR_SLEEP.a, { head: [8, 7, 17], lean: 13 }));
@@ -16625,7 +16627,7 @@
         }, 700);
         return;
       }
-      setTuck(true); tuckB.style.cssText = "transform-box:fill-box;transform-origin:50% 100%;animation:mrCover " + BREATH + "s ease-in-out infinite";
+      setTuck(true); keepTuck(true);
       say("You pull the comforter up to their chins. Neither of them wakes.");
     };
     const comicG = sv("g", { display: "none" }, A);                                                                     // the comic they read, open on the covers
@@ -17021,7 +17023,20 @@
     hit(200, 462, 70, 36, "The pile of clothes", () => say(asleep ? "A striped sweater and a dark knit, shed in a hurry, lie on top of the heap." : "A heap of clothes at the foot of the bed. Clean or dirty is anyone’s guess."));
     hit(120, 440, 150, 80, "The carpet", () => say("The carpet in the lamplight. The best spot in the room."));
     const emptyBed = () => say("The comforter is rumpled and empty. Nobody’s up there: they’re down on the carpet.");
-    hit(128, 244, 62, 82, "Will", () => stage === "carpet" ? emptyBed() : next()); hit(190, 240, 72, 86, "Mike", () => stage === "carpet" ? emptyBed() : next());
+    // ── goodnight kiss: tap one of them twice while they sleep and that one gets a kiss on the head ──
+    let kissKey = "", kissAt = 0;
+    const kissTap = k => {
+      const now = Date.now(), twice = k === kissKey && now - kissAt < 600;
+      kissKey = twice ? "" : k; kissAt = now;
+      if (!twice || !asleep || scene) { next(); return; }
+      const [x, y] = k === "a" ? [172, 289] : [210, 283];
+      const h = sv("path", { d: `M${x} ${y + 5} C${x - 11} ${y - 2} ${x - 5} ${y - 10} ${x} ${y - 4} C${x + 5} ${y - 10} ${x + 11} ${y - 2} ${x} ${y + 5} Z`, fill: "#f08aa0", "pointer-events": "none" }, heartsG);
+      h.style.cssText = "transform-box:fill-box;transform-origin:center";
+      if (!reduce) h.animate([{ transform: "translateY(-14px) scale(1.5)", opacity: 0 }, { transform: "none", opacity: 1, offset: 0.25 }, { transform: "scale(.85)", opacity: 1, offset: 0.4 }, { transform: "none", opacity: 1, offset: 0.6 }, { transform: "translateY(-16px)", opacity: 0 }], { duration: 2400, easing: "ease-in-out" });
+      later(() => h.remove(), 2400);
+      say(k === "a" ? "You kiss the top of Will’s head. He smiles a little in his sleep." : "You kiss the top of Mike’s head. His nose twitches, and he sleeps on.");
+    };
+    hit(128, 244, 62, 82, "Will", () => stage === "carpet" ? emptyBed() : kissTap("a")); hit(190, 240, 72, 86, "Mike", () => stage === "carpet" ? emptyBed() : kissTap("b"));
     hit(170, 324, 40, 30, "Their hands", () => { if (stage === "carpet") { emptyBed(); return; } if (asleep) { say("Still holding hands, even in their sleep."); return; } if (solo) { say("Will’s hand rests on the covers, next to the dent where somebody else usually is."); return; } if (away) { say(MR_AWAY_SAY[nAway++ % MR_AWAY_SAY.length]); return; } say(MR_SAY[nHand++ % MR_SAY.length]); puff(3); });
     hit(110, 344, 160, 32, "The comforter: tuck them in, or tap again to untuck", tuckIn);
     cur = hitsB;
@@ -17212,7 +17227,7 @@
     const setZz = on => {
       if (on === zzOn) return;
       zzOn = on;
-      if (!on) setTuck(false);
+      setTuck(on && wasTucked());
       breathe(on); showSleep(on);
       if (!on) { clear(zzG); return; }
       if (reduce) { zzOne(true); zzOne(true); zzOne(true); const t = () => { if (!zzOn) return; snd.breath(); later(t, BREATH * 1000); }; later(t, BREATH * 400); }   // no motion: still z's, and the snores keep their own time
@@ -20799,11 +20814,13 @@
     sv("path", { d: "M112 308 Q150 299 190 311 Q230 299 268 308 L269.4 317 Q230 309 190 320 Q150 309 110.6 317 Z", fill: "#eef1f6" }, tuckB);
     sv("path", { d: "M130 352 Q190 346 250 354 M116 366 Q190 360 270 368", stroke: "#0a1226", "stroke-width": 1, fill: "none", opacity: 0.35 }, tuckB);
     let tucked = false, nUntuck = 0;
-    const setTuck = on => { tucked = on; tuckG.style.opacity = on ? "1" : "0"; tuckG.style.transform = on ? "none" : "translateY(22px)"; if (!on) tuckB.style.animation = "none"; };
+    const setTuck = on => { tucked = on; tuckG.style.opacity = on ? "1" : "0"; tuckG.style.transform = on ? "none" : "translateY(22px)"; tuckB.style.cssText = on ? "transform-box:fill-box;transform-origin:50% 100%;animation:mrCover " + BREATH + "s ease-in-out infinite" : ""; };
+    const keepTuck = on => { try { if (on) localStorage.setItem("ao3-ws-tucked", "1"); else localStorage.removeItem("ao3-ws-tucked"); } catch {} };
+    const wasTucked = () => { try { return localStorage.getItem("ao3-ws-tucked") === "1"; } catch { return false; } };
     const tuckIn = () => {
       if (!asleep || scene) { say("The comforter is soft and a bit rumpled. Once they’re asleep, you can tuck them in."); return; }
       if (tucked) {                                                                                   // tap again: untuck, and Will snuggles in closer to Mike
-        setTuck(false);
+        setTuck(false); keepTuck(false);
         later(() => {
           if (!asleep || scene) return;
           drawFig("a", Object.assign({}, WR_BASE.a, WR_SLEEP.a, { head: [8, 7, 17], lean: 13 }));
@@ -20812,7 +20829,7 @@
         }, 700);
         return;
       }
-      setTuck(true); tuckB.style.cssText = "transform-box:fill-box;transform-origin:50% 100%;animation:mrCover " + BREATH + "s ease-in-out infinite";
+      setTuck(true); keepTuck(true);
       say("You pull the comforter up to their chins. Neither of them wakes.");
     };
     const padG = G({ display: "none" });                                          // Will's sketchpad, open on the covers
@@ -21144,7 +21161,7 @@
     const setZz = on => {
       if (on === zzOn) return;
       zzOn = on;
-      if (!on) setTuck(false);
+      setTuck(on && wasTucked());
       breathe(on); showSleep(on);
       if (!on) { clear(zzG); return; }
       if (reduce) { zzOne(true); zzOne(true); zzOne(true); const t = () => { if (!zzOn) return; snd.breath(); later(t, BREATH * 1000); }; later(t, BREATH * 400); }
@@ -21182,8 +21199,21 @@
     hit(94, 340, 124, 100, "The afghan", () => say("A crocheted afghan in mustard, brown and cream. Heavy, scratchy, and the warmest thing in the house."));
     hit(14, 430, 332, 100, "The rug", () => say("A blue-grey rag rug. The floor is cold without it."));
     hit(200, 462, 70, 36, "The pile of clothes", () => say(asleep ? "A striped sweater and a dark knit, shed in a hurry, lie on top of the heap." : "A heap of clothes by the foot of the bed. Clean or dirty is anyone’s guess."));
-    hit(128, 244, 62, 82, "Will", () => next());
-    hit(190, 240, 72, 86, "Mike", () => next());
+    // ── goodnight kiss: tap one of them twice while they sleep and that one gets a kiss on the head ──
+    let kissKey = "", kissAt = 0;
+    const kissTap = k => {
+      const now = Date.now(), twice = k === kissKey && now - kissAt < 600;
+      kissKey = twice ? "" : k; kissAt = now;
+      if (!twice || !asleep || scene) { next(); return; }
+      const [x, y] = k === "a" ? [172, 289] : [210, 283];
+      const h = sv("path", { d: `M${x} ${y + 5} C${x - 11} ${y - 2} ${x - 5} ${y - 10} ${x} ${y - 4} C${x + 5} ${y - 10} ${x + 11} ${y - 2} ${x} ${y + 5} Z`, fill: "#f08aa0", "pointer-events": "none" }, heartsG);
+      h.style.cssText = "transform-box:fill-box;transform-origin:center";
+      if (!reduce) h.animate([{ transform: "translateY(-14px) scale(1.5)", opacity: 0 }, { transform: "none", opacity: 1, offset: 0.25 }, { transform: "scale(.85)", opacity: 1, offset: 0.4 }, { transform: "none", opacity: 1, offset: 0.6 }, { transform: "translateY(-16px)", opacity: 0 }], { duration: 2400, easing: "ease-in-out" });
+      later(() => h.remove(), 2400);
+      say(k === "a" ? "You kiss the top of Will’s head. He smiles a little in his sleep." : "You kiss the top of Mike’s head. His nose twitches, and he sleeps on.");
+    };
+    hit(128, 244, 62, 82, "Will", () => kissTap("a"));
+    hit(190, 240, 72, 86, "Mike", () => kissTap("b"));
     hit(110, 344, 160, 32, "The comforter: tuck them in, or tap again to untuck", tuckIn);
     hit(170, 324, 40, 30, "Their hands", () => { if (asleep) { say("Still holding hands, even in their sleep."); return; } if (away) { say(WR_AWAY_SAY[nAway++ % WR_AWAY_SAY.length]); return; } say(WR_HANDS[nHand++ % WR_HANDS.length]); puff(3); });
     const hg = sv("g", {}, svg);
