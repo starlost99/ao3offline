@@ -16311,7 +16311,7 @@
     let telling = false, chosen = 0, finished = false;
     // closes the screen once; pj is what he went to bed in (0: closed without "all ready")
     const finish = pj => { if (finished) return; finished = true; back.remove(); if (onClose) onClose(pj, st.towel ? 0 : st.pj); };
-    let showing = false, praised = false;
+    let showing = false, praised = false, blanket = false;      // blanket: wrapped up over the shoulders and dozing off
     const will = () => {
       const pj = PJ[st.pj], big = st.pj === 4, cocoa = act === "blow" || act === "sip" || act === "mug";
       const root = sv("svg", {});
@@ -16433,11 +16433,27 @@
         + P("M76 163.500L93 162.500L92 173L77 174Z", "#7d3444")                                                                        // the elbow patch
         + `<path d="M124 167L122.500 177M128.500 167.500L127 178" stroke="#2a3148" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M66 189Q100 194 135 188" stroke="#66709a" stroke-width="2" fill="none" stroke-linecap="round"/>`;   // the bottom fold
       if (st.hug === 3) h = P("M66 150Q100 140 134 150Q126 170 134 188Q100 196 66 188Q74 170 66 150Z", "#f4f1e8");
-      if (h && !cocoa && !showing) { const hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); hg.innerHTML = h; root.insertBefore(hg, arms); }
+      let hg = null;
+      if (h && !cocoa && !showing) { hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); hg.innerHTML = h; root.insertBefore(hg, arms); }
+      if (blanket) {          // a soft knit blanket over both shoulders, open down the front so his pyjamas still show
+        const bl = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
+        const bit = (d, fill, stroke, w) => sv("path", { d, fill, stroke, "stroke-width": w, "stroke-linejoin": "round", "stroke-linecap": "round" }, bl);
+        [-1, 1].forEach(sd => {
+          const side = sv("g", { transform: `scale(${sd} 1)` }, bl);
+          [["M7 -9 Q27 -9 34 8 Q41 48 40 106 Q28 113 14 105 Q11 66 15 32 Q14 10 7 -9 Z", "#c98b86", "#8f5450", 1.1], ["M10 -5 Q18 12 19 32 Q15 66 18 104", "none", "#f0d3c4", 2.6], ["M37 46 Q27 52 16 49 M39 80 Q28 86 14 82", "none", "#e7b9ae", 3], ["M27 8 Q31 30 28 44", "none", "#a96a66", 1]]
+            .forEach(([d, fill, stroke, w]) => sv("path", { d, fill, stroke, "stroke-width": w, "stroke-linejoin": "round", "stroke-linecap": "round" }, side));
+        });
+        if (!st.hug) [-1, 1].forEach(sd => sv("circle", { cx: sd * 15.5, cy: 30, r: 4.4, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.6 }, bl));      // his hands holding it closed
+        if (hg) root.appendChild(hg);          // what he's holding stays snuggled in front
+      }
       }
       // the head, exactly as drawn elsewhere
       const head = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
-      headA(head, { head: [0, 0, mike ? (mike === "hug" ? 10 : 4) : tickled ? tickled * 9 : hugging ? 9 : st.hair === 3 ? 3 : 0], mood: tool === "tooth" || mike || showing || tickled ? "smile" : "calm", eyes: praised || tickled || mike || hugging || showering || act === "mug" ? "happy" : onFace || act === "yawn" || act === "rub" || act === "sip" ? "closed" : "open", blush: praised || !!tickled || !!mike || hugging || act === "cling" });
+      headA(head, { head: [0, 0, mike ? (mike === "hug" ? 10 : 4) : tickled ? tickled * 9 : hugging || blanket ? 9 : st.hair === 3 ? 3 : 0], mood: tool === "tooth" || mike || showing || tickled ? "smile" : "calm", eyes: praised || tickled || mike || hugging || showering || act === "mug" ? "happy" : onFace || act === "yawn" || act === "rub" || act === "sip" || blanket ? "closed" : "open", blush: praised || !!tickled || !!mike || hugging || blanket || act === "cling" });
+      if (blanket && !mike && !still) {          // dozing: his head slowly droops, catches itself, and droops again
+        const nod = sv("g", {}, root); nod.appendChild(head);
+        sv("animateTransform", { attributeName: "transform", type: "rotate", values: "0 100 72;2 100 72;7 100 72;-1 100 72;0 100 72", keyTimes: "0;.35;.72;.82;1", dur: "4.6s", repeatCount: "indefinite" }, nod);
+      }
       // his normal hair, only a little fluffy or messy: a copy of the same hair tucked behind it, a touch bigger, so just the edge shows with the same texture
       const hairBase = head.querySelector('path[fill="#3c2821"]');
       const fluff = transform => { const c = hairBase.cloneNode(); const g2 = sv("g", { transform }, null); g2.appendChild(c); hairBase.parentNode.insertBefore(g2, hairBase); };
@@ -16557,6 +16573,10 @@
           line(lips, "M1.2 -1.9 Q-1.8 -1.7 -0.1 0 Q-1.8 1.7 1.2 1.9", 0.95, "#7a3a30");          // a little pucker, the same line as their other mouths
         }
       }
+      if (blanket && !mike) [[134, 52, 10], [146, 38, 13], [158, 22, 16]].forEach(([x, y, size], i) => {
+        const z = sv("text", { x, y, fill: "#fff3c4", "font-size": size, "font-style": "italic", opacity: still ? 0.9 : 0 }, root); z.textContent = "z";
+        if (!still) sv("animate", { attributeName: "opacity", values: "0;1;0", dur: "3s", begin: i * 0.6 + "s", repeatCount: "indefinite" }, z);
+      });
       return root.innerHTML;
     };
     const el = (tag, css, text, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; if (parent) parent.appendChild(e); return e; };
@@ -16718,6 +16738,36 @@
       say.textContent = st.night ? "Click. Little stars drift across the wall." : "Click. The stars go out.";
     });
     lampArt();
+    // ── the music box, low in the other corner: tap for Brahms' lullaby, tap again to stop it (it repeats until then) ──
+    const music = el("button", "position:absolute;right:4%;bottom:5%;width:48px;height:48px;margin:0;padding:0;min-height:0;background:none;border:0;cursor:pointer", "", stage);
+    music.setAttribute("aria-label", "Music box");
+    const TUNE = "E.5 E.5 G1.5 E.5 E1 G2 E.5 G.5 c1 B1.5 A.5 A1 G1 D.5 E.5 F1 D1 D.5 E.5 F2 D.5 F.5 B.5 A.5 G1 B1 c2 C.5 C.5 c2 A.5 F.5 G2 E.5 C.5 F1 G1 A1 G2 C.5 C.5 c2 A.5 F.5 G2 E.5 C.5 F1 E1 D1 C3".split(" ").map(n => [{ C: 523.25, D: 587.33, E: 659.25, F: 698.46, G: 783.99, A: 880, B: 987.77, c: 1046.5 }[n[0]], +n.slice(1)]);
+    let playing = false, tuneT = 0;
+    const tine = (freq, vol, ring) => {          // one plucked tooth of the comb: a quick strike, then a long soft fade
+      if (!audio()) return; const at = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = freq; g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + ring);
+      o.connect(g); g.connect(ac.destination); o.start(at); o.stop(at + ring);
+    };
+    const play = i => {
+      if (!back.isConnected || !playing) return;
+      const [f, beats] = TUNE[i];
+      tine(f, 0.07, 1.8); tine(f * 2, 0.018, 0.9); tine(f * 3, 0.006, 0.35);
+      tuneT = setTimeout(() => play((i + 1) % TUNE.length), beats * 620 + (i === TUNE.length - 1 ? 900 : 0));
+    };
+    const musicArt = () => {
+      music.setAttribute("aria-pressed", playing);
+      // always closed, small and muted, so it sits quietly in the corner; only the faint notes show it is playing
+      const O = 'stroke="#3a2c2a" stroke-width="1.2" stroke-linejoin="round"';
+      music.innerHTML = `<svg viewBox="0 0 48 48" width="40" height="40" style="display:block;margin:auto auto 0;overflow:visible"><ellipse cx="24" cy="45" rx="19" ry="3" fill="#0004"/><rect x="8" y="29" width="32" height="15" rx="2.5" fill="#7d5352" ${O}/><path d="M8 31V28Q8 24 14 24H34Q40 24 40 28V31Z" fill="#8c5f5d" ${O}/><circle cx="24" cy="36" r="2" fill="#b99a62"/>${playing ? `<g fill="#e8dcc0" font-size="11" opacity=".7"><text x="4" y="20">♪</text><text x="35" y="15">♫</text></g>` : ""}</svg>`;
+      if (playing && !still) music.querySelectorAll("text").forEach((n, i) => n.animate([{ transform: "translateY(4px)", opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: "translateY(-10px)", opacity: 0 }], { duration: 2200, delay: i * 900, iterations: Infinity, fill: "backwards" }));
+    };
+    music.addEventListener("pointerdown", e => e.stopPropagation());
+    music.addEventListener("click", e => {
+      e.stopPropagation();
+      playing = !playing; clearTimeout(tuneT); musicArt(); if (playing) play(0);
+      say.textContent = playing ? "The music box begins a quiet lullaby." : "The lullaby stops. The room goes quiet.";
+    });
+    musicArt();
     const point = e => {                                    // where the finger is, in the picture's own units
       const sv0 = art.querySelector("svg"), m = sv0 && sv0.getScreenCTM(); if (!m) return null;
       const q = new DOMPoint(e.clientX + (tool === "brush" ? BRUSH_HEAD : HEAD)[0], e.clientY + (tool === "brush" ? BRUSH_HEAD : HEAD)[1]).matrixTransform(m.inverse()); return { x: q.x, y: q.y };
@@ -16736,9 +16786,9 @@
         if (st.fixed === 4) hearts(100, 100, 3);
         return;
       }
-      // tickle: a tap on either side of his middle and he squirms away from your finger, giggling
+      // tickle: a tap on either side of his middle and he squirms away from your finger, giggling (not while his buttons are done up wrong)
       const off = q.x - 100;
-      if (Math.abs(off) >= 14 && Math.abs(off) <= 34 && q.y > 90 && q.y < 155 && !showing && !mike && !hugging && act !== "blow" && act !== "sip" && act !== "mug") {
+      if (!wrongButtons() && !blanket && Math.abs(off) >= 14 && Math.abs(off) <= 34 && q.y > 90 && q.y < 155 && !showing && !mike && !hugging && act !== "blow" && act !== "sip" && act !== "mug") {
         const d = off < 0 ? 1 : -1;          // away from the side you touched
         clearTimeout(actT); clearTimeout(tickT); act = ""; tickled = d; SFX.giggle(); draw();
         const pic = art.querySelector("svg");
@@ -16750,6 +16800,7 @@
       }
       hearts(q.x, q.y - 8, 1);
       if (st.milk && !act) { st.milk = 0; draw(); say.textContent = "You wipe his milk moustache with your thumb. He giggles."; return; }
+      if (blanket) { say.textContent = "“Mm… not asleep,” he mumbles, and snuggles deeper."; return; }
       say.textContent = ["He smiles at you.", "He leans into your hand.", "His ears go a little pink."][Math.floor(Math.random() * 3)];
     });
     stage.addEventListener("pointerdown", e => { usedTool = !!tool; if (!tool) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); down = point(e); moveTool(e); if (tool === "dry") dryerOn(); if (tool === "tooth" && down) { toothAt = down; placeTooth(); } });
@@ -16798,7 +16849,7 @@
       const n = held(); n.style.left = "84%"; n.style.top = "44%";
     };
     const draw = () => { art.innerHTML = `<svg viewBox="${mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280"}" style="display:block;width:100%;height:${mike || hugging ? "44vh" : "auto"};max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
-    const btn = (label, fn) => { const b = el("button", `box-sizing:border-box;grid-column:span 2;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;overflow-wrap:break-word;min-width:0;width:100%;height:44px;min-height:0;margin:0;background:${C_BTN};border:1px solid ${C_BTNE};border-radius:14px;padding:0 3px;color:inherit;font:inherit;font-size:12px;line-height:1.1;white-space:normal;-webkit-text-size-adjust:100%;text-size-adjust:100%`, label, row); b.onclick = () => { if (showering && label !== "close") return; audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } const wasTowel = st.towel; const line = fn(); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; draw(); if (!wasTowel && /pyjamas|socks|hold/.test(label) || wasTowel && /pyjamas/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
+    const btn = (label, fn) => { const b = el("button", `box-sizing:border-box;grid-column:span 2;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;overflow-wrap:break-word;min-width:0;width:100%;height:44px;min-height:0;margin:0;background:${C_BTN};border:1px solid ${C_BTNE};border-radius:14px;padding:0 3px;color:inherit;font:inherit;font-size:12px;line-height:1.1;white-space:normal;-webkit-text-size-adjust:100%;text-size-adjust:100%`, label, row); b.onclick = () => { if (showering && label !== "close") return; audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } if (!/blanket|hold|goodnight|all ready|close/.test(label)) blanket = false; const wasTowel = st.towel; const line = fn(); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; draw(); if (!wasTowel && /pyjamas|socks|hold/.test(label) || wasTowel && /pyjamas/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
     btn("🚿 shower", () => { hold(""); if (st.towel) return "He’s already showered and snug in his towel."; setTimeout(shower); return "The curtain swishes shut and the water comes on."; });
     btn("💨 dry hair", () => { hold(tool === "dry" ? "" : "dry"); return !tool ? "You put the hair dryer down." : st.wet ? "Move the hair dryer over his head." : "His hair is already dry."; });
     btn("👕 pyjamas", () => { st.towel = 0; const others = [1, 2, 3, 4].filter(n => n !== st.pj); st.pj = others[Math.floor(Math.random() * others.length)]; if (st.fixed < 4) st.fixed = 0; if (wrongButtons()) return "The " + PJ[st.pj][0] + " pyjamas, buttoned all wrong. Tap his front to redo them."; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
@@ -16821,6 +16872,11 @@
       setTimeout(() => { const g = art.querySelector("svg"); if (g) g.animate([{ transform: "rotate(0deg) scale(.94)" }, { transform: "rotate(-1.6deg) scale(1)", offset: 0.3 }, { transform: "rotate(1.6deg)", offset: 0.65 }, { transform: "rotate(0deg)" }], { duration: 2800, easing: "ease-in-out" }); hearts(134, 62, 3); });
       return "You wrap him up in a hug. He tucks his head against you.";
     });
+    btn("🛌 blanket", () => {
+      if (st.towel) return "Let’s get him dressed first.";
+      hold(""); hugging = false; blanket = !blanket; SFX.rustle();
+      return blanket ? "You tuck the blanket round his shoulders. His eyes drift shut…" : "You fold the blanket away. He blinks awake.";
+    });
     const drawingBtn = btn("🖍️ drawing", () => {
       if (st.towel) return "Let’s get him dressed first.";
       hold(""); hugging = false; praised = false; showing = !showing;
@@ -16833,7 +16889,7 @@
       const b = btn(label, () => { praised = true; setTimeout(() => hearts(134, 62, 3)); return line; });
       b.dataset.art = "1"; praise.appendChild(b);
     });
-    const dayBtn = btn("💬 tell me about your day", () => { hold(""); telling = true; return "“" + TONIGHT[0] + "”"; });
+    const dayBtn = btn("💬 tell me", () => { hold(""); telling = true; return "“" + TONIGHT[0] + "”"; });
     dayBtn.dataset.talk = "1"; 
     const talk = el("div", "display:none;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:0 0 5px", "", box); box.insertBefore(talk, row);
     TONIGHT[1].forEach(([label, line]) => talk.appendChild(btn(label, () => { praised = true; setTimeout(() => hearts(134, 62, 3)); return line; })));
@@ -16848,19 +16904,23 @@
       return line;
     });
     btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = "yawn"; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0, crooked: rollButtons(), fixed: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return "He yawns. “Okay. Bed.”"; });
-    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0, crooked: rollButtons(), fixed: 0 }); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
+    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0, crooked: rollButtons(), fixed: 0 }); blanket = false; hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
-      if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your finger. “Stay a little?” (Tap close again to go.)"; }
+      if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your finger. “Stay a little?” (Tap ✕ again to go.)"; }
       finish(chosen);
     });
+    // close sits in the top corner, so the 16 actions make four even rows
+    closer.textContent = "✕"; closer.setAttribute("aria-label", "Close");
+    closer.style.cssText += ";position:absolute;top:4px;right:6px;width:30px;height:30px;font-size:14px;padding:0";
+    box.style.position = "relative"; box.appendChild(closer);
     [praise, talk].forEach(g => { g.firstElementChild.style.gridColumn = "2 / span 2"; });      // three replies, centred, same size as the rest
     draw();
     if (wrongButtons()) say.textContent = "His buttons are done up wrong. Tap his front to redo them.";
     // now and then, once he’s in pyjamas and you aren’t busy with him, he gets sleepy
     const drowsy = setInterval(() => {
       if (!back.isConnected) return clearInterval(drowsy);
-      if (act || tool || showering || telling || tickled || hugging || showing || mike || st.towel || !st.pj) return;
+      if (act || tool || blanket || showering || telling || tickled || hugging || showing || mike || st.towel || !st.pj) return;
       act = turn++ % 2 ? "rub" : "yawn"; draw();
       say.textContent = act === "yawn" ? "He gives a big, squeaky yawn." : "He rubs his eye with his fist.";
       actT = setTimeout(() => { act = ""; draw(); }, 2400);
