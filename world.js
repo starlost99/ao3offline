@@ -16228,7 +16228,7 @@
     const sv = (tag, attrs, parent) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
     const FIG = {};
     // this screen lives outside the scene modules, so it asks lib/figures for the drawing kit itself
-    const { torsoA, torsoB, headA, setPj } = window.__ao3WorldModules["lib/figures"]({}).bsKit(sv, n => n, FIG);
+    const { torsoA, headA, setPj } = window.__ao3WorldModules["lib/figures"]({}).bsKit(sv, n => n, FIG);
     const will = () => {
       const pj = PJ[st.pj], big = st.pj === 4;
       const root = sv("svg", {});
@@ -16240,17 +16240,23 @@
       const legs = pj && !big ? (st.pj === 1 ? "#9fbad6" : pj[1]) : "#3f5878", skin = big;
       [-1, 1].forEach(sd => {
         const X = v => sd * v;
-        sv("path", { d: `M${X(0.9)} 54 L${X(22.5)} 54 L${X(21)} 96 L${X(17.2)} 135 L${X(5.6)} 135 L${X(1.9)} 96 Z`, fill: skin ? "#f3caa6" : legs, stroke: skin ? "#b98f72" : "#2c4058", "stroke-width": 0.7, "stroke-linejoin": "round" }, g);
-        sv("path", { d: `M${X(5.4)} 133 L${X(17.4)} 133 Q${X(22)} 137 ${X(21)} 143 Q${X(20)} 146 ${X(15)} 146 L${X(7)} 146 Q${X(3)} 146 ${X(4)} 141 Z`, fill: SOCKS[st.socks], stroke: "#8a7f6a", "stroke-width": 0.7 }, g);
+        // bare legs get their own slimmer shape with a knee and calf; trousers keep the roomier cut
+        sv("path", { d: skin ? `M${X(3)} 54 L${X(19)} 54 Q${X(18.5)} 78 ${X(16.2)} 96 Q${X(18.2)} 108 ${X(15)} 135 L${X(7)} 135 Q${X(4.8)} 110 ${X(5.8)} 96 Q${X(3.4)} 76 ${X(3)} 54 Z` : `M${X(0.9)} 54 L${X(22.5)} 54 L${X(21)} 96 L${X(17.2)} 135 L${X(5.6)} 135 L${X(1.9)} 96 Z`, fill: skin ? "#f3caa6" : legs, stroke: skin ? "#b98f72" : "#2c4058", "stroke-width": 0.7, "stroke-linejoin": "round" }, g);
+        const top = skin ? 131 : 134;                 // fitted socks: up over the bare ankle, or just under a trouser hem
+        sv("path", { d: `M${X(7)} ${top} L${X(15)} ${top} Q${X(15.2)} 138 ${X(17.8)} 141 Q${X(20)} 146 ${X(14.5)} 146 L${X(9)} 146 Q${X(5.6)} 146 ${X(6.2)} 141 Q${X(7.2)} 137 ${X(7)} ${top} Z`, fill: SOCKS[st.socks], stroke: "#8a7f6a", "stroke-width": 0.7, "stroke-linejoin": "round" }, g);
+        if (skin) sv("path", { d: `M${X(7.1)} 133.2 L${X(14.9)} 133.2`, stroke: "#8a7f6a", "stroke-width": 0.5, opacity: 0.7 }, g);      // the ribbed cuff
       });
       // body: sweater as he arrives, then the pyjamas. "Mike's shirt" is Mike's own sleep tee, hanging to his knees
       setPj(!!pj);
       const body = sv("g", { transform: "scale(.92 1)" }, g);
-      if (big) {
-        sv("path", { d: "M-27.6 56 L-30 98 Q0 103 30 98 L27.6 56 Z", fill: "#b9bcc8", stroke: "#7f8392", "stroke-width": 0.8 }, body);
-        torsoB(body);
-        sv("path", { d: "M-27.4 57 L-27.8 66 L27.8 66 L27.4 57 Z", fill: "#b9bcc8" }, body);
-        sv("path", { d: "M-12 66 Q-14 82 -17 97 M13 70 Q15 84 14 99", stroke: "#7f8392", "stroke-width": 0.7, fill: "none", opacity: 0.6 }, body);
+      if (big) {          // one piece, so the dropped sleeves are part of the shirt: no seams cutting across the shoulders
+        const tee = { fill: "#b9bcc8", stroke: "#7f8392", "stroke-width": 0.8, "stroke-linejoin": "round" };
+        sv("path", Object.assign({ d: "M-10 -7 Q-19 -6 -24 -1 Q-28 4 -33 21 L-23.5 24.5 L-21 15 Q-23 55 -29 97 Q0 102 29 97 Q23 55 21 15 L23.5 24.5 L33 21 Q28 4 24 -1 Q19 -6 10 -7 Z" }, tee), g);
+        sv("path", { d: "M-32 20 L-23 23.4 M32 20 L23 23.4", stroke: "#8c3a42", "stroke-width": 2.6, fill: "none" }, g);
+        sv("rect", { x: -4.6, y: -12, width: 9.2, height: 9, fill: "#dfb391" }, g);
+        sv("path", { d: "M-10 -7 Q0 6 10 -7 L8.4 -9.6 Q0 -1.5 -8.4 -9.6 Z", fill: "#8c3a42" }, g);
+        sv("rect", { x: -2.5, y: 1.6, width: 5, height: 4, rx: 0.6, fill: "#f3f1ea", stroke: "#c9c4b4", "stroke-width": 0.3 }, g);
+        sv("path", { d: "M-12 62 Q-14 80 -17 95 M13 68 Q15 82 14 97", stroke: "#7f8392", "stroke-width": 0.7, fill: "none", opacity: 0.6 }, g);
       } else torsoA(body);
       // the other pyjamas use the same cut as his flannel, in their own colours
       if (st.pj > 1 && !big) body.querySelectorAll("*").forEach(e => ["fill", "stroke"].forEach(k => {
@@ -16266,10 +16272,11 @@
         const a = sv("g", { transform: `scale(${sd} 1)` }, ag);
         const shape = (d, f) => sv("path", { d, fill: f, stroke: line, "stroke-width": 0.8, "stroke-linejoin": "round" }, a);
         const skin = d => sv("path", { d, fill: "none", stroke: "#ecc6a6", "stroke-width": 6.4, "stroke-linecap": "round", "stroke-linejoin": "round" }, a);
-        if (big) {          // a tee: short roomy sleeve with a ringer cuff, bare arm below
-          skin(st.hug ? "M23 17 L27 31 L12 35" : "M23 17 L26 32 L26.5 46");
-          shape("M11 -5 Q23 -4 26 7 L30 22 L20 25 L17 11 Z", cloth);
-          sv("path", { d: "M20 25 L30 22", stroke: cuff, "stroke-width": 2.4, fill: "none" }, a);
+        if (big) {          // the tee already has its sleeves: just the bare arm coming out of them
+          // upper arm goes BEHIND the tee, starting up inside the sleeve, so the shirt hides where it joins
+          const under = sv("g", { transform: `scale(${sd} 1)` }); g.insertBefore(under, body);
+          sv("path", { d: st.hug ? "M26 12 L28 32" : "M26 12 L27 46", fill: "none", stroke: "#ecc6a6", "stroke-width": 6.4, "stroke-linecap": "round" }, under);
+          if (st.hug) skin("M28 32 L12 35");          // the forearm crosses in front
         } else if (st.hug) {
           shape("M11 -5 Q23 -4 25.5 8 L31 28 Q33 37 25 39 L13 40 L12 31 L22 28 L18 12 Z", cloth);
           shape("M14.6 30.6 L15.4 39.8 L11.4 40 L10.6 31 Z", cuff);
@@ -16312,15 +16319,48 @@
     const stage = el("div", "background:linear-gradient(#35527e 78%,#5a2a30 78%);border-radius:12px", "", box);
     const say = el("div", "text-align:center;font-style:italic;font-size:14px;min-height:38px;padding:8px 4px 2px", "He’s still in yesterday’s shirt, hair everywhere.", box);
     const row = el("div", "display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:6px", "", box);
-    const draw = () => { stage.innerHTML = `<svg viewBox="0 0 200 280" style="display:block;width:100%;max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+    // brushing by hand: pick up the brush, then drag it through his hair
+    let brushing = false, down = null, stroked = 0;
+    stage.style.position = "relative"; stage.style.overflow = "hidden";
+    const brush = el("div", "position:absolute;display:none;width:44px;height:92px;margin:-27px 0 0 -22px;pointer-events:none;transform:rotate(-35deg);transform-origin:22px 27px;filter:drop-shadow(0 3px 3px #0006)", "", stage.parentNode);
+    // an everyday paddle brush: wooden back and handle, a soft oval pad, rows of ball-tipped bristles
+    const pins = [[13, [16, 22, 28]], [20, [12, 19, 25, 32]], [27, [10, 16, 22, 28, 34]], [34, [12, 19, 25, 32]], [41, [16, 22, 28]]]
+      .map(([y, xs]) => xs.map(x => `<circle cx="${x}" cy="${y}" r="1.7" fill="#3b2a24"/><circle cx="${x - .5}" cy="${y - .6}" r=".6" fill="#fff" opacity=".7"/>`).join("")).join("");
+    brush.innerHTML = `<svg viewBox="0 0 44 92" width="44" height="92"><path d="M17 48Q19 56 17.500 64L16 83Q16 90 22 90Q28 90 28 83L26.500 64Q25 56 27 48Z" fill="#b9814f" stroke="#6b4426" stroke-width="1.400"/><path d="M20.500 56L19.500 82" stroke="#d9a975" stroke-width="2" stroke-linecap="round" fill="none"/><ellipse cx="22" cy="27" rx="20" ry="25" fill="#b9814f" stroke="#6b4426" stroke-width="1.400"/><ellipse cx="22" cy="27" rx="15.500" ry="20" fill="#e7a6a1" stroke="#b9706d" stroke-width="1"/>${pins}</svg>`;
+    const art = el("div", "", "", stage);
+    const point = e => {                                    // where the finger is, in the picture's own units
+      const sv0 = art.querySelector("svg"), m = sv0 && sv0.getScreenCTM(); if (!m) return null;
+      const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); return { x: q.x, y: q.y };
+    };
+    const moveBrush = e => { const r = stage.getBoundingClientRect(); brush.style.left = (e.clientX - r.left) + "px"; brush.style.top = (e.clientY - r.top) + "px"; };
+    stage.appendChild(brush);
+    stage.addEventListener("pointerdown", e => { if (!brushing) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); down = point(e); moveBrush(e); });
+    stage.addEventListener("pointermove", e => {
+      if (!brushing || !down) return;
+      const q = point(e); moveBrush(e); if (!q) return;
+      if (st.hair < 3 && q.x > 62 && q.x < 138 && q.y > 0 && q.y < 70) stroked += Math.min(30, Math.hypot(q.x - down.x, q.y - down.y));
+      down = q;
+      if (stroked >= 130) {
+        stroked = 0; st.hair++; draw();
+        say.textContent = st.hair < 3 ? "Gently, from the ends. He leans into the brush." : "All smooth and shiny. His eyes are getting heavy.";
+      }
+    });
+    ["pointerup", "pointercancel"].forEach(t => stage.addEventListener(t, () => { down = null; }));
+    const holdBrush = on => {
+      brushing = on; down = null;
+      stage.style.touchAction = on ? "none" : "";                  // so a brush stroke doesn't scroll the screen
+      brush.style.display = on ? "block" : "none"; brush.style.left = "82%"; brush.style.top = "22%";
+    };
+    const draw = () => { art.innerHTML = `<svg viewBox="0 0 200 280" style="display:block;width:100%;max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
     const btn = (label, fn) => { const b = el("button", "background:#262f52;border:1px solid #5a5f8a;border-radius:18px;padding:9px 13px;color:inherit;font:inherit;font-size:14px", label, row); b.onclick = () => { const line = fn(); draw(); if (line) say.textContent = line; }; };
     btn("👕 pyjamas", () => { st.pj = st.pj % 4 + 1; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
-    btn("🪮 brush hair", () => { st.hair = Math.min(3, st.hair + 1); return st.hair < 3 ? "Gently, from the ends. He leans into the brush." : "All smooth and shiny. His eyes are getting heavy."; });
+    btn("🪮 brush hair", () => { holdBrush(!brushing); return !brushing ? "You put the brush down." : st.hair < 3 ? "Drag the brush through his hair." : "It’s already smooth, but he likes being brushed."; });
     btn("🪥 teeth", () => { st.teeth = 1; return "He brushes, then grins to show you."; });
     btn("🫧 wash face", () => { st.face = 1; return "The pencil smudge is gone. He scrunches up his nose."; });
     btn("🧦 socks", () => { st.socks = (st.socks + 1) % SOCKS.length; return "Warm socks, so his feet don’t freeze."; });
     btn("🧸 to hold", () => { st.hug = (st.hug + 1) % HUG.length; return st.hug ? "He hugs " + HUG[st.hug] + " close." : "Arms free again."; });
     btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; setTimeout(() => back.remove(), 1600); return "He yawns. “Okay. Bed.”"; });
+    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0 }); holdBrush(false); stroked = 0; return "Rumpled again, hair everywhere."; });
     btn("close", () => { back.remove(); });
     draw();
   };
