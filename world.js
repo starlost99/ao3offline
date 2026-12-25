@@ -16563,11 +16563,10 @@
       }
       if (act === "cling" && blanket) {          // wrapped up: no arm comes out; his hand stays where it holds the blanket and closes round your finger
         const g = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
-        sv("path", { d: "M48 26.5 L17 26.5 Q11.5 27 11.5 30.5 Q11.5 34 17 34.5 L48 35.5 Z", fill: "#f0c9ad", stroke: "#b98f72", "stroke-width": 0.7 }, g);      // your finger
-        sv("circle", { cx: 49, cy: 31, r: 6, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.6 }, g);
-        sv("path", { d: "M52 24.5 L68 29 L65 43 L49 37.5 Z", fill: "#7d5a8c", stroke: "#5b3f68", "stroke-width": 0.7, "stroke-linejoin": "round" }, g);
-        sv("circle", { cx: 15.5, cy: 30, r: 4.6, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.6 }, g);
-        sv("path", { d: "M13.5 28 h5 M13.5 30.5 h5.4 M13.5 33 h5", stroke: "#b98f72", "stroke-width": 0.6, fill: "none" }, g);
+        const round = (cx, cy) => sv("circle", { cx, cy, r: 4.6, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.6 }, g);
+        round(15.5, 30);      // his hand, at the edge of the blanket
+        round(21.5, 34);      // yours, overlapping it, the same as when you hold hands
+        sv("path", { d: "M27.3 31.6 L45.5 40.8 L38.7 52 L22.1 40.4 Z", fill: "#7d5a8c", stroke: "#5b3f68", "stroke-width": 0.7, "stroke-linejoin": "round" }, g);      // your sleeve
       }
       if (act === "rub" || act === "cling" && !blanket) {
         const pj2 = PJ[st.pj], big2 = st.pj === 4;
@@ -17111,7 +17110,7 @@
     btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
-      if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your finger. “Stay a little?” (Tap ✕ again to go.)"; }
+      if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your " + (blanket ? "hand" : "finger") + ". “Stay a little?” (Tap ✕ again to go.)"; }
       finish(chosen);
     });
     // close sits in the top corner, so the 16 actions make four even rows
