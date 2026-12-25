@@ -16227,7 +16227,8 @@
     // Will is the very same figure as everywhere else (lib/figures, bsKit): same face, mole, hair, striped sweater and bedtime flannel
     const sv = (tag, attrs, parent) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
     const FIG = {};
-    const { torsoA, torsoB, headA, setPj } = bsKit(sv, n => n, FIG);
+    // this screen lives outside the scene modules, so it asks lib/figures for the drawing kit itself
+    const { torsoA, torsoB, headA, setPj } = window.__ao3WorldModules["lib/figures"]({}).bsKit(sv, n => n, FIG);
     const will = () => {
       const pj = PJ[st.pj], big = st.pj === 4;
       const root = sv("svg", {});
