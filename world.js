@@ -16153,6 +16153,177 @@
   return { openFortInside };
 };
 
+  // the two diaries share one viewer
+  window.__ao3Diary = cfg => {
+      if (document.getElementById("ao3-kid-diary")) return;
+      let nights; try { nights = JSON.parse(localStorage.getItem("ao3-diary-nights")); } catch {}
+      if (!Array.isArray(nights)) nights = [];
+      const mine = nights.filter(n => n.r === cfg.room);
+      if (cfg.room === "wills") mine.unshift({ d: "" });                   // Will's first page is already filled in, and has no date
+      else if (!mine.length) mine.push({ d: "2026-12-25" });
+      const count = Math.min(mine.length, cfg.entries.length), left = cfg.entries.length - count;
+      let at = count - 1;
+      const el = (tag, css, text, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; if (parent) parent.appendChild(e); return e; };
+      const back = el("div", "position:fixed;inset:0;z-index:2147483647;background:rgba(6,10,22,.82);display:flex;align-items:center;justify-content:center;padding:18px;-webkit-tap-highlight-color:transparent", "", document.body);
+      back.id = "ao3-kid-diary";
+      const book = el("div", "width:100%;max-width:360px;max-height:100%;overflow:auto;background:" + cfg.cover + ";border-radius:14px;padding:8px 8px 8px 16px;box-shadow:0 18px 50px #000a", "", back);
+      const page = el("div", "background:#f6efdc;color:#2b2a3a;border-radius:4px 10px 10px 4px;padding:18px 20px 14px;font-family:'Bradley Hand','Segoe Print','Comic Sans MS',cursive", "", book);
+      el("div", "text-align:center;font-size:13px;letter-spacing:2px;opacity:.6;margin-bottom:12px", cfg.who + "’S DIARY · KEEP OUT", page);
+      const date = el("div", "font-size:14px;opacity:.7;margin-bottom:6px", "", page);
+      const text = el("div", "font-size:18px;line-height:28px;min-height:84px;background:repeating-linear-gradient(transparent 0 27px,#c9bfa4 27px 28px)", "", page);
+      const doodle = el("div", "height:64px;text-align:right", "", page);
+      const note = el("div", "font-size:13px;margin-top:10px;color:#8a2c44;text-align:center", "", page);
+      const row = el("div", "display:flex;justify-content:space-between;align-items:center;margin-top:12px", "", page);
+      const btn = (label, fn) => { const b = el("button", "background:none;border:1px solid #b9a888;border-radius:18px;padding:8px 16px;font:inherit;font-size:15px;color:inherit", label, row); b.onclick = fn; return b; };
+      const prev = btn("‹ older", () => { at--; show(); }); btn("calendar", () => calendar()); btn("close", () => back.remove()); const next = btn("newer ›", () => { at++; show(); });
+      // the calendar: days with an entry are circled; tap one to read it
+      const cal = el("div", "background:#f6efdc;color:#2b2a3a;border-radius:4px 10px 10px 4px;padding:18px 16px 14px;font-family:'Bradley Hand','Segoe Print','Comic Sans MS',cursive;display:none", "", book);
+      const calendar = month => {
+        const m = month || new Date((mine[at].d || mine[1]?.d || new Date().toISOString().slice(0, 10)) + "T12:00:00"), y = m.getFullYear(), mo = m.getMonth();
+        page.style.display = "none"; cal.style.display = "block"; cal.textContent = "";
+        const plain = "background:none;border:0;font:inherit;color:inherit;padding:8px 0";
+        const head = el("div", "display:flex;justify-content:space-between;align-items:center", "", cal);
+        const move = (label, step, ok) => { const b = el("button", plain + ";font-size:22px;width:44px", label, head); b.style.visibility = ok ? "visible" : "hidden"; b.onclick = () => calendar(new Date(y, mo + step, 1, 12)); };
+        const ym = d => d.slice(0, 7), here = y + "-" + String(mo + 1).padStart(2, "0"), shown = mine.slice(0, count);
+        move("‹", -1, shown.some(n => n.d && ym(n.d) < here));
+        el("div", "font-size:18px", m.toLocaleDateString("en-GB", { month: "long", year: "numeric" }), head);
+        move("›", 1, shown.some(n => ym(n.d) > here));
+        const grid = el("div", "display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;margin:6px 0 12px", "", cal);
+        "Mo Tu We Th Fr Sa Su".split(" ").forEach(d => el("div", "font-size:12px;opacity:.55", d, grid));
+        for (let i = 0; i < (new Date(y, mo, 1).getDay() + 6) % 7; i++) el("div", "", "", grid);
+        for (let d = 1; d <= new Date(y, mo + 1, 0).getDate(); d++) {
+          const i = shown.findIndex(n => n.d === here + "-" + String(d).padStart(2, "0"));
+          const b = el("button", plain + ";font-size:15px;aspect-ratio:1;padding:0;border-radius:50%;" + (i < 0 ? "opacity:.35" : "border:1.5px solid #8a2c44;background:" + (i === at ? "#f3cfd0" : "none")), String(d), grid);
+          if (i >= 0) b.onclick = () => { at = i; cal.style.display = "none"; page.style.display = "block"; show(); }; else b.disabled = true;
+        }
+        const close = el("button", "display:block;margin:0 auto;background:none;border:1px solid #b9a888;border-radius:18px;padding:8px 16px;font:inherit;font-size:15px;color:inherit", "back to the page", cal);
+        close.onclick = () => { cal.style.display = "none"; page.style.display = "block"; };
+      };
+      const show = () => {
+        date.textContent = mine[at].d ? new Date(mine[at].d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "the first page";
+        text.textContent = cfg.entries[at];
+        const pic = cfg.art && cfg.art[at], line = cfg.doodles && cfg.doodles[at];
+        doodle.style.display = pic || line ? "block" : "none";
+        doodle.style.height = pic ? "auto" : "64px";
+        doodle.innerHTML = pic ? `<svg viewBox="0 0 200 130" style="display:block;width:100%;margin-top:10px;transform:rotate(-1deg)"><filter id="ao3-pencil"><feTurbulence baseFrequency=".06" numOctaves="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter><g filter="url(#ao3-pencil)">${pic}</g></svg>`
+          : line ? `<svg viewBox="0 0 80 50" style="width:100px;height:62px;transform:rotate(-4deg)"><path d="${line}" fill="none" stroke="#3d4f7a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>` : "";
+        note.textContent = left <= 10 ? (left ? left + " unwritten entries left. Time to ask Claude for more." : cfg.name + " has run out of entries. Ask Claude to write more.") : "";
+        prev.style.visibility = at > 0 ? "visible" : "hidden"; next.style.visibility = at < count - 1 ? "visible" : "hidden";
+      };
+      back.onclick = e => { if (e.target === back) back.remove(); };
+      show();
+    };
+
+  // ── getting Will ready for bed: a little dress-up screen behind Mike's closet ──
+  window.__ao3WillReady = () => {
+    if (document.getElementById("ao3-will-ready")) return;
+    const KEY = "ao3-will-ready", day = new Date(Date.now() - 5 * 3600e3).toDateString();
+    let st = {}; try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+    if (st.day !== day) st = { day, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0 };      // a fresh, rumpled Will every evening
+    const PJ = [null, ["stripes", "#8fb4dc", "#f4f1e8"], ["stars", "#2f3b66", "#ffe39a"], ["plaid", "#a8454f", "#e9d9c4"], ["Mike’s shirt", "#4f6fa8", "#4f6fa8"]];
+    const SOCKS = ["#e8e4da", "#d9a441", "#6c8a6a", "#b5434a"], HUG = ["nothing", "a bear", "Mike’s sweater", "a pillow"];
+    const P = (d, f, o = "") => `<path d="${d}" fill="${f}" stroke="#3a2c2a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" ${o}/>`;
+    const C = (x, y, r, f, o = "") => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${o}/>`;
+    // Will is the very same figure as everywhere else (lib/figures, bsKit): same face, mole, hair, striped sweater and bedtime flannel
+    const sv = (tag, attrs, parent) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
+    const FIG = {};
+    const { torsoA, torsoB, headA, setPj } = bsKit(sv, n => n, FIG);
+    const will = () => {
+      const pj = PJ[st.pj], big = st.pj === 4;
+      const root = sv("svg", {});
+      const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, sv("defs", {}, root));
+      [[0, 16, "#d8c9b0"], [0, 1.1, "#8a2c44"], [2.1, 3, "#2b3862"], [5.9, 1, "#8a2c44"]].forEach(([y, h, f]) => sv("rect", { y, width: 16, height: h, fill: f }, plaid));
+      sv("ellipse", { cx: 100, cy: 263, rx: 40, ry: 6, fill: "#0005" }, root);
+      const g = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
+      // legs: the same standing shape as at Hawkins High (jeans, or pyjama bottoms), with socks on his feet
+      const legs = pj && !big ? (st.pj === 1 ? "#9fbad6" : pj[1]) : "#3f5878", skin = big;
+      [-1, 1].forEach(sd => {
+        const X = v => sd * v;
+        sv("path", { d: `M${X(0.9)} 54 L${X(22.5)} 54 L${X(21)} 96 L${X(17.2)} 135 L${X(5.6)} 135 L${X(1.9)} 96 Z`, fill: skin ? "#f3caa6" : legs, stroke: skin ? "#b98f72" : "#2c4058", "stroke-width": 0.7, "stroke-linejoin": "round" }, g);
+        sv("path", { d: `M${X(5.4)} 133 L${X(17.4)} 133 Q${X(22)} 137 ${X(21)} 143 Q${X(20)} 146 ${X(15)} 146 L${X(7)} 146 Q${X(3)} 146 ${X(4)} 141 Z`, fill: SOCKS[st.socks], stroke: "#8a7f6a", "stroke-width": 0.7 }, g);
+      });
+      // body: sweater as he arrives, then the pyjamas. "Mike's shirt" is Mike's own sleep tee, hanging to his knees
+      setPj(!!pj);
+      const body = sv("g", { transform: "scale(.92 1)" }, g);
+      if (big) {
+        sv("path", { d: "M-27.6 56 L-30 98 Q0 103 30 98 L27.6 56 Z", fill: "#b9bcc8", stroke: "#7f8392", "stroke-width": 0.8 }, body);
+        torsoB(body);
+        sv("path", { d: "M-27.4 57 L-27.8 66 L27.8 66 L27.4 57 Z", fill: "#b9bcc8" }, body);
+        sv("path", { d: "M-12 66 Q-14 82 -17 97 M13 70 Q15 84 14 99", stroke: "#7f8392", "stroke-width": 0.7, fill: "none", opacity: 0.6 }, body);
+      } else torsoA(body);
+      // the other pyjamas use the same cut as his flannel, in their own colours
+      if (st.pj > 1 && !big) body.querySelectorAll("*").forEach(e => ["fill", "stroke"].forEach(k => {
+        const v = e.getAttribute(k);
+        if (v === "#9fbad6") e.setAttribute(k, pj[1]); else if (v === "#5f7ea3") e.setAttribute(k, "#2a2236"); else if (v === "#e9eef5") e.setAttribute(k, pj[2]);
+      }));
+      // sleeves start at the shoulder seam and fall from there (bent in to the middle when he is holding something)
+      const arms = sv("g", {}, root), ag = sv("g", { transform: "translate(100 80) scale(1.25)" }, arms);
+      const cloth = !pj ? "url(#bs-plaid)" : big ? "#b9bcc8" : st.pj === 1 ? "#9fbad6" : pj[1];
+      const line = !pj ? "#5a2e3c" : big ? "#7f8392" : st.pj === 1 ? "#5f7ea3" : "#2a2236";
+      const cuff = !pj ? "#2b3862" : big ? "#8c3a42" : st.pj === 1 ? "#e9eef5" : pj[2];
+      [-1, 1].forEach(sd => {
+        const a = sv("g", { transform: `scale(${sd} 1)` }, ag);
+        const shape = (d, f) => sv("path", { d, fill: f, stroke: line, "stroke-width": 0.8, "stroke-linejoin": "round" }, a);
+        const skin = d => sv("path", { d, fill: "none", stroke: "#ecc6a6", "stroke-width": 6.4, "stroke-linecap": "round", "stroke-linejoin": "round" }, a);
+        if (big) {          // a tee: short roomy sleeve with a ringer cuff, bare arm below
+          skin(st.hug ? "M23 17 L27 31 L12 35" : "M23 17 L26 32 L26.5 46");
+          shape("M11 -5 Q23 -4 26 7 L30 22 L20 25 L17 11 Z", cloth);
+          sv("path", { d: "M20 25 L30 22", stroke: cuff, "stroke-width": 2.4, fill: "none" }, a);
+        } else if (st.hug) {
+          shape("M11 -5 Q23 -4 25.5 8 L31 28 Q33 37 25 39 L13 40 L12 31 L22 28 L18 12 Z", cloth);
+          shape("M14.6 30.6 L15.4 39.8 L11.4 40 L10.6 31 Z", cuff);
+        } else {
+          shape("M11 -5 Q23 -4 25.5 8 L30.5 44 L22.5 45.5 L18.5 13 Z", cloth);
+          shape("M22 42 L30 40.6 L30.6 45.4 L22.6 46.8 Z", cuff);
+        }
+        sv("circle", { cx: st.hug ? 9 : 26.8, cy: st.hug ? 35.5 : 49.5, r: 4.4, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.6 }, a);
+      });
+      if (st.pj === 2) [[-15, 20], [11, 28], [-10, 42], [15, 47], [-19, 53], [8, 14]].forEach(([x, y]) => { sv("text", { x, y, fill: pj[2], "font-size": 6 }, body).textContent = "★"; });
+      if (st.pj === 3) [20, 34, 48].forEach(y => sv("path", { d: `M-24 ${y} H24`, stroke: pj[2], "stroke-width": 1.6, opacity: 0.8 }, body));
+      // whatever he is holding sits between his chest and his hands
+      let h = "";
+      const E = (x, y, rx, ry, f, o = "") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${o}/>`;
+      const OL = 'stroke="#6b4426" stroke-width="1.4"', fur = "#b98a5a", pale = "#ecd2ac";
+      if (st.hug === 1) h = [-1, 1].map(d => C(100 + d * 13, 134, 6.5, fur, OL) + C(100 + d * 13, 134, 3, pale)).join("")                  // ears
+        + [-1, 1].map(d => E(100 + d * 14, 193, 9, 11, fur, OL + ` transform="rotate(${-d * 35} ${100 + d * 14} 193)"`) + E(100 + d * 18, 197, 4.6, 5.4, pale)).join("")   // legs and paw pads
+        + E(100, 177, 17, 19, fur, OL) + E(100, 180, 9.5, 12, pale)                                                                      // body and tummy
+        + [-1, 1].map(d => E(100 + d * 17, 169, 6.5, 12, fur, OL + ` transform="rotate(${-d * 40} ${100 + d * 17} 169)"`)).join("")        // arms
+        + C(100, 147, 16, fur, OL) + E(100, 153, 8, 6.5, pale) + E(100, 150.5, 3, 2.2, "#3a2c2a") + `<path d="M100 152.5V156M100 156Q97 158.5 95.5 156.5M100 156Q103 158.5 104.5 156.5" stroke="#3a2c2a" stroke-width="1" fill="none" stroke-linecap="round"/>`
+        + C(93.5, 143.5, 2.1, "#3a2c2a") + C(106.5, 143.5, 2.1, "#3a2c2a");
+      if (st.hug === 2) h = P("M80 148Q100 140 120 148L126 192Q100 199 74 192Z", "#272d41")                                                // Mike's knit, clutched to his chest
+        + P("M89 145Q100 158 111 145L107 143Q100 150 93 143Z", "#1f2331") + P("M80 160L93 156L95 171L82 174Z", "#6a2c3a") + P("M105 176L119 174L120 188L107 190Z", "#6a2c3a")
+        + P("M80 150Q66 168 70 204L80 206Q80 182 88 166Z", "#272d41") + P("M70 199L80 201L80 206L70 204Z", "#1f2331");
+      if (st.hug === 3) h = P("M66 150Q100 140 134 150Q126 170 134 188Q100 196 66 188Q74 170 66 150Z", "#f4f1e8");
+      if (h) { const hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); hg.innerHTML = h; root.insertBefore(hg, arms); }
+      // the head, exactly as drawn elsewhere
+      const head = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
+      headA(head, { head: [0, 0, st.hair === 3 ? 3 : 0], mood: st.teeth ? "smile" : "calm", eyes: st.hair === 3 && st.face ? "happy" : "open" });
+      // bedhead: loose tufts that the brush takes down one at a time
+      ["M-12 -45 Q-16 -52 -21 -48", "M-1 -48 Q0 -55 6 -53", "M13 -43 Q19 -49 22 -43"].slice(st.hair).forEach(d => sv("path", { d, fill: "none", stroke: "#4a3127", "stroke-width": 2.2, "stroke-linecap": "round" }, head));
+      if (!st.face) [[8, -17, 2.4], [11, -19, 1.3]].forEach(([cx, cy, r]) => sv("circle", { cx, cy, r, fill: "#6a5a4a", opacity: 0.5 }, head));
+      return root.innerHTML;
+    };
+    const el = (tag, css, text, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; if (parent) parent.appendChild(e); return e; };
+    const back = el("div", "position:fixed;inset:0;z-index:2147483647;background:rgba(8,12,26,.88);display:flex;align-items:center;justify-content:center;padding:14px;font-family:Georgia,serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation", "", document.body);
+    back.id = "ao3-will-ready";
+    const box = el("div", "width:100%;max-width:360px;max-height:100%;overflow:auto;background:#1b2340;border:1px solid #4a4f7a;border-radius:18px;padding:12px;color:#e6dcf5", "", back);
+    el("div", "text-align:center;font-size:17px;margin-bottom:8px", "Getting Will ready for bed", box);
+    const stage = el("div", "background:linear-gradient(#35527e 78%,#5a2a30 78%);border-radius:12px", "", box);
+    const say = el("div", "text-align:center;font-style:italic;font-size:14px;min-height:38px;padding:8px 4px 2px", "He’s still in yesterday’s shirt, hair everywhere.", box);
+    const row = el("div", "display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:6px", "", box);
+    const draw = () => { stage.innerHTML = `<svg viewBox="0 0 200 280" style="display:block;width:100%;max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+    const btn = (label, fn) => { const b = el("button", "background:#262f52;border:1px solid #5a5f8a;border-radius:18px;padding:9px 13px;color:inherit;font:inherit;font-size:14px", label, row); b.onclick = () => { const line = fn(); draw(); if (line) say.textContent = line; }; };
+    btn("👕 pyjamas", () => { st.pj = st.pj % 4 + 1; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
+    btn("🪮 brush hair", () => { st.hair = Math.min(3, st.hair + 1); return st.hair < 3 ? "Gently, from the ends. He leans into the brush." : "All smooth and shiny. His eyes are getting heavy."; });
+    btn("🪥 teeth", () => { st.teeth = 1; return "He brushes, then grins to show you."; });
+    btn("🫧 wash face", () => { st.face = 1; return "The pencil smudge is gone. He scrunches up his nose."; });
+    btn("🧦 socks", () => { st.socks = (st.socks + 1) % SOCKS.length; return "Warm socks, so his feet don’t freeze."; });
+    btn("🧸 to hold", () => { st.hug = (st.hug + 1) % HUG.length; return st.hug ? "He hugs " + HUG[st.hug] + " close." : "Arms free again."; });
+    btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; setTimeout(() => back.remove(), 1600); return "He yawns. “Okay. Bed.”"; });
+    btn("close", () => { back.remove(); });
+    draw();
+  };
+
 // ════════ mikes-room.js ════════
 // mikes-room.js — Mike's bedroom, upstairs at the Wheelers' (openMikesRoom).
 // Part of the keepsake world: see world.js for how the files fit together.
@@ -17076,65 +17247,7 @@
     // ── Mike's diary: one entry for every night they fall asleep in this room ──
     const MIKE_DIARY = ["Christmas. Mom made me wear the sweater. Will said it looked nice and he wasn’t even joking, so now I guess I like the sweater. He fell asleep on my shoulder before the movie ended. I didn’t move for an hour. My arm died. Worth it.", "It snowed all day. Holly made a snowman with no neck. Will drew it anyway and made it look dignified. How does he do that? He makes dumb things look like they matter. I think he does it to me too.", "I love him. I’m writing it down because I keep almost saying it at breakfast and Nancy would never let me live.", "Nothing happened today. Dad read the paper. I ate two bowls of cereal. The radiator clanked all afternoon. Will wasn’t over until four, so really nothing happened until four.", "He laughed so hard at my goblin voice that cocoa came out of his nose. Best day of the week. I’m doing the goblin voice forever.", "Sometimes I watch him draw and he sticks his tongue out a little at the corner. If I tell him he’ll stop, so I will never, ever tell him.", "Freezing. The bike chain stuck and I walked it the whole way to the Byers’. Joyce put my socks on the radiator. Will gave me his spare pair. They have a hole in the heel. I’m not giving them back.", "He asked if I ever get tired of him. That’s the stupidest question anyone has ever asked me and I’ve met Dustin. I told him no, never, not once. I hope he believed me.", "Lost my other glove. Will says I’d lose my head if it wasn’t attached. We shared his, one each, and held the bare hands in my pocket. Losing gloves is great actually.", "Dustin talked about a radio antenna for two hours. I nodded. Will drew him as a radio antenna and passed it to me under the table and I almost died.", "I love him so much it’s a little bit annoying. I was trying to do fractions.", "Will had a bad dream. I woke up because he was holding my sleeve. I told him about the dumbest campaign I could make up, with a duck king, until he was asleep again. The duck king is canon now.", "Mom asked why I’ve been so cheerful. I said vitamins.", "Foggy. Couldn’t see the end of the driveway. Will said it looked like the world wasn’t finished being drawn yet. I’ve been thinking about that all day.", "He fixed the corner of my poster without asking. It’s such a small thing. He just notices what’s mine and takes care of it.", "Grounded from the TV for talking back. Will stayed and played cards with me anyway even though his house has a perfectly good TV. He chose me over TV. That’s basically a proposal.", "His hands are always cold. I’ve decided it’s my job. Nobody gave me the job. I took it.", "We argued about whether a hot dog is a sandwich. He’s wrong. He’s so wrong. He was smiling the whole time and I forgot what my side was.", "Made toast at midnight and set off nothing, for once. Will ate his in bed and got crumbs everywhere. If anyone else did that I’d be furious.", "I like the way he says my name when he’s sleepy. It comes out all soft, with hardly any k.", "Today was just bad. Failed a quiz, snapped at Holly, felt like a jerk. Will didn’t try to fix it. He just sat on the floor next to me until I wasn’t one anymore.", "Said sorry to Holly. Drew her a dragon. It looked like a potato. Will added wings and now it’s on the fridge with my name on it. I’m a fraud.", "Sun came out for about six minutes. Will stood in the patch on the carpet with his eyes closed like a cat. I got to look at him the whole six minutes.", "I can’t wait until we’re older and nobody tells us when to go home. We’d just be home.", "He wore my old blue shirt today. It’s too big on him. I had to go and get a glass of water for no reason.", "Library day. He found a book about lighthouses and now he wants to live in one. Fine. I’ll carry the groceries up all the stairs.", "I told him his painting was good and he said \"you have to say that.\" I don’t. I’d tell him if it was bad. It’s never bad.", "Hiccups for forty minutes. Will tried to scare me and was so bad at it that I laughed them away.", "It’s sleeting. Gross, sideways, useless weather. We built a fort instead and stayed in it until Mom found all her sheets missing.", "When he’s happy he bumps my shoulder instead of saying anything. I got three bumps today. Personal record.", "I love him. Not like how I love pizza or Dungeons and Dragons. Like if he’s not in the room I keep looking at the door.", "Nancy says I have a dopey face when the phone rings. I don’t. It was Will. I had a normal face.", "Practiced whistling. Still can’t. Will can do it with two fingers and he’s unbearable about it.", "He cried a little about something from a long time ago. I didn’t say anything smart. I just stayed. I’d stay all night. I’d stay all year.", "Better day. He was humming while he brushed his teeth and didn’t know I could hear.", "Dad asked if that Byers boy lives here now. I said I wish. Out loud. Dad went back to his paper so I think I survived.", "Made him a tape. It took three tries because I kept talking over the ends of songs. He listened to it twice in a row with his eyes shut and I didn’t know where to put my hands.", "Wind rattled the window all night. Will pretended it didn’t bother him. I pretended I was the one who was scared so he’d scoot over. Genius.", "He has a freckle by his ear. That’s it. That’s the entry.", "Ate so many waffles I had to lie down. Will drew my gravestone. \"Here lies Mike. Syrup.\" It’s on the wall now.", "I was jealous today because he laughed a lot at something Lucas said. It was a pretty good joke. I hate that. Then he came and sat by me and it was fine.", "Told him I was jealous. He went pink and said \"Mike, you’re my favorite.\" I’ve been useless ever since.", "Snow again. We lay in it until we couldn’t feel our ears. He had flakes on his eyelashes. I nearly said something huge and said \"cold, huh\" instead.", "He’s my best friend. He’s also the person I want to kiss goodnight. It turns out those can be the same guy.", "Holly made us a wedding with a curtain and a plastic ring. I complained the whole time. I still have the ring.", "Couldn’t sleep. Counted his breaths instead of sheep and got to two hundred and something. Better than sheep.", "I don’t need him to be brave all the time. I hope he knows that here he’s allowed to be tired.", "We did the crossword, badly. Seven letters for \"where you live.\" He wrote HAWKINS. I was looking at him and thinking something else.", "Caught a cold. He brought me tissues and the good comics and sat way too close. If he gets sick it’s his own fault. (I’ll bring him soup.)", "He did get sick. I brought soup. Mom made it, but I carried it very carefully and that counts.", "He’s better. He drew me asleep with my mouth open. I love it. I hate it. I put it in the back of this diary.", "Thawed a bit today, everything dripping. He says spring is coming. I said good, we can bike to the quarry. I just want to ride behind him and watch his hair.", "I think I loved him before I knew that’s what it was called. All those years I just thought everyone felt like that about their best friend.", "Learned one chord on the guitar. It’s a sad one. Will clapped like I’d done a whole concert.", "He saves me the middle of the cinnamon roll. Nobody gives away the middle. Nobody.", "Ordinary day. School, chores, rain. He put his cold feet on me and I yelled. I want a thousand more exactly like it.", "I asked what he was thinking about and he said \"nothing, I’m just happy.\" I had to look at the ceiling for a while.", "If I could only keep one thing from this whole winter it’d be him saying \"stay\" when I got up to turn off the light.", "I practiced saying it in the mirror. I love you. I love you, Will. Went red both times. Going to need more practice.", "I said it. Really quiet, when I thought he was asleep. He wasn’t. He said it back. I love him so much I don’t know where to put it all, so some of it goes here.", "Woke up and he was still here and he still meant it. Sunny or not, I don’t care. Best day. Starting a new list of best days just to put this one at the top."];
     const MIKE_DOODLES = {"0": "M28 14 L18 24 L24 30 L28 26 V44 H52 V26 L56 30 L62 24 L52 14 L46 14 Q40 20 34 14 Z M31 32 l4 4 l5 -4 l5 4 l4 -4", "1": "M40 46 a10 10 0 1 1 .1 0 M40 27 a7 7 0 1 1 .1 0 M37 18 h.5 M43 18 h.5 M40 21 l7 2 M31 32 l-10 -5 M49 32 l10 -5", "4": "M28 22 H50 V36 Q50 44 39 44 Q28 44 28 36 Z M50 26 Q60 26 58 32 Q56 36 50 35 M34 17 q-3 -4 0 -8 M42 17 q-3 -4 0 -8", "6": "M32 8 H44 V28 L56 36 Q60 44 50 44 Q40 42 32 32 Z M32 14 H44 M50 37 a3 3 0 1 0 .1 0", "11": "M24 34 Q24 46 42 44 Q58 42 60 30 Q50 34 44 32 Q50 26 46 20 Q40 14 34 20 Q32 26 36 30 Q28 28 24 34 M34 22 L24 24 L33 27 M39 22 h.5 M34 15 L34 7 L38 12 L41 6 L44 12 L48 8 L46 16", "22": "M28 44 Q24 24 40 24 Q56 24 52 44 Z M31 27 L30 15 L37 24 M49 27 L50 15 L43 24 M34 33 q2 2 4 0 M42 33 q2 2 4 0 M37 38 q3 3 6 0 M52 42 q12 0 8 -12", "25": "M32 46 L36 18 H46 L50 46 Z M35 18 V10 H47 V18 M35 10 L41 4 L47 10 M50 13 l12 -4 M50 16 l12 3 M34 30 H48 M14 46 q6 -4 12 0 t12 0 M50 46 q6 -4 12 0 t12 0", "39": "M28 14 H54 V40 H28 Z M28 23 H54 M28 31 H54 M37 14 V40 M46 14 V40 M26 12 q8 8 16 2 q8 -4 14 6", "36": "M18 14 H62 V42 H18 Z M26 22 H54 V32 H26 Z M32 27 a3 3 0 1 0 .1 0 M48 27 a3 3 0 1 0 .1 0 M28 42 l4 -6 H48 l4 6", "44": "M40 44 a13 13 0 1 1 .1 0 M34 19 L40 9 L46 19 Z M24 14 l-6 -4 M56 14 l6 -4", "28": "M14 44 L40 10 L66 44 Z M40 10 V3 L50 6 L40 9 M33 44 Q34 28 40 26 Q46 28 47 44", "49": "M20 26 H60 Q58 46 40 46 Q22 46 20 26 M32 20 q-3 -5 0 -10 M40 20 q-3 -5 0 -10 M48 20 q-3 -5 0 -10", "54": "M40 44 a18 16 0 1 1 .1 0 M40 36 a8 7 0 1 1 7 -7 a11 10 0 1 1 -18 4", "53": "M30 46 Q16 42 24 32 Q26 28 24 24 Q28 16 36 22 Q40 26 44 24 Q54 26 48 34 Q42 36 40 40 Q38 48 30 46 M36 32 L60 8 M57 5 l7 7 M33 35 a4 4 0 1 0 .1 0", "45": "M46 8 Q26 12 28 28 Q32 46 52 42 Q38 36 38 26 Q38 14 46 8 M58 14 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 Z M18 18 v6 M15 21 h6", "59": "M40 44 C14 28 22 8 40 20 C58 8 66 28 40 44 Z M28 30 h8 M30 26 l4 8"};   // little pencil drawings, by entry number
-    const openMikeDiary = () => {
-      if (document.getElementById("ao3-mike-diary")) return;
-      let nights; try { nights = JSON.parse(localStorage.getItem("ao3-diary-nights")); } catch {}
-      if (!Array.isArray(nights) || !nights.length) nights = [{ d: "2026-12-25", r: "room" }];
-      const mine = nights.filter(n => n.r === "room"); if (!mine.length) mine.push({ d: "2026-12-25", r: "room" });
-      const count = Math.min(mine.length, MIKE_DIARY.length), left = MIKE_DIARY.length - count;
-      let at = count - 1;
-      const el = (tag, css, text, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; if (parent) parent.appendChild(e); return e; };
-      const back = el("div", "position:fixed;inset:0;z-index:2147483647;background:rgba(6,10,22,.82);display:flex;align-items:center;justify-content:center;padding:18px;-webkit-tap-highlight-color:transparent", "", document.body);
-      back.id = "ao3-mike-diary";
-      const book = el("div", "width:100%;max-width:360px;max-height:100%;overflow:auto;background:#3d5f96;border-radius:14px;padding:8px 8px 8px 16px;box-shadow:0 18px 50px #000a", "", back);
-      const page = el("div", "background:#f6efdc;color:#2b2a3a;border-radius:4px 10px 10px 4px;padding:18px 20px 14px;font-family:'Bradley Hand','Segoe Print','Comic Sans MS',cursive", "", book);
-      el("div", "text-align:center;font-size:13px;letter-spacing:2px;opacity:.6;margin-bottom:12px", "MIKE’S DIARY · KEEP OUT", page);
-      const date = el("div", "font-size:14px;opacity:.7;margin-bottom:6px", "", page);
-      const text = el("div", "font-size:18px;line-height:28px;min-height:196px;background:repeating-linear-gradient(transparent 0 27px,#c9bfa4 27px 28px)", "", page);
-      const doodle = el("div", "height:64px;text-align:right", "", page);
-      const note = el("div", "font-size:13px;margin-top:10px;color:#8a2c44;text-align:center", "", page);
-      const row = el("div", "display:flex;justify-content:space-between;align-items:center;margin-top:12px", "", page);
-      const btn = (label, fn) => { const b = el("button", "background:none;border:1px solid #b9a888;border-radius:18px;padding:8px 16px;font:inherit;font-size:15px;color:inherit", label, row); b.onclick = fn; return b; };
-      const prev = btn("‹ older", () => { at--; show(); }); btn("calendar", () => calendar()); btn("close", () => back.remove()); const next = btn("newer ›", () => { at++; show(); });
-      // the calendar: days with an entry are circled; tap one to read it
-      const cal = el("div", "background:#f6efdc;color:#2b2a3a;border-radius:4px 10px 10px 4px;padding:18px 16px 14px;font-family:'Bradley Hand','Segoe Print','Comic Sans MS',cursive;display:none", "", book);
-      const calendar = month => {
-        const m = month || new Date(mine[at].d + "T12:00:00"), y = m.getFullYear(), mo = m.getMonth();
-        page.style.display = "none"; cal.style.display = "block"; cal.textContent = "";
-        const plain = "background:none;border:0;font:inherit;color:inherit;padding:8px 0";
-        const head = el("div", "display:flex;justify-content:space-between;align-items:center", "", cal);
-        const move = (label, step, ok) => { const b = el("button", plain + ";font-size:22px;width:44px", label, head); b.style.visibility = ok ? "visible" : "hidden"; b.onclick = () => calendar(new Date(y, mo + step, 1, 12)); };
-        const ym = d => d.slice(0, 7), here = y + "-" + String(mo + 1).padStart(2, "0"), shown = mine.slice(0, count);
-        move("‹", -1, shown.some(n => ym(n.d) < here));
-        el("div", "font-size:18px", m.toLocaleDateString("en-GB", { month: "long", year: "numeric" }), head);
-        move("›", 1, shown.some(n => ym(n.d) > here));
-        const grid = el("div", "display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;margin:6px 0 12px", "", cal);
-        "Mo Tu We Th Fr Sa Su".split(" ").forEach(d => el("div", "font-size:12px;opacity:.55", d, grid));
-        for (let i = 0; i < (new Date(y, mo, 1).getDay() + 6) % 7; i++) el("div", "", "", grid);
-        for (let d = 1; d <= new Date(y, mo + 1, 0).getDate(); d++) {
-          const i = shown.findIndex(n => n.d === here + "-" + String(d).padStart(2, "0"));
-          const b = el("button", plain + ";font-size:15px;aspect-ratio:1;padding:0;border-radius:50%;" + (i < 0 ? "opacity:.35" : "border:1.5px solid #8a2c44;background:" + (i === at ? "#f3cfd0" : "none")), String(d), grid);
-          if (i >= 0) b.onclick = () => { at = i; cal.style.display = "none"; page.style.display = "block"; show(); }; else b.disabled = true;
-        }
-        const close = el("button", "display:block;margin:0 auto;background:none;border:1px solid #b9a888;border-radius:18px;padding:8px 16px;font:inherit;font-size:15px;color:inherit", "back to the page", cal);
-        close.onclick = () => { cal.style.display = "none"; page.style.display = "block"; };
-      };
-      const show = () => {
-        date.textContent = new Date(mine[at].d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-        text.textContent = MIKE_DIARY[at];
-        doodle.textContent = ""; doodle.style.display = MIKE_DOODLES[at] ? "block" : "none";
-        if (MIKE_DOODLES[at]) {
-          const ns = "http://www.w3.org/2000/svg", art = document.createElementNS(ns, "svg"), line = document.createElementNS(ns, "path");
-          art.setAttribute("viewBox", "0 0 80 50"); art.style.cssText = "width:100px;height:62px;transform:rotate(-4deg)";
-          [["d", MIKE_DOODLES[at]], ["fill", "none"], ["stroke", "#3d4f7a"], ["stroke-width", "1.4"], ["stroke-linecap", "round"], ["stroke-linejoin", "round"]].forEach(([k, v]) => line.setAttribute(k, v));
-          art.appendChild(line); doodle.appendChild(art);
-        }
-        note.textContent = left <= 10 ? (left ? left + " unwritten entries left. Time to ask Claude for more." : "Mike has run out of entries. Ask Claude to write more.") : "";
-        prev.style.visibility = at > 0 ? "visible" : "hidden"; next.style.visibility = at < count - 1 ? "visible" : "hidden";
-      };
-      back.onclick = e => { if (e.target === back) back.remove(); };
-      show();
-    };
+    const openMikeDiary = () => window.__ao3Diary({ who: "MIKE", name: "Mike", room: "room", entries: MIKE_DIARY, doodles: MIKE_DOODLES, cover: "#3d5f96" });
     let diaryBusy = false;                                                                                              // added after the lamp's area so it wins where they overlap
     hit(55, 274, 16, 19, "Mike’s diary", () => {
       if (diaryBusy || leaving) return;
@@ -17143,7 +17256,11 @@
     });
     hit(MR.bed.x - 2, MR.bed.y + 4, MR.bed.w + 4, 212, "The bed", () => say("A big red metal bed under a checked comforter and a striped knit blanket. Plenty of room for two, and a stack of comics."));
     hit(156, 44, 106, 28, "The ONE WAY sign", () => say(["A ONE WAY street sign over the closet. Nobody knows where it came from.", "It points to the closet. Somewhere in there is a lot of mess."][nSign++ % 2]));
-    hit(MR.closet.x - 4, MR.closet.y + 8, MR.closet.w + 8, MR.closet.h - 8, "The closet", () => say(["A closet door with a mirror on it and ties hanging from the rail. One of them is very teal.", "In the mirror: a room that looks a lot like this one, but tidier."][nCloset++ % 2]));
+    hit(MR.closet.x - 4, MR.closet.y + 8, MR.closet.w + 8, MR.closet.h - 8, "The closet", () => {
+      // TESTING: the closet opens even while they are asleep. Put this line back when done:
+      // if (asleep) { say("Shh. Will’s already in bed. The closet can wait."); return; }
+      say("Mike’s closet. Time to get Will ready for bed."); window.__ao3WillReady();
+    });
     hit(200, 462, 70, 36, "The pile of clothes", () => say(asleep ? "A striped sweater and a dark knit, shed in a hurry, lie on top of the heap." : "A heap of clothes at the foot of the bed. Clean or dirty is anyone’s guess."));
     hit(120, 440, 150, 80, "The carpet", () => say("The carpet in the lamplight. The best spot in the room."));
     const emptyBed = () => say("The comforter is rumpled and empty. Nobody’s up there: they’re down on the carpet.");
@@ -21318,10 +21435,59 @@
     hit(86, 172, 40, 50, "The lamp: tap for a blue or yellow glow, again to put them to bed, again to wake them", tapLamp);
     hit(248, 172, 40, 50, "The lamp: tap for a blue or yellow glow, again to put them to bed, again to wake them", tapLamp);
     let diaryBusy = false;                                                                                              // added after the lamp's area so it wins where they overlap
-    hit(48, 182, 15, 21, "Your diary. Opens the Period Tracker.", () => {
-      if (diaryBusy || leaving) return;
-      diaryBusy = true; say("Your diary, on Will’s chest of drawers.");
-      dtLift(diaryEl, reduce, () => { diaryBusy = false; if (!dtOpen()) say("The diary won’t open from here. The Period Tracker button on the dashboard still does."); });
+    // ── Will's drawings: coloured pencil scenes on a 200×130 page ──
+    const WILL_ART = (() => {
+      const P = (d, f = "none", w = 1.3, c = "#3a2c2a") => `<path d="${d}" fill="${f}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      const C = (x, y, r, f, w = 1.3, c = "#3a2c2a") => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${c}" stroke-width="${w}"/>`;
+      const R = (x, y, w, h, f, rx = 2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" stroke="#3a2c2a" stroke-width="1.3"/>`;
+      const at = (x, y, s, body, turn = 0) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${s})">${body}</g>`;
+      const face = shut => (shut ? P("M-9 1q4 3 8 0M3 1q4 3 8 0") : C(-5, 1, 1.8, "#3a2c2a") + C(7, 1, 1.8, "#3a2c2a")) + P("M-3 10q4 3 8 0") + C(-10, 7, 3, "#f2a9a0", 0) + C(12, 7, 3, "#f2a9a0", 0);
+      const skin = C(-16, 3, 4, "#f6d6bc") + C(18, 3, 4, "#f6d6bc") + `<ellipse cx="1" cy="1" rx="17" ry="18" fill="#f6d6bc" stroke="#3a2c2a" stroke-width="1.3"/>`;
+      const mike = shut => skin + face(shut) + [[-17, -6, 7], [-13, -14, 9], [-3, -18, 10], [9, -17, 10], [17, -10, 8], [19, -1, 5], [-19, 2, 5]].map(a => C(a[0], a[1], a[2], "#2a2230", 0)).join("") + P("M-12-9q3 5 7 0q3 5 7 0q3 5 8 0", "#2a2230", 1);
+      const will = shut => skin + face(shut) + P("M-19 4C-23-28 25-28 21 4L15-6Q1-10-13-6Z", "#8a5a36");
+      const shirt = f => P("M-20 46Q-19 18 0 18Q20 18 22 46Z", f);
+      const kidM = (x, y, s, shut, t) => at(x, y, s, shirt("#5b7fb4") + mike(shut), t), kidW = (x, y, s, shut, t) => at(x, y, s, shirt("#c9a04a") + will(shut), t);
+      const sky = f => `<rect width="200" height="130" rx="6" fill="${f}"/>`;
+      const snow = n => Array.from({ length: n }, (_, i) => C((i * 47) % 196 + 2, (i * 29) % 108 + 3, 1 + i % 3 * 0.6, "#fff", 0)).join("");
+      const stars = Array.from({ length: 22 }, (_, i) => C((i * 61) % 192 + 4, (i * i * 17 + 5 * i) % 61 + 4, 0.8 + i % 2 * 0.5, "#ffe9a8", 0)).join("");
+      const ground = f => P("M0 102Q60 92 120 101T200 98V130H0Z", f);
+      const heart = (x, y, s) => at(x, y, s, P("M0 9C-16-2-8-15 0-6C8-15 16-2 0 9Z", "#d9606a"));
+      const mug = (x, y, f) => at(x, y, 1, P("M20 8q14-2 11 10q-3 7-12 5", "none", 3) + P("M-18 0H20V22Q19 36 1 36Q-17 36-18 22Z", f) + `<ellipse cx="1" cy="0" rx="19" ry="4" fill="#7a4a30" stroke="#3a2c2a"/>` + P("M-7-8q-6-8 0-15M8-8q-6-8 0-15", "none", 1.6, "#a89a90"));
+      return {
+        shoulder: sky("#f3dcc0") + R(14, 70, 172, 56, "#8a4a56", 14) + kidW(84, 62, 1.15, false) + kidM(118, 70, 1.15, true, -22) + R(30, 108, 140, 22, "#6c8a6a", 8) + heart(164, 30, 0.9),
+        asleep: sky("#2e3a62") + stars + R(20, 58, 160, 40, "#f4efe2", 16) + at(92, 70, 1.25, mike(true), -14) + P("M18 92Q70 78 108 88T182 86V130H18Z", "#b9526a") + P("M24 104Q100 94 176 102", "none", 1, "#7a2f44"),
+        sweater: sky("#e9e2cf") + P("M70 28L30 52L44 74L62 64V112H138V64L156 74L170 52L130 28H116Q100 44 84 28Z", "#b5434a") + P("M63 74l12 9 12-9 13 9 12-9 13 9 12-9", "none", 3, "#f4efe2") + P("M63 102H137", "none", 3, "#2f5d4a") + heart(100, 58, 0.8),
+        window: sky("#6d5a52") + R(40, 12, 120, 90, "#2e3a62") + snow(26) + P("M100 12V102M40 56H160", "none", 4, "#e9e2cf") + R(30, 102, 140, 10, "#e9e2cf") + mug(70, 66, "#d9a441"),
+        cocoa: sky("#f3dcc0") + R(0, 100, 200, 30, "#a5754a", 0) + mug(64, 66, "#b5434a") + mug(138, 66, "#5b7fb4") + heart(101, 40, 1.1),
+        hands: sky("#f6e6d8") + P("M0 40L52 52L52 92L0 104Z", "#5b7fb4") + P("M200 40L148 52L148 92L200 104Z", "#c9a04a") + P("M50 56Q78 48 96 60L112 66Q118 74 108 76L94 72L112 80Q116 90 102 88L88 82Q70 94 50 88Z", "#f6d6bc") + P("M150 56Q124 48 104 58Q92 68 100 72L112 68M150 88Q128 94 112 86Q104 80 108 76", "#f0c9ac") + heart(101, 30, 1),
+        wizard: sky("#2e3a62") + stars + ground("#3f5a48") + kidM(64, 70, 1, false) + P("M40 108L52 92M90 108L78 92", "none", 1) + R(86, 66, 6, 46, "#c9ccd6") + R(78, 74, 22, 5, "#d9a441") + kidW(134, 72, 1, false) + P("M113 56L138 10L158 56Q135 46 113 56Z", "#6a4a98") + C(138, 34, 3, "#ffe9a8", 0) + P("M168 118V52", "none", 3, "#8a5a36") + C(168, 46, 7, "#8fe0e8"),
+        duck: sky("#cfe4ee") + P("M0 98Q50 90 100 98T200 96V130H0Z", "#6fa3c4") + P("M52 80Q52 114 110 108Q158 102 164 70Q136 86 114 78Q134 66 128 48Q120 30 100 36Q80 46 92 70Q72 70 52 80Z", "#f4d35e") + P("M90 54L66 58L90 66Z", "#e08a3a") + C(104, 50, 2.6, "#3a2c2a") + P("M94 38L92 16L103 27L111 10L118 27L130 18L126 40Q110 32 94 38Z", "#e8b84a") + C(111, 28, 3, "#d9606a"),
+        lighthouse: sky("#f2b98a") + C(44, 78, 18, "#ffe08a", 0) + P("M0 86Q30 78 60 86T120 86T200 84V130H0Z", "#3f6f94") + P("M96 108Q128 80 172 108Z", "#6a5648") + P("M118 92L124 34H146L152 92Z", "#f4efe2") + P("M121 66H149L150 78H120ZM123 44H147L148 54H122Z", "#c0454a") + R(123, 20, 24, 14, "#ffe9a8") + P("M119 20L135 8L151 20Z", "#c0454a") + P("M147 24L198 10V36L147 30Z", "#fff3b8", 0) + P("M20 100q8-5 16 0M60 114q8-5 16 0", "none", 1.4, "#f4efe2"),
+        fort: sky("#2e3a62") + stars + ground("#5a4636") + P("M24 112L100 22L176 112Z", "#b5434a") + P("M62 112Q66 62 100 56Q134 62 138 112Z", "#f7cf7a") + kidM(88, 88, 0.55, false) + kidW(116, 90, 0.55, false) + P("M100 22V6L122 12L100 17", "#f4d35e"),
+        bikes: sky("#f6c99a") + C(150, 52, 22, "#ffe08a", 0) + ground("#7a8f5a") + [34, 116].map((x, i) => C(x, 102, 17, "none", 2.4) + C(x + 46, 102, 17, "none", 2.4) + P(`M${x} 102l16-26h24l-18 26zM${x + 16} 76l-4-9h-7M${x + 40} 76l6 26M${x + 40} 76l-2-10h8`, "none", 2.6, i ? "#3f6fb0" : "#b5434a")).join(""),
+        quarry: sky("#f4a98a") + C(100, 62, 24, "#ffe08a", 0) + P("M0 62L48 54L66 92H0ZM200 58L150 52L132 92H200Z", "#8a6a62") + P("M0 90H200V130H0Z", "#5a6f9a") + P("M84 98h32M90 108h20M76 118h48", "none", 2, "#ffe08a") + P("M0 62L48 54L52 64L0 72Z", "#7a8f5a") + at(22, 50, 0.3, shirt("#5b7fb4") + mike(false)) + at(38, 48, 0.3, shirt("#c9a04a") + will(false)),
+        waffle: sky("#f3dcc0") + `<ellipse cx="100" cy="98" rx="76" ry="20" fill="#f4efe2" stroke="#3a2c2a"/>` + [0, 1, 2].map(i => R(58, 78 - i * 15, 84, 15, "#e3a94e", 5) + P(`M72 ${79 - i * 15}v13M90 ${79 - i * 15}v13M108 ${79 - i * 15}v13M126 ${79 - i * 15}v13`, "none", 1.4, "#a8702a")).join("") + P("M60 50Q100 36 140 50Q138 62 130 56Q126 76 118 56Q96 62 86 54Q80 68 74 54Q62 60 60 50Z", "#8a4a20") + R(92, 40, 18, 9, "#ffe27a"),
+        tape: sky("#d9e6e0") + R(30, 28, 140, 82, "#3a3a4a", 8) + R(42, 38, 116, 46, "#f4efe2") + P("M52 48H148", "none", 1, "#b5434a") + R(62, 58, 76, 20, "#5a4a4a", 9) + C(76, 68, 6, "#f4efe2") + C(124, 68, 6, "#f4efe2") + P("M58 110L68 92H132L142 110", "#2a2a36") + heart(100, 49, 0.45),
+        sick: sky("#d6e2ea") + R(24, 56, 152, 40, "#f4efe2", 16) + at(92, 66, 1.2, mike(true), -10) + R(74, 40, 34, 10, "#bfe0ee", 4) + P("M20 90Q80 76 120 88T180 84V130H20Z", "#6c8a6a") + at(158, 96, 0.7, mug(0, 0, "#d9a441")),
+        roll: sky("#f6e6d8") + `<ellipse cx="100" cy="92" rx="72" ry="24" fill="#5b7fb4" stroke="#3a2c2a"/>` + C(100, 66, 40, "#e3a94e") + P("M100 66q8-3 6 6q-10 8-17-2q-4-18 17-18q22 4 17 26q-10 22-34 15q-22-12-14-36", "none", 4, "#8a4a20") + P("M70 48q14 12 24 0q10 14 22 2q8 8 16 4", "none", 5, "#fff8ea"),
+        ring: sky("#3a2f4a") + stars + C(100, 80, 30, "none", 9, "#e8b84a") + P("M84 46L100 24L116 46L100 58Z", "#8fe0e8") + P("M92 40l8-9 6 7", "none", 2, "#fff") + P("M62 40l-10-8M138 40l10-8M100 18V6", "none", 2, "#ffe9a8"),
+        walk: sky("#c9d2d8") + ground("#f4f6f8") + P("M150 98V54L172 36L194 54V98Z", "#8a5a56") + R(164, 66, 16, 16, "#ffe9a8") + kidM(56, 74, 0.9, false) + kidW(96, 76, 0.9, false) + P("M50 92Q76 110 100 92", "none", 5, "#b5434a") + snow(30),
+        freckle: sky("#f3e4d0") + at(100, 68, 2.7, mike(false)) + C(150, 74, 1.8, "#8a4a30", 0) + P("M170 46Q168 62 155 72M155 72l9-1M155 72l2-9", "none", 2, "#b5434a"),
+        rain: sky("#4a5570") + R(46, 14, 108, 90, "#2e3a62") + Array.from({ length: 24 }, (_, i) => P(`M${54 + (i * 37) % 92} ${20 + (i * 29) % 68}l-4 11`, "none", 1.4, "#bfe0ee")).join("") + P("M100 14V104M46 58H154", "none", 4, "#e9e2cf") + kidM(84, 92, 0.75, true, 6) + kidW(116, 94, 0.75, true, -6),
+        socks: sky("#e6d9ea") + [[62, "#b5434a", -18], [120, "#5b7fb4", 14]].map(([x, f, t]) => at(x, 26, 1.7, P("M0 0H20V32L36 42Q40 56 24 54Q8 50 0 34Z", f) + P("M0 7H20M0 13H20", "none", 3, "#f4efe2"), t)).join(""),
+        paints: sky("#e9e2cf") + P("M40 80Q30 28 100 26Q174 28 168 76Q164 110 132 98Q112 90 112 108Q104 124 70 112Q44 102 40 80Z", "#c99b66") + ["#b5434a", "#f4d35e", "#5b7fb4", "#6c8a6a", "#6a4a98"].map((f, i) => C(62 + i * 22, 52 + (i % 2) * 8, 9, f)).join("") + P("M128 118L182 30", "none", 5, "#8a5a36") + P("M180 34q12-18 10-24q-12 6-16 18z", "#b5434a"),
+        card: sky("#d9e6e0") + R(52, 18, 96, 98, "#fbf6ea", 4) + R(84, 62, 32, 26, "#e8a0a8") + P("M84 72q8 8 16 0t16 0", "none", 2, "#fff") + P("M100 62V46", "none", 3, "#5b7fb4") + P("M100 46q-7-9 0-16q7 7 0 16z", "#f4d35e") + heart(70, 36, 0.6) + heart(130, 36, 0.6) + P("M70 102h60", "none", 2, "#b5434a"),
+        us: sky("#f8d9d0") + ground("#8fae6a") + kidW(78, 68, 1.2, true, 8) + kidM(124, 66, 1.2, true, -10) + heart(101, 22, 1.4) + heart(40, 38, 0.7) + heart(164, 34, 0.7)
+      };
+    })();
+    // ── Will's diary: one entry for every night they fall asleep in this room ──
+    const WILL_DIARY = ["This is my diary now. Mike’s shoulder is the best place in the world and I’m putting that first so it’s the first thing in here.", "He made me a tape. He talks over the end of the second song and says “oh, shoot.” That’s my favourite part. I rewound it five times.", "I love him. I’ve drawn it, hidden it, and painted around it. Writing it in plain words is scarier. I love Mike.", "Snow all afternoon. I sat at the window with something hot and watched the road until his bike showed up.", "Mom burned the pancakes and we had cereal for dinner. Jonathan said it was avant garde. I don’t think he knows what that means either.", "Drew us as we’d look if it was all real. His sword’s too big. He’ll like that.", "He reads with his mouth a little open and twists the hair behind his ear. I pretended to sketch the lamp for half an hour.", "He gave me half his scarf, so we had to walk really close and almost fell over twice. I didn’t suggest taking it off. Neither did he.", "My pencil sharpener broke. Mike tried to fix it with a butter knife. Now I have no sharpener and Mrs. Wheeler has no good butter knife.", "He puts too many marshmallows in mine because he knows I’ll say it’s too many and then eat every one.", "Study of one freckle. Also some Mike around it.", "I get scared sometimes and can’t say what of. He doesn’t ask me to explain. He just says “I’m here,” and he is, every time.", "His Majesty, the Duck King. Mike insists he had a red jewel. Mike is very serious about duck law.", "Foggy. Everything looked soft and unfinished, so I didn’t mind being out in it. Lost the Byers’ mailbox for a minute though.", "Hands are the hardest thing to draw. I needed a lot of reference. He was very patient about being held.", "He said my drawing of the dog looked like a loaf of bread. He was right. He’s still sleeping on the floor. (He isn’t. I can’t stay mad.)", "The Christmas sweater. He acted like he hated it and then wore it three days in a row.", "When he says goodnight he waits to hear it back. Even if he’s nearly gone. I love that so much I sometimes wait a second, just to hear him wait.", "One day, when it’s warm. Just us and nothing to be home for.", "Jonathan asked why I was smiling at a spoon. I wasn’t smiling at the spoon.", "He fell asleep first. He looks so much littler when he’s not arguing with anyone. I drew fast in case he woke up.", "I used to think something was wrong with me for feeling like this. Then he looks at me like I’m the good part of his day, and I think nothing about it is wrong.", "The middle of a cinnamon roll. He gave it to me. Do you understand. The MIDDLE.", "Sleet. Gross. Stayed in, did nothing, and it was perfect nothing.", "Mine’s the blue one. No, his is. We swapped seats by accident and rode like that all day without saying anything.", "He defended my painting to Dustin before Dustin had even said anything bad.", "The fort, from outside. You can’t tell from here, but it’s the warmest place in Indiana.", "I love the way he gets when he’s excited, all hands, standing on the chair. I’d follow that boy into any dungeon he made up.", "Evidence of what Mike ate. All of it. In one sitting.", "He was jealous today. He’s so bad at hiding it. I told him he’s my favourite and his ears went bright red. Best thing I’ve ever said.", "A lighthouse for us. He says he’ll carry the groceries up. I’ll hold him to it.", "Couldn’t sleep. He woke up just enough to pull me closer and then snored right in my ear. Still wouldn’t move.", "Patient Wheeler. Says he’s dying. Has asked for comics twice.", "Now I’ve got his cold. He says it’s romantic. It is disgusting. (It’s a little romantic.)", "Holly’s wedding. He complained the whole way through and then asked me where the ring went. He has it. I saw him.", "Mom looked at us on the couch for a long moment, then just brought another blanket. I think she knows. I think it’s okay.", "The radio played something slow and he pretended he wasn’t looking at me. I pretended I didn’t see. We’re both terrible at this.", "A thaw. Mud everywhere. He carried my sketchbook inside his coat so it wouldn’t get wet and got completely soaked himself.", "I’ve drawn him two hundred times, maybe more. I never get the eyes right. They do something when he looks at me that pencils don’t.", "Had a bad day and didn’t want to talk. He didn’t make me. He drew with me instead. His horse has five legs. I’ve never felt so loved.", "He asked what I want when we’re grown up. I said a window with good light. He said “and me?” As if that wasn’t the first thing on the list.", "Windy. The shed door banged all night. I was fine. I had a Mike.", "Lucas says we act married. Mike said “so?” So. SO. I’ve been thinking about that one word all evening.", "He mouths the words when he reads my comics. I’m never telling him.", "I love him when he’s brave and I love him when he’s grumpy and has one sock on. Maybe more the sock.", "Sun on my bedroom floor. We lay in it like two lazy cats and didn’t say anything for ages.", "He told me he’s scared of not being needed. I need him. Not because things are bad. On the good days too.", "Made him a birthday card early because I couldn’t wait. It’s not even close to his birthday.", "His feet are freezing and he puts them on me on purpose. I allow it. That’s true love, I looked it up.", "I counted: he said my name nineteen times today. I might have been doing things on purpose to get more.", "Rain. I like the sound of it better when I can also hear him breathing.", "He saved me the last page of his notebook, in case I wanted to draw on it. I can’t bring myself to. It’s too nice that he saved it.", "Sometimes I’m so happy it frightens me. He says we can be frightened of it together, and that helps.", "Watched him brush his teeth and dribble toothpaste down his shirt. Somehow still in love. Embarrassing for me.", "I want to remember this winter exactly: the radiator, his breathing, the fish comforter, his hand finding mine without looking.", "He asked to see this diary. I said no. He said his has me in it. I said mine is mostly you. He didn’t talk for a whole minute.", "Spring soon. New paints. First thing I’m painting is him squinting and complaining about the sun.", "Nothing big happened. He laughed, I drew, Mom called us for soup. I want to keep this one anyway.", "He whispered “I love you” like he’d been practising. I think he had. I said it back right away, because I’ve been practising for years.", "He showed me one line of his diary. Only one. It was my name, a lot of times, and the word “cute” crossed out and written again.", "I want him forever. That’s a big thing to write at our age. I checked how I felt, and I still want to write it.", "Drew us. Didn’t change anything or make it a story about a wizard. This one’s just me and him."];
+    const WILL_PICS = {"0": "shoulder", "1": "tape", "3": "window", "5": "wizard", "7": "walk", "9": "cocoa", "10": "freckle", "12": "duck", "14": "hands", "16": "sweater", "18": "quarry", "20": "asleep", "22": "roll", "24": "bikes", "26": "fort", "28": "waffle", "30": "lighthouse", "32": "sick", "34": "ring", "61": "us", "50": "rain", "48": "socks", "56": "paints", "47": "card"};   // which drawing goes with which entry
+    const openWillDiary = () => window.__ao3Diary({ who: "WILL", name: "Will", room: "wills", entries: WILL_DIARY, art: Object.fromEntries(Object.entries(WILL_PICS).map(([i, k]) => [i, WILL_ART[k]])), cover: "#c99700" });
+    hit(48, 182, 15, 21, "Will’s diary", () => {
+      if (diaryBusy) return;
+      diaryBusy = true; say("Will’s diary. Some of the pages are thick with pencil.");
+      dtLift(diaryEl, reduce, () => { diaryBusy = false; openWillDiary(); });
     });
     hit(98, 296, 184, 150, "The bed", () => say("A white metal bed under a navy comforter printed with fish, and a mustard-and-brown afghan over the foot. Plenty of room for two."));
     hit(94, 340, 124, 100, "The afghan", () => say("A crocheted afghan in mustard, brown and cream. Heavy, scratchy, and the warmest thing in the house."));
