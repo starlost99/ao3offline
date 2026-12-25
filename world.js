@@ -17057,6 +17057,10 @@
     cHit.addEventListener("click", () => next());
     const wrap = el("div", "position:relative;");
     const ov = el("div", "position:absolute;inset:0;pointer-events:none;overflow:hidden;");
+    // no grey box when tapping (phones highlight and try to select tap areas, especially on a double tap)
+    svg.style.cssText += ";-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation";
+    svg.classList.add("ao3-notap");
+    if (!document.getElementById("ao3-notap-css")) { const st = document.createElement("style"); st.id = "ao3-notap-css"; st.textContent = ".ao3-notap [role=button]:focus:not(:focus-visible){outline:none}"; document.head.appendChild(st); }
     wrap.appendChild(svg); wrap.appendChild(ov); field.appendChild(wrap);
 
 
@@ -21225,6 +21229,10 @@
     }
     fitCurtainHits();
 
+    // no grey box when tapping (phones highlight and try to select tap areas, especially on a double tap)
+    svg.style.cssText += ";-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation";
+    svg.classList.add("ao3-notap");
+    if (!document.getElementById("ao3-notap-css")) { const st = document.createElement("style"); st.id = "ao3-notap-css"; st.textContent = ".ao3-notap [role=button]:focus:not(:focus-visible){outline:none}"; document.head.appendChild(st); }
     wrap.appendChild(svg); wrap.appendChild(ov); field.appendChild(wrap);
     sh.onClose = () => { clearTimeout(tid); clearTimeout(tmTick); clearTimeout(tmDone); hideBubble(); if (voice) voice.stop(); amb.stop(); snd.stop(); };
 
