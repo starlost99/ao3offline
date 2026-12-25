@@ -866,11 +866,15 @@
   const hkPj = {
     get() { try { const v = JSON.parse(localStorage.getItem(PJ_KEY) || "null"); return v && (hkSleep.at() || v.day === pjDay()) ? v : null; } catch { return null; } },
     ready() { const v = hkPj.get(); return !!v && !!v.ready; },
-    move(place) { const v = hkPj.get(); if (!v) return; if (place !== "room" && place !== "wills") return hkPj.end(); v.room = place; try { localStorage.setItem(PJ_KEY, JSON.stringify(v)); } catch {} },
+    move(place) { const v = hkPj.get(); if (!v) return; if (!v.ready && HK_HANGOUTS.mike.includes(place)) return; if (place !== "room" && place !== "wills") return hkPj.end(); v.room = place; try { localStorage.setItem(PJ_KEY, JSON.stringify(v)); } catch {} },
     pick(chosen, room) {      // chosen: what you put Will in at the closet; without it, both are random
       const w = chosen || 1 + Math.floor(Math.random() * 4), v = { w, m: w === 4 || Math.random() < 0.5 ? "green" : "tee", ready: !!chosen, room: room || "room", day: pjDay() };
       try { localStorage.setItem(PJ_KEY, JSON.stringify(v)); } catch {}
       return v;
+    },
+    wear(w) {      // closet shut without "all ready": in pajamas, but free to be anywhere in the house (an "all ready" night stays one)
+      const old = hkPj.get(), m = w === 4 ? "green" : old && old.m || (Math.random() < 0.5 ? "green" : "tee");
+      try { localStorage.setItem(PJ_KEY, JSON.stringify({ w, m, ready: !!(old && old.ready), room: "room", day: pjDay() })); } catch {}
     },
     end() { try { localStorage.removeItem(PJ_KEY); } catch {} }
   };
@@ -916,8 +920,8 @@
       if (hkSchool.on()) return "school";                                                                              // weekday morning: at Hawkins High, in no room at all
       if (hkPj.ready()) return hkPj.get().room || "room";                                                                 // got ready from the closet: they stay in bed
       let st = null; try { st = JSON.parse(localStorage.getItem(WHERE_KEY) || "null"); } catch {}
-      if (st && HK_PLACES.includes(st.p) && Date.now() < st.until) return st.p;
-      const house = hkHangoutToday(), opts = (house ? HK_HANGOUTS[house] : HK_PLACES).filter(x => !st || x !== st.p), p = opts[Math.floor(Math.random() * opts.length)];
+      if (st && (hkPj.get() ? HK_HANGOUTS.mike : HK_PLACES).includes(st.p) && Date.now() < st.until) return st.p;
+      const house = hkPj.get() ? "mike" : hkHangoutToday(), opts = (house ? HK_HANGOUTS[house] : HK_PLACES).filter(x => !st || x !== st.p), p = opts[Math.floor(Math.random() * opts.length)];
       hkWhere.set(p); return p;
     },
     here: place => hkWhere.get() === place,
@@ -15216,7 +15220,8 @@
       else if (kind === "can") { sv("rect", { x: x - 3.6, y: y - 10, width: 7.2, height: 11.5, rx: 1.6, fill: "#c9482e" }, g); sv("rect", { x: x - 3.6, y: y - 10, width: 7.2, height: 2, rx: 1, fill: "#cfd4de" }, g); }
       else if (kind === "walkie") { sv("rect", { x: x - 3.6, y: y - 12, width: 7.2, height: 15, rx: 1.4, fill: "#2a2a36", stroke: "#4a4a5a", "stroke-width": 0.6 }, g); sv("path", { d: `M${x - 1.4} ${y - 12} V${y - 21}`, stroke: "#4a4a5a", "stroke-width": 1.2 }, g); sv("rect", { x: x - 2.2, y: y - 9, width: 4.4, height: 3, fill: "#7a8a6a" }, g); }
     };
-    const { solveArm, drawArm, face, torsoA, torsoB, headA, headB } = bsKit(sv, anim, FIG);   // the figure drawing lives in bsKit
+    const { solveArm, drawArm, face, torsoA, torsoB, headA, headB, setPj } = bsKit(sv, anim, FIG);   // the figure drawing lives in bsKit
+    { const worn = ctx.lib["hawkins-kit"].hkPj.get(); if (worn) setPj(true, worn); }   // still in the pajamas from the closet
     const drawFig = (key, p) => {
       const F = FIG[key], isA = key === "a";
       clear(F.b1); clear(F.b2);
@@ -15878,7 +15883,8 @@
     sv("path", { d: "M54 440 H306 M50 454 H310", stroke: "#f0c47a", "stroke-width": 1, "stroke-dasharray": "5 4", opacity: 0.45 }, throwG);
     const armL = sv("g", {}, svg);
     const clear = n => { while (n.firstChild) n.removeChild(n.firstChild); };
-    const { drawArm, torsoA, torsoB, headA, headB, headShift } = bsKit(sv, anim, FIG);
+    const { drawArm, torsoA, torsoB, headA, headB, headShift, setPj } = bsKit(sv, anim, FIG);
+    { const worn = ctx.lib["hawkins-kit"].hkPj.get(); if (worn) setPj(true, worn); }   // still in the pajamas from the closet
     ["a", "b"].forEach(key => {
       const F = FIG[key], br = key === "a" ? 4.2 : 4.8;
       F.g1 = sv("g", {}, bodyL); F.g2 = sv("g", {}, armL); F.r1 = sv("g", {}, F.g1); F.r2 = sv("g", {}, F.g2);
@@ -16304,7 +16310,7 @@
     const TONIGHT = (() => { const d = new Date(Date.now() - 5 * 3600e3); return DAYS[(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % DAYS.length]; })();
     let telling = false, chosen = 0, finished = false;
     // closes the screen once; pj is what he went to bed in (0: closed without "all ready")
-    const finish = pj => { if (finished) return; finished = true; back.remove(); if (onClose) onClose(pj); };
+    const finish = pj => { if (finished) return; finished = true; back.remove(); if (onClose) onClose(pj, st.towel ? 0 : st.pj); };
     let showing = false, praised = false;
     const will = () => {
       const pj = PJ[st.pj], big = st.pj === 4, cocoa = act === "blow" || act === "sip" || act === "mug";
@@ -17700,7 +17706,7 @@
       const back = stage === "carpet" ? [["n", "They scramble up off the carpet and back under the comforter, one after the other. It’s late.", { reset: true }]] : [];
       const sunk = { dy: 22, L: "lap", R: "lap" };                                                                    // sunk down under the comforter, only their heads on the pillows
       const up = { dy: 0, mood: "smile", blush: true };
-      const ready = hkPj.ready(), outfit = ready ? hkPj.get() : hkPj.pick();                                            // not got ready at the closet: tonight's pajamas are picked at random
+      const ready = !!hkPj.get(), outfit = ready ? hkPj.get() : hkPj.pick();                                          // not got ready at the closet: tonight's pajamas are picked at random
       const changing = ready ? [] : [
         ["m", "Wait. We’re still in our clothes.", { ms: 1700, b: { look: -1, mood: "o" } }],
         ["w", "Pajamas. Right.", { ms: 1200, a: { mood: "calm", look: 1 } }],
@@ -17803,8 +17809,9 @@
       if (asleep || sleptAtWills) { say("Shh. Will’s already in bed. The closet can wait."); return; }
       if (hkWhere.school()) { say("Will’s at school. Getting him ready for bed can wait until he’s home."); return; }
       say("Mike’s closet. Time to get Will ready for bed.");
-      window.__ao3WillReady(pj => {
+      window.__ao3WillReady((pj, worn) => {
         if (pj) hkPj.pick(pj);
+        else if (worn) hkPj.wear(worn);
         else if (!away && !solo) return;      // closed early and they were already here: nothing changes
         leaving = true; hkWhere.call("room"); bfFade(sh, () => openMikesRoom());
       });
@@ -18028,7 +18035,7 @@
       else onBreath();                                                                                                  // the first z, on the first exhale
     };
     sh.onClose = () => { clearTimeout(tid); clearTimeout(tmTick); clearTimeout(tmDone); hideBubble(); if (voice) voice.stop(); amb.stop(); snd.stop(); };
-    if (!asleep && hkPj.ready()) { setPj(true, hkPj.get()); showLumps(true); }
+    if (!asleep && hkPj.get()) { setPj(true, hkPj.get()); showLumps(true); }
     if (asleep) { setPj(true, hkPj.get()); showLumps(true); P.a = Object.assign({}, MR_BASE.a, MR_SLEEP.a); P.b = Object.assign({}, MR_BASE.b, MR_SLEEP.b); drawFig("a", P.a); drawFig("b", P.b); setLamp("off"); setZz(true); }   // still asleep from last time: lamp out, z's rising
     else { start(); if (away) [FIG.a, FIG.b].forEach(F => { F.g1.style.display = F.g2.style.display = "none"; }); }    // otherwise they are in the bed from the moment you walk in (or nowhere in sight: they are elsewhere)
     let first = Math.floor(Math.random() * MOMS.length);
@@ -18522,7 +18529,8 @@
     const clear = n => { while (n.firstChild) n.removeChild(n.firstChild); };
     const propG = sv("g", {}, svg);                                                                                  // things lying on the island top
     const armL = sv("g", {}, svg);                                                                                   // arms and held things, in front of the island
-    const { drawArm, torsoA, torsoB, torsoC, headA, headB, headC, headShift } = bsKit(sv, anim, FIG);
+    const { drawArm, torsoA, torsoB, torsoC, headA, headB, headC, headShift, setPj } = bsKit(sv, anim, FIG);
+    { const worn = ctx.lib["hawkins-kit"].hkPj.get(); if (worn) setPj(true, worn); }   // still in the pajamas from the closet
     const wrapG = sv("g", {}, bodyL);                                                                               // arms that go around the other person's back: behind every body, so only the hand on the far side shows
     (mom ? ["a", "b", "c"] : ["a", "b"]).forEach(key => {
       const F = FIG[key], br = key === "a" ? 4.2 : key === "c" ? 5.2 : 4.8;
@@ -19144,7 +19152,8 @@
       front(Math.min(x0, x1) + 0.03, Math.max(x0, x1) - 0.03, 0.62, 1.02, 3.62, "url(#dn-cane)", {}, bodyL);
       front(Math.min(x0, x1) - 0.01, Math.max(x0, x1) + 0.01, 1.04, 1.14, 3.62, "#6a3620", {}, bodyL);
     });
-    const { drawArm, torsoA, torsoB, headA, headB } = bsKit(sv, anim, FIG);
+    const { drawArm, torsoA, torsoB, headA, headB, setPj } = bsKit(sv, anim, FIG);
+    { const worn = ctx.lib["hawkins-kit"].hkPj.get(); if (worn) setPj(true, worn); }   // still in the pajamas from the closet
     ["a", "b"].forEach(key => {
       const Fg = FIG[key], br = key === "a" ? 4.2 : 4.8;
       Fg.g1 = sv("g", {}, bodyL); Fg.r1 = sv("g", {}, Fg.g1);
