@@ -16346,12 +16346,55 @@
     const stage = el("div", "background:linear-gradient(#35527e 78%,#5a2a30 78%);border-radius:12px", "", box);
     const say = el("div", "text-align:center;font-style:italic;font-size:14px;min-height:38px;padding:8px 4px 2px", "He’s still in yesterday’s shirt, hair everywhere.", box);
     const row = el("div", "display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px", "", box);
+    // ── sounds for each task, all made here with Web Audio (no files). The context is opened on the first tap, as phones require ──
+    let ac = null, noiseBuf = null, motor = null; const last = {};
+    const audio = () => {
+      try {
+        if (!ac) {
+          ac = new (window.AudioContext || window.webkitAudioContext)();
+          noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+          const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        if (ac.state === "suspended") ac.resume();
+      } catch {}
+      return ac;
+    };
+    const env = (vol, at, dur, fade) => { const g = ac.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + fade); g.gain.setValueAtTime(vol, at + dur - fade); g.gain.linearRampToValueAtTime(0.0001, at + dur); g.connect(ac.destination); return g; };
+    const hiss = (type, freq, vol, dur, delay = 0, fade = dur / 3) => {
+      if (!audio()) return; const at = ac.currentTime + delay, n = ac.createBufferSource(), f = ac.createBiquadFilter();
+      n.buffer = noiseBuf; n.loop = true; f.type = type; f.frequency.value = freq; n.connect(f); f.connect(env(vol, at, dur, fade)); n.start(at); n.stop(at + dur);
+    };
+    const note = (freq, vol, dur, delay = 0) => {
+      if (!audio()) return; const at = ac.currentTime + delay, o = ac.createOscillator(); o.frequency.value = freq; o.connect(env(vol, at, dur, 0.02)); o.start(at); o.stop(at + dur);
+    };
+    const every = (name, ms, fn) => { const now = Date.now(); if (now - (last[name] || 0) >= ms) { last[name] = now; fn(); } };
+    const SFX = {
+      shower: () => { hiss("highpass", 1800, 0.09, 3.4, 0.55, 0.3); for (let i = 0; i < 24; i++) note(900 + Math.random() * 900, 0.02, 0.06, 0.7 + i * 0.13); },
+      brush: () => every("brush", 230, () => hiss("bandpass", 2600, 0.14, 0.18)),
+      tooth: () => every("tooth", 120, () => hiss("bandpass", 5200, 0.12, 0.09)),
+      face: () => every("face", 260, () => hiss("lowpass", 900, 0.16, 0.22)),
+      rustle: () => [0, 0.11, 0.24].forEach(d => hiss("bandpass", 1500, 0.1, 0.1, d)),
+      cuddle: () => [392, 494, 587].forEach((f, i) => note(f, 0.07, 1.2, i * 0.18)),
+      ready: () => [659, 587, 523, 392].forEach((f, i) => note(f, 0.08, 0.6, i * 0.32))
+    };
+    // the hair dryer hums for as long as you hold it on the screen
+    const dryerOn = () => {
+      if (motor || !audio()) return;
+      const g = ac.createGain(), n = ac.createBufferSource(), f = ac.createBiquadFilter(), o = ac.createOscillator(), og = ac.createGain();
+      g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.linearRampToValueAtTime(1, ac.currentTime + 0.15); g.connect(ac.destination);
+      n.buffer = noiseBuf; n.loop = true; f.type = "lowpass"; f.frequency.value = 1400; const ng = ac.createGain(); ng.gain.value = 0.12; n.connect(f); f.connect(ng); ng.connect(g);
+      o.type = "triangle"; o.frequency.value = 190; og.gain.value = 0.03; o.connect(og); og.connect(g); n.start(); o.start(); motor = { g, n, o };
+    };
+    const dryerOff = () => {
+      if (!motor) return; const { g, n, o } = motor; motor = null;
+      g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.06); n.stop(ac.currentTime + 0.3); o.stop(ac.currentTime + 0.3);
+    };
     // brushing by hand: pick up the brush, then drag it through his hair
     let tool = "", down = null, stroked = 0, scrubbed = 0, brushed = 0, onFace = false, toothAt = null, hugging = false, hugT = 0, usedTool = false, showering = false, underWater = false, showerFx = null, rubbed = 0;
     // the shower: a curtain swishes across below his chin, the water runs, and he comes out wrapped in a towel
     const shower = () => {
       const fx = sv("g", { "pointer-events": "none" });
-      showering = true;
+      showering = true; SFX.shower();
       sv("path", { d: "M100 -2 V2", stroke: "#c9ced8", "stroke-width": 3 }, fx);
       sv("path", { d: "M87 8 Q88 1 100 1 Q112 1 113 8 Z", fill: "#c9ced8", stroke: "#8a92a6", "stroke-width": 0.8 }, fx);
       for (let i = 0; i < 22; i++) {
@@ -16394,23 +16437,27 @@
     };
     stage.style.position = "relative"; stage.style.overflow = "hidden";
     // (GRIP is the spot on the handle that sits under the finger; HEAD is where the bristles end up from there, in screen px)
-    const GRIP = [31, 90], HEAD = [-45, -40];
-    const brush = el("div", `position:absolute;display:none;width:44px;height:108px;margin:-${GRIP[1]}px 0 0 -${GRIP[0]}px;pointer-events:none;transform:rotate(-35deg);transform-origin:${GRIP[0]}px ${GRIP[1]}px;filter:drop-shadow(0 3px 3px #0006)`, "", stage.parentNode);
+    const GRIP = [23, 68], HEAD = [-45, -40], BRUSH_HEAD = [-40, -28];      // the smaller brush reaches a little less far
+    const brush = el("div", `position:absolute;display:none;width:33px;height:81px;margin:-${GRIP[1]}px 0 0 -${GRIP[0]}px;pointer-events:none;transform:rotate(-35deg);transform-origin:${GRIP[0]}px ${GRIP[1]}px;filter:drop-shadow(0 3px 3px #0006)`, "", stage.parentNode);
     // a hair brush seen side on: wooden back and handle, a pink pad, and long ball-tipped spikes standing out from it
     const spikes = [11, 17, 23, 29, 35, 41, 47, 53].map(y => `<path d="M24 ${y}L7 ${y - 2}" stroke="#3b2a24" stroke-width="2.2" stroke-linecap="round"/><circle cx="6.5" cy="${y - 2}" r="2.1" fill="#3b2a24"/>`).join("");
-    brush.innerHTML = `<svg viewBox="0 0 44 108" width="44" height="108">${spikes}<rect x="21" y="5" width="9" height="54" rx="4.5" fill="#e7a6a1" stroke="#b9706d" stroke-width="1.2"/><path d="M27 5Q40 6 40 30Q40 48 35 57Q33 64 35 72L36 97Q36 104 31 104Q26 104 26 97L27 72Q28 62 27 57Z" fill="#b9814f" stroke="#6b4426" stroke-width="1.4" stroke-linejoin="round"/><path d="M35 14Q37.500 30 33 50M31 70V96" stroke="#d9a975" stroke-width="2" stroke-linecap="round" fill="none"/></svg>`;
+    brush.innerHTML = `<svg viewBox="0 0 44 108" width="33" height="81">${spikes}<rect x="21" y="5" width="9" height="54" rx="4.5" fill="#e7a6a1" stroke="#b9706d" stroke-width="1.2"/><path d="M27 5Q40 6 40 30Q40 48 35 57Q33 64 35 72L36 97Q36 104 31 104Q26 104 26 97L27 72Q28 62 27 57Z" fill="#b9814f" stroke="#6b4426" stroke-width="1.4" stroke-linejoin="round"/><path d="M35 14Q37.500 30 33 50M31 70V96" stroke="#d9a975" stroke-width="2" stroke-linecap="round" fill="none"/></svg>`;
     // a little blue towel with yellow stars, held by its bottom corner the same way
     const towel = el("div", `position:absolute;display:none;width:60px;height:60px;margin:-54px 0 0 -52px;pointer-events:none;filter:drop-shadow(0 3px 3px #0006)`, "", stage.parentNode);
     const stars = [[17, 17], [38, 14], [28, 30], [13, 39], [43, 34], [34, 45]].map(([x, y]) => `<text x="${x}" y="${y}" font-size="11" text-anchor="middle" dominant-baseline="middle" fill="#ffd94a">★</text>`).join("");
     towel.innerHTML = `<svg viewBox="0 0 60 60" width="60" height="60"><path d="M8 7Q22 2 34 6Q46 10 53 6Q51 20 54 31Q57 44 53 53Q40 50 30 54Q18 58 7 52Q10 40 6 29Q3 18 8 7Z" fill="#5b93d6" stroke="#2f5c96" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 47Q20 51 30 48Q42 45 52 47" stroke="#a9cbf0" stroke-width="2.5" fill="none"/>${stars}</svg>`;
+    // a pink hair dryer, held by the handle, nozzle towards his head, with little puffs of warm air
+    const dryer = el("div", `position:absolute;display:none;width:84px;height:72px;margin:-54px 0 0 -56px;pointer-events:none;filter:drop-shadow(0 3px 3px #0006)`, "", stage.parentNode);
+    dryer.innerHTML = `<svg viewBox="0 0 84 72" width="84" height="72" style="overflow:visible"><g transform="rotate(20 46 26)"><path class="wr-air" d="M13 19q-5-3-10 0M13 27q-6 0-11 0M13 35q-5 3-10 1" stroke="#dcecff" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M48 36L60 34L68 64Q69 69 63 70Q58 71 56 66Z" fill="#c9807c" stroke="#8f504d" stroke-width="1.4" stroke-linejoin="round"/><path d="M16 18L32 16Q38 9 52 10Q70 12 70 26Q70 41 52 42Q38 43 32 36L16 34Z" fill="#e7a6a1" stroke="#8f504d" stroke-width="1.4" stroke-linejoin="round"/><rect x="14" y="17" width="7" height="18" rx="2" fill="#4a4f66" stroke="#2c3044"/><circle cx="54" cy="26" r="9" fill="#f6c9c5" stroke="#8f504d" stroke-width="1.2"/><path d="M50 23h8M49 26h10M50 29h8" stroke="#8f504d" stroke-width="1.2" stroke-linecap="round"/></g></svg>`;
+    dryer.querySelector(".wr-air").animate([{ transform: "translateX(3px)", opacity: 0.3 }, { transform: "translateX(-4px)", opacity: 1 }], { duration: 420, iterations: Infinity });
     const art = el("div", "", "", stage);
     const point = e => {                                    // where the finger is, in the picture's own units
       const sv0 = art.querySelector("svg"), m = sv0 && sv0.getScreenCTM(); if (!m) return null;
-      const q = new DOMPoint(e.clientX + HEAD[0], e.clientY + HEAD[1]).matrixTransform(m.inverse()); return { x: q.x, y: q.y };
+      const q = new DOMPoint(e.clientX + (tool === "brush" ? BRUSH_HEAD : HEAD)[0], e.clientY + (tool === "brush" ? BRUSH_HEAD : HEAD)[1]).matrixTransform(m.inverse()); return { x: q.x, y: q.y };
     };
-    const held = () => tool === "towel" || tool === "dry" ? towel : brush;
+    const held = () => tool === "dry" ? dryer : tool === "towel" ? towel : brush;
     const moveTool = e => { if (tool === "tooth") return; const r = stage.getBoundingClientRect(), n = held(); n.style.left = (e.clientX - r.left) + "px"; n.style.top = (e.clientY - r.top) + "px"; };
-    stage.appendChild(brush); stage.appendChild(towel);
+    stage.appendChild(brush); stage.appendChild(towel); stage.appendChild(dryer);
     stage.addEventListener("click", e => {             // a tap on Will when you aren't holding anything
       const root = art.querySelector("svg"), m = root && root.getScreenCTM(); if (usedTool || showering || tool || !m) return;
       const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
@@ -16418,12 +16465,13 @@
       hearts(q.x, q.y - 8, 1);
       say.textContent = ["He smiles at you.", "He leans into your hand.", "His ears go a little pink."][Math.floor(Math.random() * 3)];
     });
-    stage.addEventListener("pointerdown", e => { usedTool = !!tool; if (!tool) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); down = point(e); moveTool(e); if (tool === "tooth" && down) { toothAt = down; placeTooth(); } });
+    stage.addEventListener("pointerdown", e => { usedTool = !!tool; if (!tool) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); down = point(e); moveTool(e); if (tool === "dry") dryerOn(); if (tool === "tooth" && down) { toothAt = down; placeTooth(); } });
     stage.addEventListener("pointermove", e => {
       if (!tool || !down) return;
       const q = point(e); moveTool(e); if (!q) return;
       const step = Math.min(30, Math.hypot(q.x - down.x, q.y - down.y));
       down = q;
+      if (step > 1) { if (tool === "brush") SFX.brush(); else if (tool === "tooth") SFX.tooth(); else if (tool === "towel") SFX.face(); }
       if (tool === "towel") {             // his eyes stay shut while the towel is on his face
         const on = q.x > 76 && q.x < 124 && q.y > 28 && q.y < 80;
         if (on !== onFace) { onFace = on; draw(); }
@@ -16439,12 +16487,12 @@
         if (brushed >= 120) { st.teeth = 1; hold(""); draw(); say.textContent = "All brushed. He closes his mouth, minty fresh."; }
         return;
       }
-      if (tool === "dry") {          // rubbing his head: one drop goes at a time, then the hair goes fluffy
+      if (tool === "dry") {          // blow-drying his head: one drop goes at a time, then the hair goes fluffy
         if (!st.wet || !(q.x > 62 && q.x < 138 && q.y > 0 && q.y < 80)) return;
         rubbed += step;
         if (rubbed >= 80) {
           rubbed = 0; st.wet--; if (!st.wet) st.fluffy = 1; draw();
-          say.textContent = st.wet ? "Rub, rub. He giggles under the towel." : "All dry. His hair has gone soft and fluffy.";
+          say.textContent = st.wet ? "Whirr. He closes his eyes in the warm air." : "All dry. His hair has gone soft and fluffy.";
         }
         return;
       }
@@ -16454,17 +16502,17 @@
         say.textContent = st.hair < 3 ? "Gently, from the ends. He leans into the brush." : "All smooth and shiny. His eyes are getting heavy.";
       }
     });
-    ["pointerup", "pointercancel"].forEach(t => stage.addEventListener(t, () => { down = null; if (onFace) { onFace = false; draw(); } }));
+    ["pointerup", "pointercancel"].forEach(t => stage.addEventListener(t, () => { down = null; dryerOff(); if (onFace) { onFace = false; draw(); } }));
     const hold = name => {             // "brush", "towel", "tooth" or "" for nothing
-      tool = name; down = null; onFace = false; hugging = false; clearTimeout(hugT); brushed = 0; toothAt = { x: 132, y: 74 };
+      dryerOff(); tool = name; down = null; onFace = false; hugging = false; clearTimeout(hugT); brushed = 0; toothAt = { x: 132, y: 74 };
       stage.style.touchAction = name ? "none" : "";                // so a stroke doesn't scroll the screen
-      brush.style.display = name === "brush" ? "block" : "none"; towel.style.display = name === "towel" || name === "dry" ? "block" : "none";
+      brush.style.display = name === "brush" ? "block" : "none"; towel.style.display = name === "towel" ? "block" : "none"; dryer.style.display = name === "dry" ? "block" : "none";
       const n = held(); n.style.left = "84%"; n.style.top = "44%";
     };
     const draw = () => { art.innerHTML = `<svg viewBox="${hugging ? "40 14 120 168" : "0 0 200 280"}" style="display:block;width:100%;height:${hugging ? "44vh" : "auto"};max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
-    const btn = (label, fn) => { const b = el("button", "box-sizing:border-box;width:100%;height:34px;min-height:0;margin:0;background:#262f52;border:1px solid #5a5f8a;border-radius:17px;padding:0 4px;color:inherit;font:inherit;font-size:13px;line-height:1;white-space:nowrap;-webkit-text-size-adjust:100%;text-size-adjust:100%", label, row); b.onclick = () => { if (showering && label !== "close") return; const line = fn(); draw(); if (line) say.textContent = line; }; };
+    const btn = (label, fn) => { const b = el("button", "box-sizing:border-box;width:100%;height:34px;min-height:0;margin:0;background:#262f52;border:1px solid #5a5f8a;border-radius:17px;padding:0 4px;color:inherit;font:inherit;font-size:13px;line-height:1;white-space:nowrap;-webkit-text-size-adjust:100%;text-size-adjust:100%", label, row); b.onclick = () => { if (showering && label !== "close") return; audio(); const wasTowel = st.towel; const line = fn(); draw(); if (!wasTowel && /pyjamas|socks|hold/.test(label) || wasTowel && /pyjamas/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; };
     btn("🚿 shower", () => { hold(""); if (st.towel) return "He’s already showered and snug in his towel."; setTimeout(shower); return "The curtain swishes shut and the water comes on."; });
-    btn("💨 dry hair", () => { hold(tool === "dry" ? "" : "dry"); return !tool ? "You put the towel down." : st.wet ? "Rub the towel over his head." : "His hair is already dry."; });
+    btn("💨 dry hair", () => { hold(tool === "dry" ? "" : "dry"); return !tool ? "You put the hair dryer down." : st.wet ? "Move the hair dryer over his head." : "His hair is already dry."; });
     btn("👕 pyjamas", () => { st.towel = 0; st.pj = st.pj % 4 + 1; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
     btn("🪮 brush hair", () => { hold(tool === "brush" ? "" : "brush"); draw(); return !tool ? "You put the brush down." : st.hair < 3 ? "Drag the brush through his hair." : "It’s already smooth, but he likes being brushed."; });
     btn("🪥 teeth", () => { hold(tool === "tooth" ? "" : "tooth"); return !tool ? "You put the toothbrush down." : "Brush back and forth over his teeth."; });
@@ -16478,9 +16526,9 @@
       setTimeout(() => { const g = art.querySelector("svg"); if (g) g.animate([{ transform: "rotate(0deg) scale(.94)" }, { transform: "rotate(-1.6deg) scale(1)", offset: 0.3 }, { transform: "rotate(1.6deg)", offset: 0.65 }, { transform: "rotate(0deg)" }], { duration: 2800, easing: "ease-in-out" }); hearts(134, 62, 3); });
       return "You wrap him up in a hug. He tucks his head against you.";
     });
-    btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; setTimeout(() => back.remove(), 1600); return "He yawns. “Okay. Bed.”"; });
+    btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; SFX.ready(); setTimeout(() => back.remove(), 1600); return "He yawns. “Okay. Bed.”"; });
     btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0, towel: 0, wet: 0, fluffy: 0 }); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
-    btn("close", () => { back.remove(); });
+    btn("close", () => { dryerOff(); back.remove(); });
     draw();
   };
 
