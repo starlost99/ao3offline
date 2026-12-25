@@ -16411,12 +16411,12 @@
       if (st.cut && !held2 && !showing) {          // on his forearm: the little red nick, then the plaster (with a heart once it is kissed)
         const c = sv("g", { transform: `translate(-25.9 ${big ? 37 : 38}) rotate(${big ? 2 : 6})` }, ag);
         if (st.cut === 1) {
-          sv("ellipse", { cx: 0, cy: 0, rx: 3.6, ry: 2.2, fill: "#e8837f", opacity: 0.45 }, c);
+          sv("ellipse", { cx: 0, cy: 0, rx: 3, ry: 2, fill: "#e8837f", opacity: 0.45 }, c);
           sv("path", { d: "M-2.4 1 L2.4 -1", stroke: "#b8323c", "stroke-width": 1, "stroke-linecap": "round", fill: "none" }, c);
         } else {
-          sv("rect", { x: -5.4, y: -2.5, width: 10.8, height: 5, rx: 2.5, fill: "#e9b98a", stroke: "#a8744c", "stroke-width": 0.6 }, c);
-          sv("rect", { x: -2, y: -2.1, width: 4, height: 4.2, fill: "#f6d9b4" }, c);
-          if (st.cut === 3) sv("text", { x: 0, y: 1.6, fill: "#d9566f", "font-size": 4.6, "text-anchor": "middle" }, c).textContent = "♥";
+          sv("rect", { x: -3.1, y: -2, width: 6.2, height: 4, rx: 1.2, fill: "#e9b98a", stroke: "#a8744c", "stroke-width": 0.6 }, c);
+          sv("rect", { x: -1.6, y: -1.7, width: 3.2, height: 3.4, fill: "#f6d9b4" }, c);
+          if (st.cut === 3) sv("text", { x: 0, y: 1.3, fill: "#d9566f", "font-size": 3.6, "text-anchor": "middle" }, c).textContent = "♥";
         }
       }
       if (st.pj === 2) [[-15, 20], [11, 28], [-10, 42], [15, 47], [-19, 53], [8, 14]].forEach(([x, y]) => { sv("text", { x, y, fill: pj[2], "font-size": 6 }, body).textContent = "★"; });
@@ -16426,14 +16426,12 @@
         body.querySelectorAll('circle[r="1.3"], path[d="M0 9 V58"]').forEach(n => n.remove());
         const add = (d, fill, stroke, w) => sv("path", { d, fill, stroke, "stroke-width": w, "stroke-linejoin": "round", "stroke-linecap": "round" }, body);
         const ys = [14, 26, 38, 50], n = st.fixed, from = n ? ys[n - 1] : 8;
-        add("M1 56 L17 56 L16 68 Q8 67 2 64 Z", main, edge, 0.8);          // one front hangs lower than the other
         if (n) add(`M0 9 V${from}`, "none", trim, 1);
-        add(`M0 ${from}` + ys.slice(n).map(y => ` Q-1 ${y - 3} 4 ${y + 4} Q5 ${y + 7} 1 ${y + 8}`).join("") + " L2 64", "none", trim, 1.4);
+        add(`M0 ${from}` + ys.slice(n).map(y => ` Q-1 ${y - 3} 4 ${y + 4} Q5 ${Math.min(y + 7, 56)} 1 ${Math.min(y + 8, 55)}`).join(""), "none", trim, 1.4);
         ys.forEach((y, i) => {
           if (i >= n) add(`M0 ${y - 4} Q-7 ${y + 1} 1 ${y + 4} Q-2 ${y} 0 ${y - 4} Z`, "#3a2c3c", edge, 0.6);          // the gap where the cloth bunches
           sv("circle", { cx: i < n ? 0 : 3.5, cy: i < n ? y : y + 5, r: 1.3, fill: "#f6f2e8", stroke: edge, "stroke-width": 0.5 }, body);
         });
-        if (!n) add("M4.4 -11.4 Q9 -15 13 -11 L4 3 Z", trim, edge, 0.5);          // one collar point sticks up until the top button is right
       }
       // whatever he is holding sits between his chest and his hands
       let h = "";
@@ -16467,7 +16465,7 @@
       }
       // the head, exactly as drawn elsewhere
       const head = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
-      headA(head, { head: [0, 0, mike ? (mike === "hug" ? 10 : 4) : tickled ? tickled * 9 : hugging || blanket ? 9 : st.hair === 3 ? 3 : 0], mood: tool === "tooth" || mike || showing || tickled ? "smile" : "calm", eyes: praised || tickled || mike || hugging || showering || act === "mug" ? "happy" : onFace || act === "yawn" || act === "rub" || act === "sip" || blanket ? "closed" : "open", blush: praised || !!tickled || !!mike || hugging || blanket || act === "cling" });
+      headA(head, { head: [0, 0, mike ? (mike === "hug" ? 10 : 4) : tickled ? tickled * 9 : hugging || blanket ? 9 : st.hair === 3 ? 3 : 0], mood: tool === "tooth" || mike || showing || tickled || kissed ? "smile" : "calm", eyes: praised || tickled || kissed || mike || hugging || showering || act === "mug" ? "happy" : onFace || act === "yawn" || act === "rub" || act === "sip" || blanket ? "closed" : "open", blush: praised || !!kissed || !!tickled || !!mike || hugging || blanket || act === "cling" });
       if (blanket && !mike && !still) {          // dozing: his head slowly droops, catches itself, and droops again
         const nod = sv("g", {}, root); nod.appendChild(head);
         sv("animateTransform", { attributeName: "transform", type: "rotate", values: "0 100 72;2 100 72;7 100 72;-1 100 72;0 100 72", keyTimes: "0;.35;.72;.82;1", dur: "4.6s", repeatCount: "indefinite" }, nod);
@@ -16484,6 +16482,8 @@
         }
       }
       if (!st.face) [[8, -17, 2.4], [11, -19, 1.3]].forEach(([cx, cy, r]) => sv("circle", { cx, cy, r, fill: "#6a5a4a", opacity: scrubbed >= 110 ? 0.22 : 0.5 }, head));
+      if (kissed)          // your kiss, left on the cheek you tapped for a moment
+        sv("path", { d: "M-3.4 0 Q-2.2 -2.6 0 -1.1 Q2.2 -2.6 3.4 0 Q0 3.6 -3.4 0 Z M-3.4 0 Q0 1 3.4 0", fill: "#d9566f", opacity: 0.7, transform: `translate(${kissed * 10} -18) rotate(${kissed * -14}) scale(.7)` }, head);
       const drops = [[-17, -30], [15, -38], [-4, -47], [21, -19]];
       drops.slice(0, underWater ? 4 : st.wet || 0).forEach(([x, y]) => sv("path", { d: `M${x} ${y} q3 4.4 0 6 q-3 -1.6 0 -6 Z`, fill: "#bfe0ff" }, head));      // still-wet hair
       // warm cocoa: blow, sip, then a milk moustache that stays until you wipe it
@@ -16635,6 +16635,7 @@
       rustle: () => [0, 0.2].forEach(d => hiss("lowpass", 650, 0.055, 0.3, d, 0.13)),      // a soft fabric whisper
       sparkle: () => [1319, 1568, 1976, 2637].forEach((f, i) => note(f, 0.022, 0.45, i * 0.09)),
       button: () => { hiss("lowpass", 650, 0.05, 0.22); note(880 + st.fixed * 110, 0.035, 0.12, 0.08); },
+      smooch: () => { hiss("bandpass", 2400, 0.09, 0.08); note(1320, 0.03, 0.08, 0.07); },
       giggle: () => [880, 1175, 988, 1319, 1109].forEach((f, i) => note(f, 0.04, 0.09, i * 0.11)),
       cuddle: () => [392, 494, 587].forEach((f, i) => note(f, 0.07, 1.2, i * 0.18)),
       ready: () => [659, 587, 523, 392].forEach((f, i) => note(f, 0.08, 0.6, i * 0.32))
@@ -16652,7 +16653,7 @@
       g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.06); n.stop(ac.currentTime + 0.3); o.stop(ac.currentTime + 0.3);
     };
     // brushing by hand: pick up the brush, then drag it through his hair
-    let act = "", clung = false, turn = 0, actT = 0, tool = "", down = null, stroked = 0, scrubbed = 0, brushed = 0, onFace = false, toothAt = null, hugging = false, hugT = 0, mike = "", mikeT = 0, mikeN = 0, usedTool = false, showering = false, underWater = false, showerFx = null, rubbed = 0, tickled = 0, tickT = 0, tickN = 0;
+    let act = "", clung = false, turn = 0, actT = 0, tool = "", down = null, stroked = 0, scrubbed = 0, brushed = 0, onFace = false, toothAt = null, hugging = false, hugT = 0, mike = "", mikeT = 0, mikeN = 0, usedTool = false, showering = false, underWater = false, showerFx = null, rubbed = 0, tickled = 0, tickT = 0, tickN = 0, kissed = 0, kissT = 0, kissN = 0;
     // the shower: a curtain swishes across below his chin, the water runs, and he comes out wrapped in a towel
     const shower = () => {
       const fx = sv("g", { "pointer-events": "none" });
@@ -16824,6 +16825,14 @@
         hearts(100 + off, q.y - 20, 2);
         say.textContent = ["He squirms and giggles. “Stop, that tickles!”", "He folds sideways, giggling into his shoulder.", "“No fair!” He’s laughing too hard to get away.", "He snorts, then looks very embarrassed about snorting."][tickN++ % 4];
         tickT = setTimeout(() => { tickled = 0; if (back.isConnected) draw(); }, 1600);
+        return;
+      }
+      // a tap on either cheek: you kiss it
+      if (Math.abs(q.x - 100) >= 6 && Math.abs(q.x - 100) <= 20 && q.y > 49 && q.y < 67 && !showing && !mike && act !== "blow" && act !== "sip" && act !== "mug") {
+        clearTimeout(actT); clearTimeout(kissT); act = ""; kissed = q.x < 100 ? -1 : 1; SFX.smooch(); draw();
+        hearts(100 + kissed * 14, 52, 3);
+        say.textContent = ["You kiss his cheek. He goes pink and smiles.", "Smooch. He presses the spot with his fingers, like he’s keeping it there.", "You kiss his cheek. “What was that for?” He doesn’t wait for an answer, just beams."][kissN++ % 3];
+        kissT = setTimeout(() => { kissed = 0; if (back.isConnected) draw(); }, 1800);
         return;
       }
       hearts(q.x, q.y - 8, 1);
