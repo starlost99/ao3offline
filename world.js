@@ -16269,6 +16269,7 @@
       const cloth = !pj ? "url(#bs-plaid)" : big ? "#b9bcc8" : st.pj === 1 ? "#9fbad6" : pj[1];
       const line = !pj ? "#5a2e3c" : big ? "#7f8392" : st.pj === 1 ? "#5f7ea3" : "#2a2236";
       const cuff = !pj ? "#2b3862" : big ? "#8c3a42" : st.pj === 1 ? "#e9eef5" : pj[2];
+      const held2 = st.hug || hugging;
       [-1, 1].forEach(sd => {
         const a = sv("g", { transform: `scale(${sd} 1)` }, ag);
         const shape = (d, f) => sv("path", { d, fill: f, stroke: line, "stroke-width": 0.8, "stroke-linejoin": "round" }, a);
@@ -16276,16 +16277,16 @@
         if (big) {          // the tee already has its sleeves: just the bare arm coming out of them
           // upper arm goes BEHIND the tee, starting up inside the sleeve, so the shirt hides where it joins
           const under = sv("g", { transform: `scale(${sd} 1)` }); g.insertBefore(under, body);
-          sv("path", { d: st.hug ? "M26 12 L28 32" : "M26 12 L27 46", fill: "none", stroke: "#ecc6a6", "stroke-width": 6.4, "stroke-linecap": "round" }, under);
-          if (st.hug) skin("M28 32 L12 35");          // the forearm crosses in front
-        } else if (st.hug) {
+          sv("path", { d: held2 ? "M26 12 L28 32" : "M26 12 L27 46", fill: "none", stroke: "#ecc6a6", "stroke-width": 6.4, "stroke-linecap": "round" }, under);
+          if (held2) skin("M28 32 L12 35");          // the forearm crosses in front
+        } else if (held2) {
           shape("M11 -5 Q23 -4 25.5 8 L31 28 Q33 37 25 39 L13 40 L12 31 L22 28 L18 12 Z", cloth);
           shape("M14.6 30.6 L15.4 39.8 L11.4 40 L10.6 31 Z", cuff);
         } else {
           shape("M11 -5 Q23 -4 25.5 8 L30.5 44 L22.5 45.5 L18.5 13 Z", cloth);
           shape("M22 42 L30 40.6 L30.6 45.4 L22.6 46.8 Z", cuff);
         }
-        sv("circle", { cx: st.hug ? 9 : 26.8, cy: st.hug ? 35.5 : 49.5, r: 4.4, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.6 }, a);
+        sv("circle", { cx: held2 ? 9 : 26.8, cy: held2 ? 35.5 : 49.5, r: 4.4, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.6 }, a);
       });
       if (st.pj === 2) [[-15, 20], [11, 28], [-10, 42], [15, 47], [-19, 53], [8, 14]].forEach(([x, y]) => { sv("text", { x, y, fill: pj[2], "font-size": 6 }, body).textContent = "★"; });
       if (st.pj === 3) [20, 34, 48].forEach(y => sv("path", { d: `M-24 ${y} H24`, stroke: pj[2], "stroke-width": 1.6, opacity: 0.8 }, body));
@@ -16306,7 +16307,7 @@
       if (h) { const hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); hg.innerHTML = h; root.insertBefore(hg, arms); }
       // the head, exactly as drawn elsewhere
       const head = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
-      headA(head, { head: [0, 0, st.hair === 3 ? 3 : 0], mood: st.teeth ? "smile" : "calm", eyes: onFace ? "closed" : st.hair === 3 && st.face ? "happy" : "open" });
+      headA(head, { head: [0, 0, hugging ? 9 : st.hair === 3 ? 3 : 0], mood: tool === "tooth" ? "smile" : "calm", eyes: hugging ? "happy" : onFace ? "closed" : "open", blush: hugging });
       // bedhead: loose tufts that the brush takes down one at a time
       ["M-12 -45 Q-16 -52 -21 -48", "M-1 -48 Q0 -55 6 -53", "M13 -43 Q19 -49 22 -43"].slice(st.hair).forEach(d => sv("path", { d, fill: "none", stroke: "#4a3127", "stroke-width": 2.2, "stroke-linecap": "round" }, head));
       if (!st.face) [[8, -17, 2.4], [11, -19, 1.3]].forEach(([cx, cy, r]) => sv("circle", { cx, cy, r, fill: "#6a5a4a", opacity: scrubbed >= 110 ? 0.22 : 0.5 }, head));
@@ -16321,7 +16322,28 @@
     const say = el("div", "text-align:center;font-style:italic;font-size:14px;min-height:38px;padding:8px 4px 2px", "He’s still in yesterday’s shirt, hair everywhere.", box);
     const row = el("div", "display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:6px", "", box);
     // brushing by hand: pick up the brush, then drag it through his hair
-    let tool = "", down = null, stroked = 0, scrubbed = 0, onFace = false;
+    let tool = "", down = null, stroked = 0, scrubbed = 0, brushed = 0, onFace = false, toothAt = null, hugging = false, hugT = 0, usedTool = false;
+    // little hearts that float up from a spot (in the picture's units); they live outside the picture so a redraw doesn't wipe them
+    const hearts = (x, y, n) => {
+      const root = art.querySelector("svg"), m = root && root.getScreenCTM(); if (!m) return;
+      const q = new DOMPoint(x, y).matrixTransform(m), r = stage.getBoundingClientRect();
+      for (let i = 0; i < n; i++) {
+        const h = el("div", `position:absolute;left:${q.x - r.left + (i - (n - 1) / 2) * 16}px;top:${q.y - r.top}px;margin:-10px 0 0 -7px;color:#f2a0b8;font-size:${i % 2 ? 13 : 17}px;pointer-events:none;opacity:0`, "♥", stage);
+        h.animate([{ transform: "translateY(0) scale(.6)", opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: `translate(${i % 2 ? 8 : -8}px,-46px) scale(1)`, opacity: 0 }], { duration: 1500, delay: i * 180, fill: "forwards" });
+        setTimeout(() => h.remove(), 1600 + i * 180);
+      }
+    };
+    // the toothbrush is drawn inside the picture, in its units, so it stays in proportion to his face on any screen (bristles at 0,0; about 2/3 of his face wide)
+    const placeTooth = () => {
+      const root = art.querySelector("svg"); if (!root || tool !== "tooth") return;
+      let t = root.querySelector("#wr-tooth");
+      if (!t) {
+        t = sv("g", { id: "wr-tooth", "pointer-events": "none" }, root);
+        sv("path", { d: "M-3.4 0.6 L4 0.6 Q8 1.2 12 2 L27 2 Q29.4 3.5 27 5 L12 5 Q8 4.6 4 3.2 L-3.4 3.2 Q-5 1.9 -3.4 0.6 Z", fill: "#e8a33d", stroke: "#8a5a1c", "stroke-width": 0.6, "stroke-linejoin": "round" }, t);
+        [-3, -1.4, 0.2, 1.8, 3.4].forEach(x => sv("path", { d: `M${x} 0.6 V-2.2`, stroke: "#f7fbff", "stroke-width": 1.2, "stroke-linecap": "round" }, t));
+      }
+      t.setAttribute("transform", `translate(${toothAt.x} ${toothAt.y}) rotate(20)`);
+    };
     stage.style.position = "relative"; stage.style.overflow = "hidden";
     // (GRIP is the spot on the handle that sits under the finger; HEAD is where the bristles end up from there, in screen px)
     const GRIP = [31, 90], HEAD = [-45, -40];
@@ -16339,9 +16361,16 @@
       const q = new DOMPoint(e.clientX + HEAD[0], e.clientY + HEAD[1]).matrixTransform(m.inverse()); return { x: q.x, y: q.y };
     };
     const held = () => tool === "towel" ? towel : brush;
-    const moveTool = e => { const r = stage.getBoundingClientRect(), n = held(); n.style.left = (e.clientX - r.left) + "px"; n.style.top = (e.clientY - r.top) + "px"; };
+    const moveTool = e => { if (tool === "tooth") return; const r = stage.getBoundingClientRect(), n = held(); n.style.left = (e.clientX - r.left) + "px"; n.style.top = (e.clientY - r.top) + "px"; };
     stage.appendChild(brush); stage.appendChild(towel);
-    stage.addEventListener("pointerdown", e => { if (!tool) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); down = point(e); moveTool(e); });
+    stage.addEventListener("click", e => {             // a tap on Will when you aren't holding anything
+      const root = art.querySelector("svg"), m = root && root.getScreenCTM(); if (usedTool || tool || !m) return;
+      const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+      if (q.x < 62 || q.x > 138 || q.y < 8 || q.y > 265) return;
+      hearts(q.x, q.y - 8, 1);
+      say.textContent = ["He smiles at you.", "He leans into your hand.", "His ears go a little pink."][Math.floor(Math.random() * 3)];
+    });
+    stage.addEventListener("pointerdown", e => { usedTool = !!tool; if (!tool) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); down = point(e); moveTool(e); if (tool === "tooth" && down) { toothAt = down; placeTooth(); } });
     stage.addEventListener("pointermove", e => {
       if (!tool || !down) return;
       const q = point(e); moveTool(e); if (!q) return;
@@ -16356,6 +16385,12 @@
         else if (before < 110 && scrubbed >= 110) { draw(); say.textContent = "He scrunches up his nose. Nearly there."; }
         return;
       }
+      if (tool === "tooth") {             // back and forth over his mouth; when done the brush is put away and his mouth closes
+        toothAt = q; placeTooth();
+        if (Math.abs(q.x - 100) < 14 && Math.abs(q.y - 64) < 10) brushed += step;
+        if (brushed >= 120) { st.teeth = 1; hold(""); draw(); say.textContent = "All brushed. He closes his mouth, minty fresh."; }
+        return;
+      }
       if (st.hair < 3 && q.x > 62 && q.x < 138 && q.y > 0 && q.y < 70) stroked += step;
       if (stroked >= 130) {
         stroked = 0; st.hair++; draw();
@@ -16363,22 +16398,28 @@
       }
     });
     ["pointerup", "pointercancel"].forEach(t => stage.addEventListener(t, () => { down = null; if (onFace) { onFace = false; draw(); } }));
-    const hold = name => {             // "brush", "towel" or "" for nothing
-      tool = name; down = null; onFace = false;
+    const hold = name => {             // "brush", "towel", "tooth" or "" for nothing
+      tool = name; down = null; onFace = false; hugging = false; clearTimeout(hugT); brushed = 0; toothAt = { x: 132, y: 74 };
       stage.style.touchAction = name ? "none" : "";                // so a stroke doesn't scroll the screen
       brush.style.display = name === "brush" ? "block" : "none"; towel.style.display = name === "towel" ? "block" : "none";
       const n = held(); n.style.left = "84%"; n.style.top = "44%";
     };
-    const draw = () => { art.innerHTML = `<svg viewBox="0 0 200 280" style="display:block;width:100%;max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+    const draw = () => { art.innerHTML = `<svg viewBox="${hugging ? "40 14 120 168" : "0 0 200 280"}" style="display:block;width:100%;height:${hugging ? "44vh" : "auto"};max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); };
     const btn = (label, fn) => { const b = el("button", "background:#262f52;border:1px solid #5a5f8a;border-radius:18px;padding:9px 13px;color:inherit;font:inherit;font-size:14px", label, row); b.onclick = () => { const line = fn(); draw(); if (line) say.textContent = line; }; };
     btn("👕 pyjamas", () => { st.pj = st.pj % 4 + 1; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
     btn("🪮 brush hair", () => { hold(tool === "brush" ? "" : "brush"); draw(); return !tool ? "You put the brush down." : st.hair < 3 ? "Drag the brush through his hair." : "It’s already smooth, but he likes being brushed."; });
-    btn("🪥 teeth", () => { st.teeth = 1; return "He brushes, then grins to show you."; });
+    btn("🪥 teeth", () => { hold(tool === "tooth" ? "" : "tooth"); return !tool ? "You put the toothbrush down." : "Brush back and forth over his teeth."; });
     btn("🫧 wash face", () => { hold(tool === "towel" ? "" : "towel"); return !tool ? "You put the towel down." : st.face ? "His face is already clean, but the towel is warm." : "Rub the towel over his face."; });
     btn("🧦 socks", () => { st.socks = (st.socks + 1) % SOCKS.length; return "Warm socks, so his feet don’t freeze."; });
     btn("🧸 to hold", () => { st.hug = (st.hug + 1) % HUG.length; return st.hug ? "He hugs " + HUG[st.hug] + " close." : "Arms free again."; });
+    btn("♡ cuddle", () => {
+      hold(""); hugging = true;
+      hugT = setTimeout(() => { hugging = false; draw(); say.textContent = "He doesn’t quite want to let go."; }, 3200);
+      setTimeout(() => { const g = art.querySelector("svg"); if (g) g.animate([{ transform: "rotate(0deg) scale(.94)" }, { transform: "rotate(-1.6deg) scale(1)", offset: 0.3 }, { transform: "rotate(1.6deg)", offset: 0.65 }, { transform: "rotate(0deg)" }], { duration: 2800, easing: "ease-in-out" }); hearts(134, 62, 3); });
+      return "You wrap him up in a hug. He tucks his head against you.";
+    });
     btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; setTimeout(() => back.remove(), 1600); return "He yawns. “Okay. Bed.”"; });
-    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0 }); hold(""); stroked = scrubbed = 0; return "Rumpled again, hair everywhere."; });
+    btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0 }); hold(""); stroked = scrubbed = brushed = 0; return "Rumpled again, hair everywhere."; });
     btn("close", () => { back.remove(); });
     draw();
   };
