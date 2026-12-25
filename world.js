@@ -16320,7 +16320,7 @@
     el("div", "text-align:center;font-size:17px;margin-bottom:8px", "Getting Will ready for bed", box);
     const stage = el("div", "background:linear-gradient(#35527e 78%,#5a2a30 78%);border-radius:12px", "", box);
     const say = el("div", "text-align:center;font-style:italic;font-size:14px;min-height:38px;padding:8px 4px 2px", "He’s still in yesterday’s shirt, hair everywhere.", box);
-    const row = el("div", "display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:6px", "", box);
+    const row = el("div", "display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px", "", box);
     // brushing by hand: pick up the brush, then drag it through his hair
     let tool = "", down = null, stroked = 0, scrubbed = 0, brushed = 0, onFace = false, toothAt = null, hugging = false, hugT = 0, usedTool = false;
     // little hearts that float up from a spot (in the picture's units); they live outside the picture so a redraw doesn't wipe them
@@ -16405,7 +16405,7 @@
       const n = held(); n.style.left = "84%"; n.style.top = "44%";
     };
     const draw = () => { art.innerHTML = `<svg viewBox="${hugging ? "40 14 120 168" : "0 0 200 280"}" style="display:block;width:100%;height:${hugging ? "44vh" : "auto"};max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); };
-    const btn = (label, fn) => { const b = el("button", "background:#262f52;border:1px solid #5a5f8a;border-radius:18px;padding:9px 13px;color:inherit;font:inherit;font-size:14px", label, row); b.onclick = () => { const line = fn(); draw(); if (line) say.textContent = line; }; };
+    const btn = (label, fn) => { const b = el("button", "box-sizing:border-box;width:100%;height:34px;min-height:0;margin:0;background:#262f52;border:1px solid #5a5f8a;border-radius:17px;padding:0 4px;color:inherit;font:inherit;font-size:13px;line-height:1;white-space:nowrap;-webkit-text-size-adjust:100%;text-size-adjust:100%", label, row); b.onclick = () => { const line = fn(); draw(); if (line) say.textContent = line; }; };
     btn("👕 pyjamas", () => { st.pj = st.pj % 4 + 1; return st.pj === 4 ? "Mike’s shirt. It hangs to his knees and he looks very pleased." : "The " + PJ[st.pj][0] + " pyjamas. Cosy."; });
     btn("🪮 brush hair", () => { hold(tool === "brush" ? "" : "brush"); draw(); return !tool ? "You put the brush down." : st.hair < 3 ? "Drag the brush through his hair." : "It’s already smooth, but he likes being brushed."; });
     btn("🪥 teeth", () => { hold(tool === "tooth" ? "" : "tooth"); return !tool ? "You put the toothbrush down." : "Brush back and forth over his teeth."; });
@@ -16421,6 +16421,7 @@
     btn("🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; setTimeout(() => back.remove(), 1600); return "He yawns. “Okay. Bed.”"; });
     btn("↺ start over", () => { Object.assign(st, { pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, hug: 0 }); hold(""); stroked = scrubbed = brushed = 0; return "Rumpled again, hair everywhere."; });
     btn("close", () => { back.remove(); });
+    row.lastChild.style.gridColumn = "1 / -1";          // close sits on its own full-width line
     draw();
   };
 
