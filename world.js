@@ -17958,8 +17958,8 @@
     const darkEl = sv("rect", { x: 0, y: 0, width: W, height: H, fill: "#050a1c", opacity: 0, "pointer-events": "none" }, svg);
     if (!reduce) darkEl.style.transition = "opacity 1.4s";
     const zzG = sv("g", { "pointer-events": "none" }, A);
-    // ── the night light: a little wizard hat on the wall, just left of the guitar and clear of it, the same size as the one in Will's room. Saved as `ao3-mr-nightlight` ──
-    const NL_X = 11, NL_Y = 265, NL_KEY = "ao3-mr-nightlight";
+    // ── the night light: a little wizard hat on the wall, between the bookshelf and the corkboard, the same size as the one in Will's room. Saved as `ao3-mr-nightlight` ──
+    const NL_X = 75, NL_Y = 206, NL_KEY = "ao3-mr-nightlight";
     let nlOn = false; try { nlOn = localStorage.getItem(NL_KEY) === "on"; } catch {}
     const wizHat = (c, parent) => {
       const g = sv("g", { transform: `translate(${NL_X} ${NL_Y})`, "stroke-linejoin": "round", "stroke-linecap": "round" }, parent);
@@ -18095,7 +18095,7 @@
     hit(190, 82, 46, 90, "The monster poster", () => say("A big green monster poster over the bed. It watches while somebody sleeps."));
     hit(149, 98, 30, 46, "A print on the wall", () => say("A black-and-white print of stairs that go nowhere. Somebody likes it a lot."));
     hit(8, 205, 46, 136, "The guitar", () => say("An acoustic guitar leaning against the wall. Nobody has played it in months."));
-    hit(NL_X - 11, NL_Y - 16, 24, 34, "The night light. Turns it on or off.", () => {   // added after the guitar's area so it wins where they overlap
+    hit(NL_X - 11, NL_Y - 16, 24, 34, "The night light. Turns it on or off.", () => {   // the night light tap area
       nlOn = !nlOn; try { localStorage.setItem(NL_KEY, nlOn ? "on" : "off"); } catch {}
       paintNL();
       say(nlOn ? "Click. The little wizard hat glows on the wall." : "Click. The little wizard hat goes dark.");
