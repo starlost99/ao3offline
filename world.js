@@ -853,12 +853,13 @@
   // basement, the fort and the lit window on the lawn are empty and their scenes stay stopped. Saved under "ao3-hk-asleep" so it holds across scenes:
   // "1" = asleep in Mike's room, "w" = asleep in Will's room. get() is true for either; at() says where ("room", "wills" or null).
   const SLEEP_KEY = "ao3-hk-asleep";
-  // one diary night per day (a day runs 5am to 5am), belonging to whichever room they first went to sleep in; entry one is already written
+  // one diary night per day (a day runs 5am to 5am), belonging to whichever room they last went to sleep in; entry one is already written
   const NIGHTS_KEY = "ao3-diary-nights";
   const diaryNights = () => { try { const v = JSON.parse(localStorage.getItem(NIGHTS_KEY)); if (Array.isArray(v) && v.length) return v; } catch {} return [{ d: "2026-12-25", r: "room" }]; };
   const diaryNight = where => {
     const t = new Date(Date.now() - 5 * 3600e3), d = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"), all = diaryNights();
-    if (!all.some(n => n.d === d)) { all.push({ d, r: where }); try { localStorage.setItem(NIGHTS_KEY, JSON.stringify(all)); } catch {} }
+    const had = all.find(n => n.d === d && !n.extra);
+    if (!had || had.r !== where) { if (had) had.r = where; else all.push({ d, r: where }); try { localStorage.setItem(NIGHTS_KEY, JSON.stringify(all)); } catch {} }
   };
   // Tonight's pajamas. w: Will's (1 stripes, 2 stars, 3 plaid, 4 Mike's shirt); m: Mike's ("tee" is his shirt, or "green"), never the shirt on both.
   // ready: Will was got ready from Mike's closet, so they are already changed and in bed. Kept until they wake; an unused ready night ends at 5 am.
@@ -16203,6 +16204,13 @@
       if (document.getElementById("ao3-kid-diary")) return;
       let nights; try { nights = JSON.parse(localStorage.getItem("ao3-diary-nights")); } catch {}
       if (!Array.isArray(nights)) nights = [];
+      try {      // one-time repair: the night of 25 December 2026 was at Will's but went unrecorded there (Mike's page for it stays)
+        if (!localStorage.getItem("ao3-diary-fix-1225")) {
+          if (!nights.length) nights.push({ d: "2026-12-25", r: "room" });
+          if (!nights.some(n => n.d === "2026-12-25" && n.r === "wills")) nights.push({ d: "2026-12-25", r: "wills", extra: 1 });
+          localStorage.setItem("ao3-diary-nights", JSON.stringify(nights)); localStorage.setItem("ao3-diary-fix-1225", "1");
+        }
+      } catch {}
       const mine = nights.filter(n => n.r === cfg.room);
       if (cfg.room === "wills") mine.unshift({ d: "" });                   // Will's first page is already filled in, and has no date
       else if (!mine.length) mine.push({ d: "2026-12-25" });
