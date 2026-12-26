@@ -16219,29 +16219,29 @@
       const el = (tag, css, text, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; if (parent) parent.appendChild(e); return e; };
       const back = el("div", "position:fixed;inset:0;z-index:2147483647;background:rgba(6,10,22,.82);display:flex;align-items:center;justify-content:center;padding:18px;-webkit-tap-highlight-color:transparent", "", document.body);
       back.id = "ao3-kid-diary";
-      const book = el("div", "width:100%;max-width:360px;max-height:100%;overflow:auto;background:" + cfg.cover + ";border-radius:14px;padding:8px 8px 8px 16px;box-shadow:0 18px 50px #000a", "", back);
+      const book = el("div", "width:100%;max-width:360px;max-height:100%;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;background:" + cfg.cover + ";border-radius:14px;padding:8px 8px 8px 16px;box-shadow:0 18px 50px #000a", "", back);
       const page = el("div", "background:#f6efdc;color:#2b2a3a;border-radius:4px 10px 10px 4px;padding:18px 20px 14px;font-family:'Bradley Hand','Segoe Print','Comic Sans MS',cursive", "", book);
       el("div", "text-align:center;font-size:13px;letter-spacing:2px;opacity:.6;margin-bottom:12px", cfg.who + "’S DIARY · KEEP OUT", page);
       const date = el("div", "font-size:14px;opacity:.7;margin-bottom:6px", "", page);
       const text = el("div", "font-size:18px;line-height:28px;min-height:84px;background:repeating-linear-gradient(transparent 0 27px,#c9bfa4 27px 28px)", "", page);
       const doodle = el("div", "height:64px;text-align:right", "", page);
       const note = el("div", "font-size:13px;margin-top:10px;color:#8a2c44;text-align:center", "", page);
-      const row = el("div", "display:flex;justify-content:space-between;align-items:center;margin-top:12px", "", page);
-      const btn = (label, fn) => { const b = el("button", "background:none;border:1px solid #b9a888;border-radius:18px;padding:8px 16px;font:inherit;font-size:15px;color:inherit", label, row); b.onclick = fn; return b; };
+      const row = el("div", "display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:10px", "", page);
+      const btn = (label, fn) => { const b = el("button", "background:none;border:1px solid #b9a888;border-radius:18px;box-sizing:border-box;width:100%;min-width:0;margin:0;padding:4px 0;white-space:nowrap;font:inherit;font-size:12px;color:inherit", label, row); b.onclick = fn; return b; };
       const prev = btn("‹ older", () => { at--; show(); }); btn("calendar", () => calendar()); btn("close", () => back.remove()); const next = btn("newer ›", () => { at++; show(); });
       // the calendar: days with an entry are circled; tap one to read it
       const cal = el("div", "background:#f6efdc;color:#2b2a3a;border-radius:4px 10px 10px 4px;padding:18px 16px 14px;font-family:'Bradley Hand','Segoe Print','Comic Sans MS',cursive;display:none", "", book);
       const calendar = month => {
         const m = month || new Date((mine[at].d || mine[1]?.d || new Date().toISOString().slice(0, 10)) + "T12:00:00"), y = m.getFullYear(), mo = m.getMonth();
         page.style.display = "none"; cal.style.display = "block"; cal.textContent = "";
-        const plain = "background:none;border:0;font:inherit;color:inherit;padding:8px 0";
+        const plain = "box-sizing:border-box;min-width:0;margin:0;background:none;border:0;font:inherit;color:inherit;padding:8px 0";
         const head = el("div", "display:flex;justify-content:space-between;align-items:center", "", cal);
         const move = (label, step, ok) => { const b = el("button", plain + ";font-size:22px;width:44px", label, head); b.style.visibility = ok ? "visible" : "hidden"; b.onclick = () => calendar(new Date(y, mo + step, 1, 12)); };
         const ym = d => d.slice(0, 7), here = y + "-" + String(mo + 1).padStart(2, "0"), shown = mine.slice(0, count);
         move("‹", -1, shown.some(n => n.d && ym(n.d) < here));
         el("div", "font-size:18px", m.toLocaleDateString("en-GB", { month: "long", year: "numeric" }), head);
         move("›", 1, shown.some(n => ym(n.d) > here));
-        const grid = el("div", "display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;margin:6px 0 12px", "", cal);
+        const grid = el("div", "display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;margin:6px 0 12px", "", cal);
         "Mo Tu We Th Fr Sa Su".split(" ").forEach(d => el("div", "font-size:12px;opacity:.55", d, grid));
         for (let i = 0; i < (new Date(y, mo, 1).getDay() + 6) % 7; i++) el("div", "", "", grid);
         for (let d = 1; d <= new Date(y, mo + 1, 0).getDate(); d++) {
