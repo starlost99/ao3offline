@@ -16359,6 +16359,75 @@
     // this screen lives outside the scene modules, so it asks lib/figures for the drawing kit itself
     const { WPJ, pjPrint, torsoA, torsoB, headA, headB, setPj } = window.__ao3WorldModules["lib/figures"]({}).bsKit(sv, n => n, FIG);
     if (st.pj && !WPJ[st.pj]) st.pj = 0;
+    // The shelf and the toy in his arms use the same SVG, including the original bear.
+    const plushies = [
+      { id:"bear", name:"Bear", line:"He knows all my secrets." },
+      { id:"tiger", name:"Tiger", line:"He can guard the fort." },
+      { id:"bunny", name:"Bunny", line:"Feel how soft his ears are." },
+      { id:"dragon", name:"Dragon", line:"He keeps my feet warm." },
+      { id:"kitten", name:"Kitten", line:"I think she’s already asleep." },
+      { id:"penguin", name:"Penguin", line:"He likes it under the covers." }
+    ];
+    const chosenToy = () => plushies.find(t => t.id === st.plushie) || plushies[0];
+    const heldName = () => st.hug === 1 ? "his " + chosenToy().name.toLowerCase() : HUG[st.hug];
+    const plushArt = id => {
+      const E = (x, y, rx, ry, f, o = "") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${o}/>`;
+      if (id === "bear") {
+        const OL = 'stroke="#6b4426" stroke-width="1.4"', fur = "#b98a5a", pale = "#ecd2ac";
+        return [-1, 1].map(d => C(100 + d * 13, 134, 6.5, fur, OL) + C(100 + d * 13, 134, 3, pale)).join("")                  // ears
+          + [-1, 1].map(d => E(100 + d * 14, 193, 9, 11, fur, OL + ` transform="rotate(${-d * 35} ${100 + d * 14} 193)"`) + E(100 + d * 18, 197, 4.6, 5.4, pale)).join("")   // legs and paw pads
+          + E(100, 177, 17, 19, fur, OL) + E(100, 180, 9.5, 12, pale)                                                                      // body and tummy
+          + [-1, 1].map(d => E(100 + d * 17, 169, 6.5, 12, fur, OL + ` transform="rotate(${-d * 40} ${100 + d * 17} 169)"`)).join("")        // arms
+          + C(100, 147, 16, fur, OL) + E(100, 153, 8, 6.5, pale) + E(100, 150.5, 3, 2.2, "#3a2c2a") + `<path d="M100 152.5V156M100 156Q97 158.5 95.5 156.5M100 156Q103 158.5 104.5 156.5" stroke="#3a2c2a" stroke-width="1" fill="none" stroke-linecap="round"/>`
+          + C(93.5, 143.5, 2.1, "#3a2c2a") + C(106.5, 143.5, 2.1, "#3a2c2a");
+      }
+      const tiger = id === "tiger", bunny = id === "bunny", dragon = id === "dragon", cat = id === "kitten", penguin = id === "penguin";
+      const [coat, belly, seam, accent] = {
+        tiger:["#f19a49","#fff0ca","#723e2a","#573226"],
+        bunny:["#fff0df","#fff9ee","#935959","#eb9fa9"],
+        dragon:["#81c5a0","#fff0ab","#365c52","#439779"],
+        kitten:["#b5a1d9","#fff0e8","#564368","#8270ad"],
+        penguin:["#455784","#fff8e6","#293456","#ffb14d"]
+      }[id];
+      const edge = `stroke="${seam}" stroke-width="1.5"`;
+      const path = (d,fill,stroke="none",width=1.4) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`;
+      const both = draw => [-1,1].map(side=>`<g transform="translate(100 0) scale(${side} 1)">${draw(side)}</g>`).join("");
+      const ink = "#3e2730";
+      let art = "";
+      if (dragon) art += both(() => path("M11 167Q21 151 33 151Q29 160 34 172Q28 168 25 176Q20 171 13 179Z",accent,seam)+path("M16 170L29 155M19 168L25 174","none",seam,1));
+      if (cat || tiger) {
+        art += path("M115 189Q136 190 130 171Q127 165 123 170Q121 173 125 178Q126 184 112 182Z",coat,seam);
+        art += path("M123 174L131 172M124 182L132 181","none",accent,2.7);
+      }
+      art += E(100,176,penguin ? 21 : 18,22,coat,edge)+E(100,177,penguin ? 17 : 12,17,belly);
+      art += both(() => E(19,171,penguin?5:6.7,13,coat,edge+' transform="rotate(-27 19 171)"'));
+      if (dragon) art += path("M92 174Q100 177 108 174M93 182Q100 185 107 182","none","#d39b51",1.3);
+      if (tiger) art += both(() => path("M10 166L18 163L16 168Z M12 172L24 171L23 175Z",accent));
+      if (penguin) art += both(()=> E(12,196,10,5.6,accent,edge+' transform="rotate(-14 12 196)"'));
+      else art += both(() => E(14,192,9.3,11,coat,edge+' transform="rotate(32 14 192)"')+E(15,194,5,5.4,belly)+C(12,188,1.3,belly)+C(16,187.5,1.3,belly)+C(19.5,189,1.3,belly));
+      if (tiger) art += both(()=>C(16,133,7.8,coat,edge)+C(16,133,4.6,accent));
+      if (bunny) art += both(side=>`<g transform="rotate(${side===1 ? 18 : -6} 10 138)">`+E(10,125,6.6,16.3,coat,edge)+E(10,125,3.8,12,accent)+"</g>");
+      if (cat) art += both(()=>path("M5 135L19 121Q22 122 20 144Z",coat,seam)+path("M11 135L17.6 126L18 138Z","#f69ca9"));
+      if (dragon) art += both(()=>path("M9 135Q12 130 11 120Q21 126 16 136Z","#ffda82",seam)+path("M16 139Q17 132 28 130Q28 144 18 145Z",accent,seam));
+      art += E(100,146,penguin?21:22,penguin?21:18,coat,edge);
+      if (tiger) {
+        art += path("M96 129Q100 127 104 129L100 138ZM89 131L94 130L94 136ZM106 130L111 131L106 136Z",accent);
+        art += both(()=>path("M21 142L14 145L21 146ZM21 149L14 150L19 153Z",accent));
+        art += E(100,155,15,8.5,belly);
+      }
+      if (penguin) art += path("M100 140C86 125 73 157 100 165C127 157 114 125 100 140Z",belly);
+      if (cat) art += both(()=>path("M12 151L22 149M12 154L22 156","none",seam,1.2));
+      if (dragon) art += E(100,155,13,8,belly,edge)+both(()=>C(5,153,1.1,seam));
+      if (cat) art += both(()=>path("M5 146Q8.5 150 12 146","none",ink,2));
+      else art += both(()=>C(8.7,145.5,2.45,ink)+C(8,144.6,.8,"#fff"));
+      art += both(()=>E(13.8,150.5,2.7,1.6,"#ef8793",'opacity=".72"'));
+      if (penguin) art += path("M94 151Q100 148 106 151L100 156Z",accent,"#ad6234",1);
+      else if (dragon) art += path("M96 157Q100 160 104 157","none",seam,1.3);
+      else art += path("M100 153V155Q98 158 95.5 155.5M100 155Q102 158 104.5 155.5","none",ink,1.25)+path("M97 151Q100 150 103 151L100 154Z",bunny||cat?"#dc7389":ink,ink,.8);
+      if (bunny || cat) art += both(()=>path("M0 166Q13 157 10 169Q9 173 0 168Z",bunny?"#df849c":"#efa960",seam,1))+C(100,166,2.6,"#ffdd9b",edge);
+      if (penguin) art += path("M83 162Q100 169 117 162L116 169Q101 175 84 169Z M105 170L112 169L115 182L107 184Z","#e0696a","#903d47",1.2)+path("M108 179L114 178","none","#ffe4b2",2);
+      return art;
+    };
     let wardrobeOpen = false;
     // today's drawing: picked from the date, so it changes every day and nothing is saved. Each is drawn on a 66 x 50 sheet.
     const L = (d, c, w = 1.6, f = "none") => `<path d="${d}" fill="${f}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -16373,6 +16442,77 @@
       ["a rainbow", "“I used every crayon. Even the broken one.”", ["#e8564a", "#f0973a", "#f2d23c", "#62b25a", "#4f86d0", "#8a63b8"].map((c, i) => L(`M${9 + i * 3.4} 40 A${24 - i * 3.4} ${24 - i * 3.4} 0 0 1 ${57 - i * 3.4} 40`, c, 3.2)).join("") + L("M4 44 Q33 40 62 44", "#62b25a", 2)],
     ];
     const TODAY = (() => { const d = new Date(Date.now() - 5 * 3600e3); return DRAWINGS[(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 * 3) % DRAWINGS.length]; })();
+    // The first wish is inspired by today's picture. Keep the same order as DRAWINGS.
+    const wishes = [
+      "I hope I dream I’m flying on my dragon. Mike can sit behind me.",
+      "I want to dream I’m a wizard who can bring my drawings to life.",
+      "I hope I dream we’re all in Mike’s basement. Just one more turn.",
+      "I want to dream about a castle with a secret door to your room.",
+      "I hope I dream about that dog again. This time he can come home.",
+      "I want to dream we fly to the moon and leave our footprints there.",
+      "I hope I dream it’s snowing and everyone’s home for the night.",
+      "I want to dream I can paint the sky. I’d start with purple."
+    ];
+    let wishIndex = DRAWINGS.indexOf(TODAY), nextWish = wishIndex;
+    const quietActivity = () => act === "mist" || act === "wishes";
+    const twinkle = (parent,x,y,r,colour,i) => {
+      const spark = sv("g",{transform:"translate("+x+" "+y+")",class:"wr-glint"},parent);
+      sv("circle",{r:r*1.65,fill:colour,opacity:.08},spark);
+      sv("path",{d:"M0 -1.32Q.09 -.13 1 0Q.1 .08 0 1.32Q-.09 .12 -1 0Q-.11 -.12 0 -1.32",transform:"scale("+r+")",fill:colour},spark);
+      if (!still) {
+        sv("animate",{attributeName:"opacity",values:".22;1;.38;.86;.22",dur:2.6+i%4*.45+"s",begin:-i*.61+"s",repeatCount:"indefinite"},spark);
+        sv("animateTransform",{attributeName:"transform",additive:"sum",type:"translate",values:"0 0;1 -3;0 0",dur:3.4+i%3*.55+"s",begin:-i*.33+"s",repeatCount:"indefinite"},spark);
+      }
+    };
+    const wishCloud = root => {
+      const group = sv("g",{class:"wr-wish","pointer-events":"none"},root);
+      const cloud = sv("g",{transform:"translate(128 4)"},group);
+      cloud.innerHTML = `<path d="M12 47C-6 47 -8 26 3 21C0 10 11 2 21 6C27 -4 45 -3 50 9C64 6 72 19 67 29C79 40 66 54 54 50C48 58 33 58 27 52Q18 56 12 47Z" fill="#fff6e8" stroke="#ddc4dd" stroke-width="1.2"/>
+        <circle cx="7" cy="55" r="3.1" fill="#fff6e8"/><circle cx="0" cy="61" r="1.8" fill="#fff6e8"/>
+        <g transform="translate(4 5) scale(.87)">${DRAWINGS[wishIndex][2]}</g>`;
+      if (!still) sv("animateTransform",{attributeName:"transform",additive:"sum",type:"translate",values:"0 0;0 -2.5;0 0",dur:"4.8s",repeatCount:"indefinite"},cloud);
+      [[121,9,2.1],[182,69,2.8],[189,62,1.2],[64,39,2.3],[57,46,1.1],[48,80,2.7]].forEach(([x,y,r],i)=>twinkle(group,x,y,r,"#ffe7aa",i));
+    };
+    // Two little puffs disperse beside him. The stars linger after the bottle fades.
+    const mistArt = root => {
+      const group = sv("g",{class:"wr-mist","pointer-events":"none"},root);
+      const veil = sv("g",{},group);
+      veil.innerHTML = `<defs><radialGradient id="wr-lavender"><stop stop-color="#dec6fe" stop-opacity=".42"/><stop offset="1" stop-color="#dec6fe" stop-opacity="0"/></radialGradient></defs>
+        <ellipse cx="149" cy="48" rx="33" ry="38" fill="url(#wr-lavender)"/>
+        <ellipse cx="57" cy="80" rx="36" ry="40" fill="url(#wr-lavender)"/>`;
+      if (!still) sv("animate",{attributeName:"opacity",values:"0;1;.8;0",dur:"6.2s",fill:"freeze"},veil);
+      const bottle = sv("g",{class:"wr-spritz",transform:"translate(161 77) rotate(18)"},group);
+      bottle.innerHTML = `<g stroke="#59446f" stroke-linejoin="round" stroke-width="1">
+        <path d="M-2 2H2V9H-2Z" fill="#fff0ca"/>
+        <path d="M-6 11C-6 16 -14 15 -14 23V42Q-14 48 -8 48H8Q14 48 14 42V23C14 15 6 16 6 11Z" fill="#d9c9f4"/>
+        <path d="M-12 24Q-6 21 0 24T12 23V42Q12 46 8 46H-8Q-12 46 -12 42Z" fill="#a38bdb" stroke="none"/>
+        <rect x="-7" y="7" width="14" height="6" rx="1.5" fill="#f2ca8b"/>
+        <path d="M-5 9H5" stroke="#fff1d2"/>
+        <rect x="-10" y="23" width="20" height="19" rx="6" fill="#ffefdf" stroke="#cf91ad" stroke-width=".7"/>
+        <path d="M-2 39L2 27M-1 35Q-5 34 -5 31M-1 36Q4 35 5 32" stroke="#65907f" stroke-width="1" fill="none"/>
+        <path d="M-10 20L-9 19M-11 24V35" stroke="#fffcff" stroke-width="1.5" stroke-linecap="round"/>
+      </g>`;
+      [[2,26],[.4,28],[3,29],[-.4,30.5],[1.8,31.5]].forEach(([cx,cy],i)=>sv("circle",{cx,cy,r:1.26,fill:i%2?"#8571ae":"#ac88ce"},bottle));
+      const pump = sv("g",{},bottle);
+      pump.innerHTML = `<path d="M-10 -2H4Q6 -2 6 0V3H-5V1H-10Z" fill="#f8c5d6" stroke="#59446f" stroke-width="1"/><circle cx="-10" cy="-.5" r=".95" fill="#744e73"/>`;
+      if (!still) {
+        sv("animateTransform",{attributeName:"transform",type:"translate",values:"0 0;0 2.4;0 0;0 0",keyTimes:"0;.13;.32;1",dur:"1.18s",repeatCount:2},pump);
+        sv("animate",{attributeName:"opacity",values:"1;1;0",keyTimes:"0;.78;1",dur:"3.6s",fill:"freeze"},bottle);
+      }
+      for (let i=0;i<32;i++) {
+        const a = .04 + (i*13%32)/32*1.09, len = 17 + (i*19%31);
+        const dx = -len*Math.cos(a), dy = -len*Math.sin(a);
+        const drop = sv("circle",{cx:151+(still?dx*.65:0),cy:75+(still?dy*.65:0),r:.34+(i%4)*.13,fill:i%3?"#ffebff":"#e6dcff",opacity:still ? .65 : 0},group);
+        if (!still) {
+          const timing = {begin:.09+(i%6)*.024+"s",dur:"1.18s",repeatCount:2};
+          sv("animateTransform",{attributeName:"transform",type:"translate",from:"0 0",to:dx+" "+dy,...timing},drop);
+          sv("animate",{attributeName:"opacity",values:"0;.93;.7;0",...timing},drop);
+        }
+      }
+      const stars = sv("g",{},group);
+      [[47,40,2.6],[38,54,1.2],[60,66,3.8],[52,89,2],[36,78,3.3],[68,23,1.5],[115,12,1.9],[141,28,3.9],[155,21,1.4],[164,52,2.5],[139,58,2],[132,74,3.3],[66,108,2.4],[128,126,2.8],[104,96,1.8],[80,85,1.2],[144,139,1.4]].forEach(([x,y,r],i)=>twinkle(stars,x,y,r,["#ffecac","#fff9ed","#e8d0ff"][i%3],i));
+      if (!still) sv("animate",{attributeName:"opacity",values:"0;1;1;0",keyTimes:"0;.16;.79;1",dur:"7s",fill:"freeze"},stars);
+    };
     const DAYS = [
       ["I found a really smooth rock. I gave it to Mike and he put it in his pocket like it was important.", [["It is important", "“Yeah.” He smiles down at his socks. “I think so too.”"], ["What colour is it?", "“Grey, with one white stripe. All the way round.”"], ["He’ll keep it forever", "“Don’t.” He’s gone pink. “…You think?”"]]],
       ["I drew for so long my hand went all funny. I forgot to eat my sandwich.", [["Show me your hand", "He holds it out. You rub his palm and he goes quiet and happy."], ["What did you draw?", "“A wizard. He kept needing a better hat.”"], ["Eat first next time", "“Okay, okay.” He almost means it."]]],
@@ -16787,14 +16927,7 @@
       }
       // whatever he is holding sits between his chest and his hands
       let h = "";
-      const E = (x, y, rx, ry, f, o = "") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${o}/>`;
-      const OL = 'stroke="#6b4426" stroke-width="1.4"', fur = "#b98a5a", pale = "#ecd2ac";
-      if (st.hug === 1) h = [-1, 1].map(d => C(100 + d * 13, 134, 6.5, fur, OL) + C(100 + d * 13, 134, 3, pale)).join("")                  // ears
-        + [-1, 1].map(d => E(100 + d * 14, 193, 9, 11, fur, OL + ` transform="rotate(${-d * 35} ${100 + d * 14} 193)"`) + E(100 + d * 18, 197, 4.6, 5.4, pale)).join("")   // legs and paw pads
-        + E(100, 177, 17, 19, fur, OL) + E(100, 180, 9.5, 12, pale)                                                                      // body and tummy
-        + [-1, 1].map(d => E(100 + d * 17, 169, 6.5, 12, fur, OL + ` transform="rotate(${-d * 40} ${100 + d * 17} 169)"`)).join("")        // arms
-        + C(100, 147, 16, fur, OL) + E(100, 153, 8, 6.5, pale) + E(100, 150.5, 3, 2.2, "#3a2c2a") + `<path d="M100 152.5V156M100 156Q97 158.5 95.5 156.5M100 156Q103 158.5 104.5 156.5" stroke="#3a2c2a" stroke-width="1" fill="none" stroke-linecap="round"/>`
-        + C(93.5, 143.5, 2.1, "#3a2c2a") + C(106.5, 143.5, 2.1, "#3a2c2a");
+      if (st.hug === 1) h = plushArt(chosenToy().id);
       if (st.hug === 2) h = P("M67 147Q66 140 74 140L126 139Q134 139 134 147L136 190Q136 198 128 198L72 199Q64 199 65 191Z", "#2a3148")          // Mike's knit, folded into a soft square
         + P("M82 140Q100 166 118 139L111 139Q100 154 89 140Z", "#4a5378")                                                              // ribbed neckline on top
         + P("M66 164Q96 158 124 165L122 179Q94 172 65.500 178Z", "#3b4466") + P("M120 164.500L133 166L131 180L118 178.500Z", "#4a5378")  // one sleeve folded across, ribbed cuff
@@ -16802,7 +16935,7 @@
         + `<path d="M124 167L122.500 177M128.500 167.500L127 178" stroke="#2a3148" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M66 189Q100 194 135 188" stroke="#66709a" stroke-width="2" fill="none" stroke-linecap="round"/>`;   // the bottom fold
       if (st.hug === 3) h = P("M66 150Q100 140 134 150Q126 170 134 188Q100 196 66 188Q74 170 66 150Z", "#f4f1e8");
       let hg = null;
-      if (h && !cocoa && !showing) { hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); hg.innerHTML = h; root.insertBefore(hg, arms); }
+      if (h && !cocoa && !showing) { hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); if (st.hug === 1) hg.setAttribute("data-held-plushie",chosenToy().id); hg.innerHTML = h; root.insertBefore(hg, arms); }
       if (blanket) {          // a soft knit blanket over both shoulders, open down the front so his pyjamas still show
         const bl = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
         const bit = (d, fill, stroke, w) => sv("path", { d, fill, stroke, "stroke-width": w, "stroke-linejoin": "round", "stroke-linecap": "round" }, bl);
@@ -16817,28 +16950,23 @@
       }
       // the head, exactly as drawn elsewhere
       const head = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
-      if (mike === "hug" && callBeat >= 0) {
-        const waking = callBeat === 0;
-        head.setAttribute("data-call-beat", callBeat);
-        headA(head, { head: [0, 0, [7, 11, 12][callBeat]], eyes: "closed",
-          mood: callBeat === 2 ? "dream" : "neutral", blush: false });
-        const face = head.lastElementChild;
-        // A sleepy glance towards Mike. Let his eyelids meet as he leans in.
-        if (waking) {
-          for (const side of [-1, 1]) {
-            const eye = sv("g", { transform: "translate(" + (side * 5.9) + " -22.4)" }, face);
-            const lid = sv("g", {}, eye);
-            sv("ellipse", { cx:.55, cy:-.55, rx:1.55, ry:1.22, fill:"#3a2018" }, lid);
-            sv("circle", { cx:1.08, cy:-.83, r:.42, fill:"#fff7e6" }, lid);
-            sv("path", { d:"M-2.2 -.95 Q0 -1.85 2.2 -1.1", fill:"none", stroke:"#39231d", "stroke-width":.85, "stroke-linecap":"round" }, lid);
-            if (!still) sv("animateTransform", { attributeName:"transform", type:"scale", values:"1 .12;1 1;1 .92;1 .04", keyTimes:"0;.15;.72;1", dur:"3.8s", fill:"freeze" }, lid);
-          }
-          // Raise the inner ends of his brows a little while he's still unsure.
-          face.querySelectorAll('path[stroke="#4a3022"]').forEach((b,i) => {
-            const sd = i ? 1 : -1;
-            b.setAttribute("transform", "rotate(" + (sd * 10) + " " + sd * 5.9 + " -26.8)");
-          });
+      if (act === "mist") {
+        headA(head, {head:[0,0,6], mood:"calm", eyes:"closed", blush:false});
+        if (!still) {
+          const rest = sv("g",{},root); rest.appendChild(head);
+          sv("animateTransform",{attributeName:"transform",type:"rotate",values:"-4 100 70;0 100 70;4 100 70;3 100 70",dur:"4.8s",fill:"freeze"},rest);
         }
+      } else if (act === "wishes") {
+        headA(head, {head:[0,0,-6], mood:"dream", eyes:"open", look:1.4, lookY:-1, blush:true});
+      } else if (hugging === "requested") {
+        headA(head, {head:[0,0,9], mood:"calm", eyes:"closed", blush:false});
+      } else if (mike === "hug" && callBeat >= 0) {
+        // Start with Will’s usual sad face, then let him settle into the hug.
+        head.setAttribute("data-call-beat", callBeat);
+        headA(head, { head: [0, 0, [7, 11, 12][callBeat]],
+          eyes: callBeat === 0 ? "open" : "closed",
+          mood: ["sad", "neutral", "dream"][callBeat], blush: false });
+        const face = head.lastElementChild;
         if (!still && callBeat > 0) {
           const lean = sv("g", {}, root); lean.appendChild(head);
           sv("animateTransform", {attributeName:"transform", type:"rotate", from:(callBeat === 1 ? "-4" : "-1") + " 100 70", to:"0 100 70", dur:"1.1s", fill:"freeze"}, lean);
@@ -16850,7 +16978,7 @@
       } else {
         headA(head, { head: [0, 0, moment === "nap" ? 14 : closeUp() ? 0 : mike ? (mike === "hug" ? 10 : 4) : tickled ? tickled * 9 : hugging || blanket ? 9 : st.hair === 3 ? 3 : 0], mood: moment === "nap" ? "dream" : moment === "sneeze" || moment === "hiccup" ? "o" : moment === "note" || moment === "pocket" ? "smile" : tears || waiting ? "sad" : act === "soft" ? "dream" : act === "press" ? "kiss" : act === "nibble" ? "dream" : tool === "tooth" || mike || showing || tickled || kissed ? "smile" : soothe === 3 ? (dreaming ? "dream" : "calm") : restFace(), eyes: ["nap","tissue","sneeze","call"].includes(moment) ? "closed" : askingHug || waiting ? "open" : act === "soft" || act === "press" || (tool === "cream" && cream.some(Boolean)) || praised || tickled || kissed || mike || hugging || showering || act === "mug" || act === "nibble" ? "happy" : onFace || act === "yawn" || act === "rub" || act === "sip" || blanket ? "closed" : "open", blush: closeUp() || praised || !!kissed || !!tickled || !!mike || hugging || blanket || act === "cling" });
       }
-      if (!closeUp() && !moment && !waiting && (act === "notSleepy" || ((blanket || st.cocoa) && st.showered)) && !st.towel && !showering && !mike && !still) {          // dozing: his head slowly droops, catches itself, and droops again
+      if (!quietActivity() && !closeUp() && !moment && !waiting && (act === "notSleepy" || ((blanket || st.cocoa) && st.showered)) && !st.towel && !showering && !mike && !still) {          // dozing: his head slowly droops, catches itself, and droops again
         const nod = sv("g", {}, root); nod.appendChild(head);
         sv("animateTransform", { attributeName: "transform", type: "rotate", values: blanket ? "0 100 72;2 100 72;7 100 72;-1 100 72;0 100 72" : "0 100 72;1 100 72;4 100 72;-0.5 100 72;0 100 72", keyTimes: "0;.35;.72;.82;1", dur: [4.6, 5.6, 6.8, 8][soothe] + "s", repeatCount: "indefinite" }, nod);
       }
@@ -17047,6 +17175,8 @@
         sv("text", { x: 3, y: 4, fill: "#3b5fa8", "font-size": 11, "text-anchor": "middle" }, c).textContent = "★";
       }
       if (tool === "socks") looseSocks(root);
+      if (act === "mist") mistArt(root);
+      if (act === "wishes") wishCloud(root);
       if (moment) surpriseArt(root);
       return root.innerHTML;
     };
@@ -17187,7 +17317,8 @@
     art.style.position = "relative";      // so Will is painted in front of the stars
     const sky = el("div", "position:absolute;left:0;right:0;top:0;height:78%;overflow:hidden;border-radius:12px 12px 0 0;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 11% 90%,rgba(255,206,120,.42),rgba(255,206,120,.08) 26%,transparent 46%),rgba(8,12,38,.42)");
     stage.insertBefore(sky, art);
-    const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const motionSetting = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+    let still = motionSetting?.matches;
     for (let i = 0; i < 18; i++) {
       const x = (i * 37 + 5) % 100, y = 5 + (i * 53) % 72, size = [9, 13, 8, 16, 11][i % 5];
       const star = el("div", `position:absolute;left:${x}%;top:${y}%;font-size:${size}px;line-height:1;color:#ffe9a8;text-shadow:0 0 6px #ffd66b`, i % 4 === 3 ? "\u2726" : "\u2605", sky);
@@ -17268,7 +17399,7 @@
       const root = art.querySelector("svg"), m = root && root.getScreenCTM(); if (usedTool || showering || tool || !m) return;
       const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
       if (q.x < 62 || q.x > 138 || q.y < 8 || q.y > 265) return;
-      if (sharing || waiting || tears || moment) return;
+      if (quietActivity() || sharing || waiting || tears || moment) return;
       if (askingHug) { actions.get("cuddle").click(); return; }
       if (act === "nibble") return;          // let him finish his cookie
       // forehead kiss, once he's fast asleep: he smiles a little and sleeps on
@@ -17280,14 +17411,14 @@
       }
       // his arm: first tap puts the plaster on, the second one kisses it
       if (st.cut && st.cut < 3 && Math.hypot(q.x - 68, q.y - 127) < 13 && !st.towel && !blanket && !showing && !mike && !hugging && act !== "blow" && act !== "sip" && act !== "mug") {
-        if (st.hug) { say.textContent = "His arm is wrapped round " + HUG[st.hug] + ". Tap “to hold” until his arms are free."; return; }
+        if (st.hug) { say.textContent = "His arm is wrapped round " + heldName() + ". Tap “to hold” until his arms are free."; return; }
         st.cut++; draw();
         if (st.cut === 2) { SFX.button(); say.textContent = "You smooth a plaster over the cut. He holds very still and waits."; }
         else { praised = true; SFX.cuddle(); hearts(68, 118, 3); draw(); say.textContent = "You kiss it better. “Okay,” he says, pink to the ears. “It’s fixed.”"; }
         return;
       }
       if (wrongButtons() && !showing && !mike && !hugging && act !== "blow" && act !== "sip" && act !== "mug" && q.x > 86 && q.x < 114 && q.y > 85 && q.y < 165) {
-        if (st.hug) { say.textContent = "His buttons are hiding behind " + HUG[st.hug] + ". Tap “to hold” until his arms are free."; return; }
+        if (st.hug) { say.textContent = "His buttons are hiding behind " + heldName() + ". Tap “to hold” until his arms are free."; return; }
         st.fixed++; SFX.button(); draw();
         say.textContent = ["One done. He lifts his chin so you can see.", "Two. He watches your fingers very seriously.", "Three. “I was in a hurry,” he mumbles.", "All four, each in its own hole. He pats the front flat."][st.fixed - 1];
         if (st.fixed === 4) hearts(100, 100, 3);
@@ -17574,9 +17705,10 @@
       const n = held(); n.style.left = name === "towel" ? "93%" : "84%"; n.style.top = name === "towel" ? "64%" : "44%";
     };
     const paint = () => {
-      const zoom = moment === "note" || moment === "pocket" || moment === "hiccup" ? "19 0 162 169"
+      const zoom = act === "mist" ? "20 0 160 166" : act === "wishes" ? "36 -6 172 179"
+        : moment === "note" || moment === "pocket" || moment === "hiccup" ? "19 0 162 169"
         : moment === "nap" || moment === "sneeze" || moment === "tissue" || moment === "again" || moment === "call" || (tool === "brush" && st.springs > 0) ? "32 -10 136 144"
-        : showing && keepsake ? "0 0 200 210" : closeUp() ? "48 4 104 104" : act === "notSleepy" || waiting ? "40 1 120 124" : tool === "socks" || act === "warm" ? "22 144 156 144" : "";
+        : act === "plush" && !mike ? "25 0 150 157" : showing && keepsake ? "0 0 200 210" : closeUp() ? "48 4 104 104" : act === "notSleepy" || waiting ? "40 1 120 124" : tool === "socks" || act === "warm" ? "22 144 156 144" : "";
       art.innerHTML = `<svg class="wr-scene" viewBox="${zoom || (mike === "comic" || mike === "cocoa" || mike === "brush" ? "55 -12 150 188" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280")}" style="display:block;width:100%;height:${zoom || mike || hugging ? "44vh" : "auto"};max-height:44vh">${will()}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
     // Keep progress with the existing nightly record. Only add flags for actions
     // whose completion cannot be read from the outfit or grooming state.
@@ -17587,7 +17719,7 @@
     const actions = new Map();
     const updateButtons = () => {
       const completed = {
-        ...st.bedtimeDone, share: st.bedtimeDone?.talk && st.bedtimeDone?.drawing, face: st.face, shower: st.showered && !showering,
+        ...st.bedtimeDone, share: st.bedtimeDone?.talk && st.bedtimeDone?.drawing && st.bedtimeDone?.wishes, face: st.face, shower: st.showered && !showering,
         dryer: st.showered && !st.wet, brush: st.hair === 3, pajamas: st.pj && !st.towel,
         socks: st.sockMask == null ? st.socks : st.sockMask === 3,
         teeth: st.teeth, cocoa: st.cocoa, ready: chosen
@@ -17634,6 +17766,11 @@
         sv("circle", { cx: 39, cy: 146, r: 5.8, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.75 }, g);      // your hand, round like his, overlapping it
         sv("path", { d: "M46.3 143 L69 154.5 L60.5 168.5 L39.8 154 Z", fill: "#7d5a8c", stroke: "#5b3f68", "stroke-width": 0.8, "stroke-linejoin": "round" }, g);      // your sleeve, right up to the hand
       }
+      if (act === "mist" && !still && pic) {
+        pic.style.transformOrigin = "50% 78%";
+        breath = pic.animate([{transform:"scale(1)"},{transform:"scale(1.007,1.019)",offset:.34},{transform:"scale(1)"}],
+          {duration:5400,easing:"ease-in-out"});
+      }
       if (blanket && !mike && !still && pic) {          // his breathing: slower and deeper the more you stroke
         pic.style.transformOrigin = "50% 100%";
         breath = pic.animate([{ transform: "scale(1)" }, { transform: `scale(1.006, ${1.012 + soothe * 0.003})`, offset: 0.45 }, { transform: "scale(1)" }], { duration: [2800, 3800, 5000, 6500][soothe], iterations: Infinity, easing: "ease-in-out" });
@@ -17642,10 +17779,11 @@
     const btn = (label, fn) => { const b = el("button", `box-sizing:border-box;grid-column:span 2;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;overflow-wrap:break-word;min-width:0;width:100%;height:46px;min-height:46px;max-height:46px;margin:0;background:${C_BTN};border:1px solid ${C_BTNE};border-radius:14px;padding:0 3px;color:inherit;font:inherit;font-size:12px;line-height:1.1;white-space:normal;-webkit-text-size-adjust:100%;text-size-adjust:100%`, label, row); b.onclick = () => { if (wardrobeOpen || (showering && label !== "close")) return;
       if (b !== shareButton) sharing = false;
       dismissMoment();
+      const requestedHug = askingHug && b === actions.get("cuddle");
       askingHug = false; tears = 0; wipe = null; waiting = false;
       lamp.style.outline = "";
       if ((handsOn() || tool === "towel") && !b.dataset.care) hold("");
-      audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } if (!/blanket|hold|good night|all ready|close/.test(label)) blanket = false; const wasTowel = st.towel; const line = fn(); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; if (telling || showing) fit(); draw(); clearTimeout(visitT); if (/socks|hold|cuddle/.test(label)) visitT = setTimeout(visit, 2600); if (!wasTowel && /socks|hold/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
+      audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } if (!/blanket|hold|plushie|good night|all ready|close/.test(label)) blanket = false; const wasTowel = st.towel; const line = fn(requestedHug); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; if (telling || showing) fit(); draw(); clearTimeout(visitT); if (/socks|hold|cuddle/.test(label)) visitT = setTimeout(visit, 2600); if (!wasTowel && /socks|hold/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
     const action = (id, label, fn, toolName) => {
       const button = btn(label, fn);
       actions.set(id, button);
@@ -17893,7 +18031,93 @@
     sockButton.setAttribute("aria-controls", drawer.id);
     sockButton.setAttribute("aria-haspopup","dialog");
     sockButton.setAttribute("aria-expanded","false");
-    action("hold", "🧸 to hold", () => { if (st.towel) return "Let’s get him dressed first."; st.hug = (st.hug + 1) % HUG.length; if (st.hug) markDone("hold"); return st.hug ? "He hugs " + HUG[st.hug] + " close." : "Arms free again."; });
+    // Picking a plushie and giving it to Will are separate bedtime steps.
+    const toyShelf = el("div",wardrobe.style.cssText,"",back);
+    toyShelf.id = "wr-plushies";
+    toyShelf.setAttribute("role","dialog");
+    toyShelf.setAttribute("aria-label","Will’s plushies");
+    el("div",railTitle.style.cssText,"Will’s plushies",toyShelf);
+    const toyClose = el("button",shut.style.cssText,"×",toyShelf);
+    toyClose.type = "button"; toyClose.setAttribute("aria-label","Close plushies");
+    const toyGrid = el("div","display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 4px;padding:8px 5px 10px;border:1px solid #351f1d;border-radius:12px;background:linear-gradient(to bottom,#3c2525,#623d32 48%,#be885a 48.4%,#965938 49.6%,#321d1c 50%,#442826 52%,#623d32 98%,#be885a 99%);box-shadow:inset 0 3px 10px #200f13aa","",toyShelf);
+    const toyTiles = plushies.map(toy => {
+      const b = el("button","box-sizing:border-box;appearance:none;display:grid;grid-template-rows:minmax(0,1fr) 24px;position:relative;align-items:center;margin:0;padding:4px 3px 3px;min-height:0;min-width:0;width:100%;height:clamp(112px,21vh,166px);border:1px solid transparent;border-radius:11px;color:#fff4e6;background:none;cursor:pointer;font:14px/1 Georgia,serif;text-align:center","",toyGrid);
+      b.type = "button"; b.dataset.plushie = toy.id; b.setAttribute("aria-label",toy.name);
+      const pic = sv("svg",{viewBox:"59 105 82 106","aria-hidden":"true",style:"display:block;width:100%;height:100%;min-height:0;filter:drop-shadow(0 3px 2px #190e0e77)"},b);
+      pic.innerHTML = '<ellipse cx="100" cy="199" rx="28" ry="5" fill="#281018" opacity=".42"/>' + plushArt(toy.id);
+      el("span","display:block;border-radius:7px;line-height:23px;background:#321a1b99;font-size:clamp(12px,3.7vw,14px)",toy.name,b);
+      const check = el("span","position:absolute;top:3px;right:3px;border-radius:50%;background:#ffcfda;color:#4e2c36;font:12px/17px sans-serif;width:17px","✓",b);
+      check.setAttribute("aria-hidden","true");
+      b.onclick = () => selectToy(toy,false);
+      return {toy,b,check};
+    });
+    const toyAsk = el("div","margin-top:8px;border-radius:11px;padding:10px 8px;background:#392020c9;color:#fff0dd;font:italic 15px/1.35 Georgia,serif","",toyShelf);
+    const toyPrompt = el("div","margin:0 0 8px","",toyAsk);
+    const letWill = el("button","appearance:none;box-sizing:border-box;padding:0 10px;margin:0;min-width:0;width:100%;height:46px;border:1px solid #ffd4d7;border-radius:13px;font:15px/1.1 Georgia,serif;color:#482433;background:#efb6c3;cursor:pointer","",toyAsk);
+    letWill.type = "button"; letWill.dataset.choose = "will";
+    const hideToys = () => {
+      wardrobeOpen = false;
+      toyShelf.style.display = "none"; box.style.display = "";
+      plushButton.setAttribute("aria-expanded","false");
+      plushButton.focus({preventScroll:true}); giveSpace(); fit();
+    };
+    const closeToys = () => {
+      hideToys();
+      say.textContent = st.plushie ? "He keeps his " + chosenToy().name.toLowerCase() + " for tonight." : "You leave the plushies on the shelf.";
+    };
+    toyClose.onclick = closeToys;
+    toyShelf.onkeydown = e => { if (e.key === "Escape") {e.preventDefault(); e.stopPropagation(); closeToys();} };
+    const selectToy = (toy,byWill) => {
+      const name = toy.name.toLowerCase();
+      st.plushie = toy.id;
+      st.plushPending = true;
+      markDone("plushie");
+      hideToys(); draw(); SFX.rustle();
+      say.textContent = byWill ? "Will picks the " + name + ". “" + toy.line + "”"
+        : "You pick the " + name + ". Tap “to hold” to give it to him.";
+      if (byWill) hearts(127,54,2);
+    };
+    letWill.onclick = () => {
+      const pool = plushies.filter(t => t.id !== st.plushie);
+      selectToy(pool[Math.floor(Math.random()*pool.length)],true);
+    };
+    const plushButton = action("plushie","🧸 plushie",() => {
+      if (st.towel) { hold(""); return "Let’s get him dressed first."; }
+      hold(""); wardrobeOpen = true;
+      if (st.wantsToPick == null) st.wantsToPick = Math.random() < .25;
+      const asksFirst = st.wantsToPick && !st.plushie;
+      toyPrompt.textContent = asksFirst ? "“Can I pick one tonight? Please?”" : "“Who’s sleeping next to me tonight?”";
+      letWill.textContent = asksFirst ? "Let Will choose" : "Ask Will to choose";
+      for (const {toy,b,check} of toyTiles) {
+        const on = toy.id === st.plushie;
+        b.setAttribute("aria-pressed",String(on));
+        b.style.backgroundColor = on ? "#96576380" : "transparent";
+        b.style.borderColor = on ? "#ffccd7" : "transparent";
+        check.style.visibility = on ? "visible" : "hidden";
+      }
+      box.style.display = "none"; toyShelf.style.display = "block";
+      plushButton.setAttribute("aria-expanded","true");
+      toyShelf.scrollTop = 0;
+      (asksFirst ? letWill : toyTiles.find(t=>t.toy.id===st.plushie)?.b || toyClose).focus({preventScroll:true});
+    });
+    plushButton.setAttribute("aria-controls",toyShelf.id);
+    plushButton.setAttribute("aria-haspopup","dialog");
+    plushButton.setAttribute("aria-expanded","false");
+    action("hold","🤲 to hold",() => {
+      if (st.towel) return "Let’s get him dressed first.";
+      hold("");
+      st.hug = st.plushPending ? 1 : (st.hug + 1) % HUG.length;
+      st.plushPending = false;
+      if (st.hug) markDone("hold");
+      if (st.hug === 1) {
+        act = "plush";
+        actT = setTimeout(() => {
+          if (!back.isConnected || act !== "plush") return;
+          act = ""; draw();
+        },3800);
+      }
+      return st.hug ? "He hugs " + heldName() + " close." : "Arms free again.";
+    });
     // before his cocoa: every 20 seconds, a yawn or an eye rub (after it, the drowsy timer takes over)
     let early = 0;
     const sleepyT = setInterval(() => {
@@ -17918,12 +18142,12 @@
       next(2400, "sip", "A careful little sip.");
       return "He holds the mug in both hands and blows on it.";
     });
-    action("cuddle", "♡ cuddle", () => {
+    action("cuddle", "♡ cuddle", requested => {
       if (st.towel) return "Let’s get him dressed first."; 
-      hold(""); hugging = true; markDone("cuddle");
+      hold(""); hugging = requested ? "requested" : true; markDone("cuddle");
       hugT = setTimeout(() => { hugging = false; giveSpace(); draw(); say.textContent = "He doesn’t quite want to let go."; }, 3200);
       setTimeout(() => { const g = art.querySelector("svg"); if (g) g.animate([{ transform: "rotate(0deg) scale(.94)" }, { transform: "rotate(-1.6deg) scale(1)", offset: 0.3 }, { transform: "rotate(1.6deg)", offset: 0.65 }, { transform: "rotate(0deg)" }], { duration: 2800, easing: "ease-in-out" }); hearts(134, 62, 3); });
-      return difficult && st.hugRequested ? "“Yeah,” he whispers into your shoulder. “Just like that.”" : "You wrap him up in a hug. He tucks his head against you.";
+      return requested ? "“Can you hold me a little longer?” he asks quietly." : "You wrap him up in a hug. He tucks his head against you.";
     });
     action("blanket", "🛌 blanket", () => {
       if (st.towel) return "Let’s get him dressed first.";
@@ -18036,6 +18260,27 @@
       talk.firstElementChild.style.gridColumn = (replies.length === 2 ? "4" : "3") + " / span 2";      // centred
     };
     answers(TONIGHT[1]);
+    // Use the ordinary activity timer so switching tools cancels the scene.
+    const quietMoment = (name,ms) => {
+      still = motionSetting?.matches;
+      hold(""); act = name; markDone(name);
+      actT = setTimeout(() => {
+        if (finished || !back.isConnected || act !== name) return;
+        act = ""; giveSpace(); draw();
+      },ms);
+    };
+    action("mist", "🪻 mist", () => {
+      quietMoment("mist",7000);
+      hiss("highpass",3200,.028,.34,.12,.08);
+      hiss("highpass",3200,.023,.34,1.3,.08);
+      return "“Lavender…” He closes his eyes and lets out a long, slow breath.";
+    });
+    const wishesBtn = action("wishes", "💫 wishes", () => {
+      wishIndex = nextWish;
+      nextWish = (wishIndex + 1) % wishes.length;
+      quietMoment("wishes",8500);
+      return "“" + wishes[wishIndex] + "”";
+    });
     let sharing = false;
     const shareChoices = el("div", comfort.style.cssText, "", tray);
     shareChoices.id = "wr-share-choices";
@@ -18043,11 +18288,11 @@
     shareChoices.setAttribute("aria-label","Share");
     const shareButton = action("share", "💬 share", () => {
       hold(""); sharing = !sharing;
-      return sharing ? "“Can I tell you something? Or show you what I drew?”" : "He settles back beside you.";
+      return sharing ? "“What do you want to hear about?”" : "He settles back beside you.";
     });
     shareButton.setAttribute("aria-controls",shareChoices.id);
-    shareChoices.append(dayBtn,drawingBtn);
-    dayBtn.style.gridColumn = "4 / span 2";
+    shareChoices.append(dayBtn,drawingBtn,wishesBtn);
+    dayBtn.style.gridColumn = "3 / span 2";
     shareChoices.onkeydown = e => {
       if (e.key === "Escape") { e.preventDefault(); shareButton.click(); shareButton.focus({preventScroll:true}); }
     };
@@ -18066,8 +18311,8 @@
         giveSpace(); draw(); }, 4200);
       return line;
     });
-    action("ready", "🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = bright && !st.sleepProtest ? "notSleepy" : st.showered ? "yawn" : ""; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return act === "notSleepy" ? "“I’m not even remotely sleepy.” His eyes keep drifting shut." : st.showered ? "He yawns. “Okay. Bed.”" : "“Okay. Bed.”"; });
-    action("reset", "↺ start over", () => { reassured = false; keepsake = false; giveSpace(); Object.assign(st, { surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
+    action("ready", "🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = bright && !st.sleepProtest ? "notSleepy" : st.showered ? "yawn" : ""; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return act === "notSleepy" ? "“I’m not even remotely sleepy.” His eyes keep drifting shut." : st.showered ? "He yawns. “Okay. Bed.”" : "“Okay. Bed.”"; });
+    action("reset", "↺ start over", () => { reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
       if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your " + (blanket ? "hand" : "finger") + ". “Stay a little?” (Tap ✕ again to go.)"; }
@@ -18089,13 +18334,13 @@
     // its tile, never resize one button to accommodate the text. Recheck on rotation.
     const order = [
       "face", "shower", "dryer", "brush", "pajamas",
-      "socks", "lotion", "balm", "share",
+      "socks", "lotion", "balm", "mist", "share",
       "cookie", "cocoa", "teeth", "goodnight", "cuddle",
-      "hold", "blanket", "ready"
+      "plushie", "hold", "blanket", "ready"
     ];
     const tiles = order.map(id => actions.get(id));
     row.append(...tiles);  // DOM order also determines keyboard navigation
-    [...tiles,dayBtn,drawingBtn].forEach(button => {
+    [...tiles,dayBtn,drawingBtn,wishesBtn].forEach(button => {
       const [icon, ...words] = button.textContent.split(" ");
       button.textContent = "";
       button.dataset.caption = words.join(" ");
@@ -18113,7 +18358,7 @@
     const tail = tiles.length % 5;
     if (tail) tiles[tiles.length - tail].style.gridColumn = (6 - tail) + " / span 2";
     const fit = () => {
-      if (wardrobeOpen) { if (drawer.style.display === "none") fitOutfits(); return; }
+      if (wardrobeOpen) { if (wardrobe.style.display !== "none") fitOutfits(); return; }
       if (!back.isConnected || !row.clientWidth) return;
       const labels = [...box.querySelectorAll(".wr-label")].filter(label => label.parentElement.clientWidth);
       for (const label of labels) {
