@@ -16391,6 +16391,9 @@
     ];
     const TONIGHT = (() => { const d = new Date(Date.now() - 5 * 3600e3); return DAYS[(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % DAYS.length]; })();
     let telling = false, chosen = 0, finished = false;
+    // Only the sleepy Call Mike hug follows the three lines of reassurance.
+    // Keep this out of the saved record and the separate goodnight visits.
+    let callBeat = -1;
     // closes the screen once; pj is what he went to bed in (0: closed without "all ready")
     const finish = pj => { if (finished) return; finished = true; dismissMoment(); clearInterval(moodTimer); sizeObserver?.disconnect(); back.remove(); if (onClose) onClose(pj, st.towel ? 0 : st.pj); };
     let dreaming = false, dreamT = 0;      // forehead kiss: a little smile in his sleep
@@ -16439,8 +16442,42 @@
         moment = ""; after();
       }, ms);
     };
-    const sockTint = side => side > 0 && st.surprises?.mismatched
-      ? st.sockColour % (SOCKS.length - 1) + 1 : st.sockColour;
+    // Keep saved IDs 1–4 intact. 1–8 are hearts, 9–20 solids, 21–30 match WPJ.
+    const sockNames = ["", "Cream", "Honey", "Moss", "Cherry", "Sky", "Denim", "Rose", "Lilac",
+      "Ice blue", "Sky blue", "Denim", "Navy", "Ivory", "Oat", "Sage", "Teal", "Blush", "Berry", "Lilac", "Plum"];
+    SOCKS.push("#86bfe8","#466ba7","#df93a8","#a692cf",
+      "#bfdef7","#78b8ec","#456fa9","#23365e","#fff6e3","#d4b895","#8eae88","#399499","#e5a4b4","#ad4657","#b6a2dc","#794e76",
+      ...WPJ.slice(1).map(pair => pair[0]));
+    const oddPair = () => st.oddPair ?? !!st.surprises?.mismatched;
+    const sockTint = side => side > 0 && oddPair() ? st.sockColour % 4 + 1 : st.sockColour;
+    const plainSock = id => id >= 9 && id <= 20;
+    const sockTrim = id => id > 20 ? WPJ[id - 20][2] : plainSock(id) ? SOCKS[id] : id === 1 ? "#c66878" : "#ffebcc";
+    const sockMotif = (parent, id, x, y, size) => {
+      if (plainSock(id)) return;
+      const pj = id - 20;
+      if (pj >= 5) { pjPrint(parent, pj, x, y, size); return; }
+      const g = sv("g", {transform:"translate(" + x + " " + y + ") scale(" + size + ")"}, parent);
+      const ink = sockTrim(id);
+      if (pj === 1 || pj === 4) {
+        sv("path",{d:"M-5 -2H5M-5 2H5",fill:"none",stroke:ink,"stroke-width":1.8},g);
+      } else if (pj === 2) {
+        sv("path",{d:"M0 -6L1.5 -1.9L6 -1.8L2.4 .9L3.7 5L0 2.5L-3.7 5L-2.4 .9L-6 -1.8L-1.5 -1.9Z",fill:ink},g);
+      } else if (pj === 3) {
+        sv("path",{d:"M-5 -3H5M-5 2H5M-3 -5V5M2 -5V5",stroke:ink,"stroke-width":1.6},g);
+        sv("path",{d:"M-5 0H5M0 -5V5",stroke:"#532f42","stroke-width":1},g);
+      } else sv("path",{d:"M0 5C-11 -2 -3 -8 0 -3C3 -8 11 -2 0 5",fill:ink},g);
+    };
+    // Share artwork between the drawer and the two draggable socks.
+    const drawSock = (g, id) => {
+      const trim = sockTrim(id);
+      sv("path", { d: "M-8 -14 H6 V0 Q6 3 12 6 Q19 10 14 15 Q10 19 3 15 L-5 10 Q-9 8 -8 2Z", fill: SOCKS[id], stroke: "#493337", "stroke-width": 1.1 }, g);
+      sv("rect", { x: -9, y: -15, width: 16, height: 6, rx: 1.8, fill: trim, stroke: "#493337", "stroke-width": .8 }, g);
+      for (let x = -7; x < 7; x += 2) sv("path", { d: "M" + x + " -14v4", stroke: "#342336", opacity: .25, "stroke-width": .65 }, g);
+      if (!plainSock(id)) {
+        sockMotif(g,id,-1,-3,.94);
+        sv("path", { d: "M13 7 Q7 9 7 15 Q13 18 15 13 Q17 10 13 7", fill: trim }, g);
+      }
+    };
     const footBit = side => side < 0 ? 1 : 2;
     const footColour = side => st.sockMask == null ? st.socks || (st.showered ? 0 : 1)
       : st.sockMask & footBit(side) ? sockTint(side) : 0;
@@ -16493,11 +16530,7 @@
       for (const side of [-1, 1]) {
         if (footColour(side)) continue;
         const sock = sv("g", { "data-sock": side, transform: sockAt(side, 100 + side * 50, 215) }, root);
-        const trim = sockTint(side) === 1 ? "#c66878" : "#ffebcc";
-        sv("path", { d: "M-8 -14 H6 V0 Q6 3 12 6 Q19 10 14 15 Q10 19 3 15 L-5 10 Q-9 8 -8 2Z", fill: SOCKS[sockTint(side)], stroke: "#493337", "stroke-width": 1.1 }, sock);
-        sv("rect", { x: -9, y: -15, width: 16, height: 6, rx: 1.8, fill: trim, stroke: "#493337", "stroke-width": .8 }, sock);
-        for (let x = -7; x < 7; x += 2) sv("path", { d: "M" + x + " -14v4", stroke: "#865263", opacity: .42, "stroke-width": .65 }, sock);
-        sv("path", { d: "M-1 1 C-10 -5 -3 -9 -1 -5 C1 -9 8 -5 -1 1 M13 7 Q7 9 7 15 Q13 18 15 13 Q17 10 13 7", fill: trim }, sock);
+        drawSock(sock, sockTint(side));
       }
     };
     const sockAt = (side, x, y) => 'translate(' + x + ' ' + y + ') scale(' + side + ' 1) rotate(-12)';
@@ -16678,9 +16711,10 @@
           [10, 13, 16].forEach((x, i) => sv("path", { d: "M" + X(x) + " 145.7 l" + X(.35) + " " + (-1.9 + i * .3), fill: "none", stroke: "#bf886e", "stroke-width": .55, "stroke-linecap": "round" }, foot));
         } else {
           if (skin) sv("path", { d: `M${X(7.1)} 133.2 L${X(14.9)} 133.2`, stroke: "#8a7f6a", "stroke-width": 0.5, opacity: 0.7 }, foot);
-          if (st.sockMask) {
-            const trim = colour === 1 ? "#c66878" : "#ffebcc";
-            sv("path", { transform: "scale(" + sd + " 1)", d: "M11 142 C5 138 10 136 11 138 C12 136 17 138 11 142 M17 140 Q13 142 14 145.7 Q21 146 17 140", fill: trim }, foot);
+          if (st.sockMask && !plainSock(colour)) {
+            const design = sv("g", { transform: "scale(" + sd + " 1)" }, foot);
+            sockMotif(design,colour,11,139.5,.57);
+            sv("path", { d: "M17 140 Q13 142 14 145.7 Q21 146 17 140", fill: sockTrim(colour) }, design);
           }
         }
       });
@@ -16783,7 +16817,39 @@
       }
       // the head, exactly as drawn elsewhere
       const head = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
-      headA(head, { head: [0, 0, moment === "nap" ? 14 : closeUp() ? 0 : mike ? (mike === "hug" ? 10 : 4) : tickled ? tickled * 9 : hugging || blanket ? 9 : st.hair === 3 ? 3 : 0], mood: moment === "nap" ? "dream" : moment === "sneeze" || moment === "hiccup" ? "o" : moment === "note" || moment === "pocket" ? "smile" : tears || waiting ? "sad" : act === "soft" ? "dream" : act === "press" ? "kiss" : act === "nibble" ? "dream" : tool === "tooth" || mike || showing || tickled || kissed ? "smile" : soothe === 3 ? (dreaming ? "dream" : "calm") : restFace(), eyes: ["nap","tissue","sneeze","call"].includes(moment) ? "closed" : askingHug || waiting ? "open" : act === "soft" || act === "press" || (tool === "cream" && cream.some(Boolean)) || praised || tickled || kissed || mike || hugging || showering || act === "mug" || act === "nibble" ? "happy" : onFace || act === "yawn" || act === "rub" || act === "sip" || blanket ? "closed" : "open", blush: closeUp() || praised || !!kissed || !!tickled || !!mike || hugging || blanket || act === "cling" });
+      if (mike === "hug" && callBeat >= 0) {
+        const waking = callBeat === 0;
+        head.setAttribute("data-call-beat", callBeat);
+        headA(head, { head: [0, 0, [7, 11, 12][callBeat]], eyes: "closed",
+          mood: callBeat === 2 ? "dream" : "neutral", blush: false });
+        const face = head.lastElementChild;
+        // A sleepy glance towards Mike. Let his eyelids meet as he leans in.
+        if (waking) {
+          for (const side of [-1, 1]) {
+            const eye = sv("g", { transform: "translate(" + (side * 5.9) + " -22.4)" }, face);
+            const lid = sv("g", {}, eye);
+            sv("ellipse", { cx:.55, cy:-.55, rx:1.55, ry:1.22, fill:"#3a2018" }, lid);
+            sv("circle", { cx:1.08, cy:-.83, r:.42, fill:"#fff7e6" }, lid);
+            sv("path", { d:"M-2.2 -.95 Q0 -1.85 2.2 -1.1", fill:"none", stroke:"#39231d", "stroke-width":.85, "stroke-linecap":"round" }, lid);
+            if (!still) sv("animateTransform", { attributeName:"transform", type:"scale", values:"1 .12;1 1;1 .92;1 .04", keyTimes:"0;.15;.72;1", dur:"3.8s", fill:"freeze" }, lid);
+          }
+          // Raise the inner ends of his brows a little while he's still unsure.
+          face.querySelectorAll('path[stroke="#4a3022"]').forEach((b,i) => {
+            const sd = i ? 1 : -1;
+            b.setAttribute("transform", "rotate(" + (sd * 10) + " " + sd * 5.9 + " -26.8)");
+          });
+        }
+        if (!still && callBeat > 0) {
+          const lean = sv("g", {}, root); lean.appendChild(head);
+          sv("animateTransform", {attributeName:"transform", type:"rotate", from:(callBeat === 1 ? "-4" : "-1") + " 100 70", to:"0 100 70", dur:"1.1s", fill:"freeze"}, lean);
+          if (callBeat === 2) {
+            const mouth = face.querySelector('path[stroke="#7a3a30"]');
+            if (mouth) sv("animate", {attributeName:"d", from:"M-2.8 -13 Q0 -12.5 2.8 -13", to:mouth.getAttribute("d"), dur:"1.25s", fill:"freeze"}, mouth);
+          }
+        }
+      } else {
+        headA(head, { head: [0, 0, moment === "nap" ? 14 : closeUp() ? 0 : mike ? (mike === "hug" ? 10 : 4) : tickled ? tickled * 9 : hugging || blanket ? 9 : st.hair === 3 ? 3 : 0], mood: moment === "nap" ? "dream" : moment === "sneeze" || moment === "hiccup" ? "o" : moment === "note" || moment === "pocket" ? "smile" : tears || waiting ? "sad" : act === "soft" ? "dream" : act === "press" ? "kiss" : act === "nibble" ? "dream" : tool === "tooth" || mike || showing || tickled || kissed ? "smile" : soothe === 3 ? (dreaming ? "dream" : "calm") : restFace(), eyes: ["nap","tissue","sneeze","call"].includes(moment) ? "closed" : askingHug || waiting ? "open" : act === "soft" || act === "press" || (tool === "cream" && cream.some(Boolean)) || praised || tickled || kissed || mike || hugging || showering || act === "mug" || act === "nibble" ? "happy" : onFace || act === "yawn" || act === "rub" || act === "sip" || blanket ? "closed" : "open", blush: closeUp() || praised || !!kissed || !!tickled || !!mike || hugging || blanket || act === "cling" });
+      }
       if (!closeUp() && !moment && !waiting && (act === "notSleepy" || ((blanket || st.cocoa) && st.showered)) && !st.towel && !showering && !mike && !still) {          // dozing: his head slowly droops, catches itself, and droops again
         const nod = sv("g", {}, root); nod.appendChild(head);
         sv("animateTransform", { attributeName: "transform", type: "rotate", values: blanket ? "0 100 72;2 100 72;7 100 72;-1 100 72;0 100 72" : "0 100 72;1 100 72;4 100 72;-0.5 100 72;0 100 72", keyTimes: "0;.35;.72;.82;1", dur: [4.6, 5.6, 6.8, 8][soothe] + "s", repeatCount: "indefinite" }, nod);
@@ -16988,7 +17054,7 @@
     const back = el("div", "position:fixed;inset:0;z-index:2147483647;background:rgba(8,12,26,.88);display:flex;align-items:center;justify-content:center;padding:6px;font-family:Georgia,serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation", "", document.body);
     back.id = "ao3-will-ready";
     const box = el("div", `width:100%;max-width:360px;max-height:100%;overflow:auto;background:${C_BOX};border:1px solid ${C_EDGE};border-radius:18px;padding:8px;color:#e6dcf5`, "", back);
-    el("div", "text-align:center;font-size:16px;margin-bottom:4px", "Getting Will ready for bed", box);
+    const heading = el("div", "display:flex;justify-content:center;align-items:center;margin:0 28px 5px;min-height:23px;text-align:center;font-size:clamp(12px,4.2vw,16px)", "Getting Will ready for bed", box);
     const stage = el("div", `background:linear-gradient(${C_WALL} 78%,${C_FLOOR} 78%);border-radius:12px`, "", box);
     const say = el("div", "text-align:center;font-style:italic;font-size:14px;min-height:34px;line-height:1.2;padding:5px 4px 1px", st.cut === 1 ? "He’s holding his arm. “Paper cut,” he says, very bravely." : "He’s still in yesterday’s shirt, hair everywhere.", box);
     say.setAttribute("aria-live", "polite");
@@ -17064,7 +17130,7 @@
       showerFx = fx; draw();
       const later = (ms, f) => setTimeout(() => { if (back.isConnected) f(); }, ms);
       later(650, () => { underWater = true; draw(); });     // curtain shut: only his head is drawn while the water runs
-      later(3900, () => { underWater = false; st.towel = 1; st.showered = 1; st.socks = 0; st.sockMask = 0; st.sockColour = 0; st.wet = 4; st.fluffy = 0; st.pj = 0; st.hug = 0; draw(); });     // water off: the towel goes on
+      later(3900, () => { underWater = false; st.towel = 1; st.showered = 1; st.socks = 0; st.sockMask = 0; st.sockColour = 0; st.oddPair = false; st.wet = 4; st.fluffy = 0; st.pj = 0; st.hug = 0; draw(); });     // water off: the towel goes on
       later(4200, () => cur.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: 600, easing: "ease-in-out", fill: "both" }));
       later(4850, () => { showerFx = null; showering = false; draw(); say.textContent = "All warm, bundled up in a big towel."; });
     };
@@ -17202,7 +17268,7 @@
       const root = art.querySelector("svg"), m = root && root.getScreenCTM(); if (usedTool || showering || tool || !m) return;
       const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
       if (q.x < 62 || q.x > 138 || q.y < 8 || q.y > 265) return;
-      if (waiting || tears || moment) return;
+      if (sharing || waiting || tears || moment) return;
       if (askingHug) { actions.get("cuddle").click(); return; }
       if (act === "nibble") return;          // let him finish his cookie
       // forehead kiss, once he's fast asleep: he smiles a little and sleeps on
@@ -17321,14 +17387,13 @@
       const at = matrix && new DOMPoint(side * 12, 141).matrixTransform(matrix).matrixTransform(svg.getCTM().inverse());
       wiggle = 0;
       if (cancelled || !q) { draw(); return; }
-      if (!moved && !st.sockMask) {
-        st.sockColour = st.sockColour % (SOCKS.length - 1) + 1;
-        say.textContent = "A fresh pair. Drag each sock onto the foot beside it.";
+      if (!moved) {
+        openDrawer(); draw(); return;
       } else if (at && Math.hypot(at.x - q.x, at.y - q.y) < 17 && (q.x - 100) * side > 0) {
         st.sockMask |= footBit(side); SFX.rustle();
         if (st.sockMask === 3) {
           st.socks = st.sockColour;
-          settle("warm", st.surprises?.mismatched ? "He admires his odd socks. “See? They go together.”" : "Two warm feet. “I can’t feel the cold floor anymore.”");
+          settle("warm", oddPair() ? "He admires his odd socks. “See? They go together.”" : "Two warm feet. “I can’t feel the cold floor anymore.”");
           return;
         }
         say.textContent = "One on. He holds the other foot very still for you.";
@@ -17503,7 +17568,7 @@
       down = petAt = null; dryerOff(); if (onFace) { onFace = false; draw(); } }));
     const hold = name => {
       cream = [0, 0, 0]; drag = balmStart = carePointer = null; wiggle = 0; danced = false;
-      dryerOff(); tool = name; tickled = 0; down = null; onFace = false; hugging = false; clearTimeout(hugT); mike = ""; clearTimeout(mikeT); brushed = 0; toothAt = { x: 132, y: 74 };
+      dryerOff(); tool = name; tickled = 0; down = null; onFace = false; hugging = false; clearTimeout(hugT); mike = ""; callBeat = -1; clearTimeout(mikeT); brushed = 0; toothAt = { x: 132, y: 74 };
       stage.style.touchAction = name ? "none" : "";                // so a stroke doesn't scroll the screen
       brush.style.display = name === "brush" ? "block" : "none"; towel.style.display = name === "towel" ? "block" : "none"; dryer.style.display = name === "dry" ? "block" : "none";
       const n = held(); n.style.left = name === "towel" ? "93%" : "84%"; n.style.top = name === "towel" ? "64%" : "44%";
@@ -17522,13 +17587,14 @@
     const actions = new Map();
     const updateButtons = () => {
       const completed = {
-        ...st.bedtimeDone, face: st.face, shower: st.showered && !showering,
+        ...st.bedtimeDone, share: st.bedtimeDone?.talk && st.bedtimeDone?.drawing, face: st.face, shower: st.showered && !showering,
         dryer: st.showered && !st.wet, brush: st.hair === 3, pajamas: st.pj && !st.towel,
         socks: st.sockMask == null ? st.socks : st.sockMask === 3,
         teeth: st.teeth, cocoa: st.cocoa, ready: chosen
       };
       for (const [id, button] of actions) {
-        const done = !!completed[id], active = (askingHug && id === "cuddle") || (!!tool && button.dataset.tool === tool);
+        if (id === "reset") continue;
+        const done = !!completed[id], active = (sharing && id === "share") || (askingHug && id === "cuddle") || (!!tool && button.dataset.tool === tool);
         if (button.dataset.tool) button.setAttribute("aria-pressed", String(active));
         button.dataset.done = String(done);
         button.setAttribute("aria-label", button.dataset.caption + (done ? ", completed" : ""));
@@ -17544,7 +17610,10 @@
       extra.style.display = reply ? "grid" : "none";
       extraButton.textContent = reply || "";
       if (reply) fit();
+      shareChoices.style.display = sharing ? "grid" : "none";
+      shareButton.setAttribute("aria-expanded",String(sharing));
       updateButtons();
+      if (sharing) fit();
       comfort.style.display = waiting ? "grid" : "none";
       if (waiting) fit();
       paint();
@@ -17571,6 +17640,7 @@
       }
     };
     const btn = (label, fn) => { const b = el("button", `box-sizing:border-box;grid-column:span 2;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;overflow-wrap:break-word;min-width:0;width:100%;height:46px;min-height:46px;max-height:46px;margin:0;background:${C_BTN};border:1px solid ${C_BTNE};border-radius:14px;padding:0 3px;color:inherit;font:inherit;font-size:12px;line-height:1.1;white-space:normal;-webkit-text-size-adjust:100%;text-size-adjust:100%`, label, row); b.onclick = () => { if (wardrobeOpen || (showering && label !== "close")) return;
+      if (b !== shareButton) sharing = false;
       dismissMoment();
       askingHug = false; tears = 0; wipe = null; waiting = false;
       lamp.style.outline = "";
@@ -17585,7 +17655,7 @@
     };
     let visitT = 0;
     const visit = mug => {
-      if (moment || wardrobeOpen || askingHug || waiting || (difficult && blanket)) return;
+      if (sharing || moment || wardrobeOpen || askingHug || waiting || (difficult && blanket)) return;
       if (st.knock && !tool && !mug && back.isConnected && !mike && !showering && !showing && !telling && !act) {   // Mike is back, with the hairbrush
         st.knock = 0; hold(""); mike = "brush"; hugging = blanket = false; draw(); SFX.cuddle();
         art.querySelectorAll(".wr-mike").forEach(n => n.animate([{ transform: "translateX(70px)", opacity: 0 }, { transform: "translateX(0px)", opacity: 1 }], { duration: 700, easing: "ease-out" }));
@@ -17665,6 +17735,10 @@
         b.onclick = () => {
           if (st.pj !== id && st.fixed < 4) st.fixed = 0;
           st.towel = 0; st.pj = id;
+          if (st.sockColour > 20) {
+            st.sockColour = 20 + id;
+            if (st.sockMask === 3) st.socks = st.sockColour;
+          }
           hideWardrobe(); SFX.rustle();
           if (surprise("pocket")) {
             moment = "pocket"; draw();
@@ -17723,17 +17797,8 @@
     action("teeth", "🪥 teeth", () => { hold(tool === "tooth" ? "" : "tooth"); return !tool ? "You put the toothbrush down." : bright ? "“Wait, did I tell you about the dragon?” Brush back and forth as he talks." : "Brush back and forth over his teeth."; }, "tooth");
     const careButton = (id, label, name, prompt) => {
       const button = action(id, label, () => {
-        if (name === "socks" && st.towel) { hold(""); return "Let’s get him dressed first."; }
         if (tool === name) { hold(""); return name === "towel" ? "You unclip his hair and put the towel down." : "You put it away for now."; }
         hold(name);
-        if (name === "socks") {
-          if (st.sockMask !== 1 && st.sockMask !== 2) {
-            st.sockColour = st.socks || st.sockColour || 1;
-            st.sockMask = st.socks = 0;
-            surprise("mismatched");
-            if (st.surprises.mismatched) return "“They’re both my favourites.” Drag each sock onto a foot.";
-          } else return "One foot left. Drag the sock over his toes.";
-        }
         if (name === "balm" && st.milk) {
           st.milk = 0;
           return "You wipe away the milk. Now swipe the balm across his lips.";
@@ -17747,13 +17812,93 @@
     careButton("face", "🫧 wash face", "towel", "Two little pink clips hold his hair back. Rub the towel over his face.");
     careButton("lotion", "🧴 lotion", "cream", "Tap each cheek and his forehead to dab on the lotion.");
     careButton("balm", "🍓 lip balm", "balm", "Swipe across his lips to put on the strawberry balm.");
-    careButton("socks", "🧦 socks", "socks", "Drag each sock onto the nearest foot. Tap a sock to change colour.");
+    // A choice is a preview until tapped. Closing the drawer never removes a sock.
+    const drawer = el("div", wardrobe.style.cssText, "", back);
+    drawer.id = "wr-sock-drawer";
+    drawer.setAttribute("role", "dialog"); drawer.setAttribute("aria-label", "Will’s sock drawer");
+    const drawerTitle = el("div",railTitle.style.cssText,"Will’s sock drawer",drawer);
+    const drawerClose = el("button",shut.style.cssText,"×",drawer);
+    drawerClose.type = "button"; drawerClose.setAttribute("aria-label","Close sock drawer");
+    const shelves = el("div", "display:grid;gap:8px", "", drawer);
+    const leaveDrawer = () => {
+      wardrobeOpen = false;
+      drawer.style.display = "none"; box.style.display = "";
+      sockButton.setAttribute("aria-expanded","false");
+      sockButton.focus({preventScroll:true}); fit();
+    };
+    const closeDrawer = () => {
+      leaveDrawer();
+      say.textContent = tool === "socks" ? "Drag each sock over his toes." : "You close the sock drawer.";
+      giveSpace();
+    };
+    drawerClose.onclick = closeDrawer;
+    drawer.onkeydown = e => { if (e.key === "Escape") {e.preventDefault(); e.stopPropagation(); closeDrawer();} };
+    const choosePair = (id, odd) => {
+      const resume = (st.sockMask === 1 || st.sockMask === 2) && st.sockColour === id && oddPair() === odd;
+      if (!resume) st.sockMask = st.socks = 0;
+      st.sockColour = id; st.oddPair = odd;
+      leaveDrawer(); hold("socks"); giveSpace(); draw(); SFX.rustle();
+      say.textContent = resume ? "One foot left. Drag the sock over his toes."
+        : odd ? "“They’re both my favourites.” Drag each one onto a foot."
+        : id > 20 ? "“They match!” Drag each sock over his toes."
+        : "Drag each sock onto the foot beside it.";
+    };
+    const openDrawer = () => {
+      if (st.oddPair == null) st.oddPair = oddPair();
+      surprise("mismatched");
+      wardrobeOpen = true; box.style.display = "none"; drawer.style.display = "block";
+      sockButton.setAttribute("aria-expanded","true");
+      shelves.replaceChildren();
+      const shelfStyle = "padding:6px;min-width:0;border:1px solid #351f1d;border-radius:11px;background:linear-gradient(170deg,#432720,#623c30);box-shadow:inset 0 3px 9px #28101499";
+      const gridStyle = "display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px";
+      const itemStyle = "display:flex;position:relative;align-items:center;justify-content:center;min-width:0;box-sizing:border-box;cursor:pointer;margin:0;padding:2px;appearance:none;border:1px solid transparent;border-radius:8px;font:inherit;color:#fff4e3;background:#321a1b77;text-align:center;line-height:1.1;letter-spacing:normal;text-transform:none";
+      const makePair = (parent,id,title,odd=false,wide=false) => {
+        const selected = id && !!st.sockMask && id === st.sockColour && odd === oddPair();
+        const b = el("button", itemStyle + (wide ? ";height:60px;gap:10px" : ";flex-direction:column;height:clamp(61px,10.7vh,83px)"),"",parent);
+        b.type = "button"; b.dataset.pair = odd ? "odd" : id;
+        b.setAttribute("aria-label", title + (wide ? "" : plainSock(id) ? " plain socks" : " heart socks"));
+        b.setAttribute("aria-pressed", String(!!selected));
+        if (selected) {
+          b.style.background = "#945563"; b.style.borderColor = "#ffd1d6";
+          el("span","position:absolute;top:3px;right:4px;color:#ffe4eb;font:12px/1 sans-serif","✓",b);
+        }
+        const pic = sv("svg",{viewBox:"-29 -22 60 45","aria-hidden":"true",style:"display:block;min-height:0;filter:drop-shadow(0 2px 1px #200e1144);width:"+(wide?"62px":"94%")+";height:"+(wide?"50px":"calc(100% - 18px)")}, b);
+        drawSock(sv("g",{transform:"translate(4 -3) rotate(10)"},pic),odd ? id % 4 + 1 : id || 1);
+        drawSock(sv("g",{transform:"translate(-11 2) rotate(-8)"},pic),id || 1);
+        const label = el("span",wide ? "text-align:left;font-size:15px" : "display:block;font-size:12px;line-height:17px;white-space:nowrap",title,b);
+        if (wide) el("span","display:block;font:12px/1.35 Georgia,serif;color:#ffdaae",odd ? "“Both my favourites.”" : id ? WPJ[id-20][3] : "Choose pyjamas first",label);
+        if (id) b.onclick = () => choosePair(id,odd);
+        else { b.disabled = true; b.style.opacity = ".72"; b.style.cursor = "default"; }
+        return b;
+      };
+      const top = el("div",shelfStyle+";display:grid;gap:4px","",shelves);
+      makePair(top,st.pj ? 20 + st.pj : 0,"Match pyjamas",false,true);
+      if (st.surprises.mismatched) makePair(top,oddPair() && st.sockColour ? st.sockColour : 1,"Odd socks",true,true);
+      for (const [title,start,end] of [["Plain colours",9,20],["Little hearts",1,8]]) {
+        const shelf = el("div",shelfStyle,"",shelves);
+        el("div","font-size:11px;letter-spacing:1.9px;line-height:22px;text-transform:uppercase;color:#ffdca5;margin-bottom:4px",title,shelf);
+        const grid = el("div",gridStyle,"",shelf);
+        grid.setAttribute("role","group"); grid.setAttribute("aria-label",title);
+        for (let id = start; id <= end; id++) makePair(grid,id,sockNames[id]);
+      }
+      drawer.scrollTop = 0;
+      drawerClose.focus({preventScroll:true});
+    };
+    const sockButton = action("socks","🧦 socks",() => {
+      if (st.towel) { hold(""); return "Let’s get him dressed first."; }
+      if (tool !== "socks") hold("");
+      openDrawer();
+    },"socks");
+    sockButton.dataset.care = "socks";
+    sockButton.setAttribute("aria-controls", drawer.id);
+    sockButton.setAttribute("aria-haspopup","dialog");
+    sockButton.setAttribute("aria-expanded","false");
     action("hold", "🧸 to hold", () => { if (st.towel) return "Let’s get him dressed first."; st.hug = (st.hug + 1) % HUG.length; if (st.hug) markDone("hold"); return st.hug ? "He hugs " + HUG[st.hug] + " close." : "Arms free again."; });
     // before his cocoa: every 20 seconds, a yawn or an eye rub (after it, the drowsy timer takes over)
     let early = 0;
     const sleepyT = setInterval(() => {
       if (!back.isConnected) { clearInterval(sleepyT); return; }
-      if (moment || wardrobeOpen || askingHug || waiting || !st.showered || st.cocoa || st.towel || act || showering || tool || telling || showing || mike || hugging || tickled || kissed || blanket) return;
+      if (sharing || moment || wardrobeOpen || askingHug || waiting || !st.showered || st.cocoa || st.towel || act || showering || tool || telling || showing || mike || hugging || tickled || kissed || blanket) return;
       if (bright && !st.sleepProtest) { say.textContent = sleepyProtest(); draw(); return; }
       act = early++ % 2 ? "rub" : "yawn"; draw();
       say.textContent = act === "yawn" ? "He gives a little yawn." : "He rubs his eye with his fist.";
@@ -17831,12 +17976,29 @@
         const kiss = event === "again";
         clearTimeout(mikeT); mike = kiss ? "forehead" : "hug";
         if (kiss) SFX.smooch(); else SFX.cuddle();
-        say.textContent = kiss ? "Mike doubles back for one more forehead kiss. “Last one.”" : "“Right here, Will.” Mike holds him until his shoulders relax.";
-        mikeT = setTimeout(() => {
-          if (!back.isConnected || finished) return;
-          mike = ""; giveSpace(); draw();
-          say.textContent = kiss ? "“Okay. Now it’s good night.”" : "Will settles back down. Keep stroking his hair.";
-        }, 3300);
+        const lines = kiss ? ["Mike doubles back for one more forehead kiss. “Last one.”"] : [
+          "“Right here, Will.” Mike wraps both arms around him.",
+          "“You don’t have to talk. Just breathe with me, okay?”",
+          "“I’ll be right down the hall. Call me and I’ll come back.”"
+        ];
+        // Only the sleepy call gets the longer visit. Reuse the cancellable
+        // visit timer so another activity can always take over immediately.
+        const stay = i => {
+          if (!back.isConnected || finished || !mike) return;
+          if (i < lines.length) {
+            if (!kiss) {
+              callBeat = i;
+              if (i > 0) draw(); // the first frame is drawn by the reply handler
+            }
+            say.textContent = lines[i];
+            if (i === 1) hearts(106,45,2);
+            mikeT = setTimeout(() => stay(i+1), kiss ? 3300 : 4000);
+            return;
+          }
+          mike = ""; callBeat = -1; giveSpace(); draw();
+          say.textContent = kiss ? "“Okay. Now it’s good night.”" : "Will’s breathing slows. Keep stroking his hair.";
+        };
+        stay(0);
       }
       draw();
       if (event === "again" || event === "call" || event === "note") hearts(103,35,3);
@@ -17874,6 +18036,21 @@
       talk.firstElementChild.style.gridColumn = (replies.length === 2 ? "4" : "3") + " / span 2";      // centred
     };
     answers(TONIGHT[1]);
+    let sharing = false;
+    const shareChoices = el("div", comfort.style.cssText, "", tray);
+    shareChoices.id = "wr-share-choices";
+    shareChoices.setAttribute("role","group");
+    shareChoices.setAttribute("aria-label","Share");
+    const shareButton = action("share", "💬 share", () => {
+      hold(""); sharing = !sharing;
+      return sharing ? "“Can I tell you something? Or show you what I drew?”" : "He settles back beside you.";
+    });
+    shareButton.setAttribute("aria-controls",shareChoices.id);
+    shareChoices.append(dayBtn,drawingBtn);
+    dayBtn.style.gridColumn = "4 / span 2";
+    shareChoices.onkeydown = e => {
+      if (e.key === "Escape") { e.preventDefault(); shareButton.click(); shareButton.focus({preventScroll:true}); }
+    };
     const goodnight = action("goodnight", "🚪 good night", () => {
       if (st.towel) return "Let’s get him dressed first.";
       hold(""); clearTimeout(actT); act = "";
@@ -17889,8 +18066,8 @@
         giveSpace(); draw(); }, 4200);
       return line;
     });
-    action("ready", "🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = bright && !st.sleepProtest ? "notSleepy" : st.showered ? "yawn" : ""; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { surprises: {}, springs: 0, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return act === "notSleepy" ? "“I’m not even remotely sleepy.” His eyes keep drifting shut." : st.showered ? "He yawns. “Okay. Bed.”" : "“Okay. Bed.”"; });
-    action("reset", "↺ start over", () => { reassured = false; keepsake = false; giveSpace(); Object.assign(st, { surprises: {}, springs: 0, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
+    action("ready", "🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = bright && !st.sleepProtest ? "notSleepy" : st.showered ? "yawn" : ""; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return act === "notSleepy" ? "“I’m not even remotely sleepy.” His eyes keep drifting shut." : st.showered ? "He yawns. “Okay. Bed.”" : "“Okay. Bed.”"; });
+    action("reset", "↺ start over", () => { reassured = false; keepsake = false; giveSpace(); Object.assign(st, { surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
       if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your " + (blanket ? "hand" : "finger") + ". “Stay a little?” (Tap ✕ again to go.)"; }
@@ -17900,17 +18077,25 @@
     closer.textContent = "✕"; closer.setAttribute("aria-label", "Close");
     closer.style.cssText += ";position:absolute;top:2px;right:6px;width:28px;height:28px;min-height:0;font-size:14px;padding:0";
     box.style.position = "relative"; box.appendChild(closer);
+    const reset = actions.get("reset");
+    reset.replaceChildren();
+    reset.type = "button"; reset.title = "Start over"; reset.setAttribute("aria-label","Start over");
+    reset.style.cssText = closer.style.cssText;
+    Object.assign(reset.style, {left:"6px",right:"auto",cursor:"pointer"});
+    const arrow = sv("svg",{viewBox:"0 0 24 24",width:16,height:16,"aria-hidden":"true"},reset);
+    sv("path",{d:"M4 10A8.2 8.2 0 1 1 5 17 M4 4V10H10",fill:"none",stroke:"currentColor","stroke-width":2,"stroke-linecap":"round","stroke-linejoin":"round"},arrow);
+    box.insertBefore(reset,heading);
     // Bedtime button layout: keep every tile the same size. Fit the label inside
     // its tile, never resize one button to accommodate the text. Recheck on rotation.
     const order = [
       "face", "shower", "dryer", "brush", "pajamas",
-      "socks", "lotion", "balm", "talk", "drawing",
+      "socks", "lotion", "balm", "share",
       "cookie", "cocoa", "teeth", "goodnight", "cuddle",
-      "hold", "blanket", "ready", "reset"
+      "hold", "blanket", "ready"
     ];
     const tiles = order.map(id => actions.get(id));
     row.append(...tiles);  // DOM order also determines keyboard navigation
-    tiles.forEach(button => {
+    [...tiles,dayBtn,drawingBtn].forEach(button => {
       const [icon, ...words] = button.textContent.split(" ");
       button.textContent = "";
       button.dataset.caption = words.join(" ");
@@ -17928,9 +18113,9 @@
     const tail = tiles.length % 5;
     if (tail) tiles[tiles.length - tail].style.gridColumn = (6 - tail) + " / span 2";
     const fit = () => {
-      if (wardrobeOpen) { fitOutfits(); return; }
+      if (wardrobeOpen) { if (drawer.style.display === "none") fitOutfits(); return; }
       if (!back.isConnected || !row.clientWidth) return;
-      const labels = row.querySelectorAll(".wr-label");
+      const labels = [...box.querySelectorAll(".wr-label")].filter(label => label.parentElement.clientWidth);
       for (const label of labels) {
         label.style.fontSize = "12px";
         label.style.transform = "";
@@ -17958,7 +18143,7 @@
       }
     };
     const sizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
-    [row, praise, talk, comfort, extra, wardrobe].forEach(group => sizeObserver?.observe(group));
+    [row, shareChoices, praise, talk, comfort, extra, wardrobe].forEach(group => sizeObserver?.observe(group));
     fit();
     if (document.fonts) document.fonts.ready.then(fit);
     [praise, talk].forEach(g => { g.firstElementChild.style.gridColumn = "3 / span 2"; Object.assign(g.style, { position: "absolute", left: "0", right: "0", bottom: "6px" }); });      // three replies, centred, same size as the rest
@@ -17972,7 +18157,7 @@
     back.addEventListener("keydown", giveSpace, true);
     const idleMoment = () => {
       if (!back.isConnected || finished) { clearInterval(moodTimer); return; }
-      if (Date.now() < quietAfter || document.hidden || moment || wardrobeOpen || act || tool || showering || st.towel || mike || blanket || telling || showing || hugging || kissed || tickled || handIn || chosen || clung || askingHug || wrongButtons()) return;
+      if (Date.now() < quietAfter || document.hidden || sharing || moment || wardrobeOpen || act || tool || showering || st.towel || mike || blanket || telling || showing || hugging || kissed || tickled || handIn || chosen || clung || askingHug || wrongButtons()) return;
       if (difficult && !st.hugRequested && !st.bedtimeDone?.cuddle) {
         st.hugRequested = true; askingHug = true;
         tears = Math.random() < .35 ? 3 : 0;
@@ -17991,7 +18176,7 @@
     // now and then, once he’s had his cocoa and you aren’t busy with him, he gets sleepy
     const drowsy = setInterval(() => {
       if (!back.isConnected) return clearInterval(drowsy);
-      if (moment || wardrobeOpen || askingHug || waiting || act || tool || blanket || showering || telling || tickled || hugging || showing || mike || st.towel || !st.cocoa || !st.showered) return;
+      if (sharing || moment || wardrobeOpen || askingHug || waiting || act || tool || blanket || showering || telling || tickled || hugging || showing || mike || st.towel || !st.cocoa || !st.showered) return;
       if (bright && !st.sleepProtest) { say.textContent = sleepyProtest(); draw(); return; }
       act = turn++ % 2 ? "rub" : "yawn"; draw();
       say.textContent = act === "yawn" ? "He gives a big, squeaky yawn." : "He rubs his eye with his fist.";
