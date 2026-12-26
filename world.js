@@ -17100,10 +17100,17 @@
       const b = btn(label, () => { praised = true; setTimeout(() => hearts(134, 62, 3)); return line; });
       b.dataset.art = "1"; praise.appendChild(b);
     });
-    const dayBtn = btn("💬 tell me", () => { hold(""); telling = true; return "“" + TONIGHT[0] + "”"; });
+    // "tell me" takes turns between tonight's story and asking you to stay; on a low day he asks that first
+    const STAY = ["You’re not going yet, are you?", [["🤍 I’m right here", "His shoulders drop, and he shuffles a little closer."], ["🕯️ a bit longer", "“Okay.” He thinks about it. “A long bit?”"]]];
+    let asks = 0;
+    const dayBtn = btn("💬 tell me", () => { hold(""); telling = true; const [ask, replies] = asks++ % 2 === (dayMood >= 1 && dayMood <= 2 ? 0 : 1) ? STAY : TONIGHT; answers(replies); return "“" + ask + "”"; });
     dayBtn.dataset.talk = "1"; 
     const talk = el("div", "display:none;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px", "", tray);
-    TONIGHT[1].forEach(([label, line]) => talk.appendChild(btn(label, () => { praised = true; setTimeout(() => hearts(134, 62, 3)); return line; })));
+    const answers = replies => {
+      talk.replaceChildren(...replies.map(([label, line]) => btn(label, () => { praised = true; setTimeout(() => hearts(134, 62, 3)); return line; })));
+      talk.firstElementChild.style.gridColumn = (replies.length === 2 ? "3" : "2") + " / span 2";      // centred
+    };
+    answers(TONIGHT[1]);
     const goodnight = btn("🚪 goodnight", () => {
       if (st.towel) return "Let’s get him dressed first.";
       hold(""); clearTimeout(actT); act = "";
@@ -17951,12 +17958,34 @@
     const darkEl = sv("rect", { x: 0, y: 0, width: W, height: H, fill: "#050a1c", opacity: 0, "pointer-events": "none" }, svg);
     if (!reduce) darkEl.style.transition = "opacity 1.4s";
     const zzG = sv("g", { "pointer-events": "none" }, A);
+    // ── the night light: a little wizard hat on the wall, just left of the guitar and clear of it, the same size as the one in Will's room. Saved as `ao3-mr-nightlight` ──
+    const NL_X = 11, NL_Y = 265, NL_KEY = "ao3-mr-nightlight";
+    let nlOn = false; try { nlOn = localStorage.getItem(NL_KEY) === "on"; } catch {}
+    const wizHat = (c, parent) => {
+      const g = sv("g", { transform: `translate(${NL_X} ${NL_Y})`, "stroke-linejoin": "round", "stroke-linecap": "round" }, parent);
+      const p = (d, fill, o) => sv("path", Object.assign({ d, fill }, o || {}), g);
+      const cone = "M0 -10.5 L7.5 8 Q0 13 -7.5 8 Z";
+      p(cone, c.hat);
+      const star = (x, y, r) => p("M" + Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * 0.45 : r; return `${(x + q * Math.cos(a)).toFixed(2)} ${(y + q * Math.sin(a)).toFixed(2)}`; }).join("L") + "Z", c.star);
+      [[0, -3.6, 1.7], [-1.9, 1.6, 2], [2.4, 4.6, 2]].forEach(([x, y, r]) => star(x, y, r));
+      p("M-6.35 5.2 Q0 9.6 6.35 5.2 L7.5 8 Q0 13 -7.5 8 Z", c.band, { stroke: c.line, "stroke-width": 0.35 });
+      p(cone, "none", { stroke: c.line, "stroke-width": 0.6 });
+    };
+    wizHat({ hat: "#2e2440", line: "#171222", band: "#66666e", star: "#74747c" }, A);
     if (!document.getElementById("ao3-mr-css")) { const st = document.createElement("style"); st.id = "ao3-mr-css"; st.textContent = "@keyframes mrZz{0%{opacity:0;transform:translate(0,0) scale(.6)}20%{opacity:.95}100%{opacity:0;transform:translate(16px,-44px) scale(1.25)}}@keyframes mrBreath{0%,100%{transform:translateY(0)}42%{transform:translateY(calc(var(--amp,1) * -1px))}}@keyframes mrCover{0%,100%{transform:scaleY(1)}42%{transform:scaleY(1.034)}}"; document.head.appendChild(st); }
 
     // ── the night's tint, cold light from the right, a soft vignette ──
     sv("rect", { x: 0, y: 0, width: W, height: H, fill: tm.tint[0], opacity: tm.tint[1], "pointer-events": "none" }, svg);
     sv("polygon", { points: "360,36 250,340 360,540", fill: "url(#mr-cold)", "pointer-events": "none" }, svg);
     sv("rect", { x: 0, y: 0, width: W, height: H, fill: "url(#mr-vig)", "pointer-events": "none" }, svg);
+    // lit, it is drawn above the lights-out wash, so it stays warm in the dark room
+    const nlRad = sv("radialGradient", { id: "mr-nl" }, defs);
+    [["0%", "#ffd9a0", 0.85], ["40%", "#ffc080", 0.32], ["100%", "#ffb870", 0]].forEach(([o, c, a]) => sv("stop", { offset: o, "stop-color": c, "stop-opacity": a }, nlRad));
+    const nlG = sv("g", { "pointer-events": "none" }, svg);
+    sv("circle", { cx: NL_X, cy: NL_Y, r: 62, fill: "url(#mr-nl)" }, nlG).style.mixBlendMode = "screen";
+    wizHat({ hat: "#59407a", line: "#2a1c3c", band: "#c9c9d4", star: "#f1f0f7" }, nlG);
+    const paintNL = () => { nlG.style.display = nlOn ? "" : "none"; };
+    paintNL();
 
     // ── the bedside lamp: one tap turns it blue or yellow and the room goes cosy; two taps play a scene (to come); three taps put it back ──
     const LAMP = {
@@ -18066,6 +18095,11 @@
     hit(190, 82, 46, 90, "The monster poster", () => say("A big green monster poster over the bed. It watches while somebody sleeps."));
     hit(149, 98, 30, 46, "A print on the wall", () => say("A black-and-white print of stairs that go nowhere. Somebody likes it a lot."));
     hit(8, 205, 46, 136, "The guitar", () => say("An acoustic guitar leaning against the wall. Nobody has played it in months."));
+    hit(NL_X - 11, NL_Y - 16, 24, 34, "The night light. Turns it on or off.", () => {   // added after the guitar's area so it wins where they overlap
+      nlOn = !nlOn; try { localStorage.setItem(NL_KEY, nlOn ? "on" : "off"); } catch {}
+      paintNL();
+      say(nlOn ? "Click. The little wizard hat glows on the wall." : "Click. The little wizard hat goes dark.");
+    });
     hit(52, 236, 56, 106, "The nightstand and lamp", () => say(asleep ? "A lamp with a red base, switched off for once." : "A lamp with a red base, left on. Nobody here turns it off."));
     hit(74, 238, 28, 54, "The lamp: tap for a blue or yellow glow, again to put them to bed, again to wake them", tapLamp);
     // ── Mike's diary: one entry for every night they fall asleep in this room ──
@@ -18332,7 +18366,7 @@
       view = v;
       if (v === "B") { clearTimeout(tid); hideBubble(); playing = false; }
       else if (!leaving && !asleep && !away) { clearTimeout(tid); tid = setTimeout(another, reduce ? 300 : 900); }
-      A.style.opacity = v === "A" ? 1 : 0; B.style.opacity = v === "B" ? 1 : 0;
+      A.style.opacity = v === "A" ? 1 : 0; B.style.opacity = v === "B" ? 1 : 0; nlG.style.opacity = v === "A" ? 1 : 0;
       gA.style.display = v === "A" ? "" : "none"; gB.style.display = v === "B" ? "" : "none";
       turnBtn.textContent = v === "A" ? "\u2194 window wall" : "\u2194 bed wall";
       sub.textContent = v === "A" ? "hawkins \u00B7 mike\u2019s room" : "hawkins \u00B7 mike\u2019s room \u00B7 the window";
@@ -21974,12 +22008,32 @@
     lights.push(R(0, 50, W, 490, "#ff9a3c", { opacity: 0.06, "pointer-events": "none" }));
     lights.push(C(34, 180, 110, "url(#wr-glow)", { opacity: 0.4 }));
     lights.push(C(190, 200, 170, "url(#wr-glow)", { opacity: 0.32 }));
+    // ── 🛡️ the night light: a little plug-in shield (a crowned heart) low on the wall, right of the bed. Tap it any time, asleep or not; it stays how you leave it ──
+    const NL_X = 312, NL_Y = 292, NL_KEY = "ao3-wr-nightlight";
+    let nlOn = false; try { nlOn = localStorage.getItem(NL_KEY) === "on"; } catch {}
+    const shield = (c, parent) => {      // drawn on the sketch's own 1200-wide grid, then shrunk to about 15 x 21
+      const g = G({ transform: `translate(${NL_X} ${NL_Y}) scale(0.019) translate(-597 -642)`, "stroke-linejoin": "round" }, parent);
+      P("M597 92 Q730 330 1002 460 Q990 660 930 820 Q830 1060 640 1192 Q440 1100 330 960 Q210 770 192 466 Q440 360 597 92 Z", c.rim, { stroke: c.line, "stroke-width": 34 }, g);
+      P("M600 165 Q730 375 945 492 Q930 690 870 828 Q780 1005 627 1135 Q470 1035 383 915 Q268 740 250 492 Q460 390 600 165 Z", c.face, {}, g);
+      P("M375 640 L410 485 Q450 545 485 500 L508 405 Q540 505 578 485 L617 358 Q645 505 690 500 L737 418 Q760 545 800 535 L827 492 L840 625 Q730 540 608 532 Q480 535 375 640 Z", c.gold, {}, g);
+      [[412, 478], [509, 402], [618, 356], [737, 414], [827, 490]].forEach(([x, y]) => C(x, y, 30, c.gold, {}, g));
+      P("M608 635 C560 575 470 550 410 600 C345 665 370 750 420 820 C480 905 570 960 615 1030 C665 960 760 890 810 800 C865 700 850 610 780 585 C710 560 650 590 608 635 Z", c.heart, {}, g);
+    };
+    R(NL_X - 4, NL_Y + 8, 8, 8, "#e9e2d0", { rx: 2 });                          // the little plug it sits on
+    shield({ rim: "#71858e", face: "#53676f", gold: "#8d7b34", heart: "#7a2229", line: "#263740" });
     R(0, 0, W, H, "url(#wr-vig)", { "pointer-events": "none" });
 
     // lights out: a dark wash over the whole room while the lamps are off, and little z's over the bed
     const darkEl = R(0, 0, W, H, "#050a1c", { opacity: 0, "pointer-events": "none" });
     const lampAmb = R(0, 0, W, H, "#ffd98a", { opacity: 0, "pointer-events": "none" });
     if (!reduce) { darkEl.style.transition = "opacity 1.4s"; lampAmb.style.transition = "opacity .6s"; }
+    // lit, it is drawn above the lights-out wash, so it stays warm in the dark room
+    rad("wr-nl", [["0%", "#ffd9a0", 0.85], ["40%", "#ffc080", 0.32], ["100%", "#ffb870", 0]]);
+    const nlG = G({ "pointer-events": "none" });
+    C(NL_X, NL_Y, 62, "url(#wr-nl)", {}, nlG).style.mixBlendMode = "screen";
+    shield({ rim: "#e6f1f3", face: "#a9c3cc", gold: "#ffd54a", heart: "#dc3440", line: "#7a6a45" }, nlG);
+    const paintNL = () => { nlG.style.display = nlOn ? "" : "none"; };
+    paintNL();
     const zzG = G({ "pointer-events": "none" });
     if (!document.getElementById("ao3-mr-css")) { const st = document.createElement("style"); st.id = "ao3-mr-css"; st.textContent = "@keyframes mrZz{0%{opacity:0;transform:translate(0,0) scale(.6)}20%{opacity:.95}100%{opacity:0;transform:translate(16px,-44px) scale(1.25)}}@keyframes mrBreath{0%,100%{transform:translateY(0)}42%{transform:translateY(calc(var(--amp,1) * -1px))}}@keyframes mrCover{0%,100%{transform:scaleY(1)}42%{transform:scaleY(1.034)}}"; document.head.appendChild(st); }
     if (!document.getElementById("ao3-bf-css")) { const st = document.createElement("style"); st.id = "ao3-bf-css"; st.textContent = "@keyframes bfHeart{0%{opacity:0;transform:translate(0,0) scale(.4)}15%{opacity:.95}70%{opacity:.8}100%{opacity:0;transform:translate(var(--dx,0px),-92px) scale(1.15)}}@keyframes bfPop{0%{opacity:0;transform:translate(-50%,-100%) scale(.85)}100%{opacity:1;transform:translate(-50%,-100%) scale(1)}}"; (document.head || document.documentElement).appendChild(st); }
@@ -22253,6 +22307,11 @@
     };
 
     // ── taps ──
+    hit(NL_X - 18, NL_Y - 18, 36, 40, "The night light. Turns it on or off.", () => {
+      nlOn = !nlOn; try { localStorage.setItem(NL_KEY, nlOn ? "on" : "off"); } catch {}
+      paintNL();
+      say(nlOn ? "Click. The little shield glows on the wall." : "Click. The little shield goes dark.");
+    });
     hit(9, 58, 52, 82, "The shark poster", () => say("A shark rising out of dark water over the chest of drawers. It looks a good deal more cheerful than it should."));
     hit(0, 198, 64, 142, "The chest of drawers: get Will ready for bed", () => {
       if (leaving || headingDown) return;
