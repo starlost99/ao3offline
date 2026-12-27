@@ -17606,8 +17606,8 @@
       viewport?.removeEventListener("scroll",sizeBedtime);
     };
     window.addEventListener("resize",sizeBedtime);
-    const redraw=()=>{if(!back.isConnected){window.removeEventListener("resize",redraw);return;}requestAnimationFrame(()=>{if(spa)draw();});};
-    window.addEventListener("resize",redraw);
+    const redraw=()=>{if(!back.isConnected){window.removeEventListener("resize",redraw);viewport?.removeEventListener("resize",redraw);return;}requestAnimationFrame(()=>draw());};
+    window.addEventListener("resize",redraw); viewport?.addEventListener("resize",redraw);
     viewport?.addEventListener("resize",sizeBedtime);
     viewport?.addEventListener("scroll",sizeBedtime);
     sizeBedtime();
@@ -18136,12 +18136,12 @@
     };
     const spaWall=sv("svg",{viewBox:"-45 -7 290 290",preserveAspectRatio:"none",style:"display:none;position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none","aria-hidden":"true"},null);
     stage.prepend(spaWall);
-    // Spa only: trim the empty space above and below Will and give the drawing the frame's exact
+    // Bedtime and spa: trim the empty space above and below Will and give the drawing the frame's exact
     // pixel height, so he stays big and his feet stay in (iPhone lets a percentage run past it).
     const fitSpaWill = () => {
       spaWall.setAttribute("viewBox", spa ? "-45 4 290 266" : "-45 -7 290 290");
       const scene = art.querySelector("svg.wr-scene");
-      if (!spa || !scene) return;
+      if (!scene) return;
       if (scene.getAttribute("viewBox") === "0 0 200 280") scene.setAttribute("viewBox", "0 4 200 266");
       scene.style.height = "100%";
       const h = stage.clientHeight;
@@ -19565,9 +19565,9 @@
       #wr-sock-drawer [data-pair] svg {max-height:100%}
       #wr-sock-drawer [data-pair="odd"],#wr-sock-drawer [data-pair="0"] {height:46px!important}
       #wr-spa .wr-detail svg {max-width:none}
-      /* the spa gives Will the room: a slimmer caption and slightly shorter buttons */
-      #wr-bed[data-view="spa"] {--will-height:485px;--tile:clamp(37px,calc(5.4 * var(--screen-unit)),46px)}
-      #wr-bed[data-view="spa"] > [aria-live] {height:26px!important;min-height:0!important;padding:4px 4px 0!important}
+      /* give Will the room: a slimmer caption and slightly shorter buttons */
+      #wr-bed {--will-height:485px;--tile:clamp(37px,calc(5.4 * var(--screen-unit)),46px)}
+      #wr-bed > [aria-live] {height:26px!important;min-height:0!important;padding:4px 4px 0!important}
       #wr-bed[data-view="spa"] [data-spa="leave"], #wr-bed[data-view="spa"] [data-spa="sound"] {min-height:30px!important}
       #wr-bed[data-view="spa"] #wr-spa-care {gap:3px!important}
       /* bathrobe picker: the shelves share whatever height the screen has, so it never scrolls */
