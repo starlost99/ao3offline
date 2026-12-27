@@ -16333,9 +16333,11 @@
     const difficult = dayMood === 1 || dayMood === 2, bright = dayMood === 4 || dayMood === 5;
     // Keep his moon lit when returning to the same difficult evening.
     st.night = difficult && st.night ? 1 : 0;
+    let arriving = true;
     // his resting face, always closed-mouthed: "calm" (the little smile) is his happiest. A low day starts sad, goes neutral after two
     // bedtime steps and smiles after five; a 3 starts neutral and smiles after two; a good or unlogged day keeps the little smile
     const restFace = () => {
+      if (arriving) return difficult ? "sad" : dayMood === 3 ? "neutral" : "calm";
       const done = [st.towel || st.wet || st.fluffy, st.pj, st.hair >= 3, st.teeth, st.face, st.socks, st.hug].filter(Boolean).length;
       if (dayMood >= 1 && dayMood <= 2) return done < 2 ? "sad" : done < 5 ? "neutral" : "calm";
       return dayMood === 3 && done < 2 ? "neutral" : "calm";
@@ -16793,6 +16795,73 @@
       {id:"cloud",name:"Cloud",cloth:"#91bce4",edge:"#47688e",trim:"#edf7ff",lining:"#638bb9",line:"“It feels like wearing a cloud.”"},
       {id:"daisy",name:"Daisy",cloth:"#9fc2ad",edge:"#4e796c",trim:"#ffefd1",lining:"#729d87",line:"“There’s a little flower on my pocket.”"}
     ];
+    // One pair for each robe, worn independently over bare feet or socks.
+    // The drawer uses the same toes, ears and embroidery as the figure.
+    const slipperStyles = {
+      teddy: ["Teddy","“They’re like two little bears hugging my feet.”"],
+      bunny: ["Bunny","“Look at the ears. They’re just like the hood!”"],
+      kitten: ["Kitten","“I bet I can sneak up on Mike in these.”"],
+      rose: ["Rose poms","“Can I wear the pink ones every night?”"],
+      cloud: ["Cloud poms","“I can hardly feel the floor.”"],
+      daisy: ["Daisy","“A little garden. One on each foot.”"]
+    };
+    const slippers = (parent,r,preview=false) => {
+      const pair = sv("g",{"data-slippers":r.id,"pointer-events":"none","stroke-linejoin":"round","stroke-linecap":"round"},parent);
+      const {id,cloth,edge,trim,lining} = r;
+      const bunny = id==="bunny", cat = id==="kitten", bear = id==="teddy";
+      const ink = "#452637";
+      for (const sd of [-1,1]) {
+        const shoe = sv("g",{transform:"translate("+sd*(preview?11.2:12.3)+" 0) scale("+sd+" 1)"},pair);
+        const path = (d,fill,stroke="none",width=.58) => sv("path",{d,fill,stroke,"stroke-width":width},shoe);
+        const oval = (cx,cy,rx,ry,fill,stroke="none",width=.5) => sv("ellipse",{cx,cy,rx,ry,fill,stroke,"stroke-width":width},shoe);
+        if (preview) {
+          oval(-.6,-4.4,6.8,4.7,trim,edge,.66);
+          oval(-.6,-4.6,5.1,3.2,lining);
+          oval(-.6,-4.2,4.5,2.4,edge);
+        }
+        path("M-8 1Q-9.6 6 -5.3 6.6Q1 7.3 7 6.5Q11 6 9 1Z",lining,edge,.7);
+        // Scalloped shearling at the ankle and a plump, rounded toe.
+        path("M-7.9 1Q-9.8 -.1 -8.2 -2Q-8.7 -4.5 -6 -4.5Q-5 -6.6 -2.7 -5.6Q-.8 -7.3 1 -5.8Q3.5 -6.9 4.7 -5Q7.8 -5.3 7.7 -2.4Q10.4 -1 8.3 1.4Z",trim,edge,.64);
+        path("M-8.2 1Q-7 -3.4 .3 -3.6Q6.3 -3.9 9 0Q10.8 2.4 9 4Q8 5.9 5.7 5.2Q4.1 6.2 2.2 5.5Q.5 6.4 -1.3 5.5Q-3 6.2 -4.8 5.4Q-9.7 5.6 -8.2 1Z",cloth,edge,.66);
+        path("M-6.3 1Q-5.8 -.5 -4.2 -.8M6.5 2.9l.9 -.8","none",trim,.77);
+        if (bunny || cat || bear) {
+          for (const side of [-1,1]) {
+            if (bunny) {
+              const ear = sv("g",{transform:"translate("+(side*3.8+.3)+" -2.3) rotate("+(side>0?32:-11)+")"},shoe);
+              sv("ellipse",{cy:-3.3,rx:2.05,ry:4.85,fill:cloth,stroke:edge,"stroke-width":.6},ear);
+              sv("ellipse",{cy:-3.6,rx:.96,ry:3.2,fill:"#ffebed"},ear);
+            } else if (bear) {
+              oval(.4+side*5.2,-2.8,2.5,2.45,cloth,edge,.6);
+              oval(.4+side*5.2,-2.8,1.35,1.22,lining);
+            } else {
+              const ear = sv("g",{transform:"translate(.4 0) scale("+side+" 1)"},shoe);
+              sv("path",{d:"M2.1 -3.2L6.2 -7Q7.6 -7.8 7 -1.1",fill:cloth,stroke:edge,"stroke-width":.6},ear);
+              sv("path",{d:"M4.2 -3.3L6 -5.4L6.1 -2.6Z",fill:"#ffc6d2"},ear);
+            }
+            const x=.4+side*3.3;
+            if (cat) path("M"+(x-1.1)+" .3q1.1 1.5 2.2 0","none",ink,.74);
+            else { oval(x,.55,.81,.94,ink); oval(x+.22,.25,.23,.23,"#fff"); }
+            oval(.4+side*4.85,2.2,1.2,.67,bunny?"#e27995":"#ef9c9b");
+            if (cat) path(side===1?"M5 1L8 -.1M5 1.6L8 2":"M-4.2 1L-7.2 -.1M-4.2 1.6L-7.2 2","none",edge,.43);
+          }
+          if (bear) oval(.4,2.2,2.45,1.85,"#e9c09f");
+          path("M-.5 1.5Q.4 .9 1.3 1.5L.4 2.25Z",bear?ink:"#ad4660",bear?ink:"#ad4660",.3);
+          path("M.4 2.2V2.6Q-.2 3.6 -1.2 2.9M.4 2.6Q1 3.6 2 2.9","none",ink,.44);
+        } else if (id==="daisy") {
+          for(let petal=0;petal<7;petal++) {
+            const a=petal*2*Math.PI/7;
+            oval(.5+2.6*Math.cos(a),.2+2.6*Math.sin(a),1.52,1.52,"#fff9e0","#e7cda5",.24);
+          }
+          oval(.5,.2,1.72,1.72,"#f8bc54","#ca8844");
+          oval(0,-.4,.5,.4,"#ffe7a7");
+        } else {
+          const pink = id==="rose";
+          oval(.4,.1,4.5,3.3,lining);
+          path("M-3.6 -1Q-5 -2.8 -3 -4Q-3 -6 -1 -5.8Q.2 -7.6 1.8 -6Q4 -6.2 4 -4.1Q6 -3 4.6 -1.3Q5.5 .7 3.4 1.3Q2.7 3.4 .7 2.3Q-1.1 3.6 -2.2 1.9Q-4.8 1.6 -3.6 -1Z",pink?"#ffbacd":trim,edge,.53);
+          path("M-2.5 -2.8Q-2.9 -4.8 -.8 -4.5Q0 -6.3 1.5 -4.6M1.8 -.3q1.4 -.1 1.5 -1.3","none",pink?"#ffeaf1":"#fff",.95);
+        }
+      }
+    };
     const robePrint = (parent,r,preview) => {
       if (r.id === "rose") return r.cloth;
       const id = "wr-" + (preview ? "rack-" : "worn-") + r.id;
@@ -16902,6 +16971,57 @@
         C${point(6.7,138)} ${sd*7} 135 ${sd*6.7} 131
         Q${sd*4.8} 110 ${sd*5.8} 96Q${sd*3.4} 76 ${sd*3} 54Z`;
     };
+    // The first drawing owns the greeting. Any interaction that repaints Will
+    // replaces it immediately, so no delayed line or pose can interrupt a tool.
+    const canWave = () => bright && !st.hug && !st.towel && !st.robe && st.pj < 4;
+    const greeting = () => {
+      if (still) return difficult ? "“Can we have a quiet night?”" : bright ? "“Hey! I’m glad you’re here.”" : "“Hi. Is it bedtime already?”";
+      if (difficult) return "He looks down for a moment, then back up at you.";
+      if (bright) return canWave() ? "“Hey.” He gives you a little wave." : "He tips his head and smiles. “Hi.”";
+      return dayMood === 3 ? "He glances at the little moon, then gives you a sleepy nod." : "He blinks slowly. “Bedtime already?”";
+    };
+    const motion = (node,type,poses,times,dur="2.1s") => {
+      sv("animateTransform",{attributeName:"transform",type,values:poses.join(";"),keyTimes:times,
+        dur,calcMode:"spline",keySplines:poses.slice(1).map(()=>".42 0 .58 1").join(";")},node);
+    };
+    const helloArm = (arm,cloth,edge,cuff) => {
+      // Keep the shoulder seam fixed. Bend at the elbow and let his cuff
+      // and hand travel together through a single, small wave.
+      const upper = sv("g",{"data-greeting":"wave",stroke:edge,"stroke-width":.8,"stroke-linejoin":"round"},arm);
+      const fore = sv("g",{},upper);
+      sv("path",{d:"M20.2 24Q23 19 27.8 23L30.5 44L22.5 45.5Z",fill:cloth},fore);
+      sv("path",{d:"M22 42L30 40.6L30.6 45.4L22.6 46.8Z",fill:cuff},fore);
+      sv("circle",{cx:26.8,cy:49.5,r:4.4,fill:"#ecc6a6",stroke:"#b98f72","stroke-width":.6},fore);
+      sv("path",{d:"M11 -5Q23 -4 25.5 8L27.9 24Q24 28 20.1 24L18.5 13Z",fill:cloth,stroke:"none"},upper);
+      sv("path",{d:"M11 -5Q23 -4 25.5 8L27.9 24M20.1 24L18.5 13L11 -5",fill:"none"},upper);
+      motion(upper,"rotate",[0,0,-18,-17,0,0].map(a=>a+" 11 -5"),"0;.06;.34;.62;.94;1");
+      motion(fore,"rotate",[0,0,-119,-148,-123,-139,0,0].map(a=>a+" 24 24"),"0;.08;.33;.44;.55;.65;.93;1");
+    };
+    const greetingFace = (head,root,hoodUp) => {
+      const tilt = sv("g",{"data-greeting":difficult?"low":bright?"happy":dayMood===3?"neutral":"sleepy"},root);
+      const nod = sv("g",{},tilt);
+      nod.appendChild(head);
+      const turn = difficult ? [0,-5,-4,0] : bright ? [0,7,5,0] : [0,-7,-2,0];
+      motion(tilt,"rotate",turn.map(a=>(hoodUp?a*.45:a)+" 100 70"),"0;.33;.68;1");
+      const dip = difficult ? [0,3.8,3,0] : bright ? [0,-1.7,.7,0] : [0,0,3.4,0];
+      motion(nod,"translate",dip.map(y=>"0 "+(hoodUp?y*.6:y)),"0;.35;.69;1");
+      const eyes = head.querySelector('ellipse[fill="#3a2018"]')?.parentNode;
+      if (!eyes) return;
+      const glance = sv("g",{},eyes.parentNode);
+      glance.appendChild(eyes);
+      const look = difficult ? "-.4 1.4" : dayMood===3 ? "-1.45 1.15" : "0 0";
+      motion(glance,"translate",["0 0",look,look,"0 0"],"0;.2;.48;.7");
+      // Blink about the eye line. A quiet occasional blink continues if
+      // the screen is left open, even when opened outside the room scenes.
+      const lids = sv("g",{transform:"translate(0 -22.4)"},glance);
+      const blink = sv("g",{},lids);
+      sv("g",{transform:"translate(0 22.4)"},blink).appendChild(eyes);
+      const slow = !bright;
+      sv("animateTransform",{attributeName:"transform",type:"scale",values:"1 1;1 .1;1 .1;1 1",
+        keyTimes:"0;.41;.56;1",begin:bright?"1.22s":"1.04s",dur:slow?".42s":".23s"},blink);
+      sv("animateTransform",{attributeName:"transform",type:"scale",values:"1 1;1 .1;1 1;1 1",
+        keyTimes:"0;.022;.048;1",begin:"5.9s",dur:"5.7s",repeatCount:"indefinite"},blink);
+    };
     const will = () => {
       const robe = !underWater && !st.towel && robes.find(r=>r.id===st.robe);
       const hoodUp = robe && robe.ears && tool !== "dry" && tool !== "brush" && !closeUp() && !mike && !hugging && !blanket;
@@ -17007,6 +17127,10 @@
           return;
         }
         const a = sv("g", { transform: `scale(${sd} 1)` }, ag);
+        if (arriving && !still && sd === 1 && canWave()) {
+          helloArm(a,cloth,line,cuff);
+          return;
+        }
         const shape = (d, f) => sv("path", { d, fill: f, stroke: line, "stroke-width": 0.8, "stroke-linejoin": "round" }, a);
         const skin = d => sv("path", { d, fill: "none", stroke: "#ecc6a6", "stroke-width": 6.4, "stroke-linecap": "round", "stroke-linejoin": "round" }, a);
         if (big) {          // the tee already has its sleeves: just the bare arm coming out of them
@@ -17076,6 +17200,8 @@
         if (hg) root.appendChild(hg);          // what he's holding stays snuggled in front
       }
       }
+      const pair = !underWater && !showering && tool !== "socks" && robes.find(r=>r.id===st.slippers);
+      if (pair) slippers(sv("g",{transform:"translate(0 141)"},g),pair);
       // the head, exactly as drawn elsewhere
       const head = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
       if (act === "mist") {
@@ -17106,7 +17232,8 @@
       } else {
         headA(head, { head: [0, 0, moment === "nap" ? 14 : closeUp() ? 0 : mike ? (mike === "hug" ? 10 : 4) : tickled ? tickled * 9 : hugging || blanket ? 9 : st.hair === 3 ? 3 : 0], mood: moment === "nap" ? "dream" : moment === "sneeze" || moment === "hiccup" ? "o" : moment === "note" || moment === "pocket" ? "smile" : tears || waiting ? "sad" : act === "soft" ? "dream" : act === "press" ? "kiss" : act === "nibble" ? "dream" : tool === "tooth" || mike || showing || tickled || kissed ? "smile" : soothe === 3 ? (dreaming ? "dream" : "calm") : restFace(), eyes: ["nap","tissue","sneeze","call"].includes(moment) ? "closed" : askingHug || waiting ? "open" : act === "soft" || act === "press" || (tool === "cream" && cream.some(Boolean)) || praised || tickled || kissed || mike || hugging || showering || act === "mug" || act === "nibble" ? "happy" : onFace || act === "yawn" || act === "rub" || act === "sip" || blanket ? "closed" : "open", blush: closeUp() || praised || !!kissed || !!tickled || !!mike || hugging || blanket || act === "cling" });
       }
-      if (!quietActivity() && !closeUp() && !moment && !waiting && (act === "notSleepy" || ((blanket || st.cocoa) && st.showered)) && !st.towel && !showering && !mike && !still) {          // dozing: his head slowly droops, catches itself, and droops again
+      if (arriving && !still) greetingFace(head,root,hoodUp);
+      else if (!quietActivity() && !closeUp() && !moment && !waiting && (act === "notSleepy" || ((blanket || st.cocoa) && st.showered)) && !st.towel && !showering && !mike && !still) {          // dozing: his head slowly droops, catches itself, and droops again
         const nod = sv("g", {}, root); nod.appendChild(head);
         sv("animateTransform", { attributeName: "transform", type: "rotate", values: blanket ? "0 100 72;2 100 72;7 100 72;-1 100 72;0 100 72" : "0 100 72;1 100 72;4 100 72;-0.5 100 72;0 100 72", keyTimes: "0;.35;.72;.82;1", dur: [4.6, 5.6, 6.8, 8][soothe] + "s", repeatCount: "indefinite" }, nod);
       }
@@ -17389,7 +17516,7 @@
       showerFx = fx; draw();
       const later = (ms, f) => setTimeout(() => { if (back.isConnected) f(); }, ms);
       later(650, () => { underWater = true; draw(); });     // curtain shut: only his head is drawn while the water runs
-      later(3900, () => { underWater = false; st.robe = null; st.robeFromTowel = false; st.towel = 1; st.showered = 1; st.socks = 0; st.sockMask = 0; st.sockColour = 0; st.oddPair = false; st.wet = 4; st.fluffy = 0; st.pj = 0; st.hug = 0; draw(); });     // water off: the towel goes on
+      later(3900, () => { underWater = false; st.slippers = null; st.robe = null; st.robeFromTowel = false; st.towel = 1; st.showered = 1; st.socks = 0; st.sockMask = 0; st.sockColour = 0; st.oddPair = false; st.wet = 4; st.fluffy = 0; st.pj = 0; st.hug = 0; draw(); });     // water off: the towel goes on
       later(4200, () => cur.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: 600, easing: "ease-in-out", fill: "both" }));
       later(4850, () => { showerFx = null; showering = false; draw(); say.textContent = "All warm, bundled up in a big towel."; });
     };
@@ -18101,6 +18228,7 @@
     drawerClose.onclick = closeDrawer;
     drawer.onkeydown = e => { if (e.key === "Escape") {e.preventDefault(); e.stopPropagation(); closeDrawer();} };
     const choosePair = (id, odd) => {
+      st.slippers = null;  // leave the socks visible after changing them
       const resume = (st.sockMask === 1 || st.sockMask === 2) && st.sockColour === id && oddPair() === odd;
       if (!resume) st.sockMask = st.socks = 0;
       st.sockColour = id; st.oddPair = odd;
@@ -18163,22 +18291,28 @@
     const robeShelf = el("div",wardrobe.style.cssText,"",back);
     robeShelf.id = "wr-robes";
     robeShelf.setAttribute("role","dialog");
-    robeShelf.setAttribute("aria-label","Will’s bathrobes");
+    robeShelf.setAttribute("aria-label","Will’s bathrobes and slippers");
     el("div",railTitle.style.cssText,"Will’s bathrobes",robeShelf);
     const robeClose = el("button",shut.style.cssText,"×",robeShelf);
     robeClose.type = "button"; robeClose.setAttribute("aria-label","Close bathrobes");
     const robeGrid = el("div","display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 4px;padding:8px 5px 10px;border:1px solid #351f1d;border-radius:12px;background:linear-gradient(to bottom,#3c2525,#623d32 48%,#be885a 48.4%,#965938 49.6%,#321d1c 50%,#442826 52%,#623d32 98%,#be885a 99%);box-shadow:inset 0 3px 10px #200f13aa","",robeShelf);
+    const shelfTile = (grid,robe,name,isPair=false) => {
+      const b = el("button","box-sizing:border-box;appearance:none;display:grid;grid-template-rows:minmax(0,1fr) 24px;position:relative;align-items:center;margin:0;padding:4px 3px 3px;min-height:0;min-width:0;width:100%;border:1px solid transparent;border-radius:11px;color:#fff4e6;background:none;cursor:pointer;font:14px/1 Georgia,serif;text-align:center","",grid);
+      b.style.height = isPair ? "clamp(63px,calc(15vh - 34px),91px)" : "clamp(103px,calc(33vh - 86px),192px)";
+      b.type = "button"; b.dataset[isPair ? "slipper" : "robe"] = robe.id;
+      b.setAttribute("aria-label",isPair ? name+" slippers" : name);
+      const pic = sv("svg",{viewBox:isPair ? "-24 -11 48 19" : "-49 -67 98 181","aria-hidden":"true",style:"display:block;width:100%;height:100%;min-height:0;filter:drop-shadow(0 3px 2px #190e0e77)"},b);
+      el("span","display:block;border-radius:7px;line-height:23px;background:#321a1b99;font-size:clamp(12px,3.7vw,14px)",name,b);
+      const check = el("span","position:absolute;top:3px;right:3px;border-radius:50%;background:#ffcfda;color:#4e2c36;font:12px/17px sans-serif;width:17px","✓",b);
+      check.setAttribute("aria-hidden","true");
+      return {b,pic,check};
+    };
     const robeTiles = robes.map(robe => {
-      const b = el("button","box-sizing:border-box;appearance:none;display:grid;grid-template-rows:minmax(0,1fr) 24px;position:relative;align-items:center;margin:0;padding:4px 3px 3px;min-height:0;min-width:0;width:100%;height:clamp(142px,25vh,209px);border:1px solid transparent;border-radius:11px;color:#fff4e6;background:none;cursor:pointer;font:14px/1 Georgia,serif;text-align:center","",robeGrid);
-      b.type = "button"; b.dataset.robe = robe.id; b.setAttribute("aria-label",robe.name);
-      const pic = sv("svg",{viewBox:"-49 -67 98 181","aria-hidden":"true",style:"display:block;width:100%;height:100%;min-height:0;filter:drop-shadow(0 3px 2px #190e0e77)"},b);
+      const {b,pic,check} = shelfTile(robeGrid,robe,robe.name);
       const fabric = robePrint(pic,robe,true);
       robeBody(pic,robe,fabric,robe.ears,true);
       for (const sd of [-1,1]) robeSleeve(sv("g",{transform:"scale("+sd+" 1)"},pic),robe,fabric);
       if (robe.ears) hoodFront(pic,robe);
-      el("span","display:block;border-radius:7px;line-height:23px;background:#321a1b99;font-size:clamp(12px,3.7vw,14px)",robe.name,b);
-      const check = el("span","position:absolute;top:3px;right:3px;border-radius:50%;background:#ffcfda;color:#4e2c36;font:12px/17px sans-serif;width:17px","✓",b);
-      check.setAttribute("aria-hidden","true");
       b.onclick = () => {
         if (!st.robe) st.robeFromTowel = !!st.towel;
         st.towel = 0; st.robe = robe.id;
@@ -18189,6 +18323,31 @@
     });
     const removeRobe = el("button","box-sizing:border-box;appearance:none;width:100%;margin:9px 0 0;height:44px;background:#492926;border:1px solid #ba8463;border-radius:12px;font:15px Georgia,serif;color:#ffedd2;cursor:pointer","Take off bathrobe",robeShelf);
     removeRobe.type = "button"; removeRobe.setAttribute("aria-label","Take off bathrobe");
+    const slipperTitle = el("div",railTitle.style.cssText,"Fluffy slippers",robeShelf);
+    slipperTitle.style.padding = "9px 0 7px";
+    const slipperGrid = el("div",robeGrid.style.cssText,"",robeShelf);
+    slipperGrid.setAttribute("role","group");
+    slipperGrid.setAttribute("aria-label","Fluffy slippers");
+    const slipperTiles = robes.map(r => {
+      const [name,line] = slipperStyles[r.id];
+      const {b,pic,check} = shelfTile(slipperGrid,r,name,true);
+      slippers(pic,r,true);
+      b.onclick = () => {
+        st.slippers = r.id;
+        hideRobes(); draw(); SFX.rustle();
+        say.textContent = line;
+      };
+      return {robe:r,b,check};
+    });
+    const removalRow = el("div","display:flex;gap:6px","",robeShelf);
+    removalRow.appendChild(removeRobe);
+    const removeSlippers = el("button",removeRobe.style.cssText,"Take off slippers",removalRow);
+    removeSlippers.type = "button";
+    removeSlippers.onclick = () => {
+      st.slippers = null;
+      hideRobes(); draw(); SFX.rustle();
+      say.textContent = "He slips them off and lines them up side by side.";
+    };
     const hideRobes = () => {
       wardrobeOpen = false;
       robeShelf.style.display = "none"; box.style.display = "";
@@ -18204,13 +18363,16 @@
     robeShelf.onkeydown = e => { if (e.key === "Escape") {e.preventDefault(); e.stopPropagation(); hideRobes();} };
     const robeButton = action("robe","🧥 bathrobe",() => {
       hold(""); wardrobeOpen = true;
-      for (const {robe,b,check} of robeTiles) {
-        const on = robe.id === st.robe;
-        b.setAttribute("aria-pressed",String(on));
-        b.style.backgroundColor = on ? "#96576380" : "transparent";
-        b.style.borderColor = on ? "#ffccd7" : "transparent";
-        check.style.visibility = on ? "visible" : "hidden";
+      for (const [tiles,selected] of [[robeTiles,st.robe],[slipperTiles,st.slippers]]) {
+        for (const {robe,b,check} of tiles) {
+          const on = robe.id === selected;
+          b.setAttribute("aria-pressed",String(on));
+          b.style.backgroundColor = on ? "#96576380" : "transparent";
+          b.style.borderColor = on ? "#ffccd7" : "transparent";
+          check.style.visibility = on ? "visible" : "hidden";
+        }
       }
+      removeSlippers.style.display = st.slippers ? "block" : "none";
       removeRobe.style.display = st.robe ? "block" : "none";
       box.style.display = "none"; robeShelf.style.display = "block";
       robeButton.setAttribute("aria-expanded","true");
@@ -18500,8 +18662,8 @@
         giveSpace(); draw(); }, 4200);
       return line;
     });
-    action("ready", "🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = bright && !st.sleepProtest ? "notSleepy" : st.showered ? "yawn" : ""; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return act === "notSleepy" ? "“I’m not even remotely sleepy.” His eyes keep drifting shut." : st.showered ? "He yawns. “Okay. Bed.”" : "“Okay. Bed.”"; });
-    action("reset", "↺ start over", () => { reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
+    action("ready", "🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = bright && !st.sleepProtest ? "notSleepy" : st.showered ? "yawn" : ""; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return act === "notSleepy" ? "“I’m not even remotely sleepy.” His eyes keep drifting shut." : st.showered ? "He yawns. “Okay. Bed.”" : "“Okay. Bed.”"; });
+    action("reset", "↺ start over", () => { reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
       if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your " + (blanket ? "hand" : "finger") + ". “Stay a little?” (Tap ✕ again to go.)"; }
@@ -18582,10 +18744,12 @@
     if (document.fonts) document.fonts.ready.then(fit);
     [praise, talk].forEach(g => { g.firstElementChild.style.gridColumn = "3 / span 2"; Object.assign(g.style, { position: "absolute", left: "0", right: "0", bottom: "6px" }); });      // three replies, centred, same size as the rest
     draw();
+    arriving = false;
+    if (st.cut !== 1) say.textContent = greeting();
     if (wrongButtons()) say.textContent = "His buttons are done up wrong. Tap his front to redo them.";
     // Give instructions and other conversations time to finish. Requests are
     // optional, happen once per routine, and never write to the user's mood log.
-    let quietAfter = Date.now() + 2100;
+    let quietAfter = Date.now() + 2900;
     const giveSpace = () => { quietAfter = Date.now() + 3200; };
     back.addEventListener("pointerdown", giveSpace, true);
     back.addEventListener("keydown", giveSpace, true);
