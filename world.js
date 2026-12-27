@@ -16540,7 +16540,7 @@
     // Keep this out of the saved record and the separate goodnight visits.
     let callBeat = -1;
     // closes the screen once; pj is what he went to bed in (0: closed without "all ready")
-    const finish = pj => { if (finished) return; finished = true; dismissMoment(); spa=null;spaSound();clearInterval(moodTimer); clearInterval(robeTimer);clearTimeout(idleEnd); sizeObserver?.disconnect(); back.remove(); if (onClose) onClose(pj, st.towel ? 0 : st.pj); };
+    const finish = pj => { if (finished) return; finished = true; dismissMoment(); spa=null;spaSound();clearInterval(moodTimer); clearInterval(robeTimer);clearTimeout(idleEnd); sizeObserver?.disconnect();stopSizing(); back.remove(); if (onClose) onClose(pj, st.towel ? 0 : st.pj); };
     let dreaming = false, dreamT = 0;      // forehead kiss: a little smile in his sleep
     let handIn = 0, handT = 0;      // warm hands: which of his hands (-1 or 1) is in yours
     let soothe = 0, soothed = 0, petAt = null;      // stroking his hair under the blanket: soothe 0-3 is how slow his breathing has got
@@ -17108,10 +17108,7 @@
       if(hands||tea) for(const side of [-1,1]){
         const palm=sv("g",{"data-palm":side,transform:"translate("+(side*(hands?6:9))+" "+(hands?26:7)+")"},grip);
         sv("ellipse",{rx:hands?6.6:4.7,ry:hands?5.8:4.5,fill:"#f1c5a5",stroke:"#b17a61","stroke-width":.75},palm);
-        if(hands) {
-          sv("path",{d:side<0?"M2 -4Q6 -8 6 -3L5 0":"M-2 -4Q-6 -8 -6 -3L-5 0",fill:"#f1c5a5",stroke:"#b17a61","stroke-width":.6},palm);
-          if(cream)sv("path",{class:"spa-cream",d:"M-3 1Q-3 -1 0 -3Q.1 -1 2 -.8C6 3 -3 4 -3 1",fill:"#fff7e6"},palm);
-        }
+        if(hands&&cream)sv("path",{class:"spa-cream",d:"M-3 1Q-3 -1 0 -3Q.1 -1 2 -.8C6 3 -3 4 -3 1",fill:"#fff7e6"},palm);
       }
       return true;
     };
@@ -17588,7 +17585,31 @@
     const el = (tag, css, text, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; if (parent) parent.appendChild(e); return e; };
     const back = el("div", "position:fixed;inset:0;z-index:2147483647;background:rgba(8,12,26,.88);display:flex;align-items:center;justify-content:center;padding:6px;font-family:Georgia,serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation", "", document.body);
     back.id = "ao3-will-ready";
-    const box = el("div", `width:100%;max-width:360px;max-height:100%;overflow:auto;background:${C_BOX};border:1px solid ${C_EDGE};border-radius:18px;padding:8px;color:#e6dcf5`, "", back);
+    // On iOS the visible height changes when Safari's bars appear. Measure that
+    // rectangle directly and reserve the controls before sizing the artwork.
+    const viewport=window.visualViewport;
+    const sizeBedtime=()=>{
+      if(!back.isConnected){stopSizing();return;}
+      if(viewport&&viewport.scale>1.01)return;
+      const h=Math.floor(Math.min(window.innerHeight,viewport?.height||window.innerHeight));
+      back.style.height=h+"px";
+      back.style.top=(viewport?.offsetTop||0)+"px";
+      const css=getComputedStyle(back);
+      const usable=h-Math.max(0,parseFloat(css.paddingTop)+parseFloat(css.paddingBottom)-12);
+      back.style.setProperty("--screen-unit",usable/100+"px");
+      back.classList.toggle("wr-short",usable<=650);
+      back.classList.toggle("wr-small",usable<=555);
+    };
+    const stopSizing=()=>{
+      window.removeEventListener("resize",sizeBedtime);
+      viewport?.removeEventListener("resize",sizeBedtime);
+      viewport?.removeEventListener("scroll",sizeBedtime);
+    };
+    window.addEventListener("resize",sizeBedtime);
+    viewport?.addEventListener("resize",sizeBedtime);
+    viewport?.addEventListener("scroll",sizeBedtime);
+    sizeBedtime();
+    const box = el("div", `width:100%;max-width:360px;max-height:100%;background:${C_BOX};border:1px solid ${C_EDGE};border-radius:18px;padding:8px;color:#e6dcf5`, "", back);
     const heading = el("div", "display:flex;justify-content:center;align-items:center;margin:0 28px 5px;min-height:23px;text-align:center;font-size:clamp(12px,4.2vw,16px)", "Getting Will ready for bed", box);
     const stage = el("div", `background:linear-gradient(${C_WALL} 78%,${C_FLOOR} 78%);border-radius:12px`, "", box);
     const say = el("div", "text-align:center;font-style:italic;font-size:14px;min-height:34px;line-height:1.2;padding:5px 4px 1px", "", box);
@@ -17720,6 +17741,7 @@
     dryer.querySelector(".wr-air").animate([{ transform: "translateX(3px)", opacity: 0.3 }, { transform: "translateX(-4px)", opacity: 1 }], { duration: 420, iterations: Infinity });
     const art = el("div", "", "", stage);
     // ── the night light: a little plug-in moon low on the wall. Tap it and small stars drift across the wall, behind Will (remembered in st.night) ──
+    art.style.height="100%";
     art.style.position = "relative";      // so Will is painted in front of the stars
     const sky = el("div", "position:absolute;left:0;right:0;top:0;height:78%;overflow:hidden;border-radius:12px 12px 0 0;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 11% 90%,rgba(255,206,120,.42),rgba(255,206,120,.08) 26%,transparent 46%),rgba(8,12,38,.42)");
     stage.insertBefore(sky, art);
@@ -18122,7 +18144,7 @@
         : moment === "note" || moment === "pocket" || moment === "hiccup" ? "19 0 162 169"
         : moment === "nap" || moment === "sneeze" || moment === "tissue" || moment === "again" || moment === "call" || (tool === "brush" && st.springs > 0) ? "32 -10 136 144"
         : act === "plush" && !mike ? "25 0 150 157" : showing && keepsake ? "0 0 200 210" : closeUp() ? "48 4 104 104" : act === "notSleepy" || waiting ? "40 1 120 124" : tool === "socks" || act === "warm" ? "22 144 156 144" : "";
-      art.innerHTML = `<svg class="wr-scene" viewBox="${zoom || (mike === "comic" || mike === "cocoa" || mike === "brush" ? "55 -12 150 188" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280")}" style="display:block;width:100%;height:var(--will-height,44vh)">${will(robeIdle)}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
+      art.innerHTML = `<svg class="wr-scene" viewBox="${zoom || (mike === "comic" || mike === "cocoa" || mike === "brush" ? "55 -12 150 188" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280")}" style="display:block;width:100%;height:100%">${will(robeIdle)}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
     // Keep progress with the existing nightly record. Only add flags for actions
     // whose completion cannot be read from the outfit or grooming state.
     const markDone = id => {
@@ -18130,6 +18152,14 @@
       st.bedtimeDone[id] = true;
     };
     const actions = new Map();
+    const markSpaTile=(button,done,active=false)=>{
+      button.dataset.done=String(done);
+      button.setAttribute("aria-label",button.querySelector(".wr-label").textContent+(done?", completed":""));
+      button.style.backgroundColor=done?"#784960":"#56394f";
+      button.style.borderColor=done||active?"#ffc3ce":"#986579";
+      button.style.boxShadow=active?"inset 0 0 0 1px #ffb8d2":"";
+      button.lastElementChild.style.visibility=done?"visible":"hidden";
+    };
     const updateButtons = () => {
       const completed = {
         ...st.bedtimeDone, share: st.bedtimeDone?.talk && st.bedtimeDone?.drawing && st.bedtimeDone?.wishes, face: st.face, shower: st.showered && !showering,
@@ -18141,10 +18171,11 @@
         if (id === "reset") continue;
         const done = !!completed[id], active = (sharing && id === "share") || (askingHug && id === "cuddle") || (!!tool && button.dataset.tool === tool);
         if (button.dataset.tool) button.setAttribute("aria-pressed", String(active));
+        if(button.parentNode===hub){markSpaTile(button,done,active);continue;}
         button.dataset.done = String(done);
         button.setAttribute("aria-label", button.dataset.caption + (done ? ", completed" : ""));
-        button.style.backgroundColor = button.parentNode===hub ? (done?"#784960":"#56394f") : done ? (room === "wills" ? "#604039" : "#413957") : C_BTN;
-        button.style.borderColor = button.parentNode===hub ? (active||done?"#ffc3ce":"#986579") : active ? "#ffb8d2" : done ? (room === "wills" ? "#b67d69" : "#926d89") : C_BTNE;
+        button.style.backgroundColor = done ? (room === "wills" ? "#604039" : "#413957") : C_BTN;
+        button.style.borderColor = active ? "#ffb8d2" : done ? (room === "wills" ? "#b67d69" : "#926d89") : C_BTNE;
         button.style.boxShadow = active ? "inset 0 0 0 1px #ffb8d2" : "";
         button.lastElementChild.style.visibility = done ? "visible" : "hidden";
       }
@@ -18152,9 +18183,8 @@
     let breath = null;
     const draw = () => {
       robeIdle=null;
-      spaButton.style.display=!spa&&!chosen?"flex":"none";
       syncCare();
-      spaButton.textContent=st.warming?"✧  Spa time  ·  "+WPJ[st.warming.id][3]+" on the radiator":"✧  Spa time  ✧";
+      spaButton.title=st.warming?WPJ[st.warming.id][3]+" on the radiator":"Spa time";
       const reply = {pocket:"Read note",note:"Fold up",sneeze:"Tissue",call:"Call Mike",again:"One more"}[moment];
       extra.style.display = reply ? "grid" : "none";
       extraButton.textContent = reply || "";
@@ -18205,7 +18235,7 @@
       askingHug = false; tears = 0; wipe = null; waiting = false;
       lamp.style.outline = "";
       if ((handsOn() || tool === "towel") && !b.dataset.care) hold("");
-      audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } if (!/blanket|hold|plushie|good night|all ready|close/.test(label)) blanket = false; const wasTowel = st.towel; const line = fn(requestedHug); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; if (telling || showing) fit(); draw(); clearTimeout(visitT); if (/socks|hold|cuddle/.test(label)||label==="Spa time"&&st.pj&&st.visit===1) visitT = setTimeout(visit, 2600); if (!wasTowel && /socks|hold/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
+      audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } if (!/blanket|hold|plushie|good night|all ready|close/.test(label)) blanket = false; const wasTowel = st.towel; const line = fn(requestedHug); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; if (telling || showing) fit(); draw(); clearTimeout(visitT); if (/socks|hold|cuddle/.test(label)||b.dataset.step==="spa"&&st.pj&&st.visit===1) visitT = setTimeout(visit, 2600); if (!wasTowel && /socks|hold/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
     const action = (id, label, fn, toolName) => {
       const button = btn(label, fn);
       actions.set(id, button);
@@ -18283,7 +18313,7 @@
       const rail = el("div", "display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;position:relative", "", shelf);
       rail.setAttribute("role","group"); rail.setAttribute("aria-label",title);
       ids.forEach((id, i) => {
-        const b = el("button", "display:grid;grid-template-rows:minmax(0,1fr) 21px;align-items:center;position:relative;box-sizing:border-box;width:100%;min-width:0;height:clamp(96px,18vh,144px);min-height:0;overflow:hidden;cursor:pointer;margin:0;padding:0 1px 2px;appearance:none;border:1px solid transparent;border-radius:9px;background:transparent;font:inherit;color:#ffe8d4;line-height:1;letter-spacing:normal;text-transform:none", "", rail);
+        const b = el("button", "display:grid;grid-template-rows:minmax(0,1fr) 21px;align-items:center;position:relative;box-sizing:border-box;width:100%;min-width:0;height:clamp(96px,calc(18 * var(--screen-unit)),144px);min-height:0;overflow:hidden;cursor:pointer;margin:0;padding:0 1px 2px;appearance:none;border:1px solid transparent;border-radius:9px;background:transparent;font:inherit;color:#ffe8d4;line-height:1;letter-spacing:normal;text-transform:none", "", rail);
         if (ids.length === 2 && !i) b.style.gridColumn = "2";
         b.type = "button"; b.dataset.outfit = id;
         b.setAttribute("aria-label", title + ", " + WPJ[id][3]);
@@ -18480,7 +18510,7 @@
     const robeGrid = el("div","display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 4px;padding:8px 5px 10px;border:1px solid #351f1d;border-radius:12px;background:linear-gradient(to bottom,#3c2525,#623d32 48%,#be885a 48.4%,#965938 49.6%,#321d1c 50%,#442826 52%,#623d32 98%,#be885a 99%);box-shadow:inset 0 3px 10px #200f13aa","",robeShelf);
     const shelfTile = (grid,robe,name,isPair=false) => {
       const b = el("button","box-sizing:border-box;appearance:none;display:grid;grid-template-rows:minmax(0,1fr) 24px;position:relative;align-items:center;margin:0;padding:4px 3px 3px;min-height:0;min-width:0;width:100%;border:1px solid transparent;border-radius:11px;color:#fff4e6;background:none;cursor:pointer;font:14px/1 Georgia,serif;text-align:center","",grid);
-      b.style.height = isPair ? "clamp(63px,calc(15vh - 34px),91px)" : "clamp(103px,calc(33vh - 86px),192px)";
+      b.style.height = isPair ? "clamp(63px,calc(15 * var(--screen-unit) - 34px),91px)" : "clamp(103px,calc(33 * var(--screen-unit) - 86px),192px)";
       b.type = "button"; b.dataset[isPair ? "slipper" : "robe"] = robe.id;
       b.setAttribute("aria-label",isPair ? name+" slippers" : name);
       const pic = sv("svg",{viewBox:isPair ? "-24 -11 48 19" : "-49 -67 98 181","aria-hidden":"true",style:"display:block;width:100%;height:100%;min-height:0;filter:drop-shadow(0 3px 2px #190e0e77)"},b);
@@ -18574,22 +18604,21 @@
     // The spa is a separate view of this evening. Only finished care and
     // the outfit on the radiator belong to the save, never a partial gesture.
     let spa=null, robeIdle=null, robeTimer=0, idleEnd=0, spaNoise=null, spaMuted=false;
-    const spaButton=btn("Spa time",()=>{
+    const spaButton=action("spa","🪷 spa",()=>{
       if(chosen)return;
       mike=""; hugging=false;
       hold(""); clearTimeout(kissT); clearTimeout(handT); kissed=handIn=0;
 
       spa={mode:"home",done:st.spaDone||{},wrap:null,relaxed:Object.values(st.spaDone||{}).some(Boolean),strokes:[],last:Date.now()};
+      if(playing)clearTimeout(tuneT);
       spaButton.setAttribute("aria-expanded","true");
       spaSound(); spaHome(difficult?"“Can we stay here a little while?”":bright?"“Can I pick the first one?”":"“It’s nice and warm in here.”");
       leaveSpaButton.focus({preventScroll:true});
     });
-    spaButton.type="button"; spaButton.dataset.step="spa";
-    spaButton.style.cssText="display:none;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;width:100%;margin:1px 0 6px;padding:0 10px;height:40px;border:1px solid #e6a3b8;border-radius:14px;background:linear-gradient(100deg,#77475f,#965a70,#77475f);color:#fff3ec;font:16px Georgia,serif;cursor:pointer";
-    box.insertBefore(spaButton,row);
-    const spaBox=el("div","display:none;box-sizing:border-box;position:relative;width:100%;max-width:380px;max-height:100%;overflow:auto;overscroll-behavior:contain;border:1px solid #ad768a;border-radius:22px;padding:10px;background:linear-gradient(160deg,#493044,#30233b 75%);box-shadow:inset 0 1px 0 #f4c2c433,0 12px 30px #0005;text-align:center;color:#fff4ea;-webkit-text-size-adjust:100%","",back);
+    spaButton.type="button";
+    const spaBox=el("div","display:none;box-sizing:border-box;position:relative;width:100%;max-width:380px;max-height:100%;overscroll-behavior:contain;border:1px solid #ad768a;border-radius:22px;padding:10px;background:linear-gradient(160deg,#493044,#30233b 75%);box-shadow:inset 0 1px 0 #f4c2c433,0 12px 30px #0005;text-align:center;color:#fff4ea;-webkit-text-size-adjust:100%","",back);
     spaBox.id="wr-spa"; spaBox.setAttribute("role","dialog"); spaBox.setAttribute("aria-label","Spa time");
-    spaButton.setAttribute("aria-controls",spaBox.id); spaButton.setAttribute("aria-expanded","false");
+    spaButton.setAttribute("aria-expanded","false");
     const spaBar=el("div","display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;gap:5px","",spaBox);
     const spaKey=(parent,id,label,fn,css="")=>{
       const b=el("button","box-sizing:border-box;position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:44px;margin:0;padding:5px 4px;appearance:none;border:1px solid #986579;border-radius:14px;background:#56394f;color:#fff5e9;font:14px/1.1 Georgia,serif;white-space:normal;text-align:center;text-transform:none;letter-spacing:normal;cursor:pointer;"+css,label,parent);
@@ -18706,7 +18735,7 @@
       spaTitle.textContent="Spa time";
       spaBox.style.display="none";box.style.display="";
       hub.style.display="grid";row.style.display="none";
-      for(const node of [heading,closer,reset,spaButton])node.style.display="none";
+      for(const node of [heading,closer,reset,sky,lamp,music])node.style.display="none";
       box.style.background="linear-gradient(160deg,#493044,#30233b 75%)";
       box.style.borderColor="#ad768a";
       box.dataset.view="spa";
@@ -18715,6 +18744,8 @@
       spaBox.prepend(spaBar);spaBox.style.display="none";box.style.display="";
       hub.style.display="none";row.style.display="grid";
       for(const node of [heading,closer,reset])node.style.display="flex";
+      for(const node of [sky,lamp,music])node.style.display="";
+      if(playing)play(0);
       box.style.background=C_BOX;box.style.borderColor=C_EDGE;
       box.dataset.view="bedtime";
     };
@@ -18742,13 +18773,13 @@
     };
     const initCare=()=>{
       hub.append(...careIds.map(id=>actions.get(id)));
-      const menu=[["mask","face mask","🍓",maskMenu],["wrap","hair wrap","🫧",wrapMenu],["hands","hand cream","🤲",handsMenu],
+      const menu=[["mask","face mask","🍓",maskMenu],["wrap","hair wrap","🧖‍♂️",wrapMenu],["hands","hand cream","🤲",handsMenu],
         ["belt","tie robe","🎀",beltMenu],["mirror","mirror","🪞",mirrorMenu],["drink","warm drink","🍵",drinkMenu]];
       for(const [id,title,icon,fn] of menu){
         const b=spaKey(hub,id,"",()=>openTreat(id,fn),"flex-direction:column;gap:2px;padding:0 2px;font-size:12px");
         el("span","font-size:16px;line-height:18px",icon,b).setAttribute("aria-hidden","true");
         el("span","line-height:15px;white-space:nowrap",title,b).className="wr-label";
-        el("span","position:absolute;top:3px;right:5px;color:#ffc1d1;font-size:11px","✓",b).setAttribute("aria-hidden","true");
+        el("span","position:absolute;top:3px;right:4px;font:10px/1 sans-serif;color:#efbfd1;visibility:hidden","✓",b).setAttribute("aria-hidden","true");
       }
       const heat=el("div","display:flex;gap:3px;grid-column:span 2","",hub);
       spaKey(heat,"warm","Warm pyjamas",()=>{
@@ -18764,8 +18795,7 @@
       for(const b of hub.querySelectorAll(":scope > [data-spa]")){
         const id=b.dataset.spa;
         if(id==="wrap")b.children[1].textContent=spa.wrap?"unwrap":"hair wrap";
-        b.lastElementChild.style.visibility=spa.done[id]?"visible":"hidden";
-        b.style.borderColor=id==="belt"&&spa.loose?"#ffced5":"#986579";
+        markSpaTile(b,!!spa.done[id],id==="belt"&&spa.loose);
       }
       const warm=hub.querySelector('[data-spa="warm"]');
       const label=warmLabel();
@@ -19140,8 +19170,8 @@
     let lastGesture="";
     const robeMoment=()=>{
       const s=spa;
-      if(!back.isConnected||finished){clearInterval(robeTimer);clearTimeout(idleEnd);spa=null;spaSound();return;}
-      if(s?.mode==="home")syncCare();
+      if(!back.isConnected||finished){stopSizing();clearInterval(robeTimer);clearTimeout(idleEnd);spa=null;spaSound();return;}
+      if(s?.mode==="home"&&st.warming)syncCare();
       if(!st.robe||document.hidden||showering||chosen||robeIdle||wardrobeOpen||moment||sharing||showing||telling||act||tool||mike||hugging||st.hug||waiting||blanket||st.towel||handIn||kissed||tickled||askingHug||clung)return;
       if(s?(s.mode!=="home"||s.picking||Date.now()-s.last<6500):Date.now()<quietAfter+3800)return;
       const hood=robes.find(r=>r.id===st.robe)?.ears;
@@ -19180,7 +19210,7 @@
     toyClose.type = "button"; toyClose.setAttribute("aria-label","Close plushies");
     const toyGrid = el("div","display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 4px;padding:8px 5px 10px;border:1px solid #351f1d;border-radius:12px;background:linear-gradient(to bottom,#3c2525,#623d32 48%,#be885a 48.4%,#965938 49.6%,#321d1c 50%,#442826 52%,#623d32 98%,#be885a 99%);box-shadow:inset 0 3px 10px #200f13aa","",toyShelf);
     const toyTiles = plushies.map(toy => {
-      const b = el("button","box-sizing:border-box;appearance:none;display:grid;grid-template-rows:minmax(0,1fr) 24px;position:relative;align-items:center;margin:0;padding:4px 3px 3px;min-height:0;min-width:0;width:100%;height:clamp(112px,21vh,166px);border:1px solid transparent;border-radius:11px;color:#fff4e6;background:none;cursor:pointer;font:14px/1 Georgia,serif;text-align:center","",toyGrid);
+      const b = el("button","box-sizing:border-box;appearance:none;display:grid;grid-template-rows:minmax(0,1fr) 24px;position:relative;align-items:center;margin:0;padding:4px 3px 3px;min-height:0;min-width:0;width:100%;height:clamp(112px,calc(21 * var(--screen-unit)),166px);border:1px solid transparent;border-radius:11px;color:#fff4e6;background:none;cursor:pointer;font:14px/1 Georgia,serif;text-align:center","",toyGrid);
       b.type = "button"; b.dataset.plushie = toy.id; b.setAttribute("aria-label",toy.name);
       const pic = sv("svg",{viewBox:"59 105 82 106","aria-hidden":"true",style:"display:block;width:100%;height:100%;min-height:0;filter:drop-shadow(0 3px 2px #190e0e77)"},b);
       pic.innerHTML = '<ellipse cx="100" cy="199" rx="28" ry="5" fill="#281018" opacity=".42"/>' + plushArt(toy.id);
@@ -19471,9 +19501,9 @@
     box.insertBefore(reset,heading);
     // Bedtime button layout: keep every tile the same size. Fit the label inside
     // its tile, never resize one button to accommodate the text. Recheck on rotation.
-    const order = ["pajamas","socks","teeth","share","cookie","cocoa","cuddle","plushie","hold","blanket","goodnight","ready"];
+    const order = ["spa","pajamas","socks","teeth","share","cookie","cocoa","cuddle","plushie","hold","blanket","goodnight","ready"];
     const tiles = order.map(id => actions.get(id));
-    row.style.gridTemplateColumns="repeat(4,minmax(0,1fr))";
+    row.style.gridTemplateColumns="repeat(5,minmax(0,1fr))";
     row.append(...tiles);
     initCare();
     [...tiles,...careIds.map(id=>actions.get(id)),dayBtn,drawingBtn,wishesBtn].forEach(button => {
@@ -19492,14 +19522,20 @@
       const tick = el("span", "position:absolute;top:3px;right:4px;font:10px/1 sans-serif;color:#efbfd1;visibility:hidden", "✓", button);
       tick.setAttribute("aria-hidden", "true");
     });
+    actions.get("blanket").style.gridColumn="2";
     for(const [node,name] of [[heading,"title"],[spaBar,"bar"],[stage,"stage"],[tray,"tray"],[spaStage,"detail"],[spaMenu,"detail-menu"],[spaFooter,"detail-footer"],[robeGrid,"rack"],[slipperGrid,"rack"],[toyGrid,"rack"],[shelves,"shelves"]])node.classList.add("wr-"+name);
     row.id="wr-bed-controls";
     box.id="wr-bed";
     box.dataset.view="bedtime";
     el("style", "",`
-      #ao3-will-ready {--will-height:clamp(245px,50vh,460px);--tile:clamp(43px,6.6vh,56px)}
-      #wr-bed, #wr-spa {box-sizing:border-box}
+      #ao3-will-ready {box-sizing:border-box;bottom:auto;--will-height:min(calc(51 * var(--screen-unit)),460px);
+        --tile:clamp(39px,calc(6.3 * var(--screen-unit)),55px);overscroll-behavior:contain;
+        padding-top:max(6px,env(safe-area-inset-top))!important;padding-bottom:max(6px,env(safe-area-inset-bottom))!important}
+      #wr-bed,#wr-spa {box-sizing:border-box;display:flex;flex-direction:column;max-height:100%;
+        -webkit-text-size-adjust:100%;text-size-adjust:100%}
       #wr-bed {max-width:380px!important}
+      #wr-bed > *,#wr-spa > * {flex:none;min-width:0}
+      #wr-bed .wr-stage, #wr-spa .wr-detail {flex:0 1 var(--will-height);height:var(--will-height)!important;min-height:0}
       #wr-spa-care > button, #wr-bed-controls > button, #wr-spa-care > div > button {
         min-height:0!important;height:var(--tile)!important;max-height:none!important;
       }
@@ -19507,71 +19543,57 @@
       #wr-spa-care > div > button {line-height:1.04}
       #wr-spa-care [data-spa="warm"] {padding:2px}
       #wr-bed-controls > button > span:first-child,#wr-spa-care > button > span:first-child {font-size:17px!important}
-      @supports(height:100dvh){
-        #ao3-will-ready {--will-height:clamp(200px,50dvh,460px);--tile:clamp(43px,6.6dvh,56px)}
-      }
-      #wr-bed[data-view="spa"] {--will-height:min(50vh,calc(100vh - 322px))}
       #wr-bed [data-spa="leave"], #wr-bed [data-spa="sound"] {min-height:36px!important}
-      #wr-sock-drawer [data-pair] {height:clamp(43px,calc(15vh - 35px),78px)!important}
+      #wr-sock-drawer [data-pair] {height:clamp(43px,calc(15 * var(--screen-unit) - 35px),78px)!important}
       #wr-sock-drawer [data-pair] svg {max-height:100%}
       #wr-sock-drawer [data-pair="odd"],#wr-sock-drawer [data-pair="0"] {height:46px!important}
-      #wr-spa .wr-detail {height:min(49vh,420px,calc(100vh - 301px))!important}
       #wr-spa .wr-detail svg {max-width:none}
-      @supports(height:100dvh){
-        #wr-bed[data-view="spa"] {--will-height:min(50dvh,calc(100dvh - 322px))}
-        #wr-spa .wr-detail {height:min(49dvh,420px,calc(100dvh - 301px))!important}
-      }
-      @media(max-height:650px){
-        #wr-bed {padding:5px!important}
-        #wr-bed-controls,#wr-spa-care {gap:3px!important}
-        #wr-bed[data-view="spa"] {--will-height:min(50vh,calc(100vh - 290px))}
-        #wr-robes [data-robe]{height:clamp(70px,calc(31vh - 78px),120px)!important}
-        #wr-robes [data-slipper]{height:clamp(48px,calc(13vh - 12px),70px)!important}
-        #wr-sock-drawer [data-pair]{height:clamp(39px,calc(15vh - 39px),60px)!important}
-        #wr-sock-drawer [data-pair] span {font-size:11px!important}
-        #wr-sock-drawer [data-pair] svg {max-height:37px}
-      }
-      @media(max-height:555px){
-        #wr-bed {--will-height:min(48vh,calc(100vh - 275px))!important;--tile:39px}
-        #wr-wardrobe [data-outfit]{height:calc(32vh - 56px)!important}
-        #wr-robes [data-robe]{height:calc(32vh - 85px)!important}
-        #wr-robes [data-slipper]{height:calc(14vh - 18px)!important}
-        #wr-sock-drawer [data-pair]{height:calc(14vh - 35px)!important}
-        #wr-sock-drawer [data-pair] svg{max-height:30px}
-        #wr-plushies [data-plushie]{height:calc(46vh - 104px)!important}
-      }
+        :where(.wr-short) #wr-bed {padding:5px!important}
+        :where(.wr-short) #wr-bed-controls,:where(.wr-short) #wr-spa-care {gap:3px!important}
+        :where(.wr-short) #wr-robes [data-robe]{height:clamp(70px,calc(31 * var(--screen-unit) - 78px),120px)!important}
+        :where(.wr-short) #wr-robes [data-slipper]{height:clamp(48px,calc(13 * var(--screen-unit) - 12px),70px)!important}
+        :where(.wr-short) #wr-sock-drawer [data-pair]{height:clamp(39px,calc(15 * var(--screen-unit) - 39px),60px)!important}
+        :where(.wr-short) #wr-sock-drawer [data-pair] span {font-size:11px!important}
+        :where(.wr-short) #wr-sock-drawer [data-pair] svg {max-height:37px}
+        :where(.wr-small) #wr-bed {--tile:39px}
+        :where(.wr-small) #wr-wardrobe [data-outfit]{height:calc(32 * var(--screen-unit) - 56px)!important}
+        :where(.wr-small) #wr-robes [data-robe]{height:calc(32 * var(--screen-unit) - 85px)!important}
+        :where(.wr-small) #wr-robes [data-slipper]{height:calc(14 * var(--screen-unit) - 18px)!important}
+        :where(.wr-small) #wr-sock-drawer [data-pair]{height:calc(14 * var(--screen-unit) - 35px)!important}
+        :where(.wr-small) #wr-sock-drawer [data-pair] svg{max-height:30px}
+        :where(.wr-small) #wr-plushies [data-plushie]{height:calc(46 * var(--screen-unit) - 104px)!important}
       @media(orientation:landscape) and (max-height:555px){
         #wr-bed,#wr-spa {max-width:780px!important;display:grid;grid-template-columns:46% minmax(0,1fr);
           grid-template-rows:auto 1fr auto auto;gap:4px 10px;align-items:center;padding:6px!important}
-        #wr-bed {--will-height:calc(100vh - 84px)!important;--tile:clamp(43px,14vh,58px)}
+        #wr-bed {--will-height:calc(100 * var(--screen-unit) - 84px)!important;--tile:clamp(37px,calc(13 * var(--screen-unit)),58px)}
         #wr-bed .wr-title,#wr-bed .wr-bar,#wr-spa .wr-bar {grid-column:1/-1;grid-row:1;margin-bottom:0!important}
         #wr-bed .wr-stage,#wr-spa .wr-detail {grid-row:2/5;grid-column:1;height:var(--will-height)!important}
-        #wr-spa {--will-height:calc(100vh - 87px)}
+        #wr-spa {--will-height:calc(100 * var(--screen-unit) - 87px)}
         #wr-bed .wr-tray {grid-row:4;grid-column:1;align-self:end}
         #wr-bed [aria-live], #wr-spa [aria-live] {grid-row:2;grid-column:2;align-self:center}
-        #wr-bed [data-step="spa"],#wr-spa .wr-detail-menu {grid-row:3;grid-column:2}
+        #wr-spa .wr-detail-menu {grid-row:3;grid-column:2}
         #wr-bed-controls,#wr-spa-care,#wr-spa .wr-detail-footer{grid-row:4;grid-column:2}
         #wr-spa .wr-detail-menu button {font-size:12px!important}
         #wr-bed [data-spa="warm"],#wr-bed [data-spa="swap"] {font-size:11px!important}
         #wr-robes,#wr-wardrobe,#wr-plushies,#wr-sock-drawer {max-width:740px!important;padding:5px!important}
         #wr-robes .wr-rack,#wr-plushies .wr-rack {grid-template-columns:repeat(6,minmax(0,1fr))!important;padding:2px!important}
-        #wr-robes [data-robe]{height:calc(60vh - 99px)!important}
-        #wr-robes [data-slipper]{height:calc(40vh - 73px)!important}
+        #wr-robes [data-robe]{height:calc(60 * var(--screen-unit) - 99px)!important}
+        #wr-robes [data-slipper]{height:calc(40 * var(--screen-unit) - 73px)!important}
         #wr-robes button,#wr-plushies button {grid-template-rows:minmax(0,1fr) 18px!important}
         #wr-robes button span,#wr-plushies button span {font-size:11px!important;line-height:18px!important}
-        #wr-plushies [data-plushie] {height:calc(100vh - 203px)!important}
+        #wr-plushies [data-plushie] {height:calc(100 * var(--screen-unit) - 203px)!important}
         #wr-wardrobe {display:grid;grid-template-columns:2fr 2fr 1fr;gap:4px}
         #wr-wardrobe > :first-child {grid-column:1/-1}
         #wr-wardrobe > div:not(:first-child) {margin:0!important;padding:0!important}
         #wr-wardrobe [role=group] {grid-template-columns:1fr 1fr!important}
         #wr-wardrobe [role=group][aria-label=Oversized] {grid-template-columns:1fr!important}
-        #wr-wardrobe [data-outfit] {grid-column:auto!important;height:calc(50vh - 56px)!important}
+        #wr-wardrobe [data-outfit] {grid-column:auto!important;height:calc(50 * var(--screen-unit) - 56px)!important}
         #wr-sock-drawer .wr-shelves {grid-template-columns:3fr 2fr;gap:4px!important}
         #wr-sock-drawer .wr-shelves > :first-child {grid-column:1/-1;grid-auto-flow:column;padding:2px!important}
         #wr-sock-drawer .wr-shelves > div {padding:3px!important}
         #wr-sock-drawer [aria-label="Plain colours"]{grid-template-columns:repeat(6,minmax(0,1fr))!important}
-        #wr-sock-drawer [data-pair]{height:calc(33vh - 48px)!important}
-        #wr-sock-drawer [data-pair] svg {max-height:calc(33vh - 71px)}
+        #wr-sock-drawer [data-pair]{height:calc(33 * var(--screen-unit) - 48px)!important}
+        #wr-sock-drawer [data-pair] svg {max-height:calc(33 * var(--screen-unit) - 71px)}
         #wr-sock-drawer [data-pair] span {font-size:10px!important}
       }
     `,back);
@@ -19605,6 +19627,7 @@
         }
       }
     };
+    sizeBedtime();
     const sizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
     [row, hub, shareChoices, praise, talk, comfort, extra, wardrobe].forEach(group => sizeObserver?.observe(group));
     fit();
