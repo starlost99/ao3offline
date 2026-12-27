@@ -17742,7 +17742,7 @@
     const art = el("div", "", "", stage);
     // ── the night light: a little plug-in moon low on the wall. Tap it and small stars drift across the wall, behind Will (remembered in st.night) ──
     art.style.height="100%";
-    art.style.position = "relative";      // so Will is painted in front of the stars
+    art.style.position = "absolute"; art.style.inset = "0";   // fills the stage even when iPhone shrinks it (so his feet stay in), in front of the stars
     const sky = el("div", "position:absolute;left:0;right:0;top:0;height:78%;overflow:hidden;border-radius:12px 12px 0 0;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 11% 90%,rgba(255,206,120,.42),rgba(255,206,120,.08) 26%,transparent 46%),rgba(8,12,38,.42)");
     stage.insertBefore(sky, art);
     const motionSetting = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -18530,7 +18530,7 @@
         st.towel = 0; st.robe = robe.id;
         const pending=spa?.pending;
         if(spa)spa.loose=false;
-        markDone("robe"); hideRobes(); draw(); SFX.rustle();
+        markDone("robe"); if(pending)hideRobes(); else markShelf(); draw(); SFX.rustle();      // stays open so slippers can be picked too
         say.textContent = robe.line;
         if(pending)openTreat(pending.id,pending.fn);
       };
@@ -18564,6 +18564,19 @@
       hideRobes(); draw(); SFX.rustle();
       say.textContent = "He slips them off and lines them up side by side.";
     };
+    const markShelf = () => {
+      for (const [tiles,selected] of [[robeTiles,st.robe],[slipperTiles,st.slippers]]) {
+        for (const {robe,b,check} of tiles) {
+          const on = robe.id === selected;
+          b.setAttribute("aria-pressed",String(on));
+          b.style.backgroundColor = on ? "#96576380" : "transparent";
+          b.style.borderColor = on ? "#ffccd7" : "transparent";
+          check.style.visibility = on ? "visible" : "hidden";
+        }
+      }
+      removeSlippers.style.display = st.slippers ? "block" : "none";
+      removeRobe.style.display = st.robe ? "block" : "none";
+    };
     const hideRobes = () => {
       wardrobeOpen = false;
       robeShelf.style.display = "none"; box.style.display = "";
@@ -18582,18 +18595,8 @@
     robeShelf.onkeydown = e => { if (e.key === "Escape") {e.preventDefault(); e.stopPropagation(); hideRobes();} };
     const robeButton = action("robe","🧥 bathrobe",() => {
       hold(""); wardrobeOpen = true;
-      for (const [tiles,selected] of [[robeTiles,st.robe],[slipperTiles,st.slippers]]) {
-        for (const {robe,b,check} of tiles) {
-          const on = robe.id === selected;
-          b.setAttribute("aria-pressed",String(on));
-          b.style.backgroundColor = on ? "#96576380" : "transparent";
-          b.style.borderColor = on ? "#ffccd7" : "transparent";
-          check.style.visibility = on ? "visible" : "hidden";
-        }
-      }
-      removeSlippers.style.display = st.slippers ? "block" : "none";
-      removeRobe.style.display = st.robe ? "block" : "none";
-      box.style.display = "none"; robeShelf.style.display = "block";
+      markShelf();
+      box.style.display = "none"; robeShelf.style.display = "flex";
       robeButton.setAttribute("aria-expanded","true");
       robeShelf.scrollTop = 0;
       (robeTiles.find(t=>t.robe.id===st.robe)?.b || robeClose).focus({preventScroll:true});
@@ -18694,7 +18697,7 @@
     };
     const unwrap=()=>{
       if(!spa.wrap)return;
-      spa.wrap=null; st.wet=0; st.fluffy=1; spa.done.wrap=true; st.spaDone=spa.done; spaSave();
+      spa.wrap=null; if(st.wet){st.wet=Math.min(st.wet,2);st.fluffy=0;}else st.fluffy=1; spa.done.wrap=true;   // the towel leaves wet hair a little damp: blow dry after st.spaDone=spa.done; spaSave();
     };
     const exitSpa=(change=false)=>{
       if(!spa||showering)return;
@@ -18725,8 +18728,8 @@
     };
     // Keep the live bedtime scene, tool handlers and visit timers while changing
     // the controls below it. Only close-up activities need a separate canvas.
-    const careIds=["shower","face","robe","dryer","brush","lotion","balm","mist"];
-    const hub=el("div","display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:2px","",box);
+    const careIds=["shower","face","robe","dryer","brush","teeth","lotion","balm","mist"];
+    const hub=el("div","display:none;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:2px","",box);
     hub.id="wr-spa-care";
     spaButton.setAttribute("aria-controls",hub.id);
     const homeBar=()=>{
@@ -18773,7 +18776,7 @@
     };
     const initCare=()=>{
       hub.append(...careIds.map(id=>actions.get(id)));
-      const menu=[["mask","face mask","🍓",maskMenu],["wrap","hair wrap","🧖‍♂️",wrapMenu],["hands","hand cream","🤲",handsMenu],
+      const menu=[["mask","face mask","💗",maskMenu],["wrap","hair wrap","☁️",wrapMenu],["hands","hand cream","🤲",handsMenu],
         ["belt","tie robe","🎀",beltMenu],["mirror","mirror","🪞",mirrorMenu],["drink","warm drink","🍵",drinkMenu]];
       for(const [id,title,icon,fn] of menu){
         const b=spaKey(hub,id,"",()=>openTreat(id,fn),"flex-direction:column;gap:2px;padding:0 2px;font-size:12px");
@@ -18781,7 +18784,9 @@
         el("span","line-height:15px;white-space:nowrap",title,b).className="wr-label";
         el("span","position:absolute;top:3px;right:4px;font:10px/1 sans-serif;color:#efbfd1;visibility:hidden","✓",b).setAttribute("aria-hidden","true");
       }
-      const heat=el("div","display:flex;gap:3px;grid-column:span 2","",hub);
+      for(const id of ["face","shower","wrap","dryer","brush","robe","mask","teeth","lotion","balm","mist","hands","belt","mirror","drink"])
+        hub.append(actions.get(id)||hub.querySelector(`[data-spa="${id}"]`));
+      const heat=el("div","display:flex;gap:3px;grid-column:1/-1","",hub);
       spaKey(heat,"warm","Warm pyjamas",()=>{
         if(showering||wardrobeOpen)return;
         if(st.warming&&!warmLeft()){
@@ -18966,7 +18971,7 @@
       spaReset("wrap","Hair wrap",spa.wrap?"He feels the twist on top of his head.":"Pick a fluffy towel to twist around his hair.");
       const remove=()=>{
         unwrap();SFX.rustle();spaFooter.lastElementChild.remove();
-        spaFinish("The towel comes off. His hair springs up in a soft, fluffy mess.");
+        spaFinish(st.wet?"The towel comes off. His hair is still a little damp, so blow dry it next.":"The towel comes off. His hair springs up in a soft, fluffy mess.");
       };
       const wrapped=()=>{
         spa.phase="wrapped";spaMenu.replaceChildren();
@@ -19438,7 +19443,7 @@
         act = ""; giveSpace(); draw();
       },ms);
     };
-    action("mist", "🪻 mist", () => {
+    action("mist", "🌸 mist", () => {
       quietMoment("mist",7000);
       hiss("highpass",3200,.028,.34,.12,.08);
       hiss("highpass",3200,.023,.34,1.3,.08);
@@ -19501,9 +19506,9 @@
     box.insertBefore(reset,heading);
     // Bedtime button layout: keep every tile the same size. Fit the label inside
     // its tile, never resize one button to accommodate the text. Recheck on rotation.
-    const order = ["spa","pajamas","socks","teeth","share","cookie","cocoa","cuddle","plushie","hold","blanket","goodnight","ready"];
+    const order = ["spa","pajamas","socks","share","cookie","cocoa","cuddle","plushie","hold","blanket","goodnight","ready"];
     const tiles = order.map(id => actions.get(id));
-    row.style.gridTemplateColumns="repeat(5,minmax(0,1fr))";
+    row.style.gridTemplateColumns="repeat(4,minmax(0,1fr))";
     row.append(...tiles);
     initCare();
     [...tiles,...careIds.map(id=>actions.get(id)),dayBtn,drawingBtn,wishesBtn].forEach(button => {
@@ -19522,7 +19527,6 @@
       const tick = el("span", "position:absolute;top:3px;right:4px;font:10px/1 sans-serif;color:#efbfd1;visibility:hidden", "✓", button);
       tick.setAttribute("aria-hidden", "true");
     });
-    actions.get("blanket").style.gridColumn="2";
     for(const [node,name] of [[heading,"title"],[spaBar,"bar"],[stage,"stage"],[tray,"tray"],[spaStage,"detail"],[spaMenu,"detail-menu"],[spaFooter,"detail-footer"],[robeGrid,"rack"],[slipperGrid,"rack"],[toyGrid,"rack"],[shelves,"shelves"]])node.classList.add("wr-"+name);
     row.id="wr-bed-controls";
     box.id="wr-bed";
@@ -19548,6 +19552,15 @@
       #wr-sock-drawer [data-pair] svg {max-height:100%}
       #wr-sock-drawer [data-pair="odd"],#wr-sock-drawer [data-pair="0"] {height:46px!important}
       #wr-spa .wr-detail svg {max-width:none}
+      /* bathrobe picker: the shelves share whatever height the screen has, so it never scrolls */
+      #wr-robes {box-sizing:border-box;flex-direction:column;height:100%;max-height:760px!important;overflow:hidden!important}
+      #wr-robes > * {flex:none}
+      #wr-robes > .wr-rack {flex:7 1 0;min-height:0;grid-auto-rows:minmax(0,1fr);gap:4px!important;padding-top:4px!important;padding-bottom:4px!important}
+      #wr-robes > .wr-rack ~ .wr-rack {flex-grow:4}
+      #wr-robes .wr-rack > button {height:auto!important;min-height:0!important}
+      #wr-robes .wr-rack > button > svg {position:absolute;left:3px;top:3px;width:calc(100% - 6px)!important;height:calc(100% - 27px)!important;max-height:none!important}
+      #wr-robes .wr-rack > button > span:not([aria-hidden]) {grid-row:2}
+      #wr-bed .wr-stage svg.wr-scene, #wr-spa .wr-detail > svg {position:absolute;inset:0}
         :where(.wr-short) #wr-bed {padding:5px!important}
         :where(.wr-short) #wr-bed-controls,:where(.wr-short) #wr-spa-care {gap:3px!important}
         :where(.wr-short) #wr-robes [data-robe]{height:clamp(70px,calc(31 * var(--screen-unit) - 78px),120px)!important}
