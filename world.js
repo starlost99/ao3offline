@@ -17606,6 +17606,8 @@
       viewport?.removeEventListener("scroll",sizeBedtime);
     };
     window.addEventListener("resize",sizeBedtime);
+    const redraw=()=>{if(!back.isConnected){window.removeEventListener("resize",redraw);return;}requestAnimationFrame(()=>{if(spa)draw();});};
+    window.addEventListener("resize",redraw);
     viewport?.addEventListener("resize",sizeBedtime);
     viewport?.addEventListener("scroll",sizeBedtime);
     sizeBedtime();
@@ -18134,6 +18136,17 @@
     };
     const spaWall=sv("svg",{viewBox:"-45 -7 290 290",preserveAspectRatio:"none",style:"display:none;position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none","aria-hidden":"true"},null);
     stage.prepend(spaWall);
+    // Spa only: trim the empty space above and below Will and give the drawing the frame's exact
+    // pixel height, so he stays big and his feet stay in (iPhone lets a percentage run past it).
+    const fitSpaWill = () => {
+      spaWall.setAttribute("viewBox", spa ? "-45 4 290 266" : "-45 -7 290 290");
+      const scene = art.querySelector("svg.wr-scene");
+      if (!spa || !scene) return;
+      if (scene.getAttribute("viewBox") === "0 0 200 280") scene.setAttribute("viewBox", "0 4 200 266");
+      scene.style.height = "100%";
+      const h = stage.clientHeight;
+      if (h) scene.style.height = h + "px";
+    };
     const paint = () => {
       spaWall.style.display=spa?"block":"none";
       if(spa&&spaWall.dataset.outfit!==String(st.warming?.id||0)){
@@ -18144,7 +18157,7 @@
         : moment === "note" || moment === "pocket" || moment === "hiccup" ? "19 0 162 169"
         : moment === "nap" || moment === "sneeze" || moment === "tissue" || moment === "again" || moment === "call" || (tool === "brush" && st.springs > 0) ? "32 -10 136 144"
         : act === "plush" && !mike ? "25 0 150 157" : showing && keepsake ? "0 0 200 210" : closeUp() ? "48 4 104 104" : act === "notSleepy" || waiting ? "40 1 120 124" : tool === "socks" || act === "warm" ? "22 144 156 144" : "";
-      art.innerHTML = `<svg class="wr-scene" viewBox="${zoom || (mike === "comic" || mike === "cocoa" || mike === "brush" ? "55 -12 150 188" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280")}" style="display:block;width:100%;height:100%">${will(robeIdle)}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); if (!arriving) requestAnimationFrame(() => sizeStage()); };
+      art.innerHTML = `<svg class="wr-scene" viewBox="${zoom || (mike === "comic" || mike === "cocoa" || mike === "brush" ? "55 -12 150 188" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280")}" style="display:block;width:100%;height:100%">${will(robeIdle)}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); fitSpaWill(); };
     // Keep progress with the existing nightly record. Only add flags for actions
     // whose completion cannot be read from the outfit or grooming state.
     const markDone = id => {
@@ -19552,7 +19565,11 @@
       #wr-sock-drawer [data-pair] svg {max-height:100%}
       #wr-sock-drawer [data-pair="odd"],#wr-sock-drawer [data-pair="0"] {height:46px!important}
       #wr-spa .wr-detail svg {max-width:none}
-      #wr-bed .wr-stage svg.wr-scene {height:var(--stage-px,100%)!important}
+      /* the spa gives Will the room: a slimmer caption and slightly shorter buttons */
+      #wr-bed[data-view="spa"] {--will-height:485px;--tile:clamp(37px,calc(5.4 * var(--screen-unit)),46px)}
+      #wr-bed[data-view="spa"] > [aria-live] {height:26px!important;min-height:0!important;padding:4px 4px 0!important}
+      #wr-bed[data-view="spa"] [data-spa="leave"], #wr-bed[data-view="spa"] [data-spa="sound"] {min-height:30px!important}
+      #wr-bed[data-view="spa"] #wr-spa-care {gap:3px!important}
       /* bathrobe picker: the shelves share whatever height the screen has, so it never scrolls */
       #wr-robes {box-sizing:border-box;flex-direction:column;height:100%;max-height:760px!important;overflow:hidden!important}
       #wr-robes > * {flex:none}
@@ -19610,29 +19627,7 @@
         #wr-sock-drawer [data-pair] span {font-size:10px!important}
       }
     `,back);
-    // Will's frame gets an exact pixel height: whatever the title, caption and buttons leave free.
-    // No percentages or flex shrinking, which Safari works out differently.
-    const sizeStage = () => {
-      if (!back.isConnected || !box.clientWidth) return;
-      if (matchMedia("(orientation:landscape) and (max-height:555px)").matches) {
-        for (const [node, prop] of [[stage,"height"],[stage,"flex"],[art,"height"]]) node.style.removeProperty(prop);
-        art.style.height = "100%"; box.style.removeProperty("--stage-px"); return;
-      }
-      const px = v => parseFloat(v) || 0, outer = getComputedStyle(back), inner = getComputedStyle(box);
-      let used = px(outer.paddingTop) + px(outer.paddingBottom) + px(inner.paddingTop) + px(inner.paddingBottom) + px(inner.borderTopWidth) + px(inner.borderBottomWidth);
-      for (const node of box.children) {
-        const css = getComputedStyle(node);
-        if (node !== stage && css.display !== "none" && css.position !== "absolute" && css.position !== "fixed") used += node.offsetHeight + px(css.marginTop) + px(css.marginBottom);
-      }
-      const h = Math.max(140, Math.min(460, Math.floor(px(back.style.height) - used))) + "px";
-      stage.style.setProperty("flex", "none", "important");
-      stage.style.setProperty("height", h, "important");
-      art.style.height = h; box.style.setProperty("--stage-px", h);
-    };
-    const resized = () => { if (!back.isConnected) { window.removeEventListener("resize", resized); viewport?.removeEventListener("resize", resized); return; } requestAnimationFrame(sizeStage); };
-    window.addEventListener("resize", resized); viewport?.addEventListener("resize", resized);
     const fit = () => {
-      sizeStage();
       if (wardrobeOpen) { if (wardrobe.style.display !== "none") fitOutfits(); return; }
       if (!back.isConnected || !box.clientWidth) return;
       const labels = [...box.querySelectorAll(".wr-label")].filter(label => label.parentElement.clientWidth);
