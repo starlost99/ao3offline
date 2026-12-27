@@ -19539,7 +19539,7 @@
         -webkit-text-size-adjust:100%;text-size-adjust:100%}
       #wr-bed {max-width:380px!important}
       #wr-bed > *,#wr-spa > * {flex:none;min-width:0}
-      #wr-bed .wr-stage, #wr-spa .wr-detail {flex:0 1 var(--will-height);height:var(--will-height)!important;min-height:0}
+      #wr-bed .wr-stage, #wr-spa .wr-detail {flex:0 1 auto;height:var(--will-height)!important;min-height:calc(28 * var(--screen-unit))}   /* Safari shrinks an empty-looking frame to nothing without this floor */
       #wr-spa-care > button, #wr-bed-controls > button, #wr-spa-care > div > button {
         min-height:0!important;height:var(--tile)!important;max-height:none!important;
       }
