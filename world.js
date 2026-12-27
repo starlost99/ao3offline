@@ -16627,7 +16627,7 @@
     const footColour = side => st.sockMask == null ? st.socks || (st.showered ? 0 : 1)
       : st.sockMask & footBit(side) ? sockTint(side) : 0;
     const careFace = (h, root) => {
-      if (pinned()) {
+      if (pinned() && !spa?.wrap) {
         // Sweep up the fringe, leaving his original hair texture at the crown and sides.
         const pins = sv("g", { class: "wr-clips" }, h);
         sv("path", { d: "M-12 -27 Q-11 -33 -7 -34 Q-4 -34 0 -36 Q4 -34 7 -34 Q11 -33 12 -27 L10 -28 Q0 -29 -10 -28 Z", fill: "#ecc6a6" }, pins);
@@ -17133,7 +17133,7 @@
     };
     const hairWrap = (head,name) => {
       const [cloth,edge,light]=wrapColours[name];
-      const turban=sv("g",{class:"spa-turban",transform:"translate(0 -25) scale(.883 .80) translate(0 25)",fill:cloth,stroke:edge,"stroke-width":.8,"stroke-linejoin":"round","stroke-linecap":"round"},head);
+      const turban=sv("g",{class:"spa-turban",transform:"translate(0 -33) scale(.89 .70) translate(0 25)",fill:cloth,stroke:edge,"stroke-width":.8,"stroke-linejoin":"round","stroke-linecap":"round"},head);
       turban.innerHTML='<path d="M-20 -21Q-31 -39 -16 -49Q-3 -59 15 -51Q30 -46 20 -21L13 -28Q0 -32 -14 -28Z"/>'+
         '<path d="M-21 -23C-30 -41 -23 -54 -14 -51Q-1 -48 14 -31Q-10 -25 -21 -23Z"/>'+
         '<path d="M-18 -26C-3 -36 2 -53 17 -50Q30 -44 20 -22Q10 -31 -18 -26Z"/>'+
@@ -17375,6 +17375,7 @@
       }
       // his normal hair, only a little fluffy or messy: a copy of the same hair tucked behind it, a touch bigger, so just the edge shows with the same texture
       const hairBase = head.querySelector('path[fill="#3c2821"]');
+      const faceGroup = hairBase?.parentNode.parentNode || head;
       const fluff = transform => { const c = hairBase.cloneNode(); const g2 = sv("g", { transform }, null); g2.appendChild(c); hairBase.parentNode.insertBefore(g2, hairBase); };
       const flick = d => sv("path", { d, fill: "none", stroke: "#4a3127", "stroke-width": 1.3, "stroke-linecap": "round" }, head);
       if (hairBase && !wrapped && !st.wet && !underWater) {
@@ -17385,8 +17386,18 @@
         }
       }
       if(wrapped){
-        if(hairBase)hairBase.parentNode.setAttribute("transform", "translate(0 -20) scale(.90 .91) translate(0 20) "+(hairBase.parentNode.getAttribute("transform")||""));
-        hairWrap(head,wrapped);
+        // A little hair peeks out at each temple, clear of the mask and lotion.
+        if(hairBase){
+          const hair=hairBase.parentNode;
+          hair.replaceChildren();
+          hair.removeAttribute("transform");
+          for(const side of [-1,1]){
+            const temple=sv("g",{transform:"scale("+side+" 1)"},hair);
+            sv("path",{d:"M4 -36 Q19 -38 16 -24 L15 -25 Q16 -22 13 -20 Q14 -24 12 -27 L12 -25 Q10 -33 4 -36Z",fill:"#3c2821"},temple);
+            sv("path",{d:"M13 -31 Q16 -29 14 -25",fill:"none",stroke:"#674834","stroke-width":.7},temple);
+          }
+        }
+        hairWrap(faceGroup,wrapped);
       }
       if (hoodUp) hoodFront(sv("g",{transform:"translate(100 80) scale(1.25)"},root),robe);
       if (tool === "brush" && st.springs > 0) {
@@ -17398,7 +17409,7 @@
       }
       if (!st.face && pose?.mode!=="mask") [[8, -17, 2.4], [11, -19, 1.3]].forEach(([cx, cy, r]) => sv("circle", { cx, cy, r, fill: "#6a5a4a", opacity: scrubbed >= 110 ? 0.22 : 0.5 }, head));
       if (closeUp()) careFace(head, root);
-      if (tears || bright) moodFace(hairBase ? hairBase.parentNode.parentNode : head, root);
+      if (tears || bright) moodFace(faceGroup, root);
       if (kissed)          // your kiss, left on the cheek you tapped for a moment
         sv("path", { d: "M-3.4 0 Q-2.2 -2.6 0 -1.1 Q2.2 -2.6 3.4 0 Q0 3.6 -3.4 0 Z M-3.4 0 Q0 1 3.4 0", fill: "#d9566f", opacity: 0.7, transform: `translate(${kissed * 10} -18) rotate(${kissed * -14}) scale(.7)` }, head);
       const drops = [[-17, -30], [15, -38], [-4, -47], [21, -19]];
@@ -17606,8 +17617,6 @@
       viewport?.removeEventListener("scroll",sizeBedtime);
     };
     window.addEventListener("resize",sizeBedtime);
-    const redraw=()=>{if(!back.isConnected){window.removeEventListener("resize",redraw);viewport?.removeEventListener("resize",redraw);return;}requestAnimationFrame(()=>draw());};
-    window.addEventListener("resize",redraw); viewport?.addEventListener("resize",redraw);
     viewport?.addEventListener("resize",sizeBedtime);
     viewport?.addEventListener("scroll",sizeBedtime);
     sizeBedtime();
@@ -17743,6 +17752,7 @@
     dryer.querySelector(".wr-air").animate([{ transform: "translateX(3px)", opacity: 0.3 }, { transform: "translateX(-4px)", opacity: 1 }], { duration: 420, iterations: Infinity });
     const art = el("div", "", "", stage);
     // ── the night light: a little plug-in moon low on the wall. Tap it and small stars drift across the wall, behind Will (remembered in st.night) ──
+    art.className="wr-art";
     art.style.height="100%";
     art.style.position = "relative";      // so Will is painted in front of the stars
     const sky = el("div", "position:absolute;left:0;right:0;top:0;height:78%;overflow:hidden;border-radius:12px 12px 0 0;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 11% 90%,rgba(255,206,120,.42),rgba(255,206,120,.08) 26%,transparent 46%),rgba(8,12,38,.42)");
@@ -17951,6 +17961,7 @@
       if (!moved) {
         openDrawer(); draw(); return;
       } else if (at && Math.hypot(at.x - q.x, at.y - q.y) < 17 && (q.x - 100) * side > 0) {
+        st.slippers = null;  // Commit the change when a sock lands on his foot.
         st.sockMask |= footBit(side); SFX.rustle();
         if (st.sockMask === 3) {
           st.socks = st.sockColour;
@@ -18134,19 +18145,8 @@
       brush.style.display = name === "brush" ? "block" : "none"; towel.style.display = name === "towel" ? "block" : "none"; dryer.style.display = name === "dry" ? "block" : "none";
       const n = held(); n.style.left = name === "towel" ? "93%" : "84%"; n.style.top = name === "towel" ? "64%" : "44%";
     };
-    const spaWall=sv("svg",{viewBox:"-45 -7 290 290",preserveAspectRatio:"none",style:"display:none;position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none","aria-hidden":"true"},null);
+    const spaWall=sv("svg",{viewBox:"-45 -9 290 300",preserveAspectRatio:"none",style:"display:none;position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none","aria-hidden":"true"},null);
     stage.prepend(spaWall);
-    // Bedtime and spa: trim the empty space above and below Will and give the drawing the frame's exact
-    // pixel height, so he stays big and his feet stay in (iPhone lets a percentage run past it).
-    const fitSpaWill = () => {
-      spaWall.setAttribute("viewBox", spa ? "-45 4 290 266" : "-45 -7 290 290");
-      const scene = art.querySelector("svg.wr-scene");
-      if (!scene) return;
-      if (scene.getAttribute("viewBox") === "0 0 200 280") scene.setAttribute("viewBox", "0 4 200 266");
-      scene.style.height = "100%";
-      const h = stage.clientHeight;
-      if (h) scene.style.height = h + "px";
-    };
     const paint = () => {
       spaWall.style.display=spa?"block":"none";
       if(spa&&spaWall.dataset.outfit!==String(st.warming?.id||0)){
@@ -18157,7 +18157,7 @@
         : moment === "note" || moment === "pocket" || moment === "hiccup" ? "19 0 162 169"
         : moment === "nap" || moment === "sneeze" || moment === "tissue" || moment === "again" || moment === "call" || (tool === "brush" && st.springs > 0) ? "32 -10 136 144"
         : act === "plush" && !mike ? "25 0 150 157" : showing && keepsake ? "0 0 200 210" : closeUp() ? "48 4 104 104" : act === "notSleepy" || waiting ? "40 1 120 124" : tool === "socks" || act === "warm" ? "22 144 156 144" : "";
-      art.innerHTML = `<svg class="wr-scene" viewBox="${zoom || (mike === "comic" || mike === "cocoa" || mike === "brush" ? "55 -12 150 188" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280")}" style="display:block;width:100%;height:100%">${will(robeIdle)}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); fitSpaWill(); };
+      art.innerHTML = `<svg class="wr-scene" viewBox="${zoom || (spa && !mike && !hugging ? "0 -9 200 300" : mike === "comic" || mike === "cocoa" || mike === "brush" ? "55 -12 150 188" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280")}" style="display:block;width:100%;height:100%">${will(robeIdle)}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
     // Keep progress with the existing nightly record. Only add flags for actions
     // whose completion cannot be read from the outfit or grooming state.
     const markDone = id => {
@@ -18317,6 +18317,30 @@
       if (neck) neck.setAttribute("fill", "#492b2b");
       if (id === 2) [[-11,13],[13,30],[-12,46]].forEach(([x,y]) => { sv("text", { x, y, "text-anchor": "middle", fill: trim, "font-size": 11 }, pic).textContent = "★"; });
     };
+    const wearPyjamas = id => {
+      const warm=st.warming?.id===id&&!warmLeft();
+      st.warming=null;
+      if (st.pj !== id && st.fixed < 4) st.fixed = 0;
+      st.towel = 0; st.robe = null; st.robeFromTowel = false; st.pj = id;
+      if (st.sockColour > 20) {
+        st.sockColour = 20 + id;
+        if (st.sockMask === 3) st.socks = st.sockColour;
+      }
+      SFX.rustle();
+      if(warm){
+        giveSpace(); draw();
+        clearTimeout(visitT);
+        if(!spa)visitT=setTimeout(visit,2600);
+        say.textContent="He closes his eyes. “Ohhh. They’re still warm.”";
+        const pic=art.querySelector("svg");
+        if(pic){
+          pic.innerHTML=will({resting:true});
+          setTimeout(()=>{if(pic.isConnected&&back.isConnected){draw();if(wrongButtons())say.textContent="Tap his front to fix the buttons."; }},2300);
+        }
+        return true;
+      }
+      return false;
+    };
     const options = [];
     for (const [title, ids] of [["Classics", [1,2,3,4]], ["Seasons", [5,6,7,8]], ["Oversized", [9,10]]]) {
       const shelf = el("div", "position:relative;padding:0 4px 7px;overflow:hidden;border:1px solid #371f1b;border-radius:8px;background:repeating-linear-gradient(90deg,transparent 0 46px,#2a171635 47px,#f6ba7e12 48px),linear-gradient(#311a1b,#593429 49%,#462820);box-shadow:inset 0 0 13px #200f13aa", "", wardrobe);
@@ -18337,26 +18361,8 @@
         options.push({ id, b, label, check });
         b.onclick = () => {
           if(spa?.picking){endPick(id);return;}
-          const warm=st.warming?.id===id&&!warmLeft();
-          st.warming=null;
-          if (st.pj !== id && st.fixed < 4) st.fixed = 0;
-          st.towel = 0; st.robe = null; st.robeFromTowel = false; st.pj = id;
-          if (st.sockColour > 20) {
-            st.sockColour = 20 + id;
-            if (st.sockMask === 3) st.socks = st.sockColour;
-          }
-          hideWardrobe(); SFX.rustle();
-          if(warm){
-            giveSpace(); draw();
-            clearTimeout(visitT);visitT=setTimeout(visit,2600);
-            say.textContent="He closes his eyes. “Ohhh. They’re still warm.”";
-            const pic=art.querySelector("svg");
-            if(pic){
-              pic.innerHTML=will({resting:true});
-              setTimeout(()=>{if(pic.isConnected&&back.isConnected){draw();if(wrongButtons())say.textContent="Tap his front to fix the buttons."; }},2300);
-            }
-            return;
-          }
+          hideWardrobe();
+          if(wearPyjamas(id))return;
           if (surprise("pocket")) {
             moment = "pocket"; draw();
             say.textContent = "“Wait. What’s this?” He finds a folded note in his pocket.";
@@ -18453,7 +18459,6 @@
     drawerClose.onclick = closeDrawer;
     drawer.onkeydown = e => { if (e.key === "Escape") {e.preventDefault(); e.stopPropagation(); closeDrawer();} };
     const choosePair = (id, odd) => {
-      st.slippers = null;  // leave the socks visible after changing them
       const resume = (st.sockMask === 1 || st.sockMask === 2) && st.sockColour === id && oddPair() === odd;
       if (!resume) st.sockMask = st.socks = 0;
       st.sockColour = id; st.oddPair = odd;
@@ -18523,7 +18528,6 @@
     const robeGrid = el("div","display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 4px;padding:8px 5px 10px;border:1px solid #351f1d;border-radius:12px;background:linear-gradient(to bottom,#3c2525,#623d32 48%,#be885a 48.4%,#965938 49.6%,#321d1c 50%,#442826 52%,#623d32 98%,#be885a 99%);box-shadow:inset 0 3px 10px #200f13aa","",robeShelf);
     const shelfTile = (grid,robe,name,isPair=false) => {
       const b = el("button","box-sizing:border-box;appearance:none;display:grid;grid-template-rows:minmax(0,1fr) 24px;position:relative;align-items:center;margin:0;padding:4px 3px 3px;min-height:0;min-width:0;width:100%;border:1px solid transparent;border-radius:11px;color:#fff4e6;background:none;cursor:pointer;font:14px/1 Georgia,serif;text-align:center","",grid);
-      b.style.height = isPair ? "clamp(63px,calc(15 * var(--screen-unit) - 34px),91px)" : "clamp(103px,calc(33 * var(--screen-unit) - 86px),192px)";
       b.type = "button"; b.dataset[isPair ? "slipper" : "robe"] = robe.id;
       b.setAttribute("aria-label",isPair ? name+" slippers" : name);
       const pic = sv("svg",{viewBox:isPair ? "-24 -11 48 19" : "-49 -67 98 181","aria-hidden":"true",style:"display:block;width:100%;height:100%;min-height:0;filter:drop-shadow(0 3px 2px #190e0e77)"},b);
@@ -18541,11 +18545,10 @@
       b.onclick = () => {
         if (!st.robe) st.robeFromTowel = !!st.towel;
         st.towel = 0; st.robe = robe.id;
-        const pending=spa?.pending;
         if(spa)spa.loose=false;
-        markDone("robe"); if(pending)hideRobes(); else markShelf(); draw(); SFX.rustle();      // stays open so slippers can be picked too
+        markDone("robe"); syncRobes(); draw(); SFX.rustle();
+        robeShelf.firstElementChild.textContent="Will’s bathrobes";
         say.textContent = robe.line;
-        if(pending)openTreat(pending.id,pending.fn);
       };
       return {robe,b,check};
     });
@@ -18563,8 +18566,8 @@
       slippers(pic,r,true);
       b.onclick = () => {
         st.slippers = r.id;
-        hideRobes(); draw(); SFX.rustle();
-        say.textContent = line;
+        draw(); SFX.rustle();
+        say.textContent = line; hideRobes();
       };
       return {robe:r,b,check};
     });
@@ -18577,7 +18580,25 @@
       hideRobes(); draw(); SFX.rustle();
       say.textContent = "He slips them off and lines them up side by side.";
     };
-    const markShelf = () => {
+    const hideRobes = () => {
+      wardrobeOpen = false;
+      robeShelf.style.display = "none"; box.style.display = "";
+      robeButton.setAttribute("aria-expanded","false");
+      const pending=spa?.pending;
+      if(spa)spa.pending=null;
+      robeShelf.firstElementChild.textContent="Will’s bathrobes";
+      robeButton.focus({preventScroll:true}); giveSpace(); fit();
+      if(pending && st.robe)openTreat(pending.id,pending.fn);
+    };
+    removeRobe.onclick = () => {
+      if(spa)spa.loose=false;
+      st.robe = null; st.towel = st.robeFromTowel ? 1 : 0; st.robeFromTowel = false;
+      hideRobes(); draw(); SFX.rustle();
+      say.textContent = st.towel ? "You wrap him back up in his towel." : wrongButtons() ? "Tap his front to fix the buttons." : "You hang the robe back up.";
+    };
+    robeClose.onclick = hideRobes;
+    robeShelf.onkeydown = e => { if (e.key === "Escape") {e.preventDefault(); e.stopPropagation(); hideRobes();} };
+    const syncRobes = () => {
       for (const [tiles,selected] of [[robeTiles,st.robe],[slipperTiles,st.slippers]]) {
         for (const {robe,b,check} of tiles) {
           const on = robe.id === selected;
@@ -18590,26 +18611,10 @@
       removeSlippers.style.display = st.slippers ? "block" : "none";
       removeRobe.style.display = st.robe ? "block" : "none";
     };
-    const hideRobes = () => {
-      wardrobeOpen = false;
-      robeShelf.style.display = "none"; box.style.display = "";
-      robeButton.setAttribute("aria-expanded","false");
-      if(spa)spa.pending=null;
-      robeShelf.firstElementChild.textContent="Will’s bathrobes";
-      robeButton.focus({preventScroll:true}); giveSpace(); fit();
-    };
-    removeRobe.onclick = () => {
-      if(spa)spa.loose=false;
-      st.robe = null; st.towel = st.robeFromTowel ? 1 : 0; st.robeFromTowel = false;
-      hideRobes(); draw(); SFX.rustle();
-      say.textContent = st.towel ? "You wrap him back up in his towel." : wrongButtons() ? "Tap his front to fix the buttons." : "You hang the robe back up.";
-    };
-    robeClose.onclick = hideRobes;
-    robeShelf.onkeydown = e => { if (e.key === "Escape") {e.preventDefault(); e.stopPropagation(); hideRobes();} };
     const robeButton = action("robe","🧥 bathrobe",() => {
       hold(""); wardrobeOpen = true;
-      markShelf();
-      box.style.display = "none"; robeShelf.style.display = "flex";
+      syncRobes();
+      box.style.display = "none"; robeShelf.style.display = "grid";
       robeButton.setAttribute("aria-expanded","true");
       robeShelf.scrollTop = 0;
       (robeTiles.find(t=>t.robe.id===st.robe)?.b || robeClose).focus({preventScroll:true});
@@ -18710,19 +18715,20 @@
     };
     const unwrap=()=>{
       if(!spa.wrap)return;
-      spa.wrap=null; if(st.wet){st.wet=Math.min(st.wet,2);st.fluffy=0;}else st.fluffy=1; spa.done.wrap=true;   // the towel leaves wet hair a little damp: blow dry after st.spaDone=spa.done; spaSave();
+      spa.wrap=null;
+      // The towel absorbs excess water. Only the dryer removes the last drop.
+      if(st.wet){st.wet=1;st.fluffy=0;rubbed=0;}
+      spa.done.wrap=true; st.spaDone=spa.done; spaSave();
     };
-    const exitSpa=(change=false)=>{
+    const exitSpa=()=>{
       if(!spa||showering)return;
       if(tool)hold("");
       clearTimeout(actT);act="";dismissMoment();
       unwrap();spa=null;closeCare();spaSound();wardrobeOpen=false;
       spaBox.style.display="none";box.style.display="";spaStage.replaceChildren();
       spaButton.setAttribute("aria-expanded","false"); giveSpace(); draw(); fit();
-      if(!change){
-        say.textContent=st.warming?"His pyjamas are on the radiator.":st.robe?"He snuggles back into his robe.":st.towel?"He’s ready for his pyjamas.":"“What’s next?”";
-        spaButton.focus({preventScroll:true});
-      }
+      say.textContent=st.warming?"His pyjamas are on the radiator.":st.robe?"He snuggles back into his robe.":st.towel?"He’s ready for his pyjamas.":"“What’s next?”";
+      spaButton.focus({preventScroll:true});
     };
     const spaReset=(mode,title,line)=>{
       Object.assign(spa,{mode,gesture:null,resting:false,last:Date.now(),pointer:null,ink:null,phase:"",sipping:false,drink:null,cream:false});
@@ -18741,8 +18747,8 @@
     };
     // Keep the live bedtime scene, tool handlers and visit timers while changing
     // the controls below it. Only close-up activities need a separate canvas.
-    const careIds=["shower","face","robe","dryer","brush","teeth","lotion","balm","mist"];
-    const hub=el("div","display:none;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:2px","",box);
+    const careIds=["face","shower","dryer","brush","robe","lotion","balm","mist"];
+    const hub=el("div","display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:2px","",box);
     hub.id="wr-spa-care";
     spaButton.setAttribute("aria-controls",hub.id);
     const homeBar=()=>{
@@ -18789,21 +18795,23 @@
     };
     const initCare=()=>{
       hub.append(...careIds.map(id=>actions.get(id)));
-      const menu=[["mask","face mask","💗",maskMenu],["wrap","hair wrap","☁️",wrapMenu],["hands","hand cream","🤲",handsMenu],
+      const menu=[["wrap","hair wrap","☁️",wrapMenu],["mask","face mask","💗",maskMenu],["hands","hand cream","🤲",handsMenu],
         ["belt","tie robe","🎀",beltMenu],["mirror","mirror","🪞",mirrorMenu],["drink","warm drink","🍵",drinkMenu]];
       for(const [id,title,icon,fn] of menu){
         const b=spaKey(hub,id,"",()=>openTreat(id,fn),"flex-direction:column;gap:2px;padding:0 2px;font-size:12px");
+        if(id==="wrap")actions.get("shower").after(b);
+        if(id==="mask")actions.get("robe").after(b);
         el("span","font-size:16px;line-height:18px",icon,b).setAttribute("aria-hidden","true");
         el("span","line-height:15px;white-space:nowrap",title,b).className="wr-label";
         el("span","position:absolute;top:3px;right:4px;font:10px/1 sans-serif;color:#efbfd1;visibility:hidden","✓",b).setAttribute("aria-hidden","true");
       }
-      for(const id of ["face","shower","wrap","dryer","brush","robe","mask","teeth","lotion","balm","mist","hands","belt","mirror","drink"])
-        hub.append(actions.get(id)||hub.querySelector(`[data-spa="${id}"]`));
-      const heat=el("div","display:flex;gap:3px;grid-column:1/-1","",hub);
+      const heat=el("div","display:flex;gap:3px;grid-column:span 2","",hub);
       spaKey(heat,"warm","Warm pyjamas",()=>{
         if(showering||wardrobeOpen)return;
         if(st.warming&&!warmLeft()){
-          const id=st.warming.id; exitSpa(true); options.find(o=>o.id===id).b.click();
+          hold("");clearTimeout(actT);act="";dismissMoment();
+          spa.loose=false;
+          wearPyjamas(st.warming.id);
         }else selectWarm();
       },spaWide+";font-size:13px");
       spaKey(heat,"swap","Change",selectWarm,"width:40%;font-size:12px");
@@ -18879,7 +18887,7 @@
     };
     const spaDraw=()=>{
       const s=spa;
-      const views={mask:"56 5 88 88",wrap:"48 -5 104 104",hands:"38 4 124 139",drink:"32 -5 136 148",belt:"31 45 138 166",mirror:"0 0 200 200"};
+      const views={mask:"54 0 92 92",wrap:"48 -5 104 104",hands:"38 4 124 139",drink:"32 -5 136 148",belt:"31 45 138 166",mirror:"0 0 200 200"};
       const view=views[s.mode]||"-45 -7 290 290";
       spaStage.replaceChildren();
       const pic=sv("svg",{viewBox:view,style:"width:100%;height:100%;display:block;overflow:visible","aria-hidden":"true"},spaStage);
@@ -18984,7 +18992,7 @@
       spaReset("wrap","Hair wrap",spa.wrap?"He feels the twist on top of his head.":"Pick a fluffy towel to twist around his hair.");
       const remove=()=>{
         unwrap();SFX.rustle();spaFooter.lastElementChild.remove();
-        spaFinish(st.wet?"The towel comes off. His hair is still a little damp, so blow dry it next.":"The towel comes off. His hair springs up in a soft, fluffy mess.");
+        spaFinish(st.wet ? "His hair is still a little damp. Finish with the hair dryer." : "The towel comes off. His hair springs up in a soft, fluffy mess.");
       };
       const wrapped=()=>{
         spa.phase="wrapped";spaMenu.replaceChildren();
@@ -19519,9 +19527,9 @@
     box.insertBefore(reset,heading);
     // Bedtime button layout: keep every tile the same size. Fit the label inside
     // its tile, never resize one button to accommodate the text. Recheck on rotation.
-    const order = ["spa","pajamas","socks","share","cookie","cocoa","cuddle","plushie","hold","blanket","goodnight","ready"];
+    const order = ["spa","pajamas","socks","teeth","share","cookie","cocoa","cuddle","plushie","hold","blanket","goodnight","ready"];
     const tiles = order.map(id => actions.get(id));
-    row.style.gridTemplateColumns="repeat(4,minmax(0,1fr))";
+    row.style.gridTemplateColumns="repeat(5,minmax(0,1fr))";
     row.append(...tiles);
     initCare();
     [...tiles,...careIds.map(id=>actions.get(id)),dayBtn,drawingBtn,wishesBtn].forEach(button => {
@@ -19540,6 +19548,7 @@
       const tick = el("span", "position:absolute;top:3px;right:4px;font:10px/1 sans-serif;color:#efbfd1;visibility:hidden", "✓", button);
       tick.setAttribute("aria-hidden", "true");
     });
+    actions.get("blanket").style.gridColumn="2";
     for(const [node,name] of [[heading,"title"],[spaBar,"bar"],[stage,"stage"],[tray,"tray"],[spaStage,"detail"],[spaMenu,"detail-menu"],[spaFooter,"detail-footer"],[robeGrid,"rack"],[slipperGrid,"rack"],[toyGrid,"rack"],[shelves,"shelves"]])node.classList.add("wr-"+name);
     row.id="wr-bed-controls";
     box.id="wr-bed";
@@ -19556,6 +19565,19 @@
       #wr-spa-care > button, #wr-bed-controls > button, #wr-spa-care > div > button {
         min-height:0!important;height:var(--tile)!important;max-height:none!important;
       }
+      /* Give the controls their natural height and fit the entire SVG in the remaining space. */
+      #wr-bed[data-view="spa"] {height:min(100%,820px)}
+      #wr-bed[data-view="spa"] .wr-stage {flex:1 1 0;height:auto!important}
+      #wr-bed[data-view="spa"] .wr-stage > .wr-art {position:absolute!important;inset:0}
+      #wr-bed[data-view="spa"] .wr-scene {max-width:none;max-height:none}
+      #wr-robes {height:min(100%,770px);grid-template-rows:auto minmax(0,1.8fr) auto minmax(0,1fr) auto}
+      #wr-robes .wr-rack {min-height:0;grid-auto-rows:minmax(0,1fr);padding:4px!important;row-gap:6px!important}
+      #wr-robes .wr-rack button {height:100%;padding:2px!important}
+      #wr-robes .wr-rack svg {max-height:100%;min-width:0}
+      #wr-robes > div:last-child button {font-size:clamp(12px,3.8vw,15px)!important}
+      :where(.wr-small) #wr-robes .wr-rack button {grid-template-rows:minmax(0,1fr) 18px!important}
+      :where(.wr-small) #wr-robes .wr-rack span {line-height:18px!important;font-size:12px!important}
+      :where(.wr-small) #wr-robes > div:last-child button {margin-top:4px!important;height:36px!important}
       #wr-spa-care button {text-transform:none;letter-spacing:normal}
       #wr-spa-care > div > button {line-height:1.04}
       #wr-spa-care [data-spa="warm"] {padding:2px}
@@ -19565,30 +19587,13 @@
       #wr-sock-drawer [data-pair] svg {max-height:100%}
       #wr-sock-drawer [data-pair="odd"],#wr-sock-drawer [data-pair="0"] {height:46px!important}
       #wr-spa .wr-detail svg {max-width:none}
-      /* give Will the room: a slimmer caption and slightly shorter buttons */
-      #wr-bed {--will-height:485px;--tile:clamp(37px,calc(5.4 * var(--screen-unit)),46px)}
-      #wr-bed > [aria-live] {height:26px!important;min-height:0!important;padding:4px 4px 0!important}
-      #wr-bed[data-view="spa"] [data-spa="leave"], #wr-bed[data-view="spa"] [data-spa="sound"] {min-height:30px!important}
-      #wr-bed[data-view="spa"] #wr-spa-care {gap:3px!important}
-      /* bathrobe picker: the shelves share whatever height the screen has, so it never scrolls */
-      #wr-robes {box-sizing:border-box;flex-direction:column;height:100%;max-height:760px!important;overflow:hidden!important}
-      #wr-robes > * {flex:none}
-      #wr-robes > .wr-rack {flex:7 1 0;min-height:0;grid-auto-rows:minmax(0,1fr);gap:4px!important;padding-top:4px!important;padding-bottom:4px!important}
-      #wr-robes > .wr-rack ~ .wr-rack {flex-grow:4}
-      #wr-robes .wr-rack > button {height:auto!important;min-height:0!important}
-      #wr-robes .wr-rack > button > svg {position:absolute;left:3px;top:3px;width:calc(100% - 6px)!important;height:calc(100% - 27px)!important;max-height:none!important}
-      #wr-robes .wr-rack > button > span:not([aria-hidden]) {grid-row:2}
         :where(.wr-short) #wr-bed {padding:5px!important}
         :where(.wr-short) #wr-bed-controls,:where(.wr-short) #wr-spa-care {gap:3px!important}
-        :where(.wr-short) #wr-robes [data-robe]{height:clamp(70px,calc(31 * var(--screen-unit) - 78px),120px)!important}
-        :where(.wr-short) #wr-robes [data-slipper]{height:clamp(48px,calc(13 * var(--screen-unit) - 12px),70px)!important}
         :where(.wr-short) #wr-sock-drawer [data-pair]{height:clamp(39px,calc(15 * var(--screen-unit) - 39px),60px)!important}
         :where(.wr-short) #wr-sock-drawer [data-pair] span {font-size:11px!important}
         :where(.wr-short) #wr-sock-drawer [data-pair] svg {max-height:37px}
         :where(.wr-small) #wr-bed {--tile:39px}
         :where(.wr-small) #wr-wardrobe [data-outfit]{height:calc(32 * var(--screen-unit) - 56px)!important}
-        :where(.wr-small) #wr-robes [data-robe]{height:calc(32 * var(--screen-unit) - 85px)!important}
-        :where(.wr-small) #wr-robes [data-slipper]{height:calc(14 * var(--screen-unit) - 18px)!important}
         :where(.wr-small) #wr-sock-drawer [data-pair]{height:calc(14 * var(--screen-unit) - 35px)!important}
         :where(.wr-small) #wr-sock-drawer [data-pair] svg{max-height:30px}
         :where(.wr-small) #wr-plushies [data-plushie]{height:calc(46 * var(--screen-unit) - 104px)!important}
@@ -19598,6 +19603,8 @@
         #wr-bed {--will-height:calc(100 * var(--screen-unit) - 84px)!important;--tile:clamp(37px,calc(13 * var(--screen-unit)),58px)}
         #wr-bed .wr-title,#wr-bed .wr-bar,#wr-spa .wr-bar {grid-column:1/-1;grid-row:1;margin-bottom:0!important}
         #wr-bed .wr-stage,#wr-spa .wr-detail {grid-row:2/5;grid-column:1;height:var(--will-height)!important}
+        #wr-bed[data-view="spa"] .wr-stage {height:100%!important}
+        #wr-bed[data-view="spa"] {grid-template-rows:auto auto 1fr auto}
         #wr-spa {--will-height:calc(100 * var(--screen-unit) - 87px)}
         #wr-bed .wr-tray {grid-row:4;grid-column:1;align-self:end}
         #wr-bed [aria-live], #wr-spa [aria-live] {grid-row:2;grid-column:2;align-self:center}
@@ -19607,8 +19614,6 @@
         #wr-bed [data-spa="warm"],#wr-bed [data-spa="swap"] {font-size:11px!important}
         #wr-robes,#wr-wardrobe,#wr-plushies,#wr-sock-drawer {max-width:740px!important;padding:5px!important}
         #wr-robes .wr-rack,#wr-plushies .wr-rack {grid-template-columns:repeat(6,minmax(0,1fr))!important;padding:2px!important}
-        #wr-robes [data-robe]{height:calc(60 * var(--screen-unit) - 99px)!important}
-        #wr-robes [data-slipper]{height:calc(40 * var(--screen-unit) - 73px)!important}
         #wr-robes button,#wr-plushies button {grid-template-rows:minmax(0,1fr) 18px!important}
         #wr-robes button span,#wr-plushies button span {font-size:11px!important;line-height:18px!important}
         #wr-plushies [data-plushie] {height:calc(100 * var(--screen-unit) - 203px)!important}
