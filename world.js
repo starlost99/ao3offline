@@ -17064,14 +17064,14 @@
     const maskColours = {Strawberry:"#ef94af",Cucumber:"#9ace92",Honey:"#efb658",Lavender:"#b7a3df"};
     const teaColours = {Chamomile:["#efc378","#9dbf9c"],"Warm milk":["#fff4dd","#9cb6df"],"Honey milk":["#ffdea4","#eeaabb"]};
     const robeArms = (parent,r,cloth,pose) => {
-      const {gesture,mode,drink,sipping,cream} = pose;
+      const {gesture,mode,drink,cream} = pose;
       const tea = mode==="drink" && drink;
       const hands = mode==="hands", pockets = gesture==="pockets";
       const tuck = gesture==="sleeves", stretch = gesture==="stretch";
       if (!tea && !hands && !pockets && !tuck && !stretch && gesture!=="fidget") return false;
       const group = sv("g",{"stroke-linejoin":"round","stroke-linecap":"round"},parent);
       for (const sd of [-1,1]) {
-        const arm = sv("g",{transform:"scale("+sd+" 1)"},group);
+        const arm = sv("g",{class:tea?"tea-arm":"",transform:"scale("+sd+" 1)"},group);
         if (stretch) {
           const sleeve = sv("g",{},arm);
           if (!still) motion(sleeve,"rotate",[0,-104,-110,0].map(v=>v+" 17 2"),"0;.34;.69;1","3.1s");
@@ -17080,8 +17080,8 @@
           robeSleeve(sleeve,r,cloth);
           continue;
         }
-        const tip = tea ? [10,sipping?-5:21] : hands ? [7,26] : pockets ? [19,60] : tuck ? [8,31] : [8,47];
-        const [x,y] = tip, ex = tea ? 27 : 29, ey = tea ? (sipping?17:29) : pockets ? 34 : 32;
+        const tip = tea ? [10,23] : hands ? [7,26] : pockets ? [19,60] : tuck ? [8,31] : [8,47];
+        const [x,y] = tip, ex = tea ? 27 : 29, ey = tea ? 29 : pockets ? 34 : 32;
         const d="M17 3Q23 3 "+ex+" "+ey+"L"+x+" "+y;
         for (const [w,c] of [[15,r.edge],[13.4,cloth]]) sv("path",{d,fill:"none",stroke:c,"stroke-width":w},arm);
         const angle=Math.atan2(y-ey,x-ex)*180/Math.PI;
@@ -17095,9 +17095,10 @@
           if(!still) sv("animate",{attributeName:"cy",values:"50;47;50;48;50",dur:"2.8s"},hand);
         }
       }
+      const grip=tea?sv("g",{class:"tea-grip",transform:"translate(0 16)"},group):group;
       if(tea) {
         const [liquid,china]=teaColours[drink];
-        const mug=sv("g",{class:"spa-mug",transform:"translate(0 "+(sipping?-9:16)+")"},group);
+        const mug=sv("g",{class:"spa-mug"},grip);
         mug.innerHTML='<path d="M8 3C21 -2 19 13 8 12" fill="none" stroke="#975e59" stroke-width="3"/><path d="M-10 0H10L9 12Q8 17 -8 14Z" fill="'+china+'" stroke="#754756" stroke-width=".8"/><ellipse rx="10" ry="3" fill="'+liquid+'" stroke="#fff1d4" stroke-width="1"/><path d="M0 12C-10 6 -2 4 0 7C2 4 10 6 0 12" fill="#fff5df"/>';
         for(const x of [-4,3]) {
           const steam=sv("path",{d:"M"+x+" -5q-3 -3 0 -6t0 -6",fill:"none",stroke:"#fff9ed","stroke-width":1.1,opacity:.65},mug);
@@ -17105,7 +17106,7 @@
         }
       }
       if(hands||tea) for(const side of [-1,1]){
-        const palm=sv("g",{"data-palm":side,transform:"translate("+(side*(hands?6:9))+" "+(hands?26:sipping?-2:23)+")"},group);
+        const palm=sv("g",{"data-palm":side,transform:"translate("+(side*(hands?6:9))+" "+(hands?26:7)+")"},grip);
         sv("ellipse",{rx:hands?6.6:4.7,ry:hands?5.8:4.5,fill:"#f1c5a5",stroke:"#b17a61","stroke-width":.75},palm);
         if(hands) {
           sv("path",{d:side<0?"M2 -4Q6 -8 6 -3L5 0":"M-2 -4Q-6 -8 -6 -3L-5 0",fill:"#f1c5a5",stroke:"#b17a61","stroke-width":.6},palm);
@@ -17116,7 +17117,7 @@
     };
     const robeFace = (head,p) => {
       const g=p.gesture, closed=p.sipping||p.resting||["snuggle","collar","stretch","shiver"].includes(g);
-      headA(head,{head:[0,0,0],mood:p.sipping?"o":closed?"dream":g==="shiver"?"neutral":difficult&&!p.relaxed?"neutral":"calm",
+      headA(head,{head:[0,0,0],mood:closed?"dream":g==="shiver"?"neutral":difficult&&!p.relaxed?"neutral":"calm",
         eyes:closed?"closed":"open",look:g==="inspect"?1.5:0,lookY:["inspect","fidget","wiggle"].includes(g)?2:0,blush:true});
       if(g) {
         const motionGroup=sv("g",{},head.parentNode);
@@ -17135,7 +17136,7 @@
     };
     const hairWrap = (head,name) => {
       const [cloth,edge,light]=wrapColours[name];
-      const turban=sv("g",{class:"spa-turban",fill:cloth,stroke:edge,"stroke-width":.8,"stroke-linejoin":"round","stroke-linecap":"round"},head);
+      const turban=sv("g",{class:"spa-turban",transform:"translate(0 -25) scale(.883 .80) translate(0 25)",fill:cloth,stroke:edge,"stroke-width":.8,"stroke-linejoin":"round","stroke-linecap":"round"},head);
       turban.innerHTML='<path d="M-20 -21Q-31 -39 -16 -49Q-3 -59 15 -51Q30 -46 20 -21L13 -28Q0 -32 -14 -28Z"/>'+
         '<path d="M-21 -23C-30 -41 -23 -54 -14 -51Q-1 -48 14 -31Q-10 -25 -21 -23Z"/>'+
         '<path d="M-18 -26C-3 -36 2 -53 17 -50Q30 -44 20 -22Q10 -31 -18 -26Z"/>'+
@@ -17144,9 +17145,10 @@
         '<path d="M-5 -43Q-7 -52 1 -52Q6 -50 2 -45" fill="none" stroke="'+light+'" stroke-width="2.4"/>';
     };
     const will = (pose=null) => {
+      const wrapped=pose?.wrap||spa?.wrap;
       const cut = exposedCut();
       const robe = !underWater && !st.towel && robes.find(r=>r.id===st.robe);
-      const hoodUp = robe && robe.ears && !pose?.wrap && (!pose?.mode || pose.mode==="home" || pose.mode==="belt") && tool !== "dry" && tool !== "brush" && !closeUp() && !mike && !hugging && !blanket;
+      const hoodUp = robe && robe.ears && !wrapped && (!pose?.mode || pose.mode==="home" || pose.mode==="belt") && tool !== "dry" && tool !== "brush" && !closeUp() && !mike && !hugging && !blanket;
       const pj = WPJ[st.pj], loose = !robe && st.pj >= 9, big = !robe && st.pj === 4, cocoa = act === "blow" || act === "sip" || act === "mug" || act === "nibble";      // nibble: the same raised arms, holding a cookie
       const root = sv("svg", {});
       // the little red nick, then the plaster (with a heart once it is kissed): drawn at a spot on whichever way his arm is just now
@@ -17226,7 +17228,13 @@
       setPj(!!pj, { w: st.pj });
       const body = sv("g", { transform: "scale(.92 1)" }, g);
       const fabric = robe && robePrint(g,robe,false,!!pose?.mode);
-      if (robe) robeBody(g,robe,fabric,hoodUp,false,pose?.mode==="belt"||pose?.loose);
+      if (robe) {
+        const tying=pose?.mode==="belt",loose=spa?.loose;
+        const sash=tying||loose||(robe.ears&&st.spaDone?.belt);
+        robeBody(g,robe,fabric,hoodUp,false,sash);
+        // Keep the entire sash on the torso, behind both sleeves.
+        if(sash)beltArt(g,robe,tying,loose);
+      }
       else if (big) {          // one piece, so the dropped sleeves are part of the shirt: no seams cutting across the shoulders
         const tee = { fill: "#b9bcc8", stroke: "#7f8392", "stroke-width": 0.8, "stroke-linejoin": "round" };
         sv("path", Object.assign({ d: "M-10 -7 Q-19 -6 -24 -1 Q-28 4 -33 21 L-23.5 24.5 L-21 15 Q-23 55 -29 97 Q0 102 29 97 Q23 55 21 15 L23.5 24.5 L33 21 Q28 4 24 -1 Q19 -6 10 -7 Z" }, tee), g);
@@ -17372,14 +17380,17 @@
       const hairBase = head.querySelector('path[fill="#3c2821"]');
       const fluff = transform => { const c = hairBase.cloneNode(); const g2 = sv("g", { transform }, null); g2.appendChild(c); hairBase.parentNode.insertBefore(g2, hairBase); };
       const flick = d => sv("path", { d, fill: "none", stroke: "#4a3127", "stroke-width": 1.3, "stroke-linecap": "round" }, head);
-      if (hairBase && !pose?.wrap && !st.wet && !underWater) {
+      if (hairBase && !wrapped && !st.wet && !underWater) {
         if (st.fluffy) fluff("translate(0 -20) scale(1.05 1.065) translate(0 20)");          // towel-dried: even, soft volume
         else if (st.hair < 3) {                                                            // bedhead: a bit lopsided, with a stray or two the brush takes away
           fluff(`translate(0 -28) rotate(${[7, 5, 3][st.hair]}) scale(1.04) translate(0 28)`);
           ["M-14 -42.5 q-4 -3 -7 0", "M2 -46.5 q1 -4 5 -4", "M17 -39 q4 -2 5 2"].slice(st.hair).forEach(flick);
         }
       }
-      if(pose?.wrap)hairWrap(head,pose.wrap);
+      if(wrapped){
+        if(hairBase)hairBase.parentNode.setAttribute("transform", "translate(0 -20) scale(.90 .91) translate(0 20) "+(hairBase.parentNode.getAttribute("transform")||""));
+        hairWrap(head,wrapped);
+      }
       if (hoodUp) hoodFront(sv("g",{transform:"translate(100 80) scale(1.25)"},root),robe);
       if (tool === "brush" && st.springs > 0) {
         const tuft = sv("g", {class:"wr-cowlick",transform:"translate(4 -44)"}, head);
@@ -17394,7 +17405,7 @@
       if (kissed)          // your kiss, left on the cheek you tapped for a moment
         sv("path", { d: "M-3.4 0 Q-2.2 -2.6 0 -1.1 Q2.2 -2.6 3.4 0 Q0 3.6 -3.4 0 Z M-3.4 0 Q0 1 3.4 0", fill: "#d9566f", opacity: 0.7, transform: `translate(${kissed * 10} -18) rotate(${kissed * -14}) scale(.7)` }, head);
       const drops = [[-17, -30], [15, -38], [-4, -47], [21, -19]];
-      drops.slice(0, pose?.wrap ? 0 : underWater ? 4 : st.wet || 0).forEach(([x, y]) => sv("path", { d: `M${x} ${y} q3 4.4 0 6 q-3 -1.6 0 -6 Z`, fill: "#bfe0ff" }, head));      // still-wet hair
+      drops.slice(0, wrapped ? 0 : underWater ? 4 : st.wet || 0).forEach(([x, y]) => sv("path", { d: `M${x} ${y} q3 4.4 0 6 q-3 -1.6 0 -6 Z`, fill: "#bfe0ff" }, head));      // still-wet hair
       // warm cocoa: blow, sip, then a milk moustache that stays until you wipe it
       if (act === "blow") {
         sv("ellipse", { cx: 0, cy: -13.2, rx: 4.6, ry: 2.4, fill: "#ecc6a6" }, head);
@@ -17566,6 +17577,12 @@
       if (act === "mist") mistArt(root);
       if (act === "wishes") wishCloud(root);
       if (moment) surpriseArt(root);
+      if(pose?.mode==="drink"&&pose.drink){
+        // The rim and hands pass in front of his chin, never behind it.
+        head.setAttribute("class","tea-head");
+        const grip=root.querySelector(".tea-grip");
+        if(grip)sv("g",{transform:"translate(100 80) scale(1.25)"},root).appendChild(grip);
+      }
       return root.innerHTML;
     };
     const el = (tag, css, text, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; if (parent) parent.appendChild(e); return e; };
@@ -17632,6 +17649,7 @@
     // the shower: a curtain swishes across below his chin, the water runs, and he comes out wrapped in a towel
     const shower = () => {
       const fx = sv("g", { "pointer-events": "none" });
+      if(spa){spa.wrap=null;spa.loose=false;}
       showering = true; SFX.shower();
       sv("path", { d: "M100 -2 V2", stroke: "#c9ced8", "stroke-width": 3 }, fx);
       sv("path", { d: "M87 8 Q88 1 100 1 Q112 1 113 8 Z", fill: "#c9ced8", stroke: "#8a92a6", "stroke-width": 0.8 }, fx);
@@ -18092,12 +18110,19 @@
       brush.style.display = name === "brush" ? "block" : "none"; towel.style.display = name === "towel" ? "block" : "none"; dryer.style.display = name === "dry" ? "block" : "none";
       const n = held(); n.style.left = name === "towel" ? "93%" : "84%"; n.style.top = name === "towel" ? "64%" : "44%";
     };
+    const spaWall=sv("svg",{viewBox:"-45 -7 290 290",preserveAspectRatio:"none",style:"display:none;position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none","aria-hidden":"true"},null);
+    stage.prepend(spaWall);
     const paint = () => {
+      spaWall.style.display=spa?"block":"none";
+      if(spa&&spaWall.dataset.outfit!==String(st.warming?.id||0)){
+        spaWall.dataset.outfit=String(st.warming?.id||0);
+        spaWall.replaceChildren();spaRoom(spaWall,true);
+      }
       const zoom = act === "mist" ? "20 0 160 166" : act === "wishes" ? "36 -6 172 179"
         : moment === "note" || moment === "pocket" || moment === "hiccup" ? "19 0 162 169"
         : moment === "nap" || moment === "sneeze" || moment === "tissue" || moment === "again" || moment === "call" || (tool === "brush" && st.springs > 0) ? "32 -10 136 144"
         : act === "plush" && !mike ? "25 0 150 157" : showing && keepsake ? "0 0 200 210" : closeUp() ? "48 4 104 104" : act === "notSleepy" || waiting ? "40 1 120 124" : tool === "socks" || act === "warm" ? "22 144 156 144" : "";
-      art.innerHTML = `<svg class="wr-scene" viewBox="${zoom || (mike === "comic" || mike === "cocoa" || mike === "brush" ? "55 -12 150 188" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280")}" style="display:block;width:100%;height:${zoom || mike || hugging ? "44vh" : "auto"};max-height:44vh">${will(robeIdle)}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
+      art.innerHTML = `<svg class="wr-scene" viewBox="${zoom || (mike === "comic" || mike === "cocoa" || mike === "brush" ? "55 -12 150 188" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280")}" style="display:block;width:100%;height:var(--will-height,44vh)">${will(robeIdle)}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
     // Keep progress with the existing nightly record. Only add flags for actions
     // whose completion cannot be read from the outfit or grooming state.
     const markDone = id => {
@@ -18118,8 +18143,8 @@
         if (button.dataset.tool) button.setAttribute("aria-pressed", String(active));
         button.dataset.done = String(done);
         button.setAttribute("aria-label", button.dataset.caption + (done ? ", completed" : ""));
-        button.style.backgroundColor = done ? (room === "wills" ? "#604039" : "#413957") : C_BTN;
-        button.style.borderColor = active ? "#ffb8d2" : done ? (room === "wills" ? "#b67d69" : "#926d89") : C_BTNE;
+        button.style.backgroundColor = button.parentNode===hub ? (done?"#784960":"#56394f") : done ? (room === "wills" ? "#604039" : "#413957") : C_BTN;
+        button.style.borderColor = button.parentNode===hub ? (active||done?"#ffc3ce":"#986579") : active ? "#ffb8d2" : done ? (room === "wills" ? "#b67d69" : "#926d89") : C_BTNE;
         button.style.boxShadow = active ? "inset 0 0 0 1px #ffb8d2" : "";
         button.lastElementChild.style.visibility = done ? "visible" : "hidden";
       }
@@ -18127,7 +18152,8 @@
     let breath = null;
     const draw = () => {
       robeIdle=null;
-      spaButton.style.display=st.robe&&!showering&&!chosen?"flex":"none";
+      spaButton.style.display=!spa&&!chosen?"flex":"none";
+      syncCare();
       spaButton.textContent=st.warming?"✧  Spa time  ·  "+WPJ[st.warming.id][3]+" on the radiator":"✧  Spa time  ✧";
       const reply = {pocket:"Read note",note:"Fold up",sneeze:"Tissue",call:"Call Mike",again:"One more"}[moment];
       extra.style.display = reply ? "grid" : "none";
@@ -18145,6 +18171,10 @@
       stage.style.touchAction = tool || tears || (blanket && !mike) ? "none" : "";      // so stroking his hair doesn't scroll the screen
       if (breath) breath.cancel(); breath = null;
       const pic = art.querySelector("svg");
+      if (spa?.mode==="home"&&!still&&pic&&!tool&&!act&&!mike&&!showering&&!moment&&!hugging&&!blanket){
+        pic.style.transformOrigin="50% 95%";
+        breath=pic.animate([{transform:"scaleY(1)"},{transform:"scaleY(1.007)"},{transform:"scaleY(1)"}],{duration:5400,easing:"ease-in-out",iterations:Infinity});
+      }
       if (!still && pic && (moment === "hiccup" || moment === "sneeze")) {
         const hic = moment === "hiccup";
         pic.animate([{transform:"translateY(0)"},{transform:"translateY(-3%)",offset:.12},
@@ -18168,13 +18198,14 @@
       }
     };
     const btn = (label, fn) => { const b = el("button", `box-sizing:border-box;grid-column:span 2;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;overflow-wrap:break-word;min-width:0;width:100%;height:46px;min-height:46px;max-height:46px;margin:0;background:${C_BTN};border:1px solid ${C_BTNE};border-radius:14px;padding:0 3px;color:inherit;font:inherit;font-size:12px;line-height:1.1;white-space:normal;-webkit-text-size-adjust:100%;text-size-adjust:100%`, label, row); b.onclick = () => { if (wardrobeOpen || (showering && label !== "close")) return;
+      if(spa?.wrap&&["brush","dryer"].includes(b.dataset.step))unwrap();
       if (b !== shareButton) sharing = false;
       dismissMoment();
       const requestedHug = askingHug && b === actions.get("cuddle");
       askingHug = false; tears = 0; wipe = null; waiting = false;
       lamp.style.outline = "";
       if ((handsOn() || tool === "towel") && !b.dataset.care) hold("");
-      audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } if (!/blanket|hold|plushie|good night|all ready|close/.test(label)) blanket = false; const wasTowel = st.towel; const line = fn(requestedHug); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; if (telling || showing) fit(); draw(); clearTimeout(visitT); if (/socks|hold|cuddle/.test(label)) visitT = setTimeout(visit, 2600); if (!wasTowel && /socks|hold/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
+      audio(); if (!b.dataset.art) showing = praised = false; if (!b.dataset.talk) telling = false; if (label !== "close") { clearTimeout(actT); act = ""; clung = false; } if (!/blanket|hold|plushie|good night|all ready|close/.test(label)) blanket = false; const wasTowel = st.towel; const line = fn(requestedHug); praise.style.display = showing ? "grid" : "none"; talk.style.display = telling ? "grid" : "none"; if (telling || showing) fit(); draw(); clearTimeout(visitT); if (/socks|hold|cuddle/.test(label)||label==="Spa time"&&st.pj&&st.visit===1) visitT = setTimeout(visit, 2600); if (!wasTowel && /socks|hold/.test(label)) SFX.rustle(); if (!wasTowel && /cuddle/.test(label)) SFX.cuddle(); if (line) say.textContent = line; }; return b; };
     const action = (id, label, fn, toolName) => {
       const button = btn(label, fn);
       actions.set(id, button);
@@ -18274,6 +18305,7 @@
           hideWardrobe(); SFX.rustle();
           if(warm){
             giveSpace(); draw();
+            clearTimeout(visitT);visitT=setTimeout(visit,2600);
             say.textContent="He closes his eyes. “Ohhh. They’re still warm.”";
             const pic=art.querySelector("svg");
             if(pic){
@@ -18320,7 +18352,7 @@
     });
     const openOutfits = () => {
       hold(""); wardrobeOpen = true;
-      box.style.display = "none"; wardrobe.style.display = "block";
+      box.style.display = "none"; wardrobe.style.display = "";
       pajamaButton.setAttribute("aria-expanded", "true");
       for (const { id, b, label, check } of options) {
         const on = id === (spa?.picking?st.warming?.id:st.pj) && !st.towel;
@@ -18355,7 +18387,7 @@
     };
     careButton("face", "🫧 wash face", "towel", "Two little pink clips hold his hair back. Rub the towel over his face.");
     careButton("lotion", "🧴 lotion", "cream", "Tap each cheek and his forehead to dab on the lotion.");
-    careButton("balm", "🍓 lip balm", "balm", "Swipe across his lips to put on the strawberry balm.");
+    careButton("balm", "🍓 chapstick", "balm", "Swipe across his lips to put on the strawberry balm.");
     // A choice is a preview until tapped. Closing the drawer never removes a sock.
     const drawer = el("div", wardrobe.style.cssText, "", back);
     drawer.id = "wr-sock-drawer";
@@ -18466,8 +18498,11 @@
       b.onclick = () => {
         if (!st.robe) st.robeFromTowel = !!st.towel;
         st.towel = 0; st.robe = robe.id;
+        const pending=spa?.pending;
+        if(spa)spa.loose=false;
         markDone("robe"); hideRobes(); draw(); SFX.rustle();
         say.textContent = robe.line;
+        if(pending)openTreat(pending.id,pending.fn);
       };
       return {robe,b,check};
     });
@@ -18503,9 +18538,12 @@
       wardrobeOpen = false;
       robeShelf.style.display = "none"; box.style.display = "";
       robeButton.setAttribute("aria-expanded","false");
+      if(spa)spa.pending=null;
+      robeShelf.firstElementChild.textContent="Will’s bathrobes";
       robeButton.focus({preventScroll:true}); giveSpace(); fit();
     };
     removeRobe.onclick = () => {
+      if(spa)spa.loose=false;
       st.robe = null; st.towel = st.robeFromTowel ? 1 : 0; st.robeFromTowel = false;
       hideRobes(); draw(); SFX.rustle();
       say.textContent = st.towel ? "You wrap him back up in his towel." : wrongButtons() ? "Tap his front to fix the buttons." : "You hang the robe back up.";
@@ -18537,10 +18575,10 @@
     // the outfit on the radiator belong to the save, never a partial gesture.
     let spa=null, robeIdle=null, robeTimer=0, idleEnd=0, spaNoise=null, spaMuted=false;
     const spaButton=btn("Spa time",()=>{
-      if(!st.robe || chosen) return;
+      if(chosen)return;
       mike=""; hugging=false;
       hold(""); clearTimeout(kissT); clearTimeout(handT); kissed=handIn=0;
-      wardrobeOpen=true; box.style.display="none"; spaBox.style.display="block";
+
       spa={mode:"home",done:st.spaDone||{},wrap:null,relaxed:Object.values(st.spaDone||{}).some(Boolean),strokes:[],last:Date.now()};
       spaButton.setAttribute("aria-expanded","true");
       spaSound(); spaHome(difficult?"“Can we stay here a little while?”":bright?"“Can I pick the first one?”":"“It’s nice and warm in here.”");
@@ -18569,31 +18607,75 @@
     const spaSave=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch{}};
     const warmLeft=()=>st.warming?Math.max(0,Math.ceil((st.warming.until-Date.now())/1000)):0;
     const warmLabel=()=>!st.warming?"Warm pyjamas":warmLeft()?"Warming · "+warmLeft()+"s":"Put on warm pyjamas";
+    // Two independent beds of rain, heard through glass. Slowly varying
+    // diffuse patter behind scattered soft drops, with no metronomic pulse.
+    let rainBuffers;
+    const rainLayer=(seconds,drops)=>{
+      const rate=16000, n=rate*seconds;
+      const buffer=ac.createBuffer(2,n,rate), left=buffer.getChannelData(0),right=buffer.getChannelData(1);
+      const rand=()=>Math.random()*2-1;
+      if(!drops){
+        let near=0,far=0,side=0,a=.78;
+        for(let i=0;i<n;){
+          const span=Math.min(n-i,Math.floor(rate*(.45+Math.random()*2.2)));
+          const b=i+span===n ? .78:.76+.21*rand();
+          for(let k=0;k<span;k++,i++){
+            near+=.29*(rand()-near);far+=.047*(near-far);side+=.24*(rand()-side);
+            const level=a+(b-a)*(.5-.5*Math.cos(Math.PI*k/span));
+            left[i]=(near-far+.32*side)*level;
+            right[i]=(near-far-.32*side)*level;
+          }
+          a=b;
+        }
+      }else{
+        for(let i=0;i<seconds*85;i++){
+          const start=Math.floor(Math.random()*n),len=Math.floor(rate*(.027+Math.random()*.09));
+          const pan=rand()*.65,amp=.16+.62*Math.random()**3,soft=.19+Math.random()*.3;
+          let noise=0,low=0;
+          for(let j=0;j<len;j++){
+            noise+=soft*(rand()-noise);low+=.11*(noise-low);
+            const t=j/len, v=amp*(noise-low)*Math.min(1,t*13)*(1-t)**3;
+            const at=(start+j)%n;
+            left[at]+=v*(1-pan);right[at]+=v*(1+pan);
+          }
+        }
+      }
+      return buffer;
+    };
     const spaSound=()=>{
       soundKey.textContent=spaMuted?"Rain off":"Rain on";
       soundKey.setAttribute("aria-pressed",String(!spaMuted));
       if(spaNoise){
-        const {src,gain}=spaNoise;
-        gain.gain.setTargetAtTime(.00001,ac.currentTime,.08);src.stop(ac.currentTime+.4);spaNoise=null;
+        const {sources,gain}=spaNoise;
+        gain.gain.setTargetAtTime(.00001,ac.currentTime,.12);
+        for(const src of sources)src.stop(ac.currentTime+.7);
+        spaNoise=null;
       }
-      if(!spa || spaMuted || !audio())return;
-      // Very soft, filtered room rain. No external files or running audio on exit.
-      const src=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();
-      src.buffer=noiseBuf;src.loop=true;filter.type="lowpass";filter.frequency.value=1050;
-      gain.gain.value=.00001;gain.gain.setTargetAtTime(.045,ac.currentTime,.55);
-      src.connect(filter);filter.connect(gain);gain.connect(ac.destination);src.start();spaNoise={src,gain};
+      if(!spa||spaMuted||!audio())return;
+      if(!rainBuffers)rainBuffers=[rainLayer(17,false),rainLayer(29,true)];
+      const gain=ac.createGain(),filter=ac.createBiquadFilter();
+      filter.type="lowpass";filter.frequency.value=1650;filter.Q.value=-5;
+      gain.gain.value=.00001;gain.gain.setTargetAtTime(.021,ac.currentTime,.75);
+      filter.connect(gain);gain.connect(ac.destination);
+      const sources=rainBuffers.map(buffer=>{
+        const src=ac.createBufferSource();src.buffer=buffer;src.loop=true;
+        src.connect(filter);src.start(0,Math.random()*buffer.duration);return src;
+      });
+      spaNoise={sources,gain};
     };
     const unwrap=()=>{
       if(!spa.wrap)return;
       spa.wrap=null; st.wet=0; st.fluffy=1; spa.done.wrap=true; st.spaDone=spa.done; spaSave();
     };
     const exitSpa=(change=false)=>{
-      if(!spa)return;
-      unwrap();spa=null;spaSound();wardrobeOpen=false;
+      if(!spa||showering)return;
+      if(tool)hold("");
+      clearTimeout(actT);act="";dismissMoment();
+      unwrap();spa=null;closeCare();spaSound();wardrobeOpen=false;
       spaBox.style.display="none";box.style.display="";spaStage.replaceChildren();
       spaButton.setAttribute("aria-expanded","false"); giveSpace(); draw(); fit();
       if(!change){
-        say.textContent=st.warming?"His pyjamas are on the radiator.":"He snuggles back into his robe.";
+        say.textContent=st.warming?"His pyjamas are on the radiator.":st.robe?"He snuggles back into his robe.":st.towel?"He’s ready for his pyjamas.":"“What’s next?”";
         spaButton.focus({preventScroll:true});
       }
     };
@@ -18612,37 +18694,98 @@
       spaKey(spaFooter,"done","Done",()=>spaHome(),spaWide);
       spaDraw();
     };
-    const spaHome=(line)=>{
-      spaReset("home","Spa time",line||"He sinks into his robe. “What should we do next?”");
-      const menu=[["mask","Face mask","🍓",maskMenu],["wrap","Hair wrap","🫧",wrapMenu],["hands","Hand cream","🧴",handsMenu],
-        ["belt","Tie robe","🎀",beltMenu],["mirror","Foggy mirror","🪞",mirrorMenu],["drink","Warm drink","🍵",drinkMenu]];
-      for(const [id,title,icon,fn] of menu){
-        const b=spaKey(spaMenu,id,"",fn,"flex-direction:column;gap:3px;height:clamp(54px,8.4vh,73px);background:linear-gradient(#624358,#52354b);font-size:clamp(12px,3.5vw,14px)");
-        el("span","font-size:21px",icon,b).setAttribute("aria-hidden","true");
-        el("span","",id==="wrap"&&spa.wrap?"Unwrap hair":title,b);
-        if(id==="belt"&&spa.loose)b.style.borderColor="#ffced5";
-        if(spa.done[id])el("span","position:absolute;top:3px;right:6px;color:#ffc1d1;font-size:12px","✓",b);
+    // Keep the live bedtime scene, tool handlers and visit timers while changing
+    // the controls below it. Only close-up activities need a separate canvas.
+    const careIds=["shower","face","robe","dryer","brush","lotion","balm","mist"];
+    const hub=el("div","display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:2px","",box);
+    hub.id="wr-spa-care";
+    spaButton.setAttribute("aria-controls",hub.id);
+    const homeBar=()=>{
+      box.insertBefore(spaBar,stage);
+      spaBar.style.margin="0 0 4px";
+      spaTitle.textContent="Spa time";
+      spaBox.style.display="none";box.style.display="";
+      hub.style.display="grid";row.style.display="none";
+      for(const node of [heading,closer,reset,spaButton])node.style.display="none";
+      box.style.background="linear-gradient(160deg,#493044,#30233b 75%)";
+      box.style.borderColor="#ad768a";
+      box.dataset.view="spa";
+    };
+    const closeCare=()=>{
+      spaBox.prepend(spaBar);spaBox.style.display="none";box.style.display="";
+      hub.style.display="none";row.style.display="grid";
+      for(const node of [heading,closer,reset])node.style.display="flex";
+      box.style.background=C_BOX;box.style.borderColor=C_EDGE;
+      box.dataset.view="bedtime";
+    };
+    const openTreat=(id,fn)=>{
+      if(!spa||wardrobeOpen||showering||chosen)return;
+      if(["hands","belt","drink"].includes(id)&&!st.robe){
+        robeButton.click();
+        spa.pending={id,fn};
+        robeShelf.firstElementChild.textContent="Choose a robe first";
+        return;
       }
-      spaKey(spaFooter,"warm",warmLabel(),()=>{
+      clearTimeout(actT);act="";dismissMoment();hold("");
+      askingHug=waiting=false;tears=0;wipe=null;
+      wardrobeOpen=true;
+      spaBox.prepend(spaBar);spaBar.style.margin="0 0 6px";
+      box.style.display="none";spaBox.style.display="";
+      fn();leaveSpaButton.focus({preventScroll:true});
+    };
+    const spaHome=line=>{
+      spaReset("home","Spa time","");
+      spaStage.replaceChildren();wardrobeOpen=false;
+      homeBar();giveSpace();draw();fit();
+      say.textContent=line||(spa.wrap?"He pats the twist on his head. “What’s next?”":st.robe?"He settles into his robe. “What should we do next?”":"“What should we do next?”");
+      leaveSpaButton.focus({preventScroll:true});
+    };
+    const initCare=()=>{
+      hub.append(...careIds.map(id=>actions.get(id)));
+      const menu=[["mask","face mask","🍓",maskMenu],["wrap","hair wrap","🫧",wrapMenu],["hands","hand cream","🤲",handsMenu],
+        ["belt","tie robe","🎀",beltMenu],["mirror","mirror","🪞",mirrorMenu],["drink","warm drink","🍵",drinkMenu]];
+      for(const [id,title,icon,fn] of menu){
+        const b=spaKey(hub,id,"",()=>openTreat(id,fn),"flex-direction:column;gap:2px;padding:0 2px;font-size:12px");
+        el("span","font-size:16px;line-height:18px",icon,b).setAttribute("aria-hidden","true");
+        el("span","line-height:15px;white-space:nowrap",title,b).className="wr-label";
+        el("span","position:absolute;top:3px;right:5px;color:#ffc1d1;font-size:11px","✓",b).setAttribute("aria-hidden","true");
+      }
+      const heat=el("div","display:flex;gap:3px;grid-column:span 2","",hub);
+      spaKey(heat,"warm","Warm pyjamas",()=>{
+        if(showering||wardrobeOpen)return;
         if(st.warming&&!warmLeft()){
           const id=st.warming.id; exitSpa(true); options.find(o=>o.id===id).b.click();
-        }else if(st.warming){
-          spaLine.textContent="“Just a few more seconds. I like them really warm.”";
         }else selectWarm();
-      },spaWide);
-      if(st.warming)spaKey(spaFooter,"swap","Change",selectWarm,"width:76px");
-      spaDraw();
+      },spaWide+";font-size:13px");
+      spaKey(heat,"swap","Change",selectWarm,"width:40%;font-size:12px");
     };
+    const syncCare=()=>{
+      if(!spa||spa.mode!=="home")return;
+      for(const b of hub.querySelectorAll(":scope > [data-spa]")){
+        const id=b.dataset.spa;
+        if(id==="wrap")b.children[1].textContent=spa.wrap?"unwrap":"hair wrap";
+        b.lastElementChild.style.visibility=spa.done[id]?"visible":"hidden";
+        b.style.borderColor=id==="belt"&&spa.loose?"#ffced5":"#986579";
+      }
+      const warm=hub.querySelector('[data-spa="warm"]');
+      const label=warmLabel();
+      if(warm.textContent!==label)warm.textContent=label;
+      warm.nextElementSibling.style.display=st.warming?"flex":"none";
+    };
+    box.addEventListener("keydown",e=>{
+      if(spa&&e.key==="Escape"){e.preventDefault();e.stopPropagation();exitSpa();}
+    });
     const selectWarm=()=>{
-      spa.picking=true; spaBox.style.display="none";railTitle.textContent="Choose pyjamas to warm";
+      if(showering||wardrobeOpen)return;
+      clearTimeout(actT);act="";dismissMoment();spa.picking=true; spaBox.style.display="none";railTitle.textContent="Choose pyjamas to warm";
       openOutfits();
     };
     const endPick=(id)=>{
       spa.picking=false;wardrobe.style.display="none";railTitle.textContent="Will’s wardrobe";
-      spaBox.style.display="block";pajamaButton.setAttribute("aria-expanded","false");
+      pajamaButton.setAttribute("aria-expanded","false");
       if(id){st.warming={id,until:Date.now()+12000}; spaSave(); SFX.rustle();}
       spaHome(id?"The pyjamas are warming up. “What should we do first?”":undefined);
-      spaBox.querySelector('[data-spa="warm"]').focus({preventScroll:true});
+      hub.querySelector('[data-spa="warm"]').focus({preventScroll:true});
     };
     spaBox.addEventListener("keydown",e=>{
       if(e.key==="Escape"){e.preventDefault();e.stopPropagation();if(spa.mode==="home")exitSpa();else spaHome();}
@@ -18655,7 +18798,11 @@
         <pattern id="sp-tile" width="32" height="24" patternUnits="userSpaceOnUse"><rect width="32" height="24" fill="none" stroke="#fff1df" stroke-opacity=".15" stroke-width="1.5"/><path d="M3 9V3H15" stroke="#ffdfd3" opacity=".14" fill="none" stroke-linecap="round"/></pattern>
         <radialGradient id="sp-glow"><stop stop-color="#ffdc9b" stop-opacity=".65"/><stop offset="1" stop-color="#ffcc9a" stop-opacity="0"/></radialGradient>
       </defs><rect x="-250" y="-180" width="700" height="480" fill="url(#sp-wall)"/><rect x="-250" y="-180" width="700" height="480" fill="url(#sp-tile)"/>`;
-      if(!wide)return;
+      if(!wide){
+        // The live bedroom scene is still mounted behind this close-up.
+        bg.innerHTML=bg.innerHTML.replaceAll("sp-wall","detail-wall").replaceAll("sp-tile","detail-tile").replaceAll("sp-glow","detail-glow");
+        return;
+      }
       bg.innerHTML+=`<path d="M-200 212H400V380H-200Z" fill="#6a4459"/><path d="M-200 210H400" stroke="#e1ac97" stroke-width="6"/>
       <ellipse cx="100" cy="254" rx="93" ry="20" fill="#cb8a92"/><ellipse cx="100" cy="254" rx="86" ry="16" stroke="#f4c3b4" stroke-width="1.6" stroke-dasharray="3 3" fill="none"/>
       <path d="M-85 2Q18 49 64 7M136 7Q209 52 312 -5" fill="none" stroke="#674153" stroke-width="2"/>
@@ -18684,13 +18831,13 @@
     };
     const spaDraw=()=>{
       const s=spa;
-      const views={mask:"56 5 88 88",wrap:"48 -5 104 104",hands:"38 4 124 139",drink:"32 -5 136 148",belt:"29 62 142 154",mirror:"0 0 200 200"};
+      const views={mask:"56 5 88 88",wrap:"48 -5 104 104",hands:"38 4 124 139",drink:"32 -5 136 148",belt:"31 45 138 166",mirror:"0 0 200 200"};
       const view=views[s.mode]||"-45 -7 290 290";
       spaStage.replaceChildren();
       const pic=sv("svg",{viewBox:view,style:"width:100%;height:100%;display:block;overflow:visible","aria-hidden":"true"},spaStage);
-      spaRoom(pic,s.mode==="home");
+      spaRoom(pic,false);
       const actor=sv("g",{},pic);
-      actor.innerHTML=will(s);
+      actor.innerHTML=will(s).replaceAll("bs-plaid","spa-plaid");
       if(s.mode==="mask")maskArt(pic);
       if(s.mode==="drink"&&s.phase==="sip"&&!s.sips&&!still){
         // A short pour on choosing the drink. The mug can be tapped immediately.
@@ -18698,15 +18845,11 @@
         pour.innerHTML='<path d="M143 78Q108 76 101 100" fill="none" stroke="'+teaColours[s.drink][0]+'" stroke-width="2.8" stroke-linecap="round"/><g transform="translate(152 64) rotate(-35)" fill="#f3c6b7" stroke="#925966" stroke-width="1"><path d="M9 -5Q25 -7 20 5Q17 11 10 10" fill="none" stroke-width="3"/><path d="M-8 -10H8Q9 -5 12 3Q15 16 0 16T-12 3Q-12 0 -18 -9L-8 -6Z"/><path d="M-8 -10Q0 -19 8 -10Z" fill="#ffe5c7"/><path d="M0 10C-13 3 -2 0 0 4C2 0 12 3 0 10Z" fill="#fff3dc" stroke="none"/></g>';
         sv("animate",{attributeName:"opacity",values:"0;1;1;0",keyTimes:"0;.14;.8;1",dur:".95s",fill:"freeze"},pour);
       }
-      if(s.mode==="belt"||s.loose&&s.mode==="home")beltArt(pic);
+
       if(s.mode==="mirror")mirrorArt(pic,actor);
       if(s.mode==="hands" && s.phase==="squeeze"){
         const tube=sv("g",{transform:"translate(138 88) rotate(34)",stroke:"#8d485e","stroke-width":.9},pic);
         tube.innerHTML='<rect x="-4" y="12" width="8" height="6" rx="1" fill="#fdcf9c"/><path d="M-9 -16H9L6 12H-6Z" fill="#ffccd7"/><path d="M-8 -13H8"/><path d="M0 5C-12 -3 -3 -7 0 -3C4 -7 12 -3 0 5" fill="#d77893" stroke="none"/>';
-      }
-      if(s.mode==="home" && !still && actor.animate){
-        actor.style.cssText="transform-origin:100px 264px;animation:none";
-        actor.animate([{transform:"scaleY(1)"},{transform:"scaleY(1.007)"},{transform:"scaleY(1)"}],{duration:5400,easing:"ease-in-out",iterations:Infinity});
       }
     };
     const chooseSpa=(items,fn,cols=2)=>{
@@ -18834,41 +18977,70 @@
         spaKey(spaFooter,"sip","Take a sip",sipTea,spaWide);spaDraw();
       },3);spaDraw();
     };
+    const liftCup=()=>{
+      const grip=spaStage.querySelector(".tea-grip"),head=spaStage.querySelector(".tea-head");
+      if(!grip||!head)return;
+      const steam=grip.querySelectorAll("path[opacity]"),arms=spaStage.querySelectorAll(".tea-arm");
+      const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+      const start=performance.now();
+      const move=now=>{
+        if(!grip.isConnected)return;
+        const t=still ? .5:(now-start)/1740;
+        const lift=ease(t/.37)-ease((t-.63)/.37);
+        const tilt=ease((t-.32)/.14)-ease((t-.56)/.15);
+        const nod=1.6*lift-.6*tilt;
+        const rim=16-29.1*lift+nod;
+        head.setAttribute("transform","translate(100 "+(80+1.25*nod)+") scale(1.25)");
+        grip.setAttribute("transform","translate(0 "+rim+") scale(1 "+(1-.12*tilt)+")");
+        grip.querySelector("ellipse").setAttribute("ry",3-1.6*tilt);
+        for(const puff of steam)puff.style.opacity=.65*(1-lift);
+        for(const arm of arms){
+          const x=27-3*lift,y=29-14*lift,wrist=rim+7-.84*tilt;
+          const d="M17 3Q23 3 "+x+" "+y+"L10 "+wrist;
+          arm.children[0].setAttribute("d",d);arm.children[1].setAttribute("d",d);
+          arm.children[2].setAttribute("transform","translate(10 "+wrist+") rotate("+(Math.atan2(wrist-y,10-x)*180/Math.PI)+")");
+        }
+        if(!still&&t<1)requestAnimationFrame(move);
+      };
+      move(start);
+    };
     const sipTea=()=>{
       const s=spa;
       if(s.sipping||s.phase!=="sip")return;
-      s.sipping=true;s.sips++;spaDraw();
+      s.sipping=true;s.sips++;spaDraw();liftCup();
       spaLine.textContent=s.sips===1?"He takes a tiny sip. “Mmm.”":s.sips===2?"He blows across the top and takes another sip.":"One last little sip.";
       const key=spaFooter.lastElementChild;key.disabled=true;
       setTimeout(()=>{
         if(spa!==s||s.phase!=="sip"||spaFooter.lastElementChild!==key)return;
         s.sipping=false;key.disabled=false;
         if(s.sips===3){
-          key.remove();const drink=s.drink;s.drink=null;
+          key.remove();const drink=s.drink;
           spaFinish(drink==="Honey milk"?"“Just the right amount of honey.”":drink==="Chamomile"?"“It smells like the flowers in Mom’s garden.”":"“That made me a little sleepy.”");
         }else{spaDraw();spaLine.textContent="He warms his fingers on the mug. Tap for another sip.";}
-      },1050);
+      },still?850:1790);
     };
     const beltMenu=()=>{
       spaReset("belt","Robe belt","Bring the two loose ends together at his waist.");
-      spa.phase="tie";spa.ends=[[-1,69,151],[1,131,151]];
+      spa.phase="tie";spa.ends=[[-1,81,155],[1,119,155]];
       spaKey(spaFooter,"knot","Tie belt",tieBelt,spaWide);spaDraw();
     };
-    const beltArt=pic=>{
-      const r=robes.find(r=>r.id===st.robe);
-      const strap=(d,width)=>{
-        for(const [w,c] of [[width+1.6,r.edge],[width,r.trim]])
-          sv("path",{d,stroke:c,"stroke-width":w,"stroke-linecap":"round",fill:"none"},pic);
-      };
-      strap("M72 128Q100 135 128 128",9);
-      if(spa.phase==="tie"||spa.loose){
-        for(const [sd,x,y] of spa.ends){
-          strap("M"+(100+sd*20)+" 130Q"+(100+sd*22)+" 145 "+x+" "+y,8);
-          if(spa.mode==="belt")sv("circle",{cx:x,cy:y,r:10,fill:"#fff5d92b",stroke:"#fff3d4","stroke-width":1,"stroke-dasharray":"2 3"},pic);
+    const beltArt=(torso,r,tying,loose)=>{
+      const sash=sv("g",{class:"wr-sash",fill:r.trim,stroke:r.edge,"stroke-width":.85,"stroke-linejoin":"round"},torso);
+      sv("path",{d:"M-26 35Q0 39 26 35L26 43Q0 47 -26 43Z"},sash);
+      if((tying&&spa.phase==="tie")||loose){
+        for(const [side,x,y] of spa.ends){
+          const u=(x-100)*.8,v=(y-80)*.8;
+          const d="M"+side*12+" 38Q"+side*15+" 48 "+u+" "+v;
+          for(const [w,c] of [[7.4,r.edge],[5.8,r.trim]])sv("path",{d,stroke:c,"stroke-width":w,"stroke-linecap":"square",fill:"none"},sash);
+          if(tying)sv("circle",{cx:u,cy:v,r:7.8,fill:"#fff5d92b",stroke:"#fff3d4","stroke-dasharray":"2 3"},sash);
         }
-      } else {
-        strap("M100 131Q97 145 87 154M101 131Q110 138 114 150",7);
-        sv("rect",{x:93,y:124,width:15,height:13,rx:4,fill:r.trim,stroke:r.edge},pic);
+      }else{
+        const knot=sv("g",{class:"wr-knot"},sash);
+        sv("path",{d:"M-2 42Q-3 54 -6 65L.8 66Q4 52 4 42Z"},knot);
+        sv("path",{d:"M3 42Q9 50 10 60L16 58Q14 49 7 40Z"},knot);
+        sv("path",{d:"M-3 36Q2 34 8 37L7 44Q3 46 -3 44Z"},knot);
+        sv("path",{d:"M-1 37Q3 38 6 42",stroke:r.edge,opacity:.46,fill:"none","stroke-width":.6},knot);
+        if(tying&&!still)motion(knot,"rotate",["-7 2 40","4 2 40","0 2 40"],"0;.45;1",".48s");
       }
     };
     const tieBelt=()=>{
@@ -18934,7 +19106,7 @@
         if(s.end){
           s.end[1]=Math.max(58,Math.min(142,x));s.end[2]=Math.max(119,Math.min(170,y));
           const other=s.ends.find(t=>t!==s.end);
-          if(Math.hypot(x-other[1],y-other[2])<16)tieBelt();else spaDraw();
+          if(Math.hypot(x-other[1],y-other[2])<14)tieBelt();else spaDraw();
         }
       }else if(s.mode==="hands"){
         if(first&&s.phase==="squeeze"&&x>109&&y>56)spaFooter.lastElementChild.click();
@@ -18969,13 +19141,9 @@
     const robeMoment=()=>{
       const s=spa;
       if(!back.isConnected||finished){clearInterval(robeTimer);clearTimeout(idleEnd);spa=null;spaSound();return;}
-      if(!st.robe || document.hidden || showering || chosen)return;
-      if(s?.mode==="home"){
-        const warm=spaFooter.querySelector('[data-spa="warm"]');
-        if(warm&&warm.textContent!==warmLabel())warm.textContent=warmLabel();
-      }
-      if(robeIdle||s?.gesture||s?.pointer!=null|| (s?(s.mode!=="home"||s.picking||Date.now()-s.last<6500):
-        (Date.now()<quietAfter+3800||wardrobeOpen||moment||sharing||showing||telling||act||tool||mike||hugging||st.hug||waiting||blanket||st.towel||handIn||kissed||tickled||askingHug||clung)))return;
+      if(s?.mode==="home")syncCare();
+      if(!st.robe||document.hidden||showering||chosen||robeIdle||wardrobeOpen||moment||sharing||showing||telling||act||tool||mike||hugging||st.hug||waiting||blanket||st.towel||handIn||kissed||tickled||askingHug||clung)return;
+      if(s?(s.mode!=="home"||s.picking||Date.now()-s.last<6500):Date.now()<quietAfter+3800)return;
       const hood=robes.find(r=>r.id===st.robe)?.ears;
       const pool=["sleeves","inspect","pockets","collar","stretch","stay"];
       if(st.wet&&!s?.wrap)pool.push("shiver");
@@ -18985,22 +19153,14 @@
       const available=pool.filter(x=>x!==lastGesture);
       const gesture=lastGesture=available[Math.floor(Math.random()*available.length)];
       const line=gesture==="fidget"&&s?"His belt slips a little. You can tie it again.":gestures[gesture];
-      if(s){
-        if(gesture==="fidget"){
-          s.ends=[[-1,69,151],[1,131,151]];s.loose=true;
-          const key=spaMenu.querySelector('[data-spa="belt"]');
-          key.style.borderColor="#ffced5";
-          delete s.done.belt;
-          if(key.children.length===3)key.lastElementChild.remove();
-        }
-        s.gesture=gesture;spaLine.textContent=line;spaDraw();
+      if(s&&gesture==="fidget"){
+        s.ends=[[-1,81,155],[1,119,155]];s.loose=true;
+        delete s.done.belt;syncCare();
       }
-      else {robeIdle={gesture};paint();say.textContent=line;}
+      robeIdle={gesture};paint();say.textContent=line;
       idleEnd=setTimeout(()=>{
-        if(s){
-          if(spa===s&&s.gesture===gesture){s.gesture=null;s.last=Date.now();spaDraw();}
-        }else if(robeIdle){
-          robeIdle=null;if(back.isConnected){paint();giveSpace();}
+        if(robeIdle){
+          robeIdle=null;if(back.isConnected){paint();giveSpace();if(spa)spa.last=Date.now();}
         }
       },3200);
     };
@@ -19311,15 +19471,13 @@
     box.insertBefore(reset,heading);
     // Bedtime button layout: keep every tile the same size. Fit the label inside
     // its tile, never resize one button to accommodate the text. Recheck on rotation.
-    const order = [
-      "face", "shower", "dryer", "brush", "robe", "pajamas",
-      "socks", "lotion", "balm", "mist", "share",
-      "cookie", "cocoa", "teeth", "goodnight", "cuddle",
-      "plushie", "hold", "blanket", "ready"
-    ];
+    const order = ["pajamas","socks","teeth","share","cookie","cocoa","cuddle","plushie","hold","blanket","goodnight","ready"];
     const tiles = order.map(id => actions.get(id));
-    row.append(...tiles);  // DOM order also determines keyboard navigation
-    [...tiles,dayBtn,drawingBtn,wishesBtn].forEach(button => {
+    row.style.gridTemplateColumns="repeat(4,minmax(0,1fr))";
+    row.append(...tiles);
+    initCare();
+    [...tiles,...careIds.map(id=>actions.get(id)),dayBtn,drawingBtn,wishesBtn].forEach(button => {
+      if(button.parentNode===row||button.parentNode===hub)button.style.gridColumn="auto";
       const [icon, ...words] = button.textContent.split(" ");
       button.textContent = "";
       button.dataset.caption = words.join(" ");
@@ -19334,11 +19492,92 @@
       const tick = el("span", "position:absolute;top:3px;right:4px;font:10px/1 sans-serif;color:#efbfd1;visibility:hidden", "✓", button);
       tick.setAttribute("aria-hidden", "true");
     });
-    const tail = tiles.length % 5;
-    if (tail) tiles[tiles.length - tail].style.gridColumn = (6 - tail) + " / span 2";
+    for(const [node,name] of [[heading,"title"],[spaBar,"bar"],[stage,"stage"],[tray,"tray"],[spaStage,"detail"],[spaMenu,"detail-menu"],[spaFooter,"detail-footer"],[robeGrid,"rack"],[slipperGrid,"rack"],[toyGrid,"rack"],[shelves,"shelves"]])node.classList.add("wr-"+name);
+    row.id="wr-bed-controls";
+    box.id="wr-bed";
+    box.dataset.view="bedtime";
+    el("style", "",`
+      #ao3-will-ready {--will-height:clamp(245px,50vh,460px);--tile:clamp(43px,6.6vh,56px)}
+      #wr-bed, #wr-spa {box-sizing:border-box}
+      #wr-bed {max-width:380px!important}
+      #wr-spa-care > button, #wr-bed-controls > button, #wr-spa-care > div > button {
+        min-height:0!important;height:var(--tile)!important;max-height:none!important;
+      }
+      #wr-spa-care button {text-transform:none;letter-spacing:normal}
+      #wr-spa-care > div > button {line-height:1.04}
+      #wr-spa-care [data-spa="warm"] {padding:2px}
+      #wr-bed-controls > button > span:first-child,#wr-spa-care > button > span:first-child {font-size:17px!important}
+      @supports(height:100dvh){
+        #ao3-will-ready {--will-height:clamp(200px,50dvh,460px);--tile:clamp(43px,6.6dvh,56px)}
+      }
+      #wr-bed[data-view="spa"] {--will-height:min(50vh,calc(100vh - 322px))}
+      #wr-bed [data-spa="leave"], #wr-bed [data-spa="sound"] {min-height:36px!important}
+      #wr-sock-drawer [data-pair] {height:clamp(43px,calc(15vh - 35px),78px)!important}
+      #wr-sock-drawer [data-pair] svg {max-height:100%}
+      #wr-sock-drawer [data-pair="odd"],#wr-sock-drawer [data-pair="0"] {height:46px!important}
+      #wr-spa .wr-detail {height:min(49vh,420px,calc(100vh - 301px))!important}
+      #wr-spa .wr-detail svg {max-width:none}
+      @supports(height:100dvh){
+        #wr-bed[data-view="spa"] {--will-height:min(50dvh,calc(100dvh - 322px))}
+        #wr-spa .wr-detail {height:min(49dvh,420px,calc(100dvh - 301px))!important}
+      }
+      @media(max-height:650px){
+        #wr-bed {padding:5px!important}
+        #wr-bed-controls,#wr-spa-care {gap:3px!important}
+        #wr-bed[data-view="spa"] {--will-height:min(50vh,calc(100vh - 290px))}
+        #wr-robes [data-robe]{height:clamp(70px,calc(31vh - 78px),120px)!important}
+        #wr-robes [data-slipper]{height:clamp(48px,calc(13vh - 12px),70px)!important}
+        #wr-sock-drawer [data-pair]{height:clamp(39px,calc(15vh - 39px),60px)!important}
+        #wr-sock-drawer [data-pair] span {font-size:11px!important}
+        #wr-sock-drawer [data-pair] svg {max-height:37px}
+      }
+      @media(max-height:555px){
+        #wr-bed {--will-height:min(48vh,calc(100vh - 275px))!important;--tile:39px}
+        #wr-wardrobe [data-outfit]{height:calc(32vh - 56px)!important}
+        #wr-robes [data-robe]{height:calc(32vh - 85px)!important}
+        #wr-robes [data-slipper]{height:calc(14vh - 18px)!important}
+        #wr-sock-drawer [data-pair]{height:calc(14vh - 35px)!important}
+        #wr-sock-drawer [data-pair] svg{max-height:30px}
+        #wr-plushies [data-plushie]{height:calc(46vh - 104px)!important}
+      }
+      @media(orientation:landscape) and (max-height:555px){
+        #wr-bed,#wr-spa {max-width:780px!important;display:grid;grid-template-columns:46% minmax(0,1fr);
+          grid-template-rows:auto 1fr auto auto;gap:4px 10px;align-items:center;padding:6px!important}
+        #wr-bed {--will-height:calc(100vh - 84px)!important;--tile:clamp(43px,14vh,58px)}
+        #wr-bed .wr-title,#wr-bed .wr-bar,#wr-spa .wr-bar {grid-column:1/-1;grid-row:1;margin-bottom:0!important}
+        #wr-bed .wr-stage,#wr-spa .wr-detail {grid-row:2/5;grid-column:1;height:var(--will-height)!important}
+        #wr-spa {--will-height:calc(100vh - 87px)}
+        #wr-bed .wr-tray {grid-row:4;grid-column:1;align-self:end}
+        #wr-bed [aria-live], #wr-spa [aria-live] {grid-row:2;grid-column:2;align-self:center}
+        #wr-bed [data-step="spa"],#wr-spa .wr-detail-menu {grid-row:3;grid-column:2}
+        #wr-bed-controls,#wr-spa-care,#wr-spa .wr-detail-footer{grid-row:4;grid-column:2}
+        #wr-spa .wr-detail-menu button {font-size:12px!important}
+        #wr-bed [data-spa="warm"],#wr-bed [data-spa="swap"] {font-size:11px!important}
+        #wr-robes,#wr-wardrobe,#wr-plushies,#wr-sock-drawer {max-width:740px!important;padding:5px!important}
+        #wr-robes .wr-rack,#wr-plushies .wr-rack {grid-template-columns:repeat(6,minmax(0,1fr))!important;padding:2px!important}
+        #wr-robes [data-robe]{height:calc(60vh - 99px)!important}
+        #wr-robes [data-slipper]{height:calc(40vh - 73px)!important}
+        #wr-robes button,#wr-plushies button {grid-template-rows:minmax(0,1fr) 18px!important}
+        #wr-robes button span,#wr-plushies button span {font-size:11px!important;line-height:18px!important}
+        #wr-plushies [data-plushie] {height:calc(100vh - 203px)!important}
+        #wr-wardrobe {display:grid;grid-template-columns:2fr 2fr 1fr;gap:4px}
+        #wr-wardrobe > :first-child {grid-column:1/-1}
+        #wr-wardrobe > div:not(:first-child) {margin:0!important;padding:0!important}
+        #wr-wardrobe [role=group] {grid-template-columns:1fr 1fr!important}
+        #wr-wardrobe [role=group][aria-label=Oversized] {grid-template-columns:1fr!important}
+        #wr-wardrobe [data-outfit] {grid-column:auto!important;height:calc(50vh - 56px)!important}
+        #wr-sock-drawer .wr-shelves {grid-template-columns:3fr 2fr;gap:4px!important}
+        #wr-sock-drawer .wr-shelves > :first-child {grid-column:1/-1;grid-auto-flow:column;padding:2px!important}
+        #wr-sock-drawer .wr-shelves > div {padding:3px!important}
+        #wr-sock-drawer [aria-label="Plain colours"]{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+        #wr-sock-drawer [data-pair]{height:calc(33vh - 48px)!important}
+        #wr-sock-drawer [data-pair] svg {max-height:calc(33vh - 71px)}
+        #wr-sock-drawer [data-pair] span {font-size:10px!important}
+      }
+    `,back);
     const fit = () => {
       if (wardrobeOpen) { if (wardrobe.style.display !== "none") fitOutfits(); return; }
-      if (!back.isConnected || !row.clientWidth) return;
+      if (!back.isConnected || !box.clientWidth) return;
       const labels = [...box.querySelectorAll(".wr-label")].filter(label => label.parentElement.clientWidth);
       for (const label of labels) {
         label.style.fontSize = "12px";
@@ -19367,7 +19606,7 @@
       }
     };
     const sizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
-    [row, shareChoices, praise, talk, comfort, extra, wardrobe].forEach(group => sizeObserver?.observe(group));
+    [row, hub, shareChoices, praise, talk, comfort, extra, wardrobe].forEach(group => sizeObserver?.observe(group));
     fit();
     if (document.fonts) document.fonts.ready.then(fit);
     [praise, talk].forEach(g => { g.firstElementChild.style.gridColumn = "3 / span 2"; Object.assign(g.style, { position: "absolute", left: "0", right: "0", bottom: "6px" }); });      // three replies, centred, same size as the rest
@@ -19383,7 +19622,7 @@
     back.addEventListener("keydown", giveSpace, true);
     const idleMoment = () => {
       if (!back.isConnected || finished) { clearInterval(moodTimer); return; }
-      if (Date.now() < quietAfter || document.hidden || sharing || moment || wardrobeOpen || act || tool || showering || st.towel || mike || blanket || telling || showing || hugging || kissed || tickled || handIn || chosen || clung || askingHug || wrongButtons()) return;
+      if (spa || Date.now() < quietAfter || document.hidden || sharing || moment || wardrobeOpen || act || tool || showering || st.towel || mike || blanket || telling || showing || hugging || kissed || tickled || handIn || chosen || clung || askingHug || wrongButtons()) return;
       if (difficult && !st.hugRequested && !st.bedtimeDone?.cuddle) {
         st.hugRequested = true; askingHug = true;
         tears = Math.random() < .35 ? 3 : 0;
@@ -19403,7 +19642,7 @@
     // now and then, once he’s had his cocoa and you aren’t busy with him, he gets sleepy
     const drowsy = setInterval(() => {
       if (!back.isConnected) return clearInterval(drowsy);
-      if (sharing || moment || wardrobeOpen || askingHug || waiting || act || tool || blanket || showering || telling || tickled || hugging || showing || mike || st.towel || !st.cocoa || !st.showered) return;
+      if (spa || sharing || moment || wardrobeOpen || askingHug || waiting || act || tool || blanket || showering || telling || tickled || hugging || showing || mike || st.towel || !st.cocoa || !st.showered) return;
       if (bright && !st.sleepProtest) { say.textContent = sleepyProtest(); draw(); return; }
       act = turn++ % 2 ? "rub" : "yawn"; draw();
       say.textContent = act === "yawn" ? "He gives a big, squeaky yawn." : "He rubs his eye with his fist.";
