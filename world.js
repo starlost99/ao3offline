@@ -16327,7 +16327,8 @@
     if (document.getElementById("ao3-will-ready")) return;
     const KEY = "ao3-will-ready", day = new Date(Date.now() - 5 * 3600e3).toDateString();
     let st = {}; try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-    if (st.day !== day) st = { day, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0 };      // a fresh, rumpled Will every evening
+    // The radiator keeps its pair and deadline independently of bedtime progress.
+    if (st.day !== day) st = { day, warming: st.warming, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0 };      // a fresh, rumpled Will every evening
     // today's logged mood (1-5, 0 if not logged) sets how he looks when you arrive; the day turns over at 5 am, like the rest of this screen
     const dayMood = (() => { try { const d = new Date(Date.now() - 5 * 3600e3), p = n => String(n).padStart(2, "0"), iso = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); const e = JSON.parse(localStorage.getItem("ao3_mood_log_v1") || "[]").find(x => x && x.date === iso); return Number(e && e.mood) || 0; } catch { return 0; } })();
     const difficult = dayMood === 1 || dayMood === 2, bright = dayMood === 4 || dayMood === 5;
@@ -17133,13 +17134,26 @@
     };
     const hairWrap = (head,name) => {
       const [cloth,edge,light]=wrapColours[name];
-      const turban=sv("g",{class:"spa-turban",transform:"translate(0 -33) scale(.89 .70) translate(0 25)",fill:cloth,stroke:edge,"stroke-width":.8,"stroke-linejoin":"round","stroke-linecap":"round"},head);
-      turban.innerHTML='<path d="M-20 -21Q-31 -39 -16 -49Q-3 -59 15 -51Q30 -46 20 -21L13 -28Q0 -32 -14 -28Z"/>'+
-        '<path d="M-21 -23C-30 -41 -23 -54 -14 -51Q-1 -48 14 -31Q-10 -25 -21 -23Z"/>'+
-        '<path d="M-18 -26C-3 -36 2 -53 17 -50Q30 -44 20 -22Q10 -31 -18 -26Z"/>'+
-        '<path d="M-20 -26Q-1 -32 8 -43M-22 -35Q-18 -42 -10 -41M14 -35Q20 -39 20 -44" stroke="'+light+'" stroke-width="2.1" fill="none"/>'+
-        '<path d="M-7 -41C-16 -57 0 -62 6 -51C12 -40 -3 -33 -7 -41Z"/>'+
-        '<path d="M-5 -43Q-7 -52 1 -52Q6 -50 2 -45" fill="none" stroke="'+light+'" stroke-width="2.4"/>';
+      const turban=sv("g",{class:"spa-turban",transform:"translate(0 -1.3)",fill:cloth,stroke:edge,"stroke-width":.65,"stroke-linejoin":"round","stroke-linecap":"round"},head);
+      // The rolled end tucks behind the crown. Two soft hems cross above his brows.
+      turban.innerHTML=`
+        <path d="M-13 -44C-13 -50 -7 -53 -2 -52C2 -58 12 -57 14 -51Q16 -46 12 -42Z"/>
+        <path d="M-2 -52Q6 -51 8 -47Q4 -50 -4 -49Z" fill="${edge}" opacity=".28" stroke="none"/>
+        <path d="M2 -53Q6 -56 10 -53" fill="none" stroke="${light}" stroke-width="1.5"/>
+        <path d="M-17 -25C-21 -31 -20 -42 -14 -46C-10 -50 -1 -51 6 -47C15 -45 21 -37 17 -26Q15 -23 13 -27C9 -33 3 -35 0 -35C-6 -35 -11 -31 -14 -26Q-16 -23 -17 -25Z"/>
+        <path d="M-17 -26Q-22 -35 -15 -44Q-15 -39 -9 -38Q-2 -36 2 -35C-5 -35 -12 -30 -14 -26Q-16 -23 -17 -26" fill="${edge}" opacity=".19" stroke="none"/>
+        <path d="M-16 -29C-14 -34 -8 -34 -4 -36C3 -39 2 -48 9 -49C17 -50 22 -36 18 -28Q17 -24 15 -25C10 -32 6 -34 0 -34Q-10 -34 -15 -27Q-17 -25 -16 -29Z"/>
+        <path d="M-15 -28Q-8 -35 0 -34Q9 -35 15 -25Q18 -24 19 -33C17 -30 16 -31 14 -33Q9 -38 3 -37Q6 -40 6 -44Q3 -38 -3 -36Q-12 -34 -15 -28Z" fill="${edge}" opacity=".21" stroke="none"/>
+        <g fill="none" stroke="${light}" opacity=".72">
+          <path d="M-16 -36C-16 -43 -9 -48 -2 -47M6 -44Q10 -51 15 -42" stroke-width="2.1"/>
+          <path d="M-14 -31C-6 -36 1 -33 5 -42M9 -37Q13 -36 16 -32" stroke-width="1.15"/>
+          <path d="M-12 -39Q-10 -41 -8 -41M17 -39L17.4 -37" stroke-width=".85"/>
+        </g>
+        <path d="M-10 -46Q-2 -47 1 -42M-9 -43Q-6 -44 -3 -41" stroke-opacity=".48" fill="none" stroke-width=".55"/>
+        <path d="M-16 -33l.5 -.55m1.3 .25l.35 -.3M-7 -39l.6 -.35m1.4 1l.35 -.2M8 -42l.48 -.44m1.6 .8l.38 -.25M14 -30l.53 -.3m1.2 1l.4 -.22" fill="none" stroke="${light}" stroke-width=".58"/>`;
+      const flower=sv("g",{transform:"translate(12 -36) rotate(12)",stroke:edge,"stroke-width":.28},turban);
+      for(let i=0;i<6;i++)sv("ellipse",{cy:-1.7,rx:1.04,ry:1.65,transform:"rotate("+i*60+")",fill:"#fff9e9"},flower);
+      sv("circle",{r:1.18,fill:"#ffd683"},flower);
     };
     const will = (pose=null) => {
       const wrapped=pose?.wrap||spa?.wrap;
@@ -17698,7 +17712,7 @@
       showerFx = fx; draw();
       const later = (ms, f) => setTimeout(() => { if (back.isConnected) f(); }, ms);
       later(650, () => { underWater = true; draw(); });     // curtain shut: only his head is drawn while the water runs
-      later(3900, () => { underWater = false; st.warming=null; st.slippers = null; st.robe = null; st.robeFromTowel = false; st.towel = 1; st.showered = 1; st.socks = 0; st.sockMask = 0; st.sockColour = 0; st.oddPair = false; st.wet = 4; st.fluffy = 0; st.pj = 0; st.hug = 0; draw(); });     // water off: the towel goes on
+      later(3900, () => { underWater = false; st.slippers = null; st.robe = null; st.robeFromTowel = false; st.towel = 1; st.showered = 1; st.socks = 0; st.sockMask = 0; st.sockColour = 0; st.oddPair = false; st.wet = 4; st.fluffy = 0; st.pj = 0; st.hug = 0; draw(); });     // water off: the towel goes on
       later(4200, () => cur.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: 600, easing: "ease-in-out", fill: "both" }));
       later(4850, () => { showerFx = null; showering = false; draw(); say.textContent = "All warm, bundled up in a big towel."; });
     };
@@ -18319,7 +18333,7 @@
     };
     const wearPyjamas = id => {
       const warm=st.warming?.id===id&&!warmLeft();
-      st.warming=null;
+      if(st.warming?.id===id)st.warming=null;
       if (st.pj !== id && st.fixed < 4) st.fixed = 0;
       st.towel = 0; st.robe = null; st.robeFromTowel = false; st.pj = id;
       if (st.sockColour > 20) {
@@ -18403,8 +18417,9 @@
       hold(""); wardrobeOpen = true;
       box.style.display = "none"; wardrobe.style.display = "";
       pajamaButton.setAttribute("aria-expanded", "true");
+      const selected=spa?.picking ? st.warming?.id : st.towel ? null : st.pj;
       for (const { id, b, label, check } of options) {
-        const on = id === (spa?.picking?st.warming?.id:st.pj) && !st.towel;
+        const on = id === selected;
         b.setAttribute("aria-pressed", String(on));
         b.style.borderColor = on ? "#efb0c2" : "transparent";
         b.style.backgroundColor = on ? "#c4749238" : "transparent";
@@ -18412,7 +18427,7 @@
         check.style.visibility = on ? "visible" : "hidden";
       }
       fitOutfits(); wardrobe.scrollTop = 0;
-      (options.find(o => o.id === st.pj) || options[0]).b.focus({ preventScroll: true });
+      (options.find(o => o.id === selected) || options[0]).b.focus({ preventScroll: true });
     };
     const pajamaButton = action("pajamas","👕 pajamas",openOutfits);
     pajamaButton.setAttribute("aria-controls", wardrobe.id);
@@ -18808,11 +18823,14 @@
       const heat=el("div","display:flex;gap:3px;grid-column:span 2","",hub);
       spaKey(heat,"warm","Warm pyjamas",()=>{
         if(showering||wardrobeOpen)return;
-        if(st.warming&&!warmLeft()){
-          hold("");clearTimeout(actT);act="";dismissMoment();
-          spa.loose=false;
-          wearPyjamas(st.warming.id);
-        }else selectWarm();
+        if(!st.warming){selectWarm();return;}
+        if(warmLeft()){
+          say.textContent="His pyjamas are still warming on the radiator.";
+          return;
+        }
+        hold("");clearTimeout(actT);act="";dismissMoment();
+        spa.loose=false;
+        wearPyjamas(st.warming.id);
       },spaWide+";font-size:13px");
       spaKey(heat,"swap","Change",selectWarm,"width:40%;font-size:12px");
     };
@@ -18839,8 +18857,10 @@
     const endPick=(id)=>{
       spa.picking=false;wardrobe.style.display="none";railTitle.textContent="Will’s wardrobe";
       pajamaButton.setAttribute("aria-expanded","false");
-      if(id){st.warming={id,until:Date.now()+12000}; spaSave(); SFX.rustle();}
-      spaHome(id?"The pyjamas are warming up. “What should we do first?”":undefined);
+      if(id && id!==st.warming?.id){
+        st.warming={id,until:Date.now()+12000}; spaSave(); SFX.rustle();
+      }
+      spaHome(!st.warming ? undefined : warmLeft() ? "His pyjamas are warming on the radiator." : "His pyjamas are warm and ready to wear.");
       hub.querySelector('[data-spa="warm"]').focus({preventScroll:true});
     };
     spaBox.addEventListener("keydown",e=>{
@@ -19506,8 +19526,8 @@
         giveSpace(); draw(); }, 4200);
       return line;
     });
-    action("ready", "🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = bright && !st.sleepProtest ? "notSleepy" : st.showered ? "yawn" : ""; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { warming:null, spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return act === "notSleepy" ? "“I’m not even remotely sleepy.” His eyes keep drifting shut." : st.showered ? "He yawns. “Okay. Bed.”" : "“Okay. Bed.”"; });
-    action("reset", "↺ start over", () => { reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { warming:null, spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
+    action("ready", "🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = bright && !st.sleepProtest ? "notSleepy" : st.showered ? "yawn" : ""; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return act === "notSleepy" ? "“I’m not even remotely sleepy.” His eyes keep drifting shut." : st.showered ? "He yawns. “Okay. Bed.”" : "“Okay. Bed.”"; });
+    action("reset", "↺ start over", () => { reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
       if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your " + (blanket ? "hand" : "finger") + ". “Stay a little?” (Tap ✕ again to go.)"; }
