@@ -18435,9 +18435,6 @@
         : moment === "note" || moment === "pocket" || moment === "hiccup" ? "19 0 162 169"
         : moment === "nap" || moment === "sneeze" || moment === "tissue" || moment === "again" || moment === "call" || (tool === "brush" && st.springs > 0) ? "32 -10 136 144"
         : act === "plush" && !mike ? "25 0 150 157" : showing && keepsake ? "0 0 200 210" : closeUp() ? "48 4 104 104" : act === "notSleepy" || waiting ? "40 1 120 124" : tool === "socks" || act === "warm" ? "22 144 156 144" : "";
-      // Keep the switch on clear wall during close-ups, always behind the figures.
-      lamp.style.bottom=zoom||mike||hugging?"auto":"23%";
-      lamp.style.top=zoom||mike||hugging?"3%":"auto";
       art.innerHTML = `<svg class="wr-scene" viewBox="${zoom || (spa && !mike && !hugging ? "0 -9 200 300" : mike === "comic" || mike === "cocoa" || mike === "brush" ? "55 -12 150 188" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280")}" style="display:block;width:100%;height:100%">${will(robeIdle)}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} if (showerFx) art.querySelector("svg").appendChild(showerFx); };
     // Keep progress with the existing nightly record. Only add flags for actions
     // whose completion cannot be read from the outfit or grooming state.
