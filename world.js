@@ -17330,7 +17330,7 @@
         + `<path d="M124 167L122.500 177M128.500 167.500L127 178" stroke="#2a3148" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M66 189Q100 194 135 188" stroke="#66709a" stroke-width="2" fill="none" stroke-linecap="round"/>`;   // the bottom fold
       if (st.hug === 3) h = P("M66 150Q100 140 134 150Q126 170 134 188Q100 196 66 188Q74 170 66 150Z", "#f4f1e8");
       let hg = null;
-      if (!pose && h && !cocoa && !showing) { hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); if (st.hug === 1) hg.setAttribute("data-held-plushie",chosenToy().id); hg.innerHTML = h; root.insertBefore(hg, arms); }
+      if (!pose && h && !cocoa && !showing) { hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); if (st.hug === 1) hg.setAttribute("data-held-plushie",chosenToy().id); if(seated)hg.setAttribute("data-corner-held",heldName()); hg.innerHTML = h; root.insertBefore(hg, arms); }
       if (blanket) {          // a soft knit blanket over both shoulders, open down the front so his pyjamas still show
         const bl = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
         const bit = (d, fill, stroke, w) => sv("path", { d, fill, stroke, "stroke-width": w, "stroke-linejoin": "round", "stroke-linecap": "round" }, bl);
@@ -19561,14 +19561,26 @@
     const nookStage=el("div","position:relative;overflow:hidden;border-radius:15px;isolation:isolate;min-height:0;touch-action:none;background:#79536a","",corner);
     const nookLine=el("div",spaLine.style.cssText,"",corner);
     nookLine.setAttribute("aria-live","polite");
-    const cuddleKey=cornerKey(corner,"mike","",()=>{
+    const cornerFooter=el("div","display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-width:304px;align-self:center;justify-self:center","",corner);
+    const cornerStyle="padding:8px 3px;gap:7px;background:#784960;border-color:#ffc3ce;font-size:16px";
+    const cuddleKey=cornerKey(cornerFooter,"mike","",()=>{
       if(!cornerOpen)return;
       if(!cornerState.mike){mikeArrives();littleHearts();}
       else cornerAction("mike");
     },
-      "justify-self:center;align-self:center;min-width:132px;padding:8px 26px;gap:7px;background:#784960;border-color:#ffc3ce;font-size:16px");
+      cornerStyle);
     el("span","font-size:20px;line-height:1;color:#ffcad8","♡",cuddleKey).setAttribute("aria-hidden","true");
     el("span","","Cuddle",cuddleKey);
+    const readyKey=cornerKey(cornerFooter,"ready","🌙 All ready",()=>{
+      if(!cornerOpen||chosen||finished)return;
+      const line=completeReady();
+      if(!chosen){nookLine.textContent=line;return;}
+      readyKey.disabled=cuddleKey.disabled=returnKey.disabled=true;
+      readyKey.textContent="✓ All ready";
+      scene.style.pointerEvents="none";
+      littleHearts();
+      nookLine.textContent="All ready for bed. Sleep well, Will.";
+    },cornerStyle);
     el("style","",`
       #wr-corner{display:flex;flex-direction:column;height:auto;overflow:hidden}
       #wr-corner>*{flex:none;min-width:0}
@@ -19585,7 +19597,7 @@
         #wr-corner>div:first-child{grid-column:1/-1;margin:0!important}
         #wr-corner>div:nth-child(2){grid-column:1;grid-row:2/4;aspect-ratio:auto;height:100%}
         #wr-corner [aria-live]{align-self:end}
-        #wr-corner [data-corner=mike]{align-self:start;margin-top:8px!important}
+        #wr-corner>div:last-child{align-self:start;margin-top:8px!important}
       }
     `,back);
     const scene=sv("svg",{viewBox:"0 0 360 424",width:"100%",height:"100%",style:"display:block;position:absolute;inset:0;overflow:visible"},nookStage);
@@ -19687,6 +19699,7 @@
           <path d="M61 346Q61 325 53 302C38 259 95 252 107 281Q112 294 108 340Q108 366 85 366Q62 365 61 346" fill="url(#cc-velvet)" stroke="#6c354a" stroke-width="2.6"/>
           <path d="M65 300Q55 272 83 274Q106 277 99 314L98 345Q95 357 79 355" fill="none" stroke="#f4ac9f" stroke-width="2" opacity=".78"/>
         </g>`).join("")}
+        <g id="cc-hold" pointer-events="none"></g>
         <g id="cc-drape" data-spot="throw">
           <path d="M71 282L90 278Q86 319 93 349Q83 360 60 354Z" fill="#50293c" opacity=".34"/>
           <use href="#cc-throw" fill="url(#cc-sage)" stroke="#404e4c" stroke-width="1.8"/>
@@ -19716,7 +19729,7 @@
             <g id="cc-tail"><path d="M30 0Q35 13 12 13H-4" stroke-width="11" fill="none"/><path d="M30 0Q35 13 12 13H-4" stroke="#d88850" stroke-width="7.5" fill="none"/><path d="M-4 13H2" stroke="#ffdfb4" stroke-width="7.5"/></g>
           </g>
         </g>
-        <g id="cc-book" transform="translate(180 330) rotate(-4)" data-spot="story"></g>
+        <g id="cc-book" transform="translate(180 340) rotate(-4)" data-spot="story"></g>
         <g id="cc-dark" class="cc-fade" pointer-events="none"><rect x="-500" y="-400" width="1360" height="1200" fill="#100f36"/></g>
         <g id="cc-stars-glow" class="cc-fade" pointer-events="none"><circle cx="321" cy="273" r="89" fill="url(#cc-halo)"/>
           ${repeatArt(6,i=>`<path transform="translate(${[296,319,340,332,305,345][i]} ${[239,221,240,185,196,211][i]})" d="M0 -6L1 -1L5 0L1 1L0 6L-1 1L-5 0L-1 -1Z" fill="#ffe8aa"/>`)}</g>
@@ -19827,21 +19840,48 @@
       pair.replaceChildren();
       part("forehead").setAttribute("x",together?116:146);
       // The seated crop uses the actual wrapped figure and whatever he's holding.
-      const snooze=sv("g",{transform:"translate("+(together?147:178)+" 259) scale(1.18) translate(-100 -80)","data-spot":"dream"},pair);
+      const wx=together?150:178;
+      const snooze=sv("g",{transform:"translate("+wx+" 259) rotate("+(together?6:0)+") scale(1.18) translate(-100 -80)","data-spot":"dream"},pair);
       snooze.innerHTML=will(null,true).replaceAll("bs-plaid","cc-plaid").replaceAll("wr-worn-","cc-worn-");
+      // Lift the actual bedtime item out of the seated crop, in front of both quilt layers.
+      const held=snooze.querySelector("[data-corner-held]"), lap=part("hold");
+      lap.replaceChildren();
+      if(held){
+        const toy=st.hug===1, scale=toy ? .69 : .79;
+        const cradle=sv("g",{transform:"translate("+(wx-4)+" "+(toy?282:279)+") rotate(-8)"},lap);
+        const offset=toy?16:24;
+        for(const side of [-1,1]){
+          const sleeve=sv("g",{transform:"scale("+side+" 1)"},cradle);
+          sleeve.innerHTML=`<path d="M37 -13Q45 9 ${offset} 7" fill="none" stroke="#925352" stroke-width="16" stroke-linecap="round"/>
+            <path d="M37 -13Q45 9 ${offset} 7" fill="none" stroke="#d99c93" stroke-width="13" stroke-linecap="round"/>`;
+        }
+        held.setAttribute("transform","scale("+scale+") translate(-100 -166)");
+        cradle.appendChild(held);
+        for(const side of [-1,1])sv("ellipse",{cx:side*offset,cy:6,rx:6.1,ry:6.9,fill:"#ecc6a6",stroke:"#b98f72","stroke-width":1},cradle);
+      }
       if(together){
         const friend=sv("g",{"data-spot":"mike"});
         pair.prepend(friend);
-        const torso=sv("g",{transform:"translate(216 244) scale(1.46)"},friend);
+        const torso=sv("g",{transform:"translate(217 243) rotate(-5) scale(1.46)"},friend);
         setPj(true,{m:"green"});
         torsoB(torso);
-        headB(torso,{head:[-2,1,-17],turn:-1,eyes:"closed",mood:"dream",blush:true});
+        headB(torso,{head:[-2,1,-13],turn:-1,eyes:"closed",mood:"dream",blush:true});
+        // Far sleeve curves behind the shoulders, the cuff and hand curl around the near side.
+        const far=sv("g",{"stroke-linecap":"round",fill:"none"},friend);
+        far.innerHTML='<path d="M204 249Q113 237 106 258" stroke="#304839" stroke-width="21"/><path d="M204 249Q113 237 106 258" stroke="#4f7a62" stroke-width="18"/>';
         const hug=sv("g",{"data-spot":"mike","stroke-linecap":"round",fill:"none"},pair);
-        hug.innerHTML=`<path d="M244 252Q270 300 177 270" stroke="#304839" stroke-width="21"/>
-          <path d="M244 252Q270 300 177 270" stroke="#4f7a62" stroke-width="17"/>
-          <path d="M192 266L187 282" stroke="#eadcba" stroke-width="4"/>
-          <circle cx="173" cy="269" r="7" stroke="#b48571" fill="#efc7a6"/>
-          <circle cx="105" cy="260" r="6.8" stroke="#b48571" fill="#efc7a6"/>`;
+        hug.innerHTML=`<path d="M106 253Q103 262 112 265" stroke="#304839" stroke-width="19"/>
+          <path d="M106 253Q103 262 112 265" stroke="#4f7a62" stroke-width="16"/>
+          <path d="M116 258L109 272" stroke="#eddbb6" stroke-width="3"/>
+          <ellipse cx="119" cy="266" rx="8" ry="6.8" fill="#efc7a6" stroke="#b48571"/>
+          <g id="cc-embrace">
+          <path d="M246 250C264 281 236 293 189 263" stroke="#304839" stroke-width="23"/>
+          <path d="M246 250C264 281 236 293 189 263" stroke="#4f7a62" stroke-width="19"/>
+          <path d="M201 259L191 278" stroke="#efdfbc" stroke-width="4"/>
+          <ellipse cx="183" cy="259" rx="9" ry="7" transform="rotate(24 183 259)" stroke="#b48571" fill="#efc7a6"/></g>`;
+        friend.style.transformOrigin="217px 244px";
+        part("embrace").style.transformOrigin="241px 250px";
+        friend.id="cc-friend";
       }
       const x=together?251:230;
       for(let i=0;i<3;i++){
@@ -20062,7 +20102,7 @@
       nookLine.textContent="Mike slips into the chair and wraps an arm around Will.";
     };
     const cornerAction=id=>{
-      if(!cornerOpen)return;
+      if(!cornerOpen||chosen)return;
       const s=cornerState;
       let line="";
       if(id==="story")line=readPage();
@@ -20095,7 +20135,13 @@
       }else if(id==="mike"){
         if(!s.mike)return;
         SFX.rustle();littleHearts();
-        if(!still)part("pair").animate([{transform:"none"},{transform:"translate(0px,3px) scaleX(.955)",offset:.35},{transform:"none"}],{duration:3200,easing:"ease-in-out"});
+        if(!still){
+          for(const [id,angle] of [["friend",-5],["embrace",6]]){
+            const limb=part(id);
+            limb.getAnimations().forEach(a=>a.cancel());
+            limb.animate([{transform:"rotate(0deg)"},{transform:"rotate("+angle+"deg)",offset:.33},{transform:"rotate("+angle+"deg)",offset:.68},{transform:"rotate(0deg)"}],{duration:3200,easing:"ease-in-out"});
+          }
+        }
         line="Mike hugs him a little closer. “I’m staying.”";
       }
       if(!s.floor&&!s.fairy&&!st.night&&["night","floor","fairy"].includes(id))line="The last light goes out. "+(s.mike?"Their breathing falls into step.":"Will sleeps on, warm and safe.");
@@ -20115,6 +20161,7 @@
       scene.replaceChildren();
     };
     const leaveCorner=()=>{
+      if(chosen)return;
       stopCorner();
       corner.style.display="none"; box.style.display="";
       giveSpace(); draw(); fit();
@@ -20149,7 +20196,8 @@
       returnKey.focus({preventScroll:true});
     };
 
-    action("ready", "🌙 all ready", () => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = bright && !st.sleepProtest ? "notSleepy" : st.showered ? "yawn" : ""; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return act === "notSleepy" ? "“I’m not even remotely sleepy.” His eyes keep drifting shut." : st.showered ? "He yawns. “Okay. Bed.”" : "“Okay. Bed.”"; });
+    const completeReady=() => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = bright && !st.sleepProtest ? "notSleepy" : st.showered ? "yawn" : ""; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return act === "notSleepy" ? "“I’m not even remotely sleepy.” His eyes keep drifting shut." : st.showered ? "He yawns. “Okay. Bed.”" : "“Okay. Bed.”"; };
+    action("ready", "🌙 all ready",completeReady);
     action("reset", "↺ start over", () => { cornerState=null; reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
