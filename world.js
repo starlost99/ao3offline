@@ -17330,7 +17330,7 @@
         + `<path d="M124 167L122.500 177M128.500 167.500L127 178" stroke="#2a3148" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M66 189Q100 194 135 188" stroke="#66709a" stroke-width="2" fill="none" stroke-linecap="round"/>`;   // the bottom fold
       if (st.hug === 3) h = P("M66 150Q100 140 134 150Q126 170 134 188Q100 196 66 188Q74 170 66 150Z", "#f4f1e8");
       let hg = null;
-      if (!pose && h && !cocoa && !showing) { hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); if (st.hug === 1) hg.setAttribute("data-held-plushie",chosenToy().id); if(seated)hg.setAttribute("data-corner-held",heldName()); hg.innerHTML = h; root.insertBefore(hg, arms); }
+      if (!pose && h && !cocoa && !showing) { hg = sv("g", { transform: "translate(100 80) scale(.625) translate(-100 -112)" }, root); if (st.hug === 1) hg.setAttribute("data-held-plushie",chosenToy().id); hg.innerHTML = h; root.insertBefore(hg, arms); }
       if (blanket) {          // a soft knit blanket over both shoulders, open down the front so his pyjamas still show
         const bl = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
         const bit = (d, fill, stroke, w) => sv("path", { d, fill, stroke, "stroke-width": w, "stroke-linejoin": "round", "stroke-linecap": "round" }, bl);
@@ -19561,15 +19561,15 @@
     const nookStage=el("div","position:relative;overflow:hidden;border-radius:15px;isolation:isolate;min-height:0;touch-action:none;background:#79536a","",corner);
     const nookLine=el("div",spaLine.style.cssText,"",corner);
     nookLine.setAttribute("aria-live","polite");
-    const cornerFooter=el("div","display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-width:304px;align-self:center;justify-self:center","",corner);
-    const cornerStyle="padding:8px 3px;gap:7px;background:#784960;border-color:#ffc3ce;font-size:16px";
+    const cornerFooter=el("div","display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-width:216px;align-self:center;justify-self:center;padding:5px 0","",corner);
+    const cornerStyle="min-height:34px;padding:4px 5px;gap:5px;background:#784960;border-color:#ffc3ce;border-radius:12px;font-size:14px";
     const cuddleKey=cornerKey(cornerFooter,"mike","",()=>{
       if(!cornerOpen)return;
       if(!cornerState.mike){mikeArrives();littleHearts();}
-      else cornerAction("mike");
+      else cornerAction("cuddle");
     },
       cornerStyle);
-    el("span","font-size:20px;line-height:1;color:#ffcad8","♡",cuddleKey).setAttribute("aria-hidden","true");
+    el("span","font-size:17px;line-height:1;color:#ffcad8","♡",cuddleKey).setAttribute("aria-hidden","true");
     el("span","","Cuddle",cuddleKey);
     const readyKey=cornerKey(cornerFooter,"ready","🌙 All ready",()=>{
       if(!cornerOpen||chosen||finished)return;
@@ -19587,6 +19587,10 @@
       #wr-corner>div:nth-child(2){flex:0 1 auto;width:100%;aspect-ratio:360/424}
       #wr-corner svg{max-width:none;max-height:none}
       #wr-corner [data-spot]{cursor:pointer}
+      #wr-corner [data-spot="cat"],#wr-corner [data-spot="tuck"]{cursor:grab;touch-action:none}
+      #cc-creases>g{transition:opacity .32s ease}
+      /* Extend the touch area into the padding above and below each button. */
+      #wr-corner>div:last-child button::after{content:"";position:absolute;inset:-6px 0}
       #wr-corner .cc-fade{transition:opacity 1.1s ease}
       #wr-corner :focus-visible{outline:2px solid #ffe6aa;outline-offset:-2px}
       #wr-corner.cc-touch svg [tabindex]:focus{outline:none!important}
@@ -19692,14 +19696,21 @@
           <path d="M96 350Q180 361 266 350" fill="none" stroke="#bb6d70" stroke-width="3"/>
           ${repeatArt(21,i=>`<path d="M${100+i*8} ${370+5*Math.sin(i*Math.PI/20)}l-1 8" stroke="#f6caa7" stroke-width="4" stroke-linecap="round"/>`)}
         </g>
-        <g id="cc-fold" data-spot="tuck"><path d="M103 320Q99 291 115 277Q128 266 150 273Q174 281 203 273Q252 257 256 320Q205 331 103 320Z" fill="url(#cc-quilt)" stroke="#9e555e" stroke-width="2"/>
+        <g id="cc-fold" data-spot="tuck"><path d="M103 321Q99 291 115 277Q128 266 150 273Q174 281 203 273Q252 257 256 321Q205 331 103 321Z" fill="url(#cc-quilt)" stroke="#9e555e" stroke-width="2"/>
           <path class="cc-fabric" d="M112 304Q180 318 250 302L252 318Q192 329 109 319Z" fill="url(#cc-knit)"/><path d="M106 290Q154 305 195 297T251 291" stroke="#fff1d2" stroke-width="7" fill="none"/>
           <path d="M112 284Q165 299 248 284" fill="none" stroke="#b56c6a" stroke-width="2" stroke-dasharray="4 3"/></g>
+
+        
+        <g id="cc-creases" pointer-events="none">
+          ${[131,178,223].map((x,i)=>`<g id="cc-crease${i}" transform="translate(${x} 301) rotate(${i===1?-12:12})">
+            <path d="M-5 -23Q11 -10 1 4T5 30Q-12 21 -6 3T-5 -23Z" fill="#6d3748" opacity=".42"/>
+            <path d="M-4 -21Q5 -9 -3 4Q-9 18 5 29" fill="none" stroke="#fff1d2" stroke-width="2.8" stroke-linecap="round" opacity=".86"/></g>`).join("")}
+        </g>
+        <g id="cc-seam-heart" pointer-events="none"><path d="M0 8C-20 -4 -6 -11 0 -4C6 -11 20 -4 0 8Z" fill="#aa4963" stroke="#fff0cf" stroke-dasharray="2 1" stroke-width="1.3"/></g>
         ${[1,-1].map(d=>`<g transform="translate(${d===1?0:360} 0) scale(${d} 1)">
           <path d="M61 346Q61 325 53 302C38 259 95 252 107 281Q112 294 108 340Q108 366 85 366Q62 365 61 346" fill="url(#cc-velvet)" stroke="#6c354a" stroke-width="2.6"/>
           <path d="M65 300Q55 272 83 274Q106 277 99 314L98 345Q95 357 79 355" fill="none" stroke="#f4ac9f" stroke-width="2" opacity=".78"/>
         </g>`).join("")}
-        <g id="cc-hold" pointer-events="none"></g>
         <g id="cc-drape" data-spot="throw">
           <path d="M71 282L90 278Q86 319 93 349Q83 360 60 354Z" fill="#50293c" opacity=".34"/>
           <use href="#cc-throw" fill="url(#cc-sage)" stroke="#404e4c" stroke-width="1.8"/>
@@ -19711,13 +19722,14 @@
         </g>
         <g stroke="#593041" stroke-width="2.2"><path d="M299 309L295 375H302L310 317H342L347 375H354L351 309" fill="#b67459"/>
           <rect x="288" y="301" width="70" height="12" rx="4" fill="#e5a678"/><rect x="298" y="346" width="53" height="6" rx="2" fill="#c78866"/></g>
+        <rect data-spot="tuck" x="96" y="291" width="168" height="76" rx="6" fill="transparent"/>
         <g id="cc-cat" transform="translate(192 391)" data-spot="cat">
           <ellipse cx="-5" cy="10" rx="45" ry="8" fill="#50293c" opacity=".58"/>
           <g id="cc-purr" stroke="#653643" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
             <path d="M-29 5C-33 -24 22 -26 31 -8Q41 13 6 13H-21Z" fill="#da8e59"/>
             <path d="M-3 -17Q1 -10 -3 -7M7 -17Q11 -12 8 -8M17 -14Q20 -11 18 -8" fill="none" stroke="#a9573e" stroke-width="3"/>
             <ellipse cx="-20" cy="9" rx="11" ry="5" fill="#ffdeb4"/>
-            <g transform="translate(-23 -4) rotate(-8)">
+            <g id="cc-cat-head" transform="translate(-23 -4) rotate(-8)">
               <g id="cc-ears"><path d="M-14 -3L-14 -18L-3 -11H4L13 -17L14 -2" fill="#da8e59"/>
                 <path d="M-12 -7L-12 -14L-6 -9M6 -9L11 -14L12 -7" fill="#f3a295" stroke="none"/></g>
               <path d="M-14 -6Q-20 11 -3 12Q18 14 14 -5" fill="#e69d64"/>
@@ -19729,10 +19741,11 @@
             <g id="cc-tail"><path d="M30 0Q35 13 12 13H-4" stroke-width="11" fill="none"/><path d="M30 0Q35 13 12 13H-4" stroke="#d88850" stroke-width="7.5" fill="none"/><path d="M-4 13H2" stroke="#ffdfb4" stroke-width="7.5"/></g>
           </g>
         </g>
-        <g id="cc-book" transform="translate(180 340) rotate(-4)" data-spot="story"></g>
+        <g id="cc-book" transform="translate(180 330) rotate(-4)" data-spot="story"></g>
         <g id="cc-dark" class="cc-fade" pointer-events="none"><rect x="-500" y="-400" width="1360" height="1200" fill="#100f36"/></g>
         <g id="cc-stars-glow" class="cc-fade" pointer-events="none"><circle cx="321" cy="273" r="89" fill="url(#cc-halo)"/>
-          ${repeatArt(6,i=>`<path transform="translate(${[296,319,340,332,305,345][i]} ${[239,221,240,185,196,211][i]})" d="M0 -6L1 -1L5 0L1 1L0 6L-1 1L-5 0L-1 -1Z" fill="#ffe8aa"/>`)}</g>
+          <g id="cc-projection"></g></g>
+        <g id="cc-murmur" pointer-events="none"></g>
         <g id="cc-moon" data-spot="night" transform="translate(302 257)"></g>
         <g id="cc-music" data-spot="music" transform="translate(299 302)"></g>
         <g id="cc-thought" pointer-events="none"></g>
@@ -19740,7 +19753,7 @@
         <rect data-spot="fairy" x="0" y="-3" width="360" height="45" fill="transparent"/>
         <rect data-spot="story" x="10" y="58" width="68" height="60" rx="5" fill="transparent"/>
         <rect data-spot="plant" x="79" y="48" width="67" height="86" rx="10" fill="transparent"/>
-        <rect data-spot="cat" x="141" y="365" width="96" height="52" rx="13" fill="transparent"/>
+
         <rect data-spot="throw" x="44" y="265" width="44" height="89" rx="10" fill="transparent"/>
         <rect data-spot="floor" x="1" y="134" width="74" height="89" rx="8" fill="transparent"/>
         <rect data-spot="pillows" x="73" y="212" width="46" height="55" rx="12" fill="transparent"/>
@@ -19748,6 +19761,9 @@
         <rect id="cc-forehead" data-spot="dream" x="146" y="188" width="66" height="68" rx="23" fill="transparent"/>
         <rect id="cc-handle" x="153" y="39" width="188" height="141" fill="transparent" style="touch-action:none;cursor:ns-resize" tabindex="0" role="slider" aria-label="Blinds" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"/>
         <rect data-spot="night" x="293" y="248" width="59" height="56" fill="transparent"/>
+        <rect id="cc-mike-target" data-spot="mike" x="182" y="174" width="64" height="79" rx="18" fill="transparent"/>
+        <rect id="cc-hand-target" data-spot="hands" x="137" y="252" width="60" height="39" rx="13" fill="transparent"/>
+        <rect id="cc-cat-target" data-spot="cat" x="-46" y="-25" width="87" height="51" rx="14" fill="transparent"/>
         <rect data-spot="music" x="292" y="304" width="65" height="53" fill="transparent"/>`;
     };
     const cornerWeather=()=>{
@@ -19838,54 +19854,56 @@
     const drawSleepers=()=>{
       const pair=part("pair"), together=cornerState.mike;
       pair.replaceChildren();
+      const s=cornerState;
+      for(const id of ["mike-target","hand-target"])part(id).style.display=together?"":"none";
+      part("hand-target").setAttribute("aria-pressed",String(!!s.holding));
+      part("mike-target").setAttribute("aria-label",s.asleep?"Mike, sleeping":"Hear Mike whisper");
+      pair.dataset.mike=!together?"away":s.asleep?"asleep":s.kissing?"kiss":s.speaking?"speaking":"awake";
       part("forehead").setAttribute("x",together?116:146);
       // The seated crop uses the actual wrapped figure and whatever he's holding.
-      const wx=together?150:178;
-      const snooze=sv("g",{transform:"translate("+wx+" 259) rotate("+(together?6:0)+") scale(1.18) translate(-100 -80)","data-spot":"dream"},pair);
+      const snooze=sv("g",{transform:"translate("+(together?147:178)+" 259) scale(1.18) translate(-100 -80)","data-spot":"dream"},pair);
       snooze.innerHTML=will(null,true).replaceAll("bs-plaid","cc-plaid").replaceAll("wr-worn-","cc-worn-");
-      // Lift the actual bedtime item out of the seated crop, in front of both quilt layers.
-      const held=snooze.querySelector("[data-corner-held]"), lap=part("hold");
-      lap.replaceChildren();
-      if(held){
-        const toy=st.hug===1, scale=toy ? .69 : .79;
-        const cradle=sv("g",{transform:"translate("+(wx-4)+" "+(toy?282:279)+") rotate(-8)"},lap);
-        const offset=toy?16:24;
-        for(const side of [-1,1]){
-          const sleeve=sv("g",{transform:"scale("+side+" 1)"},cradle);
-          sleeve.innerHTML=`<path d="M37 -13Q45 9 ${offset} 7" fill="none" stroke="#925352" stroke-width="16" stroke-linecap="round"/>
-            <path d="M37 -13Q45 9 ${offset} 7" fill="none" stroke="#d99c93" stroke-width="13" stroke-linecap="round"/>`;
-        }
-        held.setAttribute("transform","scale("+scale+") translate(-100 -166)");
-        cradle.appendChild(held);
-        for(const side of [-1,1])sv("ellipse",{cx:side*offset,cy:6,rx:6.1,ry:6.9,fill:"#ecc6a6",stroke:"#b98f72","stroke-width":1},cradle);
-      }
       if(together){
         const friend=sv("g",{"data-spot":"mike"});
         pair.prepend(friend);
-        const torso=sv("g",{transform:"translate(217 243) rotate(-5) scale(1.46)"},friend);
+        const torso=sv("g",{transform:"translate(216 244) scale(1.46)"},friend);
         setPj(true,{m:"green"});
         torsoB(torso);
-        headB(torso,{head:[-2,1,-13],turn:-1,eyes:"closed",mood:"dream",blush:true});
-        // Far sleeve curves behind the shoulders, the cuff and hand curl around the near side.
-        const far=sv("g",{"stroke-linecap":"round",fill:"none"},friend);
-        far.innerHTML='<path d="M204 249Q113 237 106 258" stroke="#304839" stroke-width="21"/><path d="M204 249Q113 237 106 258" stroke="#4f7a62" stroke-width="18"/>';
+        const mikeHead=sv("g",{transform:"translate(216 244) scale(1.46)"},friend);
+        headB(mikeHead,{head:[-2,1,s.asleep?-20:-17],turn:-1,eyes:s.asleep||s.kissing?"closed":"open",
+          look:-1.6,lookY:s.speaking?1.5:.6,mood:s.kissing?"kiss":s.asleep?"dream":s.speaking?"o":"calm",blush:true});
+        if(s.kissing){
+          // Keep the head in front for contact, and lean from the shoulder.
+          pair.append(mikeHead);
+          const lean=sv("g",{},pair);lean.append(mikeHead);
+          const frames=[{transform:"translate(0,0)"},{transform:"translate(-24px,-12px)",offset:.34},
+            {transform:"translate(-24px,-12px)",offset:.72},{transform:"translate(0,0)"}];
+          if(still)lean.setAttribute("transform","translate(-24 -12)");
+          else lean.animate(frames,{duration:2650,easing:"ease-in-out"});
+          if(!still)friend.animate([{transform:"translateX(0)"},{transform:"translate(-18px,-7px)",offset:.4},
+            {transform:"translate(-18px,-7px)",offset:.68},{transform:"translateX(0)"}],{duration:2650,easing:"ease-in-out"});
+          else friend.setAttribute("transform","translate(-18 -7)");
+        }
+        if(s.speaking&&!still){
+          const mouth=mikeHead.querySelector('ellipse[fill="#7a2f2f"]');
+          if(mouth){mouth.style.transformBox="fill-box";mouth.style.transformOrigin="center";
+            mouth.animate([{transform:"scaleY(.28)"},{transform:"scaleY(1)"},{transform:"scaleY(.28)"}],{duration:380,iterations:5});}
+        }
         const hug=sv("g",{"data-spot":"mike","stroke-linecap":"round",fill:"none"},pair);
-        hug.innerHTML=`<path d="M106 253Q103 262 112 265" stroke="#304839" stroke-width="19"/>
-          <path d="M106 253Q103 262 112 265" stroke="#4f7a62" stroke-width="16"/>
-          <path d="M116 258L109 272" stroke="#eddbb6" stroke-width="3"/>
-          <ellipse cx="119" cy="266" rx="8" ry="6.8" fill="#efc7a6" stroke="#b48571"/>
-          <g id="cc-embrace">
-          <path d="M246 250C264 281 236 293 189 263" stroke="#304839" stroke-width="23"/>
-          <path d="M246 250C264 281 236 293 189 263" stroke="#4f7a62" stroke-width="19"/>
-          <path d="M201 259L191 278" stroke="#efdfbc" stroke-width="4"/>
-          <ellipse cx="183" cy="259" rx="9" ry="7" transform="rotate(24 183 259)" stroke="#b48571" fill="#efc7a6"/></g>`;
-        friend.style.transformOrigin="217px 244px";
-        part("embrace").style.transformOrigin="241px 250px";
-        friend.id="cc-friend";
+        hug.innerHTML=`<path d="M244 252Q270 300 177 270" stroke="#304839" stroke-width="21"/>
+          <path d="M244 252Q270 300 177 270" stroke="#4f7a62" stroke-width="17"/>
+          <path d="M192 266L187 282" stroke="#eadcba" stroke-width="4"/>
+          <g id="cc-palms" transform="translate(0 ${s.holding?32:s.tuck?-18:0})">
+            <path d="M143 284Q143 270 ${s.holding?161:154} 272" stroke="#945a57" stroke-width="15"/>
+            <path d="M143 284Q143 270 ${s.holding?161:154} 272" stroke="#cb8a84" stroke-width="12"/>
+            <circle cx="${s.holding?161:154}" cy="272" r="6.8" stroke="#b48571" fill="#ecc6a6"/>
+            <circle cx="${s.holding?170:176}" cy="269" r="7" stroke="#b48571" fill="#efc7a6"/>
+          </g>
+          <circle cx="105" cy="260" r="6.8" stroke="#b48571" fill="#efc7a6"/>`;
       }
-      const x=together?251:230;
+      const x=together?(s.asleep?251:102):230;
       for(let i=0;i<3;i++){
-        const z=sv("text",{x:x+i*10,y:(together?219:217)-11*i,fill:"#fff2c9","font-size":12+i*2,"font-style":"italic"},pair);
+        const z=sv("text",{x:x+i*(together&&!s.asleep?-9:10),y:(together?219:217)-11*i,fill:"#fff2c9","font-size":12+i*2,"font-style":"italic"},pair);
         z.textContent="z";
         if(!still)z.animate([{opacity:0,transform:"translateY(4px)"},{opacity:1,offset:.46},{opacity:0,transform:"translateY(-8px)"}],{duration:5700,delay:-4500+i*700,iterations:Infinity});
       }
@@ -19897,8 +19915,8 @@
     // Give each action one keyboard target, even when both cushions or
     // multiple layers of the quilt respond to a tap.
     const wireObjects=()=>{
-      const labels={floor:"Reading lamp",fairy:"Fairy lights",night:"Night light",music:"Music box",
-        story:"Read a story or turn the page",plant:"Water the plant",cat:"Pet the kitten",throw:"Change the quilt",
+      const labels={mike:"Hear Mike whisper",hands:"Hold hands under the quilt",floor:"Reading lamp",fairy:"Fairy lights",night:"Night light",music:"Music box",
+        story:"Read a story or turn the page",plant:"Water the plant",cat:"Pet kitten or press Up to move her onto the chair",throw:"Change the quilt",
         pillows:"Fluff pillows",tuck:"Tuck in",dream:"Kiss Will’s forehead. Press D to see a dream."};
       for(const [id,label] of Object.entries(labels)){
         const target=id==="tuck"?part("lap"):scene.querySelector('rect[data-spot="'+id+'"]');
@@ -19906,6 +19924,8 @@
         target.setAttribute("tabindex","0");
         target.setAttribute("aria-label",label);
         target.onkeydown=e=>{
+          if(chosen)return;
+          if(id==="cat"&&["ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();e.stopPropagation();settleCat(e.key==="ArrowUp",true);return;}
           if(id==="dream"&&e.key.toLowerCase()==="d"){e.preventDefault();e.stopPropagation();showDream();return;}
           if(e.key!=="Enter"&&e.key!==" ")return;
           e.preventDefault();e.stopPropagation();cornerAction(id);
@@ -19916,7 +19936,7 @@
       const s=cornerState;
       part("lamplit").style.opacity=Number(s.floor);
       for(const b of scene.querySelectorAll(".cc-bulb"))b.style.opacity=Number(s.fairy);
-      part("stars-glow").style.opacity=Number(!!st.night);
+      part("stars-glow").style.opacity=Number(!!st.night); projectSky();
       const moon=part("moon"), boxArt=part("music");
       if(moon.dataset.on!==String(st.night)){
         moon.innerHTML=lamp.querySelector("svg").innerHTML;
@@ -19927,7 +19947,7 @@
         boxArt.dataset.playing=String(playing);
         if(playing&&!still)boxArt.querySelectorAll("text").forEach((n,i)=>n.animate([{opacity:0},{opacity:1,offset:.4},{opacity:0,transform:"translateY(-11px)"}],{iterations:Infinity,delay:i*900,duration:2300}));
       }
-      part("fold").style.display=s.tuck?"":"none";
+      if(!fabricDrag)quiltHeight(s.tuck?1:0);
       part("pillows").setAttribute("transform",s.pillows?"translate(0 -11)":"");
       for(const [k,on] of Object.entries({floor:s.floor,fairy:s.fairy,night:!!st.night,music:playing,tuck:!!s.tuck})){
         scene.querySelector('[data-spot="'+k+'"][role="button"]').setAttribute("aria-pressed",String(on));
@@ -19987,10 +20007,11 @@
       const s=cornerState;
       SFX.rustle();
       if(++s.page===stories[s.story].length){
-        s.page=-1;s.story=(s.story+1)%stories.length;drawBook();
-        return s.mike?"Mike marks the page with a ribbon. “One more?”":"You put the book back. There’s another story on the shelf.";
+        pageAt=0;takeOver=false; s.page=-1;s.story=(s.story+1)%stories.length;drawBook();
+        return mikeAwake()?"Mike marks the page with a ribbon. “One more?”":"You put the book back. There’s another story on the shelf.";
       }
       drawBook();
+      if(mikeAwake())return readWithMike();
       return stories[s.story][s.page][0]+(s.page===0?"  Tap the book to turn the page.":s.page===2?"  The end.":"");
     };
     const bloom=()=>{
@@ -20092,14 +20113,263 @@
         hairTouch=null;
       };
     };
+    // Track gestures in room coordinates so the same motion works in either orientation.
+    let fabricDrag=null, suppressClick=false;
+    const clampUnit=n=>Math.min(1,Math.max(0,n));
+    const roomPoint=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(scene.getScreenCTM().inverse());
+    const setCat=(x,y,k)=>{
+      const tf="translate("+x+" "+y+") scale("+k+")";
+      part("cat").setAttribute("transform",tf);
+      part("cat-target").setAttribute("transform",tf);
+    };
+    const settleCat=(up,announce=false)=>{
+      const s=cornerState;
+      s.catUp=up;
+      setCat(...(up?[254,302,.86]:[192,391,1]));
+      const cat=part("cat"), target=part("cat-target");
+      target.setAttribute("aria-label",up?"Pet kitten. Press Down to return her to the rug.":"Pet kitten. Press Up to invite her onto the chair.");
+      cat.dataset.place=up?"chair":"rug";
+      part("cat-head").setAttribute("transform",up?"translate(-19 -1) rotate(13)":"translate(-23 -4) rotate(-8)");
+      part("cat-eyes").setAttribute("d","M-9 1q3 3 6 0M0 1q3 3 6 0");
+      part("tail").setAttribute("transform",up?"translate(-3 -2) rotate(6 10 5)":"");
+      if(!announce)return;
+      SFX.rustle();
+      if(!still)part("purr").animate([{transform:"translateY(-5px)"},{transform:"translateY(2px)"},{transform:"translateY(0)"}],{duration:480,easing:"ease-out"});
+      nookLine.textContent=up?"She kneads the quilt twice, then curls up beside Will.":"She pads back to the rug and tucks her nose under her tail.";
+    };
+    const folds=[131,178,223];
+    const quiltHeight=amount=>{
+      const top=part("fold");
+      top.style.display=amount>0?"":"none";
+      top.setAttribute("transform","translate(0 "+(23-44*amount)+")");
+      const palms=part("palms");
+      if(palms){
+        if(!cornerState.holding)palms.setAttribute("transform","translate(0 "+(-18*amount)+")");
+        part("hand-target").setAttribute("y",252-6*amount);
+      }
+      part("seam-heart").setAttribute("transform","translate(169 "+(289-27*amount)+")");
+      part("seam-heart").style.display=cornerState.holding?"":"none";
+      part("creases").style.display=amount>.75?"":"none";
+      folds.forEach((_,i)=>part("crease"+i).style.opacity=cornerState.rough&(1<<i)?"1":"0");
+    };
+    const tuckQuilt=(up,manual)=>{
+      const s=cornerState;
+      s.rough=up&&!s.tuck&&manual?7:0;
+      s.tuck=up;
+      quiltHeight(up?1:0);
+      part("lap").setAttribute("aria-pressed",String(up));
+      SFX.rustle();
+      if(!up)return "You fold the extra quilt back over his knees.";
+      if(s.rough)return "Now sweep across the three wrinkles to smooth them out.";
+      return s.mike?"You pull the quilt up over both of them.":"You tuck the quilt under his elbows. He lets out a tiny sigh.";
+    };
+    const smoothAcross=(a,b)=>{
+      const s=cornerState, before=s.rough;
+      for(const [i,x] of folds.entries()){
+        if(Math.max(a.x,b.x)<x-12||Math.min(a.x,b.x)>x+12)continue;
+        if(Math.max(a.y,b.y)<258||Math.min(a.y,b.y)>363)continue;
+        s.rough&=~(1<<i);
+      }
+      if(before===s.rough)return;
+      quiltHeight(1);
+      const left=folds.filter((_,i)=>s.rough&(1<<i)).length;
+      nookLine.textContent=left?(left===1?"One last little crease.":"Two more wrinkles to smooth out."):"All smooth. Will snuggles down with a sleepy sigh.";
+      if(!left){SFX.rustle();littleHearts();}
+    };
+    scene.addEventListener("pointerdown",e=>{
+      if(!e.isPrimary||e.button!==0||!cornerOpen||chosen)return;
+      suppressClick=false;
+      const spot=e.target.closest("[data-spot]")?.dataset.spot;
+      if(!["cat","tuck","hands"].includes(spot)&&!e.target.closest("#cc-book"))return;
+      const p=roomPoint(e);
+      fabricDrag={id:e.pointerId,from:p,prev:p,spot,mode:"",start:cornerState.tuck?1:0,rough:cornerState.rough};
+      e.target.setPointerCapture(e.pointerId);
+    });
+    const moveFabric=e=>{
+      const g=fabricDrag;
+      if(!g||g.id!==e.pointerId||!cornerOpen||chosen)return;
+      const s=cornerState,p=roomPoint(e),dx=p.x-g.from.x,dy=p.y-g.from.y;
+      if(!g.mode){
+        if(Math.hypot(dx,dy)<6)return;
+        suppressClick=true;
+        g.mode=g.spot==="cat"?"cat":g.start&&s.rough&&(Math.abs(dx)>Math.abs(dy)||dy<0)?"smooth":"lift";
+      }
+      if(g.mode==="cat"){
+        const x=s.catUp?254:192,y=s.catUp?302:391;
+        setCat(Math.max(34,Math.min(326,x+dx)),Math.max(30,Math.min(401,y+dy)),.96);
+      }else if(g.mode==="lift"){
+        g.height=clampUnit(g.start-dy/47);
+        quiltHeight(g.height);
+      }else smoothAcross(g.prev,p);
+      g.prev=p;
+    };
+    scene.addEventListener("pointermove",moveFabric);
+    const endFabric=e=>{
+      const g=fabricDrag;
+      if(!g||g.id!==e.pointerId)return;
+      if(e.type==="pointerup")moveFabric(e);
+      fabricDrag=null;
+      if(!g.mode||!cornerOpen||chosen)return;
+      const s=cornerState;
+      if(e.type!=="pointerup"){
+        s.rough=g.rough;settleCat(s.catUp);quiltHeight(g.start);return;
+      }
+      if(g.mode==="cat"){
+        const {x,y}=g.prev;
+        if(x>=49&&x<=306&&y>=160&&y<=358)settleCat(true,true);
+        else if(y>=358)settleCat(false,true);
+        else {settleCat(s.catUp);nookLine.textContent="Drag her onto the chair or back to the rug.";}
+      }else if(g.mode==="lift"){
+        if(Math.abs(g.height-g.start)>=.38)nookLine.textContent=tuckQuilt(!g.start,true);
+        else quiltHeight(g.start);
+      }
+      markQuiet();
+    };
+    for(const type of ["pointerup","pointercancel","lostpointercapture"])scene.addEventListener(type,endFabric);
+    const projectorNames=["Off","Stars","Moons","Constellations"];
+    const projectSky=()=>{
+      const s=cornerState,mode=st.night?(s.projector||1):0,wall=part("projection");
+      s.projector=mode;
+      const moonSwitch=scene.querySelector('rect[data-spot="night"]');
+      moonSwitch.setAttribute("aria-label","Night light, "+projectorNames[mode]+". Tap for "+projectorNames[(mode+1)%4]+".");
+      if(wall.dataset.mode===String(mode))return;
+      wall.dataset.mode=String(mode);
+      wall.replaceChildren();
+      if(!mode)return;
+      const draw=sv("g",{},wall);
+      const spark=(x,y,k)=>`<path transform="translate(${x} ${y}) scale(${k})" d="M0 -7L1.5 -1.5L6 0L1.5 1.5L0 7L-1.5 1.5L-6 0L-1.5 -1.5Z" fill="#fff0b7"/>`;
+      const points=[[298,231],[318,208],[340,220],[334,180],[305,190],[349,243],[85,171],[105,153],[133,162],[146,133],[16,52],[72,56],[17,247],[348,92],[350,126]];
+      if(mode===1){
+        draw.innerHTML=points.map(([x,y],i)=>spark(x,y,[.7,1.08,.56][i%3])).join("");
+      }else if(mode===2){
+        draw.innerHTML=[[312,187,1],[339,226,.8],[100,153,.82],[25,57,.76],[348,83,.62]].map(([x,y,k])=>
+          `<g transform="translate(${x} ${y}) scale(${k})"><circle r="23" fill="url(#cc-halo)" opacity=".55"/><path d="M4 -13A13 13 0 1 0 12 7A11 11 0 0 1 4 -13" fill="#ffedbc"/>${spark(11,-6,.62)}</g>`).join("");
+      }else{
+        draw.innerHTML=[[[299,242],[312,221],[333,216],[343,189],[326,177],[307,192],[312,221]],[[76,153],[92,138],[108,160],[125,143],[139,152]],[[346,68],[351,93],[341,118],[349,141]]].map(pts=>
+          `<polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="#ffe7bd" stroke-width="1.45" stroke-opacity=".85"/>`+
+          pts.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="8" fill="url(#cc-halo)"/><circle cx="${x}" cy="${y}" r="${i%2?2:2.8}" fill="#fff7d5"/>`).join("")).join("");
+      }
+      if(!still)draw.animate([{opacity:.72,transform:"translateY(2px)"},{opacity:1,transform:"translateY(-3px)"}],{duration:3900,direction:"alternate",easing:"ease-in-out",iterations:Infinity});
+    };
+    // The corner has one clock. Count visible time only, and give new
+    // captions time to be read before another moment can start.
+    let cornerClock=0, elapsed=0, quietUntil=0, mikeNap=0, kissAt=0, murmurAt=0;
+    let kissEnd=0, speakingEnd=0, pageAt=0, takeOver=false;
+    const markQuiet=(seconds=4)=>{quietUntil=elapsed+seconds;};
+    const pickLine=(lines,id)=>{
+      const s=cornerState;
+      if(s[id]==null)s[id]=Math.floor(Math.random()*lines.length);
+      return lines[s[id]++%lines.length];
+    };
+    const mikeAwake=()=>cornerState.mike&&!cornerState.asleep;
+    const murmurs=[
+      "“Five more minutes… the stars aren’t done yet.” Will’s still fast asleep.",
+      "“No, the dragon gets a pillow too…” Will sighs.",
+      "Will mumbles, “I saved you the blue crayon.”",
+      "“It’s a very small castle… but you can stay.”",
+      "“Don’t eat the moon… that one’s mine.”",
+      "“Mike… your feet are cold.” He smiles in his sleep."
+    ];
+    const whispers=[
+      "“Hey, sleepyhead. I saved your place.”",
+      "“You can have the whole blanket. I’m warm enough.”",
+      "“I’m right here, Will. You can go back to your dream.”",
+      "“I kept that drawing. The one you thought I lost.”",
+      "“You know you’re my favourite person, right?”",
+      "“Tomorrow we can take the long way home.”"
+    ];
+    const mikeSays=line=>{
+      const s=cornerState;
+      s.speaking=true;
+      speakingEnd=elapsed+1.9;
+      drawSleepers();
+      markQuiet();
+      return line;
+    };
+    const readWithMike=()=>{
+      const s=cornerState;
+      takeOver=false;
+      pageAt=elapsed+6.6;
+      return mikeSays("Mike reads, “"+stories[s.story][s.page][0]+"”");
+    };
+    const handHold=()=>{
+      const s=cornerState;
+      if(!s.mike)return "";
+      s.holding=!s.holding;
+      drawSleepers();quiltHeight(s.tuck?1:0);
+      if(!s.holding){SFX.rustle();return "Their fingers loosen. Mike’s hand stays close.";}
+      const palms=part("palms");
+      if(!still){
+        const lift=s.tuck?-18:0;
+        palms.animate([{transform:"translateY("+lift+"px)"},{transform:"translateY("+(lift-2)+"px)",offset:.45},{transform:"translateY(32px)"}],{duration:1450,easing:"ease-in-out"});
+        palms.querySelectorAll("circle").forEach((hand,i)=>hand.animate([
+          {transform:"translateX("+(i?6:-7)+"px)"},{transform:"translateX(0px)"}
+        ],{duration:460,easing:"ease-out"}));
+        part("seam-heart").animate([{opacity:0},{opacity:0,offset:.55},{opacity:1}],{duration:1700});
+      }
+      littleHearts();SFX.rustle();
+      return s.asleep?"Still asleep, they find each other’s hands beneath the quilt.":"Will slips his hand into Mike’s. Mike gives it a squeeze under the quilt.";
+    };
+    const startKiss=()=>{
+      const s=cornerState;
+      s.kissing=true;kissEnd=elapsed+2.7;
+      kissAt=elapsed+26+Math.random()*9;
+      drawSleepers();markQuiet(4);
+      nookLine.textContent="Mike leans over and presses a little kiss to Will’s forehead.";
+      littleHearts();SFX.smooch();
+    };
+    const tickCorner=()=>{
+      if(!cornerOpen||!back.isConnected||chosen){clearInterval(cornerClock);return;}
+      if(document.hidden)return;
+      elapsed+=.25;
+      const s=cornerState;
+      if(s.kissing&&elapsed>=kissEnd){s.kissing=false;drawSleepers();}
+      if(s.speaking&&elapsed>=speakingEnd){s.speaking=false;drawSleepers();}
+      if(s.kissing||s.speaking||fabricDrag||hairTouch||dragBlind||elapsed<quietUntil)return;
+      if(mikeAwake()&&s.page>=0&&pageAt){
+        if(elapsed<pageAt)return;
+        if(takeOver)nookLine.textContent=readWithMike();
+        else if(s.page===stories[s.story].length-1){
+          nookLine.textContent=readPage();
+          markQuiet();
+        }else nookLine.textContent=readPage();
+        return;
+      }
+      if(mikeAwake()&&elapsed>=mikeNap){
+        s.asleep=true;
+        drawSleepers();
+        nookLine.textContent="Mike’s eyes drift shut. In another moment they’re both fast asleep.";
+        markQuiet(6);return;
+      }
+      if(mikeAwake()&&elapsed>=kissAt){startKiss();return;}
+      if(elapsed>=murmurAt){
+        murmurAt=elapsed+32+Math.random()*20;
+        nookLine.textContent=pickLine(murmurs,"murmur");
+        const willHead=part("forehead");
+        const puff=part("murmur");
+        puff.setAttribute("transform","translate("+(Number(willHead.getAttribute("x"))-5)+" 198)");
+        puff.innerHTML='<g><path d="M-21 -10H6Q13 -10 13 -3V3Q13 10 5 10H2L6 16L-6 10H-21Q-28 10 -28 3V-3Q-28 -10 -21 -10Z" fill="#ffead5" stroke="#ad7582"/><text x="-8" y="4" text-anchor="middle" fill="#774052" font-size="12" font-style="italic">mm…</text></g>';
+        if(!still)puff.firstChild.animate([{opacity:0},{opacity:1,offset:.15},{opacity:1,offset:.8},{opacity:0,transform:"translateY(-5px)"}],{duration:3700});
+        clearTimeout(puffTimer);
+        puffTimer=setTimeout(()=>puff.replaceChildren(),3700);
+        markQuiet(5);
+      }
+    };
+    let puffTimer=0;
+    corner.addEventListener("pointerdown",()=>markQuiet(),true);
+    corner.addEventListener("keydown",()=>markQuiet(),true);
     const mikeArrives=()=>{
       if(!cornerOpen||!back.isConnected||cornerState.mike)return;
       cornerState.mike=true;
+      markQuiet(4);
+      mikeNap=elapsed+64;
+      kissAt=elapsed+10+Math.random()*7;
+      if(cornerState.page>=0){takeOver=true;pageAt=elapsed+4;}
       drawSleepers();
       updateCorner();
       if(!still)part("pair").animate([{opacity:.35},{opacity:1}],{duration:620});
       SFX.rustle();
-      nookLine.textContent="Mike slips into the chair and wraps an arm around Will.";
+      nookLine.textContent=takeOver?"Mike takes the book. “I’ll read the rest.”":"Mike settles beside Will. Tap him for a whisper or tap their hands.";
     };
     const cornerAction=id=>{
       if(!cornerOpen||chosen)return;
@@ -20108,6 +20378,16 @@
       if(id==="story")line=readPage();
       else if(id==="plant")line=waterPlant();
       else if(id==="cat")line=petCat();
+      else if(id==="hands")line=handHold();
+      else if(id==="mike"){
+        if(!s.mike)return;
+        if(s.asleep)line="Mike’s fast asleep too. His cheek rests against Will’s hair.";
+        else{
+          s.kissing=false;
+          line=mikeSays("Mike whispers, "+pickLine(whispers,"whisper"));
+          if(pageAt)pageAt=elapsed+6;
+        }
+      }
       else if(id==="throw"){
         s.quilt=(s.quilt+1)%quilts.length;
         SFX.rustle();dressQuilt();line=quilts[s.quilt][3];
@@ -20115,8 +20395,9 @@
         s[id]=!s[id]; hiss("lowpass",650,.045,.055);
         line=id==="floor"?(s.floor?"The reading lamp warms the room.":"The reading lamp clicks off."):(s.fairy?"The fairy lights glow like little fireflies.":"One last flicker, then the fairy lights go out.");
       }else if(id==="night"){
-        lamp.click();
-        line=st.night?"Tiny stars shine above the little moon.":"The little moon goes to sleep too.";
+        s.projector=(s.projector+1)%4;
+        if(!!st.night!==!!s.projector)lamp.click();
+        line=["The little moon goes to sleep too.","Tiny stars shine above the little moon.","Crescent moons drift across the wall.","The stars join up into constellations."][s.projector];
       }else if(id==="music"){
         music.click(); line=say.textContent;
       }else if(id==="pillows"){
@@ -20125,37 +20406,32 @@
           p.animate([{transform:"scale(1)"},{transform:"scale(1.07,.83)"},{transform:"scale(1,1.07)"},{transform:"scale(1)"}],{duration:860});
         line=s.mike?"You tuck a pillow behind Mike’s shoulder, too.":"You fluff the pillows. Will sinks a little deeper.";
       }else if(id==="tuck"){
-        s.tuck=!s.tuck;SFX.rustle();
-        if(s.tuck&&!still)part("fold").animate([{transform:"translateY(25px)",opacity:0},{transform:"translateY(0)",opacity:1}],{duration:650,easing:"ease-out"});
-        line=s.tuck?(s.mike?"You pull the quilt up over both of them.":"You tuck the quilt under his elbows. He lets out a tiny sigh."):"You fold the extra quilt back over his knees.";
+        line=tuckQuilt(s.rough?true:!s.tuck,false);
       }else if(id==="dream"){
         if(!s.dream){s.dream=true;drawSleepers();}
         SFX.smooch();littleHearts();
-        line=s.mike?"“Sweet dreams, Will,” Mike whispers. Will smiles in his sleep.":"You kiss his forehead. The corners of his mouth turn up.";
-      }else if(id==="mike"){
+        line=mikeAwake()?"“Sweet dreams, Will,” Mike whispers. Will smiles in his sleep.":"You kiss his forehead. The corners of his mouth turn up.";
+      }else if(id==="cuddle"){
         if(!s.mike)return;
         SFX.rustle();littleHearts();
-        if(!still){
-          for(const [id,angle] of [["friend",-5],["embrace",6]]){
-            const limb=part(id);
-            limb.getAnimations().forEach(a=>a.cancel());
-            limb.animate([{transform:"rotate(0deg)"},{transform:"rotate("+angle+"deg)",offset:.33},{transform:"rotate("+angle+"deg)",offset:.68},{transform:"rotate(0deg)"}],{duration:3200,easing:"ease-in-out"});
-          }
-        }
-        line="Mike hugs him a little closer. “I’m staying.”";
+        if(!still)part("pair").animate([{transform:"none"},{transform:"translate(0px,3px) scaleX(.955)",offset:.35},{transform:"none"}],{duration:3200,easing:"ease-in-out"});
+        line=s.asleep?"Even asleep, Mike draws Will a little closer.":"Mike hugs him a little closer. “I’m staying.”";
       }
       if(!s.floor&&!s.fairy&&!st.night&&["night","floor","fairy"].includes(id))line="The last light goes out. "+(s.mike?"Their breathing falls into step.":"Will sleeps on, warm and safe.");
       nookLine.textContent=line;
       updateCorner();
     };
     scene.onclick=e=>{
+      if(suppressClick){suppressClick=false;return;}
       const spot=e.target.closest("[data-spot]")?.dataset.spot;
       if(spot==="dream"&&performance.now()<ignoreKissUntil)return;
       if(spot)cornerAction(spot);
     };
     const stopCorner=()=>{
       clearTimeout(skyTimer);clearTimeout(dreamTimer);
-      if(cornerState)cornerState.mike=false;
+      clearInterval(cornerClock);clearTimeout(puffTimer);
+      fabricDrag=null;suppressClick=false;takeOver=false;pageAt=0;
+      if(cornerState)Object.assign(cornerState,{mike:false,asleep:false,kissing:false,speaking:false,holding:false});
       hairTouch=null;ignoreKissUntil=0;
       dragBlind=null;cornerOpen=false;
       scene.replaceChildren();
@@ -20176,9 +20452,12 @@
       if(!canEnterCorner()||cornerOpen)return;
       clearTimeout(visitT);clearTimeout(actT);act="";clung=false;
       cornerOpen=true;petAt=null;
-      if(!cornerState)cornerState={floor:true,fairy:true,blind:0,mike:false,story:0,page:-1,flowers:0,pets:0,quilt:0,dreamIndex:0};
+      if(!cornerState)cornerState={floor:true,fairy:true,blind:0,mike:false,catUp:false,tuck:false,rough:0,story:0,page:-1,flowers:0,pets:0,quilt:0,dreamIndex:0};
       box.style.display="none";corner.style.display="";syncCorner();
       roomArt();wireBlind();wireObjects();wireHair();
+      settleCat(cornerState.catUp);
+      elapsed=0;quietUntil=5;murmurAt=14+Math.random()*11;
+      cornerClock=setInterval(tickCorner,250);
       drawBook();bloom();dressQuilt();
       if(!still)part("purr").animate([{transform:"translateY(0)"},{transform:"translateY(-1.3px)"},{transform:"translateY(0)"}],{duration:3200,iterations:Infinity,easing:"ease-in-out"});
       const trackSky=(first=false)=>{
@@ -20192,7 +20471,7 @@
       part("pair").style.transformOrigin="180px 267px";
       if(!still)part("breath").animate([{transform:"translateY(0)"},{transform:"translateY(-2.2px)"},{transform:"translateY(0)"}],{duration:6500,easing:"ease-in-out",iterations:Infinity});
       nookLine.textContent=cornerState.page>=0?stories[cornerState.story][cornerState.page][0]:
-        "Tap the books, plant, kitten or green throw. Stroke Will’s hair to peek into his dreams.";
+        "Pull up the quilt and smooth it. Drag the kitten onto the chair. Tap the moon to change the sky.";
       returnKey.focus({preventScroll:true});
     };
 
