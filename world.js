@@ -17339,7 +17339,7 @@
           [["M7 -9 Q27 -9 34 8 Q41 48 40 106 Q28 113 14 105 Q11 66 15 32 Q14 10 7 -9 Z", "#c98b86", "#8f5450", 1.1], ["M10 -5 Q18 12 19 32 Q15 66 18 104", "none", "#f0d3c4", 2.6], ["M37 46 Q27 52 16 49 M39 80 Q28 86 14 82", "none", "#e7b9ae", 3], ["M27 8 Q31 30 28 44", "none", "#a96a66", 1]]
             .forEach(([d, fill, stroke, w]) => sv("path", { d, fill, stroke, "stroke-width": w, "stroke-linejoin": "round", "stroke-linecap": "round" }, side));
         });
-        if (!st.hug) [-1, 1].forEach(sd => sv("circle", { cx: sd * 15.5, cy: 30, r: 4.4, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.6 }, bl));      // his hands holding it closed
+        if (!st.hug) (seated && cornerState?.mike ? [-1] : [-1, 1]).forEach(sd => sv("circle", { cx: sd * 15.5, cy: 30, r: 4.4, fill: "#ecc6a6", stroke: "#b98f72", "stroke-width": 0.6 }, bl));      // his hands holding it closed
         if (hg) root.appendChild(hg);          // what he's holding stays snuggled in front
       }
       }
@@ -19851,6 +19851,34 @@
         e.preventDefault();e.stopPropagation();
       };
     };
+    // Keep the cuff on the wrist while either the shoulder or the quilt moves.
+    const poseSleeve=(sleeve,x,y,lean)=>{
+      const [edge,cloth,cuff]=sleeve.children;
+      sleeve.dataset.wristY=y;
+      const line="M"+(244-19*lean)+" "+(252-20*lean)+"Q"+(269-21*lean)+" "+(y+17-5*lean)+" "+x+" "+y;
+      for(const path of [edge,cloth])path.setAttribute("d",line);
+      cuff.setAttribute("d","M"+(x+16)+" "+(y-5)+"l-3 15");
+    };
+    const restHands=amount=>{
+      const palms=part("palms");
+      if(!palms)return;
+      const holding=cornerState.holding, offset=holding?23:-24*amount;
+      palms.setAttribute("transform","translate(0 "+offset+")");
+      const sleeve=part("sleeve");
+      poseSleeve(sleeve,holding?181:186,279+offset,Number(sleeve.dataset.lean||0));
+      part("hand-target").setAttribute("y",252-6*amount);
+    };
+    const poseMotion=(element,duration,render)=>{
+      const start=performance.now();
+      const frame=()=>{
+        if(!element.isConnected)return;
+        const t=Math.min(1,(performance.now()-start)/duration);
+        render(t);
+        if(t<1)requestAnimationFrame(frame);
+      };
+      frame();
+    };
+    const smoothPose=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t);};
     const drawSleepers=()=>{
       const pair=part("pair"), together=cornerState.mike;
       pair.replaceChildren();
@@ -19869,37 +19897,40 @@
         const torso=sv("g",{transform:"translate(216 244) scale(1.46)"},friend);
         setPj(true,{m:"green"});
         torsoB(torso);
-        const mikeHead=sv("g",{transform:"translate(216 244) scale(1.46)"},friend);
+        // The face can pass in front of Will while the shirt stays behind him.
+        const faceLayer=s.kissing?sv("g",{"data-spot":"mike"},pair):friend;
+        const mikeHead=sv("g",{transform:"translate(216 244) scale(1.46)"},faceLayer);
         headB(mikeHead,{head:[-2,1,s.asleep?-20:-17],turn:-1,eyes:s.asleep||s.kissing?"closed":"open",
           look:-1.6,lookY:s.speaking?1.5:.6,mood:s.kissing?"kiss":s.asleep?"dream":s.speaking?"o":"calm",blush:true});
-        if(s.kissing){
-          // Keep the head in front for contact, and lean from the shoulder.
-          pair.append(mikeHead);
-          const lean=sv("g",{},pair);lean.append(mikeHead);
-          const frames=[{transform:"translate(0,0)"},{transform:"translate(-24px,-12px)",offset:.34},
-            {transform:"translate(-24px,-12px)",offset:.72},{transform:"translate(0,0)"}];
-          if(still)lean.setAttribute("transform","translate(-24 -12)");
-          else lean.animate(frames,{duration:2650,easing:"ease-in-out"});
-          if(!still)friend.animate([{transform:"translateX(0)"},{transform:"translate(-18px,-7px)",offset:.4},
-            {transform:"translate(-18px,-7px)",offset:.68},{transform:"translateX(0)"}],{duration:2650,easing:"ease-in-out"});
-          else friend.setAttribute("transform","translate(-18 -7)");
-        }
         if(s.speaking&&!still){
           const mouth=mikeHead.querySelector('ellipse[fill="#7a2f2f"]');
           if(mouth){mouth.style.transformBox="fill-box";mouth.style.transformOrigin="center";
             mouth.animate([{transform:"scaleY(.28)"},{transform:"scaleY(1)"},{transform:"scaleY(.28)"}],{duration:380,iterations:5});}
         }
         const hug=sv("g",{"data-spot":"mike","stroke-linecap":"round",fill:"none"},pair);
-        hug.innerHTML=`<path d="M244 252Q270 300 177 270" stroke="#304839" stroke-width="21"/>
-          <path d="M244 252Q270 300 177 270" stroke="#4f7a62" stroke-width="17"/>
-          <path d="M192 266L187 282" stroke="#eadcba" stroke-width="4"/>
-          <g id="cc-palms" transform="translate(0 ${s.holding?32:s.tuck?-18:0})">
-            <path d="M143 284Q143 270 ${s.holding?161:154} 272" stroke="#945a57" stroke-width="15"/>
-            <path d="M143 284Q143 270 ${s.holding?161:154} 272" stroke="#cb8a84" stroke-width="12"/>
-            <circle cx="${s.holding?161:154}" cy="272" r="6.8" stroke="#b48571" fill="#ecc6a6"/>
-            <circle cx="${s.holding?170:176}" cy="269" r="7" stroke="#b48571" fill="#efc7a6"/>
+        // Will's hand rests on the open edge of his wrap, alongside Mike's cuff.
+        hug.innerHTML=`<g id="cc-sleeve">
+            <path stroke="#304839" stroke-width="21"/>
+            <path stroke="#4f7a62" stroke-width="17"/>
+            <path stroke="#eadcba" stroke-width="3.6"/>
           </g>
-          <circle cx="105" cy="260" r="6.8" stroke="#b48571" fill="#efc7a6"/>`;
+          <g id="cc-palms">
+            <circle cx="${s.holding?172:168}" cy="281" r="6.6" stroke="#b48571" fill="#ecc6a6"/>
+            <circle cx="${s.holding?181:186}" cy="279" r="6.8" stroke="#b48571" fill="#efc7a6"/>
+          </g>`;
+        restHands(s.tuck?1:0);
+        if(s.kissing){
+          // Rotate about the waist. The collar and neck share one pivot throughout.
+          const sleeve=part("sleeve");
+          const lean=k=>{
+            const transform="translate("+(-12*k)+" "+(-16*k)+") rotate("+(-10*k)+" 216 290)";
+            for(const layer of [friend,faceLayer])layer.setAttribute("transform",transform);
+            sleeve.dataset.lean=k;
+            poseSleeve(sleeve,s.holding?181:186,Number(sleeve.dataset.wristY),k);
+          };
+          if(still)lean(1);
+          else poseMotion(friend,2650,t=>lean(smoothPose(Math.min(t/.34,(1-t)/.28))));
+        }
       }
       const x=together?(s.asleep?251:102):230;
       for(let i=0;i<3;i++){
@@ -19990,6 +20021,7 @@
     };
     const drawBook=()=>{
       const s=cornerState,book=part("book");
+      layoutLap();
       book.replaceChildren();
       if(s.page<0)return;
       const symbol=stories[s.story][s.page][1];
@@ -20122,10 +20154,17 @@
       part("cat").setAttribute("transform",tf);
       part("cat-target").setAttribute("transform",tf);
     };
+    // Centre her on the lap. When a book opens, make space immediately above her.
+    const catRest=()=>cornerState.catUp?[182,cornerState.page<0?326:349,.88]:[192,391,1];
+    const layoutLap=()=>{
+      const s=cornerState;
+      part("book").setAttribute("transform",s.catUp?"translate(180 310) rotate(-4) scale(.79)":"translate(180 330) rotate(-4)");
+      if(fabricDrag?.mode!=="cat")setCat(...catRest());
+    };
     const settleCat=(up,announce=false)=>{
       const s=cornerState;
       s.catUp=up;
-      setCat(...(up?[254,302,.86]:[192,391,1]));
+      layoutLap();
       const cat=part("cat"), target=part("cat-target");
       target.setAttribute("aria-label",up?"Pet kitten. Press Down to return her to the rug.":"Pet kitten. Press Up to invite her onto the chair.");
       cat.dataset.place=up?"chair":"rug";
@@ -20142,11 +20181,7 @@
       const top=part("fold");
       top.style.display=amount>0?"":"none";
       top.setAttribute("transform","translate(0 "+(23-44*amount)+")");
-      const palms=part("palms");
-      if(palms){
-        if(!cornerState.holding)palms.setAttribute("transform","translate(0 "+(-18*amount)+")");
-        part("hand-target").setAttribute("y",252-6*amount);
-      }
+      restHands(amount);
       part("seam-heart").setAttribute("transform","translate(169 "+(289-27*amount)+")");
       part("seam-heart").style.display=cornerState.holding?"":"none";
       part("creases").style.display=amount>.75?"":"none";
@@ -20182,7 +20217,7 @@
       const spot=e.target.closest("[data-spot]")?.dataset.spot;
       if(!["cat","tuck","hands"].includes(spot)&&!e.target.closest("#cc-book"))return;
       const p=roomPoint(e);
-      fabricDrag={id:e.pointerId,from:p,prev:p,spot,mode:"",start:cornerState.tuck?1:0,rough:cornerState.rough};
+      fabricDrag={id:e.pointerId,from:p,prev:p,spot,catOrigin:catRest(),mode:"",start:cornerState.tuck?1:0,rough:cornerState.rough};
       e.target.setPointerCapture(e.pointerId);
     });
     const moveFabric=e=>{
@@ -20195,7 +20230,7 @@
         g.mode=g.spot==="cat"?"cat":g.start&&s.rough&&(Math.abs(dx)>Math.abs(dy)||dy<0)?"smooth":"lift";
       }
       if(g.mode==="cat"){
-        const x=s.catUp?254:192,y=s.catUp?302:391;
+        const [x,y]=g.catOrigin;
         setCat(Math.max(34,Math.min(326,x+dx)),Math.max(30,Math.min(401,y+dy)),.96);
       }else if(g.mode==="lift"){
         g.height=clampUnit(g.start-dy/47);
@@ -20215,7 +20250,7 @@
         s.rough=g.rough;settleCat(s.catUp);quiltHeight(g.start);return;
       }
       if(g.mode==="cat"){
-        const {x,y}=g.prev;
+        const {x}=g.prev,y=g.catOrigin[1]+g.prev.y-g.from.y;
         if(x>=49&&x<=306&&y>=160&&y<=358)settleCat(true,true);
         else if(y>=358)settleCat(false,true);
         else {settleCat(s.catUp);nookLine.textContent="Drag her onto the chair or back to the rug.";}
@@ -20300,11 +20335,16 @@
       if(!s.holding){SFX.rustle();return "Their fingers loosen. Mike’s hand stays close.";}
       const palms=part("palms");
       if(!still){
-        const lift=s.tuck?-18:0;
-        palms.animate([{transform:"translateY("+lift+"px)"},{transform:"translateY("+(lift-2)+"px)",offset:.45},{transform:"translateY(32px)"}],{duration:1450,easing:"ease-in-out"});
-        palms.querySelectorAll("circle").forEach((hand,i)=>hand.animate([
-          {transform:"translateX("+(i?6:-7)+"px)"},{transform:"translateX(0px)"}
-        ],{duration:460,easing:"ease-out"}));
+        const lift=s.tuck?-24:0;
+        const sleeve=part("sleeve"),[willHand,mikeHand]=palms.children;
+        poseMotion(palms,1450,t=>{
+          const join=smoothPose(t/.32),drop=smoothPose((t-.42)/.58);
+          const x=186-5*join,offset=lift+(23-lift)*drop;
+          willHand.setAttribute("cx",168+4*join);
+          mikeHand.setAttribute("cx",x);
+          palms.setAttribute("transform","translate(0 "+offset+")");
+          poseSleeve(sleeve,x,279+offset,Number(sleeve.dataset.lean||0));
+        });
         part("seam-heart").animate([{opacity:0},{opacity:0,offset:.55},{opacity:1}],{duration:1700});
       }
       littleHearts();SFX.rustle();
