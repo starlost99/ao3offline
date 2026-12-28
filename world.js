@@ -16541,7 +16541,7 @@
     // Keep this out of the saved record and the separate goodnight visits.
     let callBeat = -1;
     // closes the screen once; pj is what he went to bed in (0: closed without "all ready")
-    const finish = pj => { if (finished) return; finished = true; stopCorner(); clearTimeout(tuneT); dismissMoment(); spa=null;spaSound();clearInterval(moodTimer); clearInterval(robeTimer);clearTimeout(idleEnd); sizeObserver?.disconnect();stopSizing(); back.remove(); if (onClose) onClose(pj, st.towel ? 0 : st.pj); };
+    const finish = pj => { if (finished) return; stopBrushing(); finished = true; stopCorner(); clearTimeout(tuneT); dismissMoment(); spa=null;spaSound();clearInterval(moodTimer); clearInterval(robeTimer);clearTimeout(idleEnd); sizeObserver?.disconnect();stopSizing(); back.remove(); if (onClose) onClose(pj, st.towel ? 0 : st.pj); };
     let dreaming = false, dreamT = 0;      // forehead kiss: a little smile in his sleep
     let handIn = 0, handT = 0;      // warm hands: which of his hands (-1 or 1) is in yours
     let soothe = 0, soothed = 0, petAt = null;      // stroking his hair under the blanket: soothe 0-3 is how slow his breathing has got
@@ -16563,7 +16563,7 @@
       return "“I’m not even remotely sleepy.” His eyes keep drifting shut.";
     };
     // Bedtime care stays in this screen. The old single socks value still describes a completed pair.
-    const closeUp = () => askingHug || (bright && tool === "tooth") || tool === "towel" || tool === "cream" || tool === "balm" || act === "press" || act === "soft";
+    const closeUp = () => askingHug || tool === "towel" || tool === "cream" || tool === "balm" || act === "press" || act === "soft";
     const pinned = () => tool === "towel" || tool === "cream";
     const spots = [[-8.8, -17.9], [8.8, -17.9], [0, -31.4]];
     let cream = [0, 0, 0], balmStart = null, drag = null, carePointer = null, wiggle = 0, danced = false;
@@ -16715,11 +16715,6 @@
             line(puff, "M.6 -1.7 Q2.9 .1 .4 1.9", "#c87a6b", .55);
           }
         }
-      }
-      if (bright && tool === "tooth") {
-        const chatter = sv("g", { class: "wr-chatter", transform: "translate(122 55)" }, root);
-        line(chatter, "M1 -4 L5 -8 M3 0 L10 -1 M2 4 L7 7", "#ffe29a", 1.45);
-        if (!still) sv("animate", { attributeName: "opacity", values: "1;.35;1", dur: ".75s", repeatCount: "indefinite" }, chatter);
       }
       if (act === "notSleepy") {
         const sleepy = sv("g", { class: "wr-heavy-eyes" }, h);
@@ -17380,7 +17375,7 @@
           }
         }
       } else {
-        headA(head, { head: [0, 0, moment === "nap" ? 14 : closeUp() ? 0 : mike ? (mike === "hug" ? 10 : 4) : tickled ? tickled * 9 : hugging || blanket ? 9 : st.hair === 3 ? 3 : 0], mood: moment === "nap" ? "dream" : moment === "sneeze" || moment === "hiccup" ? "o" : moment === "note" || moment === "pocket" ? "smile" : tears || waiting ? "sad" : act === "soft" ? "dream" : act === "press" ? "kiss" : act === "nibble" ? "dream" : tool === "tooth" || mike || showing || tickled || kissed ? "smile" : soothe === 3 ? (dreaming || (seated && cornerState?.dream) ? "dream" : "calm") : restFace(), eyes: ["nap","tissue","sneeze","call"].includes(moment) ? "closed" : askingHug || waiting ? "open" : act === "soft" || act === "press" || (tool === "cream" && cream.some(Boolean)) || praised || tickled || kissed || mike || hugging || showering || act === "mug" || act === "nibble" ? "happy" : onFace || act === "yawn" || act === "rub" || act === "sip" || blanket ? "closed" : "open", blush: closeUp() || praised || !!kissed || !!tickled || !!mike || hugging || blanket || act === "cling" });
+        headA(head, { head: [0, 0, moment === "nap" ? 14 : closeUp() ? 0 : mike ? (mike === "hug" ? 10 : 4) : tickled ? tickled * 9 : hugging || blanket ? 9 : st.hair === 3 ? 3 : 0], mood: moment === "nap" ? "dream" : moment === "sneeze" || moment === "hiccup" ? "o" : moment === "note" || moment === "pocket" ? "smile" : tears || waiting ? "sad" : act === "soft" ? "dream" : act === "press" ? "kiss" : act === "nibble" ? "dream" : mike || showing || tickled || kissed ? "smile" : soothe === 3 ? (dreaming || (seated && cornerState?.dream) ? "dream" : "calm") : restFace(), eyes: ["nap","tissue","sneeze","call"].includes(moment) ? "closed" : askingHug || waiting ? "open" : act === "soft" || act === "press" || (tool === "cream" && cream.some(Boolean)) || praised || tickled || kissed || mike || hugging || showering || act === "mug" || act === "nibble" ? "happy" : onFace || act === "yawn" || act === "rub" || act === "sip" || blanket ? "closed" : "open", blush: closeUp() || praised || !!kissed || !!tickled || !!mike || hugging || blanket || act === "cling" });
       }
       if (arriving && !still) greetingFace(head,root,hoodUp);
       else if (!seated && !pose && !quietActivity() && !closeUp() && !moment && !waiting && (act === "notSleepy" || ((blanket || st.cocoa) && st.showered)) && !st.towel && !showering && !mike && !still) {          // dozing: his head slowly droops, catches itself, and droops again
@@ -17691,7 +17686,7 @@
       g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.06); n.stop(ac.currentTime + 0.3); o.stop(ac.currentTime + 0.3);
     };
     // brushing by hand: pick up the brush, then drag it through his hair
-    let act = "", clung = false, turn = 0, actT = 0, tool = "", down = null, stroked = 0, scrubbed = 0, brushed = 0, onFace = false, toothAt = null, hugging = false, hugT = 0, mike = "", mikeT = 0, mikeN = 0, usedTool = false, showering = false, underWater = false, showerFx = null, rubbed = 0, tickled = 0, tickT = 0, tickN = 0, kissed = 0, kissT = 0, kissN = 0;
+    let act = "", clung = false, turn = 0, actT = 0, tool = "", down = null, stroked = 0, scrubbed = 0, onFace = false, hugging = false, hugT = 0, mike = "", mikeT = 0, mikeN = 0, usedTool = false, showering = false, underWater = false, showerFx = null, rubbed = 0, tickled = 0, tickT = 0, tickN = 0, kissed = 0, kissT = 0, kissN = 0;
     // the shower: a curtain swishes across below his chin, the water runs, and he comes out wrapped in a towel
     const shower = () => {
       const fx = sv("g", { "pointer-events": "none" });
@@ -17738,17 +17733,265 @@
       });
       SFX.sparkle();
     };
-    // the toothbrush is drawn inside the picture, in its units, so it stays in proportion to his face on any screen (bristles at 0,0; about 2/3 of his face wide)
-    const placeTooth = () => {
-      const root = art.querySelector("svg"); if (!root || tool !== "tooth") return;
-      let t = root.querySelector("#wr-tooth");
-      if (!t) {
-        t = sv("g", { id: "wr-tooth", "pointer-events": "none" }, root);
-        sv("path", { d: "M-3.4 0.6 L4 0.6 Q8 1.2 12 2 L27 2 Q29.4 3.5 27 5 L12 5 Q8 4.6 4 3.2 L-3.4 3.2 Q-5 1.9 -3.4 0.6 Z", fill: "#e8a33d", stroke: "#8a5a1c", "stroke-width": 0.6, "stroke-linejoin": "round" }, t);
-        [-3, -1.4, 0.2, 1.8, 3.4].forEach(x => sv("path", { d: `M${x} 0.6 V-2.2`, stroke: "#f7fbff", "stroke-width": 1.2, "stroke-linecap": "round" }, t));
-      }
-      t.setAttribute("transform", `translate(${toothAt.x} ${toothAt.y}) rotate(20)`);
+    // Their outside hands hold the brushes. Each handle, hand and tuft of
+    // bristles has one shared transform. The sleeves follow that same grip.
+    let brushing = null;
+    const stopBrushing = () => {
+      if (!brushing) return;
+      cancelAnimationFrame(brushing.frame);
+      brushing = null;
+      delete stage.dataset.brushing;
+      stage.removeAttribute("tabindex");
+      stage.removeAttribute("aria-label");
     };
+    const startBrushing = () => {
+      const scene = sv("svg",{class:"wr-scene",viewBox:"0 0 160 185",style:"display:block;width:100%;height:100%;overflow:visible"});
+      art.replaceChildren(scene);
+      const b = brushing = {phase:"paste", frame:0, pointer:null, amount:0, offset:0, target:0};
+      const phase = name => { b.phase = stage.dataset.brushing = name; };
+      phase("paste");
+      stage.tabIndex = 0;
+      stage.setAttribute("aria-label","Toothpaste for Will. Press the tube or use Enter.");
+      scene.innerHTML = `
+        <defs>
+          <linearGradient id="wr-glass" x2="0" y2="1"><stop stop-color="#395077"/><stop offset="1" stop-color="#839bb1"/></linearGradient>
+          <pattern id="wr-tiles" width="18" height="18" patternUnits="userSpaceOnUse">
+            <rect width="18" height="18" fill="#466486" stroke="#7192a6" stroke-width=".65"/>
+            <path d="M1 17V1H17" fill="none" stroke="#91afbb" opacity=".23"/>
+          </pattern>
+          <pattern id="wr-stripes" width="16" height="16" patternUnits="userSpaceOnUse">
+            <rect width="16" height="16" fill="#d8c9b0"/><path d="M0 .6H16M0 6.4H16" stroke="#8a2c44"/><path d="M0 3.6H16" stroke="#2b3862" stroke-width="3"/>
+          </pattern>
+          <radialGradient id="wr-bulb"><stop stop-color="#fff5c3"/><stop offset="1" stop-color="#ffc589" stop-opacity="0"/></radialGradient>
+        </defs>
+        <rect x="-500" y="-200" width="1160" height="350" fill="url(#wr-tiles)"/>
+        <rect x="7" y="6" width="146" height="110" rx="19" fill="#c59a72" stroke="#634c54" stroke-width="2"/>
+        <rect x="10" y="9" width="140" height="104" rx="16" fill="url(#wr-glass)" stroke="#ffdaad"/>
+        <path d="M38 10h13L11 62V45zm19 0h4L11 75v-5zM145 16l-72 96H52L130 10Q141 10 145 16" fill="#d3faff" opacity=".095"/>
+        <g fill="#e1f4ff" opacity=".67"><path d="M74 34q0 5 4 5-4 0-4 5 0-5-4-5 4 0 4-5M20 24q0 4 3 4-3 0-3 4 0-4-3-4 3 0 3-4"/></g>
+        <rect x="49" y="3" width="62" height="9" rx="4.5" fill="#a57758" stroke="#684550"/>
+        ${[56,68,80,92,104].map(x=>`<circle cx="${x}" cy="8" r="13" fill="url(#wr-bulb)" opacity=".55"/><circle cx="${x}" cy="8" r="3.6" fill="#fff3cd"/>`).join("")}`;
+      const group = (parent,transform="") => sv("g",transform?{transform}:{},parent);
+      const stroke = (parent,colour,width,cap="round") => sv("path",{fill:"none",stroke:colour,"stroke-width":width,"stroke-linecap":cap,"stroke-linejoin":"round"},parent);
+      const segment = (path,x,y,X,Y) => path.setAttribute("d",`M${x} ${y}L${X} ${Y}`);
+      const boy = isMike => {
+        const side = isMike ? 1 : -1, mouth = isMike ? -17.4 : -13.4;
+        const skin = isMike ? "#eec4a2" : "#ecc6a6";
+        // After a shower he borrows the cloud robe just for this scene.
+        const coat = !isMike && (st.towel ? robes.find(r=>r.id==="cloud") : robes.find(r=>r.id===st.robe));
+        const green = isMike && st.pj===4 && !st.robe;
+        const tee = isMike ? !green : !coat && st.pj===4;
+        const outfit = isMike ? (green ? ["#4f7a62","#2f4d3d","#efe6cc"] : WPJ[4]) : WPJ[st.pj];
+        const [cloth,edge,trim] = coat ? [robePrint(scene,coat,false),coat.edge,coat.trim] : outfit || ["url(#wr-stripes)","#7b5852","#2b3862"];
+        const width = coat || (!isMike && st.pj>=9) ? 13 : 11;
+        const body = group(scene,isMike?"translate(118 74)":"translate(42 82)");
+        const shoulder = isMike ? 22 : 19;
+        setPj(!!(isMike || st.pj || coat),{w:st.pj,m:green?"green":"tee"});
+        // The inside arm hangs behind the counter. Draw it and the moving
+        // upper arm behind the torso, with only the bent forearm in front.
+        const upper = (sd,rest) => {
+          const g = group(body,`scale(${sd} 1)`);
+          if(!rest)g.setAttribute("data-upper","");
+          const sleeve=sv("path",{fill:cloth,stroke:edge,"stroke-width":.8,"stroke-linejoin":"round"},g);
+          const seam=tee && stroke(g,trim,width,"butt");
+          const bare=tee && stroke(g,skin,7.6);
+          if(bare)g.prepend(bare);
+          const move = (x,y) => {
+            const k = tee ? .68 : 1, cx = shoulder+(x-shoulder)*k, cy = 3+(y-3)*k;
+            const tilt=Math.atan2(x-shoulder,y-3), u=Math.cos(tilt), v=Math.sin(tilt);
+            const w=width/2, cap=tee?"L":`A${w} ${w} 0 0 1`;
+            sleeve.setAttribute("d",`M13 -5 Q${shoulder+3} -5 ${cx+u*w} ${cy-v*w} ${cap} ${cx-u*w} ${cy+v*w} L14 9 Z`);
+            if(tee&&!rest){
+              sleeve.setAttribute("d",`M13 -5 Q${shoulder+4} -4 ${cx+u*w} ${cy-v*w} L${cx-u*w} ${cy+v*w} L17 8`);
+            }
+            if(tee){
+              segment(bare,cx,cy,x,y);
+              segment(seam,cx-.4*v,cy-.4*u,cx+2.6*v,cy+2.6*u);
+            }
+          };
+          if(rest){
+            move(29,28);
+            segment(stroke(g,tee?skin:cloth,tee?7.6:width-1),29,28,28,54);
+          }
+          return move;
+        };
+        upper(-side,true);
+        const bend=upper(side,false);
+        const shirt=group(body);
+        if(coat)robeBody(shirt,coat,cloth,!!coat.ears);
+        else if(isMike)torsoB(shirt);
+        else {
+          torsoA(shirt);
+          if(!st.pj)shirt.querySelector('[fill="url(#bs-plaid)"]').setAttribute("fill",cloth);
+        }
+        if(tee)body.appendChild(body.querySelector("[data-upper]"));
+        const face=group(body);
+        (isMike?headB:headA)(face,{head:[0,0,0],eyes:"open",look:-side*.65,lookY:.5,mood:"calm",blush:true});
+        const eyes=face.querySelector(isMike?'ellipse[fill="#1a1214"]':'ellipse[fill="#3a2018"]')?.parentNode;
+        if(eyes&&!still){
+          const y=isMike?-26.2:-22.4;
+          const lid=group(eyes.parentNode,`translate(0 ${y})`), blink=group(lid);
+          group(blink,`translate(0 ${-y})`).appendChild(eyes);
+          sv("animateTransform",{attributeName:"transform",type:"scale",values:"1 1;1 .08;1 1;1 1",keyTimes:"0;.024;.05;1",dur:isMike?"4.8s":"4.2s",begin:isMike?"2.5s":"1.3s",repeatCount:"indefinite"},blink);
+        }
+        const smile=group(face,`translate(0 ${mouth})`);
+        smile.innerHTML=`<path d="M-4.8 -.8Q0 -1.5 4.8 -.8Q4.2 2.4 0 2.4T-4.8 -.8Z" fill="#fff9ef" stroke="#884541" stroke-width=".65"/>`;
+        const foam=group(face,`translate(0 ${mouth})`);
+        foam.innerHTML='<g fill="#fff" stroke="#c3e7ed" stroke-width=".28"><circle cx="-4.2" cy=".2" r="1.7"/><circle cx="4.3" cy=".8" r="1.5"/><circle cx="2.7" cy="2.1" r="1"/><circle cx="-2.7" cy="1.8" r="1.35"/></g>';
+        if(coat?.ears)hoodFront(body,coat);
+        const fore=group(body,`scale(${side} 1)`);
+        const outline=stroke(fore,tee?"#bd947a":edge,tee?8.6:width+.4);
+        const sleeve=stroke(fore,tee?skin:cloth,tee?7.6:width-1);
+        const cuff=!tee && stroke(fore,trim,width-.7,"butt");
+        const brush=group(fore);
+        const handle=isMike?"#6bcce6":"#ffc058",rim=isMike?"#28668e":"#ac5d2d";
+        brush.innerHTML=`
+          <path d="M-3.7 1H4L12 2H28" stroke="${rim}" stroke-width="3.9" fill="none" stroke-linecap="round"/>
+          <path d="M-3.7 1H4L12 2H28" stroke="${handle}" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+          <path d="M-3.4 .3V-2.2M-1.7 .3V-2.2M0 .3V-2.2M1.7 .3V-2.2M3.4 .3V-2.2" stroke="#fff" stroke-width="1.45"/>
+          <path d="M12 1.6H26" stroke="#fff" opacity=".48" stroke-width=".8"/>
+          <circle cx="18" cy="2" r="4.75" fill="${skin}" stroke="#b98f72" stroke-width=".65"/>`;
+        const mint=group(brush);
+        mint.innerHTML='<path d="M-4 -2Q-4 -4.7 -1 -4.6Q2 -4.1 3.3 -5.8Q5 -2.7 3 -2Z" fill="#fafff7" stroke="#78b8b1" stroke-width=".45"/><path d="M-3 -2.8Q-2 -4 0 -3.4T3.4 -4.2" fill="none" stroke="#73d9c8" stroke-width=".85"/>';
+        return (lift,dx,dy,paste,amount,done) => {
+          // A slightly outward arc clears the collar. The projected elbow stays
+          // below the wrist throughout the lift, even when it passes the shoulder.
+          const angle=(isMike?31:27)*lift, a=angle*Math.PI/180;
+          const x=-3*(1-lift)+(side*dx*.80+.15)*lift+2*Math.sin(lift*Math.PI);
+          const y=20*(1-lift)+(mouth+dy+.5)*lift;
+          const hx=x+18*Math.cos(a)-2*Math.sin(a), hy=y+18*Math.sin(a)+2*Math.cos(a);
+          const ex=30-5*lift+(hx-18)*.25, ey=29-9*lift+dy*.32;
+          const tilt=still?0:side*(lift*2.6+(done?-4*(1-lift):0))-.26*dx;
+          // Chin pivots about the neck. Match the grip to the rotated mouth.
+          const shift=side*(8+mouth)*-Math.sin(tilt*Math.PI/180)*lift;
+          fore.setAttribute("transform",`translate(${side*shift} 0) scale(${side} 1)`);
+          face.setAttribute("transform",`rotate(${tilt} 0 -8)`);
+          bend(ex+shift,ey);
+          for(const line of [outline,sleeve])segment(line,ex,ey,hx,hy);
+          if(cuff)segment(cuff,hx+(ex-hx)*.31,hy+(ey-hy)*.31,hx+(ex-hx)*.13,hy+(ey-hy)*.13);
+          brush.setAttribute("transform",`translate(${x} ${y}) rotate(${angle})`);
+          mint.setAttribute("transform",`translate(0 -2) scale(${paste}) translate(0 2)`);
+          smile.style.display=lift>.75||done?"":"none";
+          foam.setAttribute("opacity",Math.min(1,amount*5)*lift);
+        };
+      };
+      const willPose=boy(false),mikePose=boy(true);
+      const sink=group(scene);
+      sink.innerHTML=`
+        <path d="M-500 124H660V420H-500Z" fill="#dfc7b9" stroke="#997a77"/>
+        <path d="M-500 127H660" stroke="#fff0db" stroke-width="2"/>
+        <ellipse cx="80" cy="148" rx="53" ry="15" fill="#ad8c85"/>
+        <ellipse cx="80" cy="146" rx="53" ry="15" fill="#fdf2dd"/>
+        <ellipse cx="80" cy="146" rx="47" ry="11" fill="#aac7cf"/>
+        <ellipse cx="80" cy="149" rx="43" ry="8" fill="#d5e4df"/>
+        <ellipse cx="80" cy="146" rx="5" ry="2" fill="#718292"/>
+        <g fill="#a2afbf" stroke="#53637b" stroke-width="1">
+          <path d="M75 132V119Q75 113 80 113T85 119V132Q80 135 75 132"/>
+          <rect x="76" y="116" width="8" height="12" rx="2" fill="#e3ebeb"/>
+          <path d="M57 132V124H65V132ZM95 132V124H103V132Z"/>
+          <rect x="54" y="122" width="14" height="5" rx="2.4" fill="#e3ebeb"/>
+          <rect x="92" y="122" width="14" height="5" rx="2.4" fill="#e3ebeb"/>
+        </g><circle cx="61" cy="124.5" r="1.6" fill="#d57778"/><circle cx="99" cy="124.5" r="1.6" fill="#669dd9"/>
+        <path d="M8 116H26L24 135Q17 138 10 135Z" fill="#da8994" stroke="#8c555f"/>
+        <ellipse cx="17" cy="116" rx="9" ry="2.4" fill="#a4556c" stroke="#ffd9d6"/>
+        <path d="M13 125Q14 121 17 124Q20 121 21 125L17 130Z" fill="#ffe1d5"/>
+        <ellipse cx="142" cy="133" rx="12" ry="4" fill="#fff0db" stroke="#a58075"/>
+        <rect x="134" y="126" width="16" height="7" rx="3.5" fill="#8ecdbb" stroke="#548477"/>
+        <path d="M-500 165H660V400H-500Z" fill="#36466a"/><path d="M-500 165H660" stroke="#fff0db" stroke-width="2"/>`;
+      const meter=group(scene);
+      meter.innerHTML='<path d="M28 175H132" stroke="#1f2c4b" stroke-width="5" stroke-linecap="round"/><path d="M19 172l-4 3 4 3m122-6 4 3-4 3" fill="none" stroke="#ffdeab" stroke-width="1.6" stroke-linecap="round"/>';
+      const fill=stroke(meter,"#fac397",3.5);
+      const prompt=sv("text",{x:80,y:178,"text-anchor":"middle",fill:"#fff2df","font-family":"Georgia,serif","font-size":8},scene);
+      prompt.textContent="Squeeze the tube";
+      const tube=group(scene);
+      tube.setAttribute("data-toothpaste","");
+      tube.innerHTML=`<path d="M0 -2H8V2H0Z" fill="#fff8e6" stroke="#598194" stroke-width=".8"/>
+        <path d="M6 -3L13 -8L54 -6V6L13 8L6 3Z" fill="#fff9eb" stroke="#385873" stroke-width="1"/>
+        <path d="M13 -7.5L49 -5.8V5.8L13 7.5Z" fill="#66c9bc"/>
+        <path d="M13 2Q21 -1 31 2T49 1V5.8L13 7.5Z" fill="#3281a1"/>
+        <path d="M52 -6V6M8 -4V4" stroke="#7193ac" stroke-width="1.5"/>
+        <path d="M20 0Q15 -7 25 -4Q34 -7 30 0Q28 8 25 1Q22 8 20 0" fill="#fff"/>
+        <path d="M36 -4l3 2 3-2M36 4l3-2 3 2" stroke="#fff8dc" fill="none" stroke-width="1.4" stroke-linecap="round"/>`;
+      const ease = n => {n=Math.max(0,Math.min(1,n));return n*n*(3-2*n);};
+      let since=0,last=0,paintedAmount=-1,paintedOffset=NaN;
+      const change = name => {phase(name);since=performance.now();};
+      const tick = now => {
+        if(brushing!==b || !back.isConnected || finished)return;
+        const t=Math.max(0,now-since);
+        const squeezing=b.phase==="squeeze", lifting=b.phase==="lift", lowering=b.phase==="lower";
+        const active=b.phase==="brush";
+        const lift=active?1:lifting&&!still?ease(t/550):lowering&&!still?1-ease(t/570):0;
+        const paste=squeezing?(still?1:ease(t/480)):b.phase==="paste"?0:1;
+        const withdraw=squeezing?ease((t-490)/230):0;
+        tube.setAttribute("transform",`translate(${45+withdraw*11} ${99-2*paste-8*withdraw}) rotate(-28) scale(1 ${1-.19*Math.sin(Math.PI*paste)})`);
+        tube.setAttribute("opacity",1-withdraw);
+        tube.style.display=b.phase==="paste"||squeezing?"":"none";
+        meter.style.display=active?"":"none";
+        prompt.style.display=active?"none":"";
+        segment(fill,28,175,28+104*b.amount,175);
+        b.offset+=(b.target-b.offset)*(still?1:1-Math.exp(-Math.max(0,now-last)/47));
+        last=now;
+        if(active)b.wave=still ? -.7*b.offset : Math.sin(t*.0125)*2.1;
+        const wave=(b.wave||0)*(lowering?1-ease(t/240):1);
+        const suds=lowering?1-ease(t/340):1;
+        if(!active || b.amount!==paintedAmount || Math.abs(b.offset-paintedOffset)>.002 || !Number.isFinite(paintedOffset)){
+          willPose(lift,b.offset,Math.sin(b.offset)*.42,paste*(1-lift)*(lowering?0:1),b.amount*suds,lowering);
+          if(active){paintedOffset=b.offset;paintedAmount=b.amount;}
+        }
+        mikePose(lift,wave,wave*.18,(1-lift)*(lowering?0:1),active ? .24+b.amount*.7 : lowering ? suds : 0,lowering);
+        if(squeezing && (still?t>=380:t>=740)){
+          change("lift");prompt.textContent="Side by side";
+        }else if(lifting && (still||t>=550)){
+          change("brush");
+          stage.setAttribute("aria-label","Help Will brush. Swipe back and forth or use the arrow keys.");
+          say.textContent="Swipe back and forth on Will’s side. Mike brushes along.";
+        }else if(lowering && (still?t>1050:t>1700)){
+          hold("");draw();giveSpace();
+          say.textContent=bright?"“A natural twenty!” Will finally gets the words out.":"“All done.” They put their brushes away.";
+          return;
+        }
+        if(b.phase!=="paste" && (!still || !active))b.frame=requestAnimationFrame(tick);
+      };
+      b.squeeze=()=>{
+        if(b.phase!=="paste")return;
+        change("squeeze");SFX.face();prompt.textContent="Just a little…";
+        say.textContent="A little swirl of mint. Mike waits for Will.";
+        b.frame=requestAnimationFrame(tick);
+      };
+      b.scrub=dx=>{
+        if(b.phase!=="brush"||!dx)return;
+        const old=b.target;
+        b.target=Math.max(-3,Math.min(3,old+dx*.27));
+        if(b.target===old)return;
+        const before=b.amount;
+        b.amount=Math.min(1,b.amount+Math.abs(b.target-old)/42);
+        SFX.tooth();
+        if(before<.35&&b.amount>=.35)say.textContent=bright?"“An’ then I rolled a TWEN’Y!” Mike tries not to laugh.":"Mike glances over. They fall into the same rhythm.";
+        if(before<.77&&b.amount>=.77)say.textContent="Almost there. A few more little strokes.";
+        if(b.amount>=.9999){
+          st.teeth=1;st.milk=0;updateButtons();
+          try{localStorage.setItem(KEY,JSON.stringify(st));}catch{}
+          change("lower");b.target=0;prompt.textContent="Minty fresh!";
+          say.textContent="They lower their brushes and grin at each other.";
+          SFX.sparkle();
+        }
+        if(still)tick(performance.now());
+      };
+      tick(performance.now());
+    };
+    stage.addEventListener("keydown",e=>{
+      if(!brushing||e.target!==stage)return;
+      if([" ","Enter","ArrowLeft","ArrowRight","Escape"].includes(e.key)){
+        e.preventDefault();e.stopPropagation();
+        if(e.key==="Escape")actions.get("teeth").click();
+        else if(e.key.startsWith("Arrow"))brushing.scrub(e.key==="ArrowLeft"?-24:24);
+        else brushing.squeeze();
+      }
+    });
+    // Keep fast horizontal swipes inside the scene, including the final stroke.
+    stage.addEventListener("touchmove",e=>{
+      if(brushing && e.cancelable)e.preventDefault();
+    },{passive:false});
     stage.style.position = "relative"; stage.style.overflow = "hidden";
     // (GRIP is the spot on the handle that sits under the finger; HEAD is where the bristles end up from there, in screen px)
     const GRIP = [23, 68], HEAD = [-45, -40], BRUSH_HEAD = [-40, -28];      // the smaller brush reaches a little less far
@@ -17782,6 +18025,7 @@
       star.animate([{ opacity: 0.35, transform: "translateY(-4px) rotate(-12deg)" }, { opacity: 1, transform: "translateY(4px) rotate(12deg)" }], { duration: 1500 + (i % 4) * 450, delay: -i * 310, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
     }
     const lamp = el("button", "position:absolute;left:4%;bottom:23%;width:40px;height:44px;margin:0;padding:0;min-height:0;background:none;border:0;cursor:pointer", "", stage);
+    stage.insertBefore(lamp, art);
     lamp.setAttribute("aria-label", "Night light");
     const lampArt = () => {
       const on = !!st.night;
@@ -17847,7 +18091,7 @@
       const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); return { x: q.x, y: q.y };
     };
     const held = () => tool === "dry" ? dryer : tool === "towel" ? towel : brush;
-    const moveTool = e => { if (tool === "tooth") return; const r = stage.getBoundingClientRect(), n = held(); n.style.left = (e.clientX - r.left) + "px"; n.style.top = (e.clientY - r.top) + "px"; };
+    const moveTool = e => { const r = stage.getBoundingClientRect(), n = held(); n.style.left = (e.clientX - r.left) + "px"; n.style.top = (e.clientY - r.top) + "px"; };
     stage.appendChild(brush); stage.appendChild(towel); stage.appendChild(dryer);
     stage.addEventListener("click", e => {             // a tap on Will when you aren't holding anything
       const root = art.querySelector("svg"), m = root && root.getScreenCTM(); if (usedTool || showering || tool || !m) return;
@@ -18006,6 +18250,20 @@
     };
     stage.addEventListener("pointerdown", e => {
       usedTool = !!tool; petAt = null;
+      if(brushing){
+        if(!e.isPrimary || brushing.pointer!=null)return;
+        const q=under(e);if(!q)return;
+        e.preventDefault();
+        if(brushing.phase==="paste"){
+          if(q.x>=30 && q.x<=108 && Math.abs(q.y-99+.53*(q.x-45))<17)brushing.squeeze();
+          return;
+        }
+        if(brushing.phase==="brush" && (q.x<=85||q.y>=132)){
+          stage.setPointerCapture(e.pointerId);
+          brushing.pointer=e.pointerId;brushing.x=q.x;
+        }
+        return;
+      }
       if (!tool) {
         if (moment || waiting) { usedTool = true; return; }
         if (tears && e.isPrimary) {
@@ -18025,8 +18283,15 @@
         else startSock(down);
         return;
       }
-      down = point(e); moveTool(e); if (tool === "dry") dryerOn(); if (tool === "tooth" && down) { toothAt = down; placeTooth(); } });
+      down = point(e); moveTool(e); if (tool === "dry") dryerOn(); });
     stage.addEventListener("pointermove", e => {
+      if(brushing){
+        if(brushing.pointer===e.pointerId){
+          const q=under(e);if(!q)return;
+          brushing.scrub(q.x-brushing.x);brushing.x=q.x;
+        }
+        return;
+      }
       if (wipe) { wipeCheeks(under(e), e); return; }
       if (waiting) return;
       if (!tool && petAt && blanket && !mike) {          // a finger drawn gently over his hair
@@ -18067,7 +18332,7 @@
       const q = point(e); moveTool(e); if (!q) return;
       const step = Math.min(30, Math.hypot(q.x - down.x, q.y - down.y));
       down = q;
-      if (step > 1) { if (tool === "brush") SFX.brush(); else if (tool === "tooth") SFX.tooth(); else if (tool === "towel") SFX.face(); }
+      if (step > 1) { if (tool === "brush") SFX.brush(); else if (tool === "towel") SFX.face(); }
       if (tool === "towel") {             // his eyes stay shut while the towel is on his face
         const on = q.x > 76 && q.x < 124 && q.y > 28 && q.y < 80;
         if (on !== onFace) { onFace = on; draw(); }
@@ -18081,16 +18346,6 @@
           say.textContent = moment === "sneeze" ? "“Ah… achoo!” He sniffles. “Can I have a tissue?”" : "All clean. You slide out the clips. His bangs flop back down.";
         }
         else if (before < 110 && scrubbed >= 110) { draw(); say.textContent = bright ? "He sticks his tongue out again. The towel muffles a giggle." : "He scrunches up his nose. Nearly there."; }
-        return;
-      }
-      if (tool === "tooth") {             // back and forth over his mouth; when done the brush is put away and his mouth closes
-        toothAt = q; placeTooth();
-        if (Math.abs(q.x - 100) < 14 && Math.abs(q.y - 64) < 10) {
-          const before = brushed; brushed += step;
-          if (bright && before < 26 && brushed >= 26) say.textContent = "“An’ then I rolled a TWEN’Y!” He’s still talking through the toothpaste.";
-          if (bright && before < 85 && brushed >= 85) say.textContent = "“A na’ural twen’y!” He insists this part is important.";
-        }
-        if (brushed >= 120) { st.teeth = 1; hold(""); draw(); sparkles(); say.textContent = bright ? "He rinses. “A natural twenty! Did you hear that part?”" : "All brushed. He closes his mouth, minty fresh."; }
         return;
       }
       if (tool === "dry") {          // blow-drying his head: one drop goes at a time, then the hair goes fluffy
@@ -18134,6 +18389,10 @@
       }
     });
     ["pointerup", "pointercancel", "lostpointercapture"].forEach(t => stage.addEventListener(t, e => {
+      if(brushing){
+        if(brushing.pointer===e.pointerId)brushing.pointer=null;
+        return;
+      }
       if (wipe && wipe.id === e.pointerId) {
         if (t === "pointerup") wipeCheeks(under(e), e);
         wipe = null; return;
@@ -18153,8 +18412,9 @@
       }
       down = petAt = null; dryerOff(); if (onFace) { onFace = false; draw(); } }));
     const hold = name => {
+      if(brushing)stopBrushing();
       cream = [0, 0, 0]; drag = balmStart = carePointer = null; wiggle = 0; danced = false;
-      dryerOff(); tool = name; tickled = 0; down = null; onFace = false; hugging = false; clearTimeout(hugT); mike = ""; callBeat = -1; clearTimeout(mikeT); brushed = 0; toothAt = { x: 132, y: 74 };
+      dryerOff(); tool = name; tickled = 0; down = null; onFace = false; hugging = false; clearTimeout(hugT); mike = ""; callBeat = -1; clearTimeout(mikeT); 
       stage.style.touchAction = name ? "none" : "";                // so a stroke doesn't scroll the screen
       brush.style.display = name === "brush" ? "block" : "none"; towel.style.display = name === "towel" ? "block" : "none"; dryer.style.display = name === "dry" ? "block" : "none";
       const n = held(); n.style.left = name === "towel" ? "93%" : "84%"; n.style.top = name === "towel" ? "64%" : "44%";
@@ -18162,6 +18422,10 @@
     const spaWall=sv("svg",{viewBox:"-45 -9 290 300",preserveAspectRatio:"none",style:"display:none;position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none","aria-hidden":"true"},null);
     stage.prepend(spaWall);
     const paint = () => {
+      if(tool==="tooth"){
+        if(!brushing)startBrushing();
+        return;
+      }
       spaWall.style.display=spa?"block":"none";
       if(spa&&spaWall.dataset.outfit!==String(st.warming?.id||0)){
         spaWall.dataset.outfit=String(st.warming?.id||0);
@@ -18171,7 +18435,10 @@
         : moment === "note" || moment === "pocket" || moment === "hiccup" ? "19 0 162 169"
         : moment === "nap" || moment === "sneeze" || moment === "tissue" || moment === "again" || moment === "call" || (tool === "brush" && st.springs > 0) ? "32 -10 136 144"
         : act === "plush" && !mike ? "25 0 150 157" : showing && keepsake ? "0 0 200 210" : closeUp() ? "48 4 104 104" : act === "notSleepy" || waiting ? "40 1 120 124" : tool === "socks" || act === "warm" ? "22 144 156 144" : "";
-      art.innerHTML = `<svg class="wr-scene" viewBox="${zoom || (spa && !mike && !hugging ? "0 -9 200 300" : mike === "comic" || mike === "cocoa" || mike === "brush" ? "55 -12 150 188" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280")}" style="display:block;width:100%;height:100%">${will(robeIdle)}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} placeTooth(); if (showerFx) art.querySelector("svg").appendChild(showerFx); };
+      // Keep the switch on clear wall during close-ups, always behind the figures.
+      lamp.style.bottom=zoom||mike||hugging?"auto":"23%";
+      lamp.style.top=zoom||mike||hugging?"3%":"auto";
+      art.innerHTML = `<svg class="wr-scene" viewBox="${zoom || (spa && !mike && !hugging ? "0 -9 200 300" : mike === "comic" || mike === "cocoa" || mike === "brush" ? "55 -12 150 188" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280")}" style="display:block;width:100%;height:100%">${will(robeIdle)}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} if (showerFx) art.querySelector("svg").appendChild(showerFx); };
     // Keep progress with the existing nightly record. Only add flags for actions
     // whose completion cannot be read from the outfit or grooming state.
     const markDone = id => {
@@ -18257,6 +18524,7 @@
     };
     const btn = (label, fn) => { const b = el("button", `box-sizing:border-box;grid-column:span 2;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;overflow-wrap:break-word;min-width:0;width:100%;height:46px;min-height:46px;max-height:46px;margin:0;background:${C_BTN};border:1px solid ${C_BTNE};border-radius:14px;padding:0 3px;color:inherit;font:inherit;font-size:12px;line-height:1.1;white-space:normal;-webkit-text-size-adjust:100%;text-size-adjust:100%`, label, row); b.onclick = () => { if (wardrobeOpen || (showering && label !== "close")) return;
       if(spa?.wrap&&["brush","dryer"].includes(b.dataset.step))unwrap();
+      if (brushing && b !== actions.get("teeth")) hold("");
       if (b !== shareButton) sharing = false;
       dismissMoment();
       const requestedHug = askingHug && b === actions.get("cuddle");
@@ -18435,7 +18703,10 @@
     pajamaButton.setAttribute("aria-haspopup", "dialog");
     pajamaButton.setAttribute("aria-expanded", "false");
     action("brush", "🪮 hairbrush", () => { hold(tool === "brush" ? "" : "brush"); draw(); return !tool ? "You put the brush down." : st.hair < 3 ? "Drag the brush through his hair." : "It’s already smooth, but he likes being brushed."; }, "brush");
-    action("teeth", "🪥 teeth", () => { hold(tool === "tooth" ? "" : "tooth"); return !tool ? "You put the toothbrush down." : bright ? "“Wait, did I tell you about the dragon?” Brush back and forth as he talks." : "Brush back and forth over his teeth."; }, "tooth");
+    action("teeth", "🪥 teeth", () => {
+      hold(tool==="tooth"?"":"tooth");
+      return tool ? "Tap the mint tube to squeeze toothpaste onto Will’s yellow brush." : "You put the toothbrushes away.";
+    }, "tooth");
     const careButton = (id, label, name, prompt) => {
       const button = action(id, label, () => {
         if (tool === name) { hold(""); return name === "towel" ? "You unclip his hair and put the towel down." : "You put it away for now."; }
@@ -20517,7 +20788,7 @@
 
     const completeReady=() => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = bright && !st.sleepProtest ? "notSleepy" : st.showered ? "yawn" : ""; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return act === "notSleepy" ? "“I’m not even remotely sleepy.” His eyes keep drifting shut." : st.showered ? "He yawns. “Okay. Bed.”" : "“Okay. Bed.”"; };
     action("ready", "🌙 all ready",completeReady);
-    action("reset", "↺ start over", () => { cornerState=null; reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = brushed = rubbed = 0; return "Rumpled again, hair everywhere."; });
+    action("reset", "↺ start over", () => { cornerState=null; reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
       if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your " + (blanket ? "hand" : "finger") + ". “Stay a little?” (Tap ✕ again to go.)"; }
@@ -20577,6 +20848,8 @@
         min-height:0!important;height:var(--tile)!important;max-height:none!important;
       }
       /* Give the controls their natural height and fit the entire SVG in the remaining space. */
+      #wr-bed .wr-stage[data-brushing] > button {display:none!important}
+      #wr-bed .wr-stage[data-brushing] {cursor:pointer;background:#466486!important}
       #wr-bed[data-view="spa"] {height:min(100%,820px)}
       #wr-bed[data-view="spa"] .wr-stage {flex:1 1 0;height:auto!important}
       #wr-bed[data-view="spa"] .wr-stage > .wr-art {position:absolute!important;inset:0}
