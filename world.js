@@ -7,7 +7,12 @@ window.__ao3WillClothes = (() => {
   const outfits=[
     ["Pine","#447663","#203f43","#ffe6b4"],
     ["Honey","#db9c45","#8d4737","#fff3d4"],
-    ["Bluebell","#6c83b2","#303c64","#fbe7df"]
+    ["Bluebell","#6c83b2","#303c64","#fbe7df"],
+    ["Original","#d8c9b0","#2b3862","#8a2c44"],
+    ["Henley","#779887","#284c49","#fce2bc"],
+    ["Flannel","#bb6451","#602f39","#ffe5b5"],
+    ["Varsity","#d38da0","#593750","#fff2db"],
+    ["Moon","#303958","#1d213e","#ffda86"]
   ];
   const date=(offset=0)=>{
     const d=new Date(Date.now()-5*3600e3);
@@ -24,16 +29,46 @@ window.__ao3WillClothes = (() => {
     const item=outfits[id];
     if(!item||!pattern)return;
     const [,base,deep,pale]=item;
-    pattern.setAttribute("height",[18,14,22][id]);
+    pattern.setAttribute("height",[18,14,22][id]||16);
+    pattern.setAttribute("width",16);
     const bands=[[[0,18,base],[2,4,deep],[8,1,pale],[11,1,pale]],
       [[0,14,base],[4,2,pale],[7,2,deep]],
-      [[0,22,base],[5,7,deep],[7,3,pale]]][id];
+      [[0,22,base],[5,7,deep],[7,3,pale]],
+      [[0,16,base],[0,1.1,pale],[2.1,3,deep],[5.9,1,pale]]][id]||[[0,16,base]];
     pattern.replaceChildren();
     for(const [y,height,fill] of bands){
       const rect=document.createElementNS("http://www.w3.org/2000/svg","rect");
       for(const [k,v] of Object.entries({y,height,width:16,fill}))rect.setAttribute(k,v);
       pattern.appendChild(rect);
     }
+    if(id===5){
+      const cross=document.createElementNS(pattern.namespaceURI,"g");
+      cross.innerHTML='<path d="M5 0V16M0 5H16" stroke="#632d39" opacity=".58" stroke-width="5"/><path d="M12 0V16M0 12H16" stroke="#ffdfae" opacity=".83" stroke-width="1"/>';
+      pattern.appendChild(cross);
+    }
+  };
+  // Chest details are separate from the repeat on the arms and back.
+  const detail=(parent,id=active(read()))=>{
+    if(!outfits[id]||id<4)return;
+    const g=document.createElementNS("http://www.w3.org/2000/svg","g");
+    g.setAttribute("data-day-shirt",id);
+    g.setAttribute("stroke-linejoin","round");
+    if(id===4){
+      g.innerHTML='<rect x="-2.4" y="-.6" width="4.8" height="19" rx="1" fill="#46695d"/><path d="M6 12H16V23L11 26L6 23Z" fill="#597d6e" stroke="#36564c" stroke-width=".7"/><path d="M6 14H16" stroke="#e1cf9d" stroke-width=".7" stroke-dasharray="1 1"/>';
+    }else if(id===5){
+      g.innerHTML='<path d="M0 0V57.8" stroke="#763d3b" stroke-width="4"/><path d="M-11 -5L0 0L-9 8L-14 -4Z M11 -5L0 0L9 8L14 -4Z" fill="#9a4943" stroke="#5d2f3a" stroke-width=".8"/><path d="M6 12H16V16L11 18L6 16Z" fill="#833c39" stroke="#592c33" stroke-width=".7"/>';
+    }else if(id===6){
+      const d="M-11 11H-7L-4.5 26L0 15L4.5 26L7 11H11M-1 15H1";
+      g.innerHTML='<path d="'+d+'" stroke="#61384f" stroke-width="6.5" fill="none"/><path d="'+d+'" stroke="#fff1d2" stroke-width="4" fill="none"/>';
+    }else{
+      g.innerHTML='<path d="M4 6A11.5 11.5 0 1 0 11 24A12 12 0 0 1 4 6Z" fill="#ffda86" stroke="#d59859" stroke-width=".6"/><path d="M8 8L9.4 12L13 13L9.4 14L8 18L6.6 14L3 13L6.6 12Z M-13 22L-12 25L-9 26L-12 27L-13 30L-14 27L-17 26L-14 25Z" fill="#fff5dc"/>';
+    }
+    if(id===4||id===5)for(let y=3;y<(id===4?18:56);y+=id===4?6:9){
+      const button=document.createElementNS(g.namespaceURI,"circle");
+      button.setAttribute("cy",y);button.setAttribute("r",1.14);button.setAttribute("fill","#ffe4b2");
+      g.appendChild(button);
+    }
+    parent.appendChild(g);
   };
   const wake=pattern=>{
     const v=read(),id=v.next===date(1)?v.pick:active(v);
@@ -41,7 +76,7 @@ window.__ao3WillClothes = (() => {
     write({...v,current:id,worn:date()});style(pattern,id);
     return outfits[id][0];
   };
-  return {outfits,style,planned,plan,clear,wake};
+  return {outfits,style,detail,planned,plan,clear,wake};
 })();
 // ════════ lib/graveyard-store.js ════════
 // lib/graveyard-store.js — shared graveyard data helpers (flowers, candles, epitaphs, abandoned fics), used by the graveyard and its grounds.
@@ -1238,7 +1273,7 @@ window.__ao3WillClothes = (() => {
       sv("path", { d: "M0 1.5 V62", stroke: ALT_W, "stroke-width": 0.9 }, g);
       [10, 23, 36, 49].forEach(y => sv("circle", { cx: 2.6, cy: y, r: 1.4, fill: ALT_W }, g));
     };
-    const torsoA = g => {
+    const torsoA = (g,dayIndex) => {
       if (pj) {
         if (wPj === 4) { pjTorsoB(sv("g", { transform: "scale(.93 1)" }, g)); return; }
         const t = sv("g", {}, g), c = WPJ[wPj];
@@ -1258,6 +1293,7 @@ window.__ao3WillClothes = (() => {
       sv("path", { d: "M-10.4 -5.4 Q0 4.6 10.4 -5.4 L9 -10.4 Q0 -3.8 -9 -10.4 Z", fill: "#2b3862" }, g);
       sv("path", { d: "M-9 -9 Q0 -2.6 9 -9", stroke: "#4a5a8a", "stroke-width": 0.5, fill: "none", opacity: 0.6 }, g);
       sv("path", { d: "M-17 12 Q-19.4 34 -17.6 58 M17 12 Q19.4 34 17.6 58", stroke: "#7a6a5e", "stroke-width": 0.7, fill: "none", opacity: 0.5 }, g);
+      window.__ao3WillClothes.detail(g,dayIndex);
     };
     const torsoB = g => {
       if (pj) { if(mPj==="match")torsoA(sv("g",{transform:"scale(1.11 1.07)","data-twins":wPj},g));else if (mPj === "green") altTorsoB(g); else pjTorsoB(g); return; }                                   // a chunky dark knit with maroon patches, a ribbed navy crew neck over a white tee
@@ -17241,55 +17277,45 @@ window.__ao3WillClothes = (() => {
         }
       }
     };
-    // Mike's left sleeve belongs to the torso layer. The cuff and hand
-    // wrap around Will's temple, clear of his eyes and Mike's face.
-    const mikeCareArm=(body,front,groom,top,edge,trim,long)=>{
-      const shoulder=[-16,4];
-      const upper=sv("g",{"data-upper":groom?"hair":"collar"},body);
-      const fore=sv("g",{"data-care":groom?"hair":"collar"},front);
-      // Positions are in Mike's coordinates. The hand moves up the outside
-      // of Will's cheek, smooths the crown and slides back behind his head.
+    // Keep his far arm behind Will throughout the visit. Solve the visible
+    // elbow from the shoulder and palm so both sleeve lengths follow one bend.
+    const mikeCareArm=(front,phase,top,edge,trim,long)=>{
+      const arm=sv("g",{"data-care":phase},front);
+      const groom=phase==="smooth",kiss=phase==="brow";
       const keys=groom?[
-        [0,-11,22,-40,7],[.14,-10,20,-32,-1],[.3,-17,18,-30,-14],
-        [.46,-22,14,-33,-23],[.6,-27,9,-38,-27],
-        [.76,-26,10,-35,-25],[.92,-23,14,-32,-19],[1,-19,17,-30,-12]
-      ]:[
-        [0,-16,28,-30,15],[.34,-11,23,-38,8],[.63,-12,20,-42,6],
-        [.83,-11,21,-42,5],[1,-11,22,-40,7]
+        [0,-26,10],[.22,-18,-3],[.44,-21,-19],[.59,-24,-21],
+        [.72,-20,-17],[.87,-15,2],[1,-12,21]
+      ]:kiss?[[0,-12,21],[1,-12,21]]:[
+        [0,-10,24],[.38,-26,11],[.62,-29,9],[.8,-28,8],[1,-26,10]
       ];
-      const frames=keys.map(([t,x,y,hx,hy])=>{
-        const elbow=[x,y],hand=[hx,hy];
-        const at=(a,b,u)=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];
-        const seg=(a,b)=>"M"+a+"L"+b;
-        return {upper:seg(shoulder,elbow),fore:seg(elbow,at(elbow,hand,.9)),
-          short:seg(shoulder,at(shoulder,elbow,.74)),
-          hem:long?seg(at(elbow,hand,.66),at(elbow,hand,.83)):seg(at(shoulder,elbow,.61),at(shoulder,elbow,.75)),
-          hx,hy,ex:x,ey:y};
+      const S=[19,7],upper=27,fore=26;
+      const at=(a,b,u)=>a.map((x,i)=>+(x+(b[i]-x)*u).toFixed(3));
+      const frames=Array.from({length:kiss?1:73},(_,j)=>{
+        const t=j/72,k=keys.findIndex((key,i)=>i>0&&key[0]>=t);
+        const a=keys[k-1],b=keys[k],u=(t-a[0])/(b[0]-a[0]);
+        const [hx,hy]=at(a,b,u*u*(3-2*u)).slice(1),H=[hx,hy];
+        const dx=hx-S[0],dy=hy-S[1],d=Math.hypot(dx,dy);
+        const along=(upper*upper-fore*fore+d*d)/(2*d),bend=Math.sqrt(Math.max(0,upper*upper-along*along));
+        const E=[S[0]+(dx*along+dy*bend)/d,S[1]+(dy*along-dx*bend)/d].map(x=>+x.toFixed(3));
+        return {hx,hy,full:"M"+S+"L"+at(S,E,.78)+"Q"+E+" "+at(E,H,.22)+"L"+at(E,H,.91),
+          short:"M"+S+"L"+at(S,E,.69),
+          hem:long?"M"+at(E,H,.72)+"L"+at(E,H,.86):"M"+at(S,E,.57)+"L"+at(S,E,.69)};
       });
-      const pose=frames[still?(groom?4:2):frames.length-1];
+      const pose=frames[still&&!kiss?(groom?42:45):0];
       const tween=(node,key,attr="d")=>{
-        if(!still)sv("animate",{attributeName:attr,values:frames.map(f=>f[key]).join(";"),
-          keyTimes:keys.map(k=>k[0]).join(";"),dur:groom?"1.29s":"1.16s",fill:"freeze"},node);
+        if(!still&&!kiss)sv("animate",{attributeName:attr,values:frames.map(f=>f[key]).join(";"),
+          dur:groom?"1.29s":"1.16s",fill:"freeze"},node);
       };
-      const segment=(parent,key,width,color,cap="round")=>tween(sv("path",{d:pose[key],stroke:color,
-        "stroke-width":width,"stroke-linecap":cap,fill:"none"},parent),key);
+      const segment=(key,width,color,cap="round")=>tween(sv("path",{d:pose[key],stroke:color,
+        "stroke-width":width,"stroke-linecap":cap,"stroke-linejoin":"round",fill:"none"},arm),key);
       if(!long){
-        segment(upper,"upper",8.6,"#b98f72");segment(upper,"upper",7.5,"#eec4a2");
+        segment("full",9,"#b98f72");segment("full",7.8,"#eec4a2");
       }
-      const sleeve=long?"upper":"short";
-      segment(upper,sleeve,12.2,edge);segment(upper,sleeve,10.8,top);
-      // Blend the root of the sleeve into his shirt at the shoulder seam.
-      sv("circle",{cx:shoulder[0],cy:shoulder[1],r:6.25,fill:top},upper);
-      if(!long)segment(upper,"hem",11,trim,"butt");
-      segment(fore,"fore",long?10.3:8.2,long?edge:"#b98f72");
-      segment(fore,"fore",long?9:7,long?top:"#eec4a2");
-      if(long)segment(fore,"hem",9.6,trim,"butt");
-      // Round the inside of the elbow where the two fabric panels meet.
-      if(long){
-        const fold=sv("circle",{cx:pose.ex,cy:pose.ey,r:4.7,fill:top},fore);
-        tween(fold,"ex","cx");tween(fold,"ey","cy");
-      }
-      const palm=sv("ellipse",{cx:pose.hx,cy:pose.hy,rx:4.7,ry:4.2,fill:"#eec4a2",stroke:"#b98f72","stroke-width":.6},fore);
+      const sleeve=long?"full":"short";
+      segment(sleeve,12.4,edge);segment(sleeve,11,top);
+      sv("circle",{cx:S[0],cy:S[1],r:6.25,fill:top},arm);
+      segment("hem",11,trim,"butt");
+      const palm=sv("circle",{cx:pose.hx,cy:pose.hy,r:4.5,fill:"#eec4a2",stroke:"#b98f72","stroke-width":.6},arm);
       tween(palm,"hx","cx");tween(palm,"hy","cy");
     };
     const will = (pose=null,seated=false) => {
@@ -17324,13 +17350,13 @@ window.__ao3WillClothes = (() => {
       let MK = null;
       if(mike&&!robe&&st.pj&&st.pj!==4&&surprise("twins"))bits().match=st.pj;
       const gift = mike === "comic" || mike === "cocoa" || mike === "brush";
-      if(tending)MK=[165,66,-4];
+      if(tending)MK=[146,62,-4];
       else if(mike==="cold")MK=[158,67,-3];
       else if(mike==="lean")MK=[148,59,5];
-      else if (mike === "hug") MK = [128, 66, -15];
+      else if (mike === "hug") MK = [134, 64, -15];
       else if (gift) MK = [158, 66, -5];          // beside Will, holding out what he brought
       else if (mike) {
-        const [tx, ty, tilt] = mike === "brow" ? [113,37,-31] : mike === "forehead" ? [106, 38.5, -23] : [119, 49, -5];
+        const [tx, ty, tilt] = mike === "brow" ? [113,37,-31] : mike === "forehead" ? [106, 38.5, -23] : [121, 46, -5];
         const r = tilt * Math.PI / 180, dx = LIPS[0], dy = LIPS[1] + 8;          // the head turns about (0, -8)
         MK = [tx - 1.25 * (dx * Math.cos(r) - dy * Math.sin(r)), ty - 1.25 * (dx * Math.sin(r) + dy * Math.cos(r) - 8), tilt];
       }
@@ -17554,12 +17580,12 @@ window.__ao3WillClothes = (() => {
       const hairBase = head.querySelector('path[fill="#3c2821"]');
       const faceGroup = hairBase?.parentNode.parentNode || head;
       const fluff = transform => { const c = hairBase.cloneNode(); const g2 = sv("g", { transform }, null); g2.appendChild(c); hairBase.parentNode.insertBefore(g2, hairBase); };
-      const flick = d => sv("path", { d, fill: "none", stroke: "#4a3127", "stroke-width": 1.3, "stroke-linecap": "round" }, head);
+      const flick = d => sv("path", { d, fill: "none", stroke: "#4a3127", "stroke-width": 1.3, "stroke-linecap": "round" }, faceGroup);
       if (hairBase && !wrapped && !st.wet && !underWater) {
         if (st.fluffy) fluff("translate(0 -20) scale(1.05 1.065) translate(0 20)");          // towel-dried: even, soft volume
         else if (st.hair < 3) {                                                            // bedhead: a bit lopsided, with a stray or two the brush takes away
           fluff(`translate(0 -28) rotate(${[7, 5, 3][st.hair]}) scale(1.04) translate(0 28)`);
-          ["M-14 -42.5 q-4 -3 -7 0", "M2 -46.5 q1 -4 5 -4", "M17 -39 q4 -2 5 2"].slice(st.hair).forEach(flick);
+          ["M-10 -38 Q-15 -44 -19 -40", "M1 -42 Q2 -48 7 -48", "M12 -36 Q18 -41 21 -36"].slice(st.hair).forEach(flick);
         }
       }
       if(wrapped){
@@ -17578,26 +17604,26 @@ window.__ao3WillClothes = (() => {
       }
       if (hoodUp) hoodFront(sv("g",{transform:"translate(100 80) scale(1.25)"},root),robe);
       if (tool === "brush" && st.springs > 0) {
-        const tuft = sv("g", {class:"wr-cowlick",transform:"translate(4 -44)"}, head);
+        const tuft = sv("g", {class:"wr-cowlick",transform:"translate(4 -44)"}, faceGroup);
         tuft.innerHTML = `<path d="M-5 1Q-9 -14 5 -12Q10 -11 8 -6Q6 -4 5 -7Q3 -12 0 -7L2 1" fill="#432b22"/>
           <path d="M-3 -2Q-4 -9 2 -10" fill="none" stroke="#674635" stroke-width="1" stroke-linecap="round"/>
           <path d="M-10 -10l-3 -3M11 -12l2 -3M12 -7l4 -1" stroke="#ffe8ab" stroke-width="1.1" stroke-linecap="round"/>`;
         if (!still) sv("animateTransform",{attributeName:"transform",additive:"sum",type:"scale",values:"1 .12;1 1.15;1 .85;1 1",dur:".5s"},tuft);
       }
-      if (!st.face && pose?.mode!=="mask") [[8, -17, 2.4], [11, -19, 1.3]].forEach(([cx, cy, r]) => sv("circle", { cx, cy, r, fill: "#6a5a4a", opacity: scrubbed >= 110 ? 0.22 : 0.5 }, head));
+      if (!st.face && pose?.mode!=="mask") [[8, -17, 2.4], [11, -19, 1.3]].forEach(([cx, cy, r]) => sv("circle", { cx, cy, r, fill: "#6a5a4a", opacity: scrubbed >= 110 ? 0.22 : 0.5 }, faceGroup));
       if (closeUp()) careFace(head, root);
       if (tears || bright) moodFace(faceGroup, root);
       if (kissed)          // your kiss, left on the cheek you tapped for a moment
-        sv("path", { d: "M-3.4 0 Q-2.2 -2.6 0 -1.1 Q2.2 -2.6 3.4 0 Q0 3.6 -3.4 0 Z M-3.4 0 Q0 1 3.4 0", fill: "#d9566f", opacity: 0.7, transform: `translate(${kissed * 10} -18) rotate(${kissed * -14}) scale(.7)` }, head);
+        sv("path", { d: "M-3.4 0 Q-2.2 -2.6 0 -1.1 Q2.2 -2.6 3.4 0 Q0 3.6 -3.4 0 Z M-3.4 0 Q0 1 3.4 0", fill: "#d9566f", opacity: 0.7, transform: `translate(${kissed * 10} -18) rotate(${kissed * -14}) scale(.7)` }, faceGroup);
       const drops = [[-17, -30], [15, -38], [-4, -47], [21, -19]];
-      drops.slice(0, wrapped ? 0 : underWater ? 4 : st.wet || 0).forEach(([x, y]) => sv("path", { d: `M${x} ${y} q3 4.4 0 6 q-3 -1.6 0 -6 Z`, fill: "#bfe0ff" }, head));      // still-wet hair
+      drops.slice(0, wrapped ? 0 : underWater ? 4 : st.wet || 0).forEach(([x, y]) => sv("path", { d: `M${x} ${y} q3 4.4 0 6 q-3 -1.6 0 -6 Z`, fill: "#bfe0ff" }, faceGroup));      // still-wet hair
       // warm cocoa: blow, sip, then a milk moustache that stays until you wipe it
       if (act === "blow") {
-        sv("ellipse", { cx: 0, cy: -13.2, rx: 4.6, ry: 2.4, fill: "#ecc6a6" }, head);
-        sv("circle", { cx: 0, cy: -13, r: 1.3, fill: "#8a3f42" }, head);
+        sv("ellipse", { cx: 0, cy: -13.2, rx: 4.6, ry: 2.4, fill: "#ecc6a6" }, faceGroup);
+        sv("circle", { cx: 0, cy: -13, r: 1.3, fill: "#8a3f42" }, faceGroup);
       }
       if (!pose && st.milk && act !== "sip" && act !== "blow" && !underWater)
-        sv("path", { d: "M-4.4 -14.6 Q-3.6 -17.4 -1.4 -16.4 Q0 -17.6 1.4 -16.4 Q3.6 -17.4 4.4 -14.6 Q2.4 -15.4 0 -14.8 Q-2.4 -15.4 -4.4 -14.6 Z", fill: "#fffaf0", stroke: "#d9c7a8", "stroke-width": 0.35, "stroke-linejoin": "round" }, head);
+        sv("path", { d: "M-4.4 -14.6 Q-3.6 -17.4 -1.4 -16.4 Q0 -17.6 1.4 -16.4 Q3.6 -17.4 4.4 -14.6 Q2.4 -15.4 0 -14.8 Q-2.4 -15.4 -4.4 -14.6 Z", fill: "#fffaf0", stroke: "#d9c7a8", "stroke-width": 0.35, "stroke-linejoin": "round" }, faceGroup);
       if (cocoa) {
         const big3 = big, y = act === "nibble" ? -12 : act === "sip" ? -6 : 24;
         const [cloth, edge] = robe ? [robe.cloth,robe.edge] : pj || ["url(#bs-plaid)", "#5a2e3c"];
@@ -17634,9 +17660,9 @@ window.__ao3WillClothes = (() => {
       }
       // sleepy reactions
       if (act === "yawn") {
-        sv("ellipse", { cx: 0, cy: -13.2, rx: 4.6, ry: 2.4, fill: "#ecc6a6" }, head);      // hide the smile underneath
-        sv("ellipse", { cx: 0, cy: -13, rx: 1.9, ry: 2.2, fill: "#8a3f42", stroke: "#6b2f33", "stroke-width": 0.5 }, head);      // a tiny round "o"
-        sv("ellipse", { cx: 0, cy: -11.9, rx: 1.1, ry: 0.7, fill: "#e0959a" }, head);
+        sv("ellipse", { cx: 0, cy: -13.2, rx: 4.6, ry: 2.4, fill: "#ecc6a6" }, faceGroup);      // hide the smile underneath
+        sv("ellipse", { cx: 0, cy: -13, rx: 1.9, ry: 2.2, fill: "#8a3f42", stroke: "#6b2f33", "stroke-width": 0.5 }, faceGroup);      // a tiny round "o"
+        sv("ellipse", { cx: 0, cy: -11.9, rx: 1.1, ry: 0.7, fill: "#e0959a" }, faceGroup);
       }
       if (act === "cling" && blanket) {          // wrapped up: no arm comes out; his hand stays where it holds the blanket and closes round your finger
         const g = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
@@ -17650,7 +17676,7 @@ window.__ao3WillClothes = (() => {
         const [cloth, edge] = robe ? [robe.cloth,robe.edge] : pj || ["url(#bs-plaid)", "#5a2e3c"];
         const arm = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
         const limb = (d, w, c) => sv("path", { d, fill: "none", stroke: c, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, arm);
-        const d = act === "rub" ? (loose?"M19 3 L28 1 L10 -17":"M19 3 L27 22 L10 -17") : "M19 3 L29 24 L43 31";
+        const d = act === "rub" ? (loose?"M19 3 L27 6 Q35 9 30 3 L10 -17":"M19 3 L29 10 Q34 13 30 7 L10 -17") : "M19 3 L29 24 L43 31";
         if (big2) { const fore = act === "rub" ? "M28 31 L10 -17" : "M28 31 L43 31"; limb(fore, 7.6, "#b98f72"); limb(fore, 6.4, "#ecc6a6"); } else { limb(d, loose?14:9.4, edge); limb(d, loose?12.6:8, cloth); }
         if (act === "rub") {
           const fist = sv("g", {}, arm);
@@ -17699,16 +17725,30 @@ window.__ao3WillClothes = (() => {
           sv("ellipse", { cx: sd * 12, cy: foot - 4, rx: 8, ry: 4.4, fill: "#e8e4da", stroke: "#8a7f6a", "stroke-width": 0.7 }, b);
         });
         // for a kiss his near arm is simply hidden behind Will's back; the other rests at his side
-        const hugging2 = mike === "hug";
-        if (!hugging2) teeArm(b, [21, 7], [30, 31], [31, 54]);
+        const hugging2 = mike === "hug", caring=tending||mike==="brow";
+        if (!hugging2&&!caring) teeArm(b, [21, 7], [30, 31], [31, 54]);
         if(match)torsoA(sv("g",{transform:"scale(1.11 1.07)","data-twins":st.pj},b));else torsoB(b);
-        if (!hugging2) hand(b, [31, 55]);
+        if (!hugging2&&!caring) hand(b, [31, 55]);
         // head: the neck stays behind Will, only the head itself comes round in front
         const tmp = sv("g", {}, f);
         headB(tmp, { head: [0, 0, tilt], turn: -1, mood: mike==="cold"?"o":hugging2 || gift || closeVisit ? "smile" : "kiss", ownLips: !gift&&!closeVisit, eyes: gift||tending||mike==="cold" ? "open" : "closed", blush: !gift });
         while (tmp.children.length > 1) b.appendChild(tmp.firstChild);
+        if(!still&&(hugging2||mike==="side"||mike==="forehead")){
+          for(const layer of [behind,front]){
+            sv("animateTransform",{attributeName:"transform",type:"translate",values:"16 4;3 1;0 0",dur:".58s",fill:"freeze"},layer);
+            sv("animate",{attributeName:"opacity",from:0,to:1,dur:".2s",fill:"freeze"},layer);
+          }
+        }
+        if(caring)mikeCareArm(f,mike,top,edge,trim,long);
+        if(mike==="brow"&&!still){
+          const lean=(node,type,from,to)=>sv("animateTransform",{
+            attributeName:"transform",type,from,to,dur:".42s",fill:"freeze",
+            calcMode:"spline",keyTimes:"0;1",keySplines:".25 0 .28 1"
+          },node);
+          for(const layer of [behind,front])lean(layer,"translate",(146-mx)+" "+(62-my),"0 0");
+          lean(tmp,"rotate",(-4-tilt)+" 0 -8","0 0 -8");
+        }
         if(closeVisit){
-          if(tending)mikeCareArm(b,f,mike==="smooth",top,edge,trim,long);
           if(mike==="cold"&&!still)for(const layer of [behind,front]){
             const jump=sv("g",{"data-jump":"1"});
             while(layer.firstChild)jump.appendChild(layer.firstChild);
@@ -17716,7 +17756,8 @@ window.__ao3WillClothes = (() => {
             sv("animateTransform",{attributeName:"transform",type:"translate",values:"0 0;0 0;3 -9;1 -2;0 0",keyTimes:"0;.49;.64;.82;1",dur:"1.18s",fill:"freeze"},jump);
           }
         }else if (hugging2) {          // one arm comes round Will's front, bent at the elbow, at a true arm's length
-          const S = [20, 9], E = local(143, 110), H = local(108, 107);
+          // With a toy between them his hand rests on Will’s upper arm.
+          const S = [20, 9], E = local(146, 108), H = st.hug ? local(120, 99) : local(110, 106);
           const k = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
           const bend = `M${S} L${k(S, E, 0.72)} Q${E} ${k(E, H, 0.3)} Q${k(E, H, 0.65)} ${H}`;          // a soft elbow
           line(f, bend, 9, "#b98f72"); line(f, bend, 7.8, "#eec4a2");
@@ -17756,7 +17797,7 @@ window.__ao3WillClothes = (() => {
           }
           hand(f, H);
         } else {          // puckered lips, right where they meet Will
-          const lips = sv("g", { transform: `rotate(${tilt} 0 -8) translate(${LIPS})` }, f);
+          const lips = sv("g", { transform: `rotate(${tilt} 0 -8) translate(${LIPS})` }, tmp);
           sv("path", { d: "M1.2 -1.9 Q-1.5 -1.7 -0.1 0 Q-1.5 1.7 1.2 1.9 Q2.4 0 1.2 -1.9 Z", fill: "#d98a84", opacity: 0.55 }, lips);          // a soft touch of lip colour
           line(lips, "M1.2 -1.9 Q-1.8 -1.7 -0.1 0 Q-1.8 1.7 1.2 1.9", 0.95, "#7a3a30");          // a little pucker, the same line as their other mouths
         }
@@ -20013,8 +20054,6 @@ window.__ao3WillClothes = (() => {
           mike="smooth";draw();say.textContent="Mike smooths a stray lock of hair back into place.";
           later(1350,()=>{
             mike="brow";draw();
-            if(!still)for(const layer of art.querySelectorAll(".wr-mike"))layer.animate(
-              [{transform:"translate(39px, 3px)"},{transform:"translate(0,0)"}],{duration:420,easing:"ease-out"});
             say.textContent="A soft kiss on his forehead. “Night, Will.”";
             later(430,()=>{SFX.smooch();hearts(113,35,3);later(1350,done);});
           });
@@ -20039,8 +20078,8 @@ window.__ao3WillClothes = (() => {
       }
       const [kind, line] = [["forehead", "Mike slips in and kisses Will’s forehead. “Night, Will.”"], ["side", "Mike comes in and presses a kiss to the side of Will’s head."], ["hug", "Mike comes in and gives Will a little hug. Will leans into him."]][mikeN++ % 3];
       clearTimeout(mikeT); mike = kind;
-      setTimeout(() => { art.querySelectorAll(".wr-mike").forEach(n => n.animate([{ transform: "translateX(70px)", opacity: 0 }, { transform: "translateX(0px)", opacity: 1 }], { duration: 700, easing: "ease-out" })); SFX.cuddle(); });
-      setTimeout(() => { if (back.isConnected && mike) hearts(mike === "side" ? 124 : 104, mike === "side" ? 38 : 30, 3); }, 750);
+      SFX.cuddle();
+      setTimeout(() => { if (back.isConnected && mike===kind) hearts(kind === "side" ? 124 : 104, kind === "side" ? 38 : 30, 3); }, 750);
       mikeT = setTimeout(() => { if (!back.isConnected) return; mike = ""; markDone("goodnight");
         if (kind !== "hug" && surprise("again")) {
           moment = "again";
@@ -21050,7 +21089,7 @@ window.__ao3WillClothes = (() => {
     const bedHints={
       water:"Drag the glass to his lips and hold, or tap it for three sips.",
       stretch:"Tap a hand or pull it up for a big stretch.",
-      outfit:"Tap a sweater or drag it onto Will to try it on for tomorrow.",
+      outfit:"Tap an outfit or drag it onto Will to try it on for tomorrow.",
       pillow:"Tap a scent or drag it to the pillow. Tap the pillow to fluff it.",
     };
     const changeBed=mode=>{
@@ -21085,20 +21124,20 @@ window.__ao3WillClothes = (() => {
     });
     box.addEventListener("keydown",e=>{if(bedside&&e.key==="Escape"){e.preventDefault();bedKeys[4].click();}});
     const saveBits=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch{} updateButtons();};
-    // The mirror is a separate daytime figure. Trying on a sweater
+    // The mirror is a separate daytime figure. Trying on an outfit
     // never changes his bedtime clothes, socks or the toy he's holding.
     const dressMirror=(host,index)=>{
       host.replaceChildren();
       const svg=sv("svg",{viewBox:"0 0 240 155",style:"display:block;width:100%;height:100%","aria-hidden":"true"},host);
       svg.innerHTML='<defs><linearGradient id="wr-mirror" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#f8e5cb"/><stop offset="1" stop-color="#b9999d"/></linearGradient><pattern id="wr-fit" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d8c9b0"/><path d="M0 1H16M0 6H16" stroke="#8a2c44"/><path d="M0 3H16" stroke="#2b3862" stroke-width="2"/></pattern></defs><path d="M64 150V58A56 54 0 0 1 176 58V150Z" fill="#ae734e" stroke="#5b3529" stroke-width="2"/><path d="M69 147V58A51 49 0 0 1 171 58V147Z" fill="url(#wr-mirror)" stroke="#ebbf8f" stroke-width="2"/><path d="M71 75L132 12M73 87L143 17M142 143L169 115" stroke="#fff" opacity=".23" stroke-width="4"/><path d="M93 148q-22 0-22-17V90M148 148q21 0 21-17V82" fill="none" stroke="#9e7272" opacity=".4"/><ellipse cx="120" cy="142" rx="33" ry="3" fill="#74495455"/>';
-      if(index!=null)clothes.style(svg.querySelector("pattern"),index);
+      clothes.style(svg.querySelector("pattern"),index??3);
       const model=sv("g",{transform:"translate(120 49) scale(.64)","data-try-on":index??"day"},svg);
       setPj(false);
       for(const sd of [-1,1]){
         const a=sv("g",{transform:"scale("+sd+" 1)"},model);
         a.innerHTML='<path d="M1 51L22 51L17 137H6Z" fill="#3f5878" stroke="#273b5f"/><path d="M19 65L15 130M6 130H17" fill="none" stroke="#bca987" stroke-dasharray="2 2"/><path d="M6 136H17Q25 140 21 146H5Z" fill="#fff0de" stroke="#654247"/>';
       }
-      torsoA(model);
+      torsoA(model,index??3);
       model.querySelector('[fill="url(#bs-plaid)"]').setAttribute("fill","url(#wr-fit)");
       for(const sd of [-1,1]){
         const a=sv("g",{transform:"scale("+sd+" 1)"},model);
@@ -21152,10 +21191,11 @@ window.__ao3WillClothes = (() => {
       bedLayer.style.background="linear-gradient(155deg,"+C_WALL+","+C_BOX+")";
       const grid=el("div","display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;position:absolute;inset:4% 2%;align-items:center","",bedLayer);
       const scents=[["Lavender","#b4a1db","Little purple flowers, like the ones by the porch."],["Vanilla","#edc599","“It smells like cookies.”"],["Chamomile","#bac784","“Just like Mom’s tea.”"]];
-      const area=el("button","position:absolute;display:block;box-sizing:border-box;top:1%;left:3%;width:94%;height:"+(outfit?"60%":"52%")+";margin:0;padding:0;min-height:0;appearance:none;background:transparent;border:0;cursor:pointer;touch-action:none","",bedLayer);
+      const area=el("button","position:absolute;display:block;box-sizing:border-box;top:1%;left:3%;width:94%;height:"+(outfit?"50%":"52%")+";margin:0;padding:0;min-height:0;appearance:none;background:transparent;border:0;cursor:pointer;touch-action:none","",bedLayer);
       area.type="button";area.dataset.bedTarget=mode;
       area.setAttribute("aria-label",outfit?"Try on tomorrow’s outfit":"Fluff the pillow");
-      grid.style.top=outfit?"62%":"54%";grid.style.bottom="2%";
+      grid.style.top=outfit?"52%":"54%";grid.style.bottom="2%";
+      if(outfit)Object.assign(grid.style,{gridTemplateColumns:"repeat(4,minmax(0,1fr))",gridTemplateRows:"repeat(2,minmax(0,1fr))",gap:"4px"});
       if(!outfit){
         const pillow=sv("svg",{viewBox:"0 0 210 96",style:"display:block;width:100%;height:100%"},area);
         pillow.innerHTML='<ellipse cx="106" cy="82" rx="76" ry="9" fill="#130f2344"/><path d="M25 21Q18 7 37 15Q98 2 170 15Q193 6 184 25Q191 49 182 68Q192 87 169 79Q110 91 39 80Q17 88 26 70Q17 46 25 21Z" fill="#e1cdd4" stroke="#9e838e" stroke-width="2"/><path d="M33 23Q100 8 176 23Q183 48 174 72Q104 84 34 71Q25 51 33 23Z" fill="#fff2e4" stroke="#c397a6" stroke-dasharray="3 2"/><path d="M34 25l12 10m129-11-12 9M36 69l10-8m128 9-11-8" stroke="#e9cfc5" stroke-width="3"/><path d="M110 32a15 15 0 1 0 8 23q-21 1-8-23" fill="#dfad69"/><path d="M120 32l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#e8bd7f"/>';
@@ -21204,7 +21244,7 @@ window.__ao3WillClothes = (() => {
         audio();giveSpace();selected=i;indicate(i);
         if(outfit){
           clothes.plan(i);dressMirror(area,i);SFX.rustle();
-          say.textContent=clothes.outfits[i][0]+" and jeans for tomorrow. Tap the mirror to see tonight’s pyjamas.";
+          say.textContent=clothes.outfits[i][0]+" and jeans for tomorrow. Tap the mirror to compare.";
           area.setAttribute("aria-label","Switch between tomorrow’s outfit and tonight’s clothes");
         }else spray(i,point);
         saveBits();
@@ -21235,6 +21275,19 @@ window.__ao3WillClothes = (() => {
         if(outfit){
           icon.innerHTML='<defs><pattern id="wr-fold-'+i+'" width="16" patternUnits="userSpaceOnUse"/></defs><rect x="14" y="46" width="72" height="55" rx="7" fill="#3f5878" stroke="#243754"/><path d="M15 90H85M47 95H84" stroke="#deb684" stroke-dasharray="3 2"/><g stroke="'+deep+'" stroke-width="1.5" fill="url(#wr-fold-'+i+')"><rect x="13" y="17" width="74" height="69" rx="8"/><path d="M16 45L70 63L64 80L12 65Q7 60 16 45Z"/><path d="M86 46L30 62L34 79L86 67Q94 62 86 46Z"/></g><path d="M32 17Q50 42 68 17Z" fill="'+deep+'" stroke="'+pale+'" stroke-width="4"/><path d="M31 62l4 17" stroke="'+deep+'" stroke-width="8"/>';
           clothes.style(icon.querySelector("pattern"),i);
+          Object.assign(b.style,{order:i===3?"-1":"0",padding:"1px",minWidth:"0",gap:"0",gridTemplateRows:"minmax(0,1fr) 16px",fontSize:"clamp(10px,3vw,13px)"});
+          icon.setAttribute("viewBox","6 10 88 95");
+          if(i===3)icon.querySelector('path[d^="M32 17"]').setAttribute("stroke","#2b3862");
+          if(i>=4){
+            // Place the embroidery under both folded sleeves.
+            const badge=sv("g",{transform:"translate(50 28) scale(.83)"});
+            clothes.detail(badge,i);
+            const fabric=icon.querySelector("g[fill]");
+            fabric.insertBefore(badge,fabric.children[1]);
+            badge.setAttribute("stroke","none");
+            badge.setAttribute("fill","none");
+            if(i===5)badge.querySelector("path").setAttribute("d","M0 0V34");
+          }
         }else{
           icon.innerHTML='<path d="M42 35V20H32V14H56V35" stroke="#f4dbb8" stroke-width="2" fill="#c5986e"/><rect x="36" y="26" width="28" height="15" rx="4" fill="#f3d9b8"/><rect x="23" y="37" width="54" height="63" rx="15" stroke="#fff4dd" stroke-width="2" fill="'+base+'"/><path d="M31 58V51Q31 45 39 45" stroke="#fff9" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="50" cy="70" r="17" fill="#fff2d9"/><path d="M50 82Q47 67 56 60M50 78Q37 78 39 68Q47 70 50 78" stroke="#63866b" stroke-width="2" fill="#77987b"/>';
           for(let j=0;j<6;j++)sv("ellipse",{cx:54,cy:59,rx:2.4,ry:4,transform:"rotate("+j*60+" 54 64)",fill:["#9072bc","#e6af70","#fff"][i]},icon);
@@ -22573,7 +22626,7 @@ window.__ao3WillClothes = (() => {
         ["m", "…We didn’t hear that.", { b: { mood: "smirk", look: -1 } }],
         ["w", "Mike. We definitely heard that. Five more minutes, though.", { a: { mood: "smile", eyes: "happy", blush: true, look: 1 }, hearts: 2 }],
         ["n", "Not asleep any more, not getting up either. The whole house wakes up around them.", { ms: 2600 }],
-        ["n", sweater ? "Will reaches for the "+sweater.toLowerCase()+" sweater you laid out for him." : "Five minutes later, the comforter starts to heave. Yesterday’s clothes get fished off the floor.", { heave: true, jig: true, ms: 2200, a: { dy: 22, mood: "o", L: "lap", R: "lap" }, b: { dy: 22, mood: "o", L: "lap", R: "lap" } }],
+        ["n", sweater ? "Will puts on the outfit you picked for him. “I like this one.”" : "Five minutes later, the comforter starts to heave. Yesterday’s clothes get fished off the floor.", { heave: true, jig: true, ms: 2200, a: { dy: 22, mood: "o", L: "lap", R: "lap" }, b: { dy: 22, mood: "o", L: "lap", R: "lap" } }],
         ["n", "Two rumpled heads surface, dressed for the day.", { pj: false, unpile: true, ms: 1800, a: { dy: 0, mood: "smile", look: 1 }, b: { dy: 0, mood: "smile", look: -1 } }]
       ], () => { headingDown = true; tid = setTimeout(briefThenBreakfast, reduce ? 400 : 1200); });
     };
@@ -26745,7 +26798,7 @@ window.__ao3WillClothes = (() => {
         ["m", "…She said my name.", { b: { mood: "smile", blush: true, look: -1 } }],
         ["w", "She always does. Five more minutes, though.", { a: { mood: "smile", eyes: "happy", blush: true, look: 1 }, hearts: 2 }],
         ["n", "Not asleep any more, not getting up either. The whole house wakes up around them: a pan, a radio, the smell of toast.", { ms: 2600 }],
-        ["n", sweater ? "Will reaches for the "+sweater.toLowerCase()+" sweater you laid out for him." : "Five minutes later, the comforter starts to heave. Yesterday’s clothes get fished off the floor.", { heave: true, jig: true, ms: 2200, a: { dy: 22, mood: "o", L: "lap", R: "lap" }, b: { dy: 22, mood: "o", L: "lap", R: "lap" } }],
+        ["n", sweater ? "Will puts on the outfit you picked for him. “I like this one.”" : "Five minutes later, the comforter starts to heave. Yesterday’s clothes get fished off the floor.", { heave: true, jig: true, ms: 2200, a: { dy: 22, mood: "o", L: "lap", R: "lap" }, b: { dy: 22, mood: "o", L: "lap", R: "lap" } }],
         ["n", "Two rumpled heads surface, dressed for the day.", { pj: false, unpile: true, ms: 1800, a: { dy: 0, mood: "smile", look: 1 }, b: { dy: 0, mood: "smile", look: -1 } }]
       ], () => { headingDown = true; tid = setTimeout(briefThenBreakfast, reduce ? 400 : 1200); });
     };
