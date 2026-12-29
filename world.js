@@ -17241,22 +17241,57 @@ window.__ao3WillClothes = (() => {
         }
       }
     };
-    const mikeCareArm=(f,groom,top,edge,trim,long)=>{
-      // Shoulder stays planted. Both outlines, cuff and palm follow the same keyframes.
-      const arm=sv("g",{"data-care":groom?"hair":"collar"},f);
-      const points=groom?[[-10,22,-30,6],[-1,-6,-25,-26],[-16,-18,-36,-36],[-16,-18,-41,-30]]
-        :[[-16,29,-26,13],[-12,26,-30,4],[-14,25,-34,6],[-10,22,-30,6]];
-      const frames=points.map(([x,y,u,v])=>({full:"M-19 6L"+x+" "+y+"L"+u+" "+v,upper:"M-19 6L"+x+" "+y,x:u,y:v}));
-      const last=frames.at(-1);
-      const tween=(node,key,attr)=>{if(!still)sv("animate",{attributeName:attr,values:frames.map(p=>p[key]).join(";"),dur:groom?"1.22s":"1.03s",fill:"freeze"},node);};
-      const seg=(key,width,c)=>tween(sv("path",{d:last[key],stroke:c,"stroke-width":width,"stroke-linecap":"round","stroke-linejoin":"round",fill:"none"},arm),key,"d");
-      if(!long){seg("full",8.7,"#b98f72");seg("full",7.5,"#eec4a2");}
-      const part=long?"full":"upper";
-      seg(part,12.4,edge);seg(part,11,top);
-      const hand=sv("circle",{cx:last.x,cy:last.y,r:4.6,fill:"#eec4a2",stroke:"#b98f72","stroke-width":.65},arm);
-      tween(hand,"x","cx");tween(hand,"y","cy");
+    // Mike's left sleeve belongs to the torso layer. The cuff and hand
+    // wrap around Will's temple, clear of his eyes and Mike's face.
+    const mikeCareArm=(body,front,groom,top,edge,trim,long)=>{
+      const shoulder=[-16,4];
+      const upper=sv("g",{"data-upper":groom?"hair":"collar"},body);
+      const fore=sv("g",{"data-care":groom?"hair":"collar"},front);
+      // Positions are in Mike's coordinates. The hand moves up the outside
+      // of Will's cheek, smooths the crown and slides back behind his head.
+      const keys=groom?[
+        [0,-11,22,-40,7],[.14,-10,20,-32,-1],[.3,-17,18,-30,-14],
+        [.46,-22,14,-33,-23],[.6,-27,9,-38,-27],
+        [.76,-26,10,-35,-25],[.92,-23,14,-32,-19],[1,-19,17,-30,-12]
+      ]:[
+        [0,-16,28,-30,15],[.34,-11,23,-38,8],[.63,-12,20,-42,6],
+        [.83,-11,21,-42,5],[1,-11,22,-40,7]
+      ];
+      const frames=keys.map(([t,x,y,hx,hy])=>{
+        const elbow=[x,y],hand=[hx,hy];
+        const at=(a,b,u)=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];
+        const seg=(a,b)=>"M"+a+"L"+b;
+        return {upper:seg(shoulder,elbow),fore:seg(elbow,at(elbow,hand,.9)),
+          short:seg(shoulder,at(shoulder,elbow,.74)),
+          hem:long?seg(at(elbow,hand,.66),at(elbow,hand,.83)):seg(at(shoulder,elbow,.61),at(shoulder,elbow,.75)),
+          hx,hy,ex:x,ey:y};
+      });
+      const pose=frames[still?(groom?4:2):frames.length-1];
+      const tween=(node,key,attr="d")=>{
+        if(!still)sv("animate",{attributeName:attr,values:frames.map(f=>f[key]).join(";"),
+          keyTimes:keys.map(k=>k[0]).join(";"),dur:groom?"1.29s":"1.16s",fill:"freeze"},node);
+      };
+      const segment=(parent,key,width,color,cap="round")=>tween(sv("path",{d:pose[key],stroke:color,
+        "stroke-width":width,"stroke-linecap":cap,fill:"none"},parent),key);
+      if(!long){
+        segment(upper,"upper",8.6,"#b98f72");segment(upper,"upper",7.5,"#eec4a2");
+      }
+      const sleeve=long?"upper":"short";
+      segment(upper,sleeve,12.2,edge);segment(upper,sleeve,10.8,top);
+      // Blend the root of the sleeve into his shirt at the shoulder seam.
+      sv("circle",{cx:shoulder[0],cy:shoulder[1],r:6.25,fill:top},upper);
+      if(!long)segment(upper,"hem",11,trim,"butt");
+      segment(fore,"fore",long?10.3:8.2,long?edge:"#b98f72");
+      segment(fore,"fore",long?9:7,long?top:"#eec4a2");
+      if(long)segment(fore,"hem",9.6,trim,"butt");
+      // Round the inside of the elbow where the two fabric panels meet.
+      if(long){
+        const fold=sv("circle",{cx:pose.ex,cy:pose.ey,r:4.7,fill:top},fore);
+        tween(fold,"ex","cx");tween(fold,"ey","cy");
+      }
+      const palm=sv("ellipse",{cx:pose.hx,cy:pose.hy,rx:4.7,ry:4.2,fill:"#eec4a2",stroke:"#b98f72","stroke-width":.6},fore);
+      tween(palm,"hx","cx");tween(palm,"hy","cy");
     };
-
     const will = (pose=null,seated=false) => {
       const wrapped=pose?.wrap||spa?.wrap;
       const cut = exposedCut();
@@ -17289,7 +17324,7 @@ window.__ao3WillClothes = (() => {
       let MK = null;
       if(mike&&!robe&&st.pj&&st.pj!==4&&surprise("twins"))bits().match=st.pj;
       const gift = mike === "comic" || mike === "cocoa" || mike === "brush";
-      if(tending)MK=[150,66,-4];
+      if(tending)MK=[165,66,-4];
       else if(mike==="cold")MK=[158,67,-3];
       else if(mike==="lean")MK=[148,59,5];
       else if (mike === "hug") MK = [128, 66, -15];
@@ -17673,7 +17708,7 @@ window.__ao3WillClothes = (() => {
         headB(tmp, { head: [0, 0, tilt], turn: -1, mood: mike==="cold"?"o":hugging2 || gift || closeVisit ? "smile" : "kiss", ownLips: !gift&&!closeVisit, eyes: gift||tending||mike==="cold" ? "open" : "closed", blush: !gift });
         while (tmp.children.length > 1) b.appendChild(tmp.firstChild);
         if(closeVisit){
-          if(tending)mikeCareArm(f,mike==="smooth",top,edge,trim,long);
+          if(tending)mikeCareArm(b,f,mike==="smooth",top,edge,trim,long);
           if(mike==="cold"&&!still)for(const layer of [behind,front]){
             const jump=sv("g",{"data-jump":"1"});
             while(layer.firstChild)jump.appendChild(layer.firstChild);
@@ -19804,7 +19839,7 @@ window.__ao3WillClothes = (() => {
       setTimeout(() => { const g = art.querySelector("svg"); if (g) g.animate([{ transform: "rotate(0deg) scale(.94)" }, { transform: "rotate(-1.6deg) scale(1)", offset: 0.3 }, { transform: "rotate(1.6deg)", offset: 0.65 }, { transform: "rotate(0deg)" }], { duration: 2800, easing: "ease-in-out" }); hearts(134, 62, 3); });
       return requested ? "“Can you hold me a little longer?” he asks quietly." : "You wrap him up in a hug. He tucks his head against you.";
     });
-    action("blanket", "🛌 blanket", () => {
+    action("blanket", "🧶 blanket", () => {
       if (st.towel) return "Let’s get him dressed first.";
       hold(""); hugging = false; blanket = !blanket; if (blanket) markDone("blanket"); SFX.rustle();
       if (blanket && difficult && !st.lightRequested) return askForLight()+" Stroke his hair to help him sleep.";
@@ -19979,7 +20014,7 @@ window.__ao3WillClothes = (() => {
           later(1350,()=>{
             mike="brow";draw();
             if(!still)for(const layer of art.querySelectorAll(".wr-mike"))layer.animate(
-              [{transform:"translate(23px, 3px)"},{transform:"translate(0,0)"}],{duration:420,easing:"ease-out"});
+              [{transform:"translate(39px, 3px)"},{transform:"translate(0,0)"}],{duration:420,easing:"ease-out"});
             say.textContent="A soft kiss on his forehead. “Night, Will.”";
             later(430,()=>{SFX.smooch();hearts(113,35,3);later(1350,done);});
           });
@@ -21004,22 +21039,23 @@ window.__ao3WillClothes = (() => {
 
     // Bedside uses the existing stage and swaps the controls in place.
     const clothes=window.__ao3WillClothes;
-    let bedside="", bedPointer=null, sipTimer=0, sips=0, lifted=0, liftFrame=0;
+    let bedside="", bedPointer=null, sipTimer=0, sips=0, lifted=0, liftFrame=0, glassFrame=0;
     const bedLayer=el("div","display:none;position:absolute;inset:0;touch-action:none;overflow:hidden;border-radius:12px","",stage);
     bedLayer.id="wr-bedside";
     const clearBedGesture=()=>{
       clearInterval(sipTimer);sipTimer=0;cancelAnimationFrame(liftFrame);
+      cancelAnimationFrame(glassFrame);glassFrame=liftFrame=0;
       bedPointer=null;sips=lifted=0;
     };
     const bedHints={
-      water:"Lift the glass to his lips and hold it there for three little sips.",
-      stretch:"Drag either hand upwards for a big stretch.",
-      outfit:"Which sweater should he wear with his jeans tomorrow?",
-      pillow:"Choose a scent to spritz his pillow.",
+      water:"Drag the glass to his lips and hold, or tap it for three sips.",
+      stretch:"Tap a hand or pull it up for a big stretch.",
+      outfit:"Tap a sweater or drag it onto Will to try it on for tomorrow.",
+      pillow:"Tap a scent or drag it to the pillow. Tap the pillow to fluff it.",
     };
     const changeBed=mode=>{
       clearBedGesture();
-      if(mode==="water"&&st.bedtimeDone?.water)sips=3;
+      if(mode==="water")sips=bits().sips??(st.bedtimeDone?.water?3:0);
       bedside=mode;hold("");act="";clearTimeout(actT);clearTimeout(visitT);
       bedLayer.replaceChildren();
       bedLayer.style.display=mode?"block":"none";
@@ -21049,14 +21085,79 @@ window.__ao3WillClothes = (() => {
     });
     box.addEventListener("keydown",e=>{if(bedside&&e.key==="Escape"){e.preventDefault();bedKeys[4].click();}});
     const saveBits=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch{} updateButtons();};
+    // The mirror is a separate daytime figure. Trying on a sweater
+    // never changes his bedtime clothes, socks or the toy he's holding.
+    const dressMirror=(host,index)=>{
+      host.replaceChildren();
+      const svg=sv("svg",{viewBox:"0 0 240 155",style:"display:block;width:100%;height:100%","aria-hidden":"true"},host);
+      svg.innerHTML='<defs><linearGradient id="wr-mirror" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#f8e5cb"/><stop offset="1" stop-color="#b9999d"/></linearGradient><pattern id="wr-fit" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d8c9b0"/><path d="M0 1H16M0 6H16" stroke="#8a2c44"/><path d="M0 3H16" stroke="#2b3862" stroke-width="2"/></pattern></defs><path d="M64 150V58A56 54 0 0 1 176 58V150Z" fill="#ae734e" stroke="#5b3529" stroke-width="2"/><path d="M69 147V58A51 49 0 0 1 171 58V147Z" fill="url(#wr-mirror)" stroke="#ebbf8f" stroke-width="2"/><path d="M71 75L132 12M73 87L143 17M142 143L169 115" stroke="#fff" opacity=".23" stroke-width="4"/><path d="M93 148q-22 0-22-17V90M148 148q21 0 21-17V82" fill="none" stroke="#9e7272" opacity=".4"/><ellipse cx="120" cy="142" rx="33" ry="3" fill="#74495455"/>';
+      if(index!=null)clothes.style(svg.querySelector("pattern"),index);
+      const model=sv("g",{transform:"translate(120 49) scale(.64)","data-try-on":index??"day"},svg);
+      setPj(false);
+      for(const sd of [-1,1]){
+        const a=sv("g",{transform:"scale("+sd+" 1)"},model);
+        a.innerHTML='<path d="M1 51L22 51L17 137H6Z" fill="#3f5878" stroke="#273b5f"/><path d="M19 65L15 130M6 130H17" fill="none" stroke="#bca987" stroke-dasharray="2 2"/><path d="M6 136H17Q25 140 21 146H5Z" fill="#fff0de" stroke="#654247"/>';
+      }
+      torsoA(model);
+      model.querySelector('[fill="url(#bs-plaid)"]').setAttribute("fill","url(#wr-fit)");
+      for(const sd of [-1,1]){
+        const a=sv("g",{transform:"scale("+sd+" 1)"},model);
+        a.innerHTML='<path d="M14 -4Q24 -3 26 9L31 45L21 46L17 10" fill="url(#wr-fit)" stroke="#583546" stroke-width=".8"/><path d="M21 43L31 42L31 47L21 48Z" fill="#2b3862"/><circle cx="26" cy="51" r="4.3" fill="#ecc6a6" stroke="#b98f72" stroke-width=".7"/>';
+      }
+      headA(model,{head:[0,0,index==null?0:4],eyes:index==null?"open":"happy",mood:index==null?"calm":"smile",blush:index!=null});
+      for(const [x,y,size] of [[50,74,5],[42,92,3],[186,47,5],[195,65,2.7]]){
+        sv("path",{transform:"translate("+x+" "+y+") scale("+size+")",d:"M0 -1.5Q.1 0 1 0Q.1 0 0 1.5Q-.1 0 -1 0Q-.1 0 0 -1.5",fill:"#ffdf9e"},svg);
+      }
+      if(index!=null&&!still)model.animate([{opacity:.55},{opacity:1}],{duration:220});
+    };
+    const bedDrag=(b,icon,area,outfit,activate)=>{
+      let drag=null,skipClick=false;
+      b.onpointerdown=e=>{
+        if(!e.isPrimary||e.button!==0||drag)return;
+        skipClick=false;
+        drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+        b.setPointerCapture(e.pointerId);
+      };
+      const target=e=>{
+        const r=area.getBoundingClientRect();
+        return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top-10&&e.clientY<=r.bottom+10;
+      };
+      b.onpointermove=e=>{
+        if(!drag||drag.id!==e.pointerId)return;
+        const x=e.clientX-drag.x,y=e.clientY-drag.y;
+        if(!drag.moved&&Math.hypot(x,y)<6)return;
+        drag.moved=true;
+        const r=icon.getBoundingClientRect();
+        if(!drag.cx){drag.cx=r.x+r.width/2;drag.cy=r.y+r.height/2;}
+        b.style.zIndex=3;b.style.overflow="visible";
+        icon.style.transformOrigin="50% 50%";
+        icon.style.transform="translate("+(e.clientX-drag.cx)+"px,"+(e.clientY-drag.cy-(outfit?12:0))+"px) scale(.78) rotate("+(outfit?-6:15)+"deg)";
+        area.style.filter=target(e)?"drop-shadow(0 0 7px #ffe2ae)":"";
+      };
+      const release=e=>{
+        if(!drag||e.pointerId!==drag.id)return;
+        const moved=drag.moved;drag=null;
+        b.style.zIndex="";b.style.overflow="";icon.style.transform="";area.style.filter="";
+        if(!moved)return;
+        skipClick=true;setTimeout(()=>{skipClick=false;},350);
+        if(e.type==="pointerup"&&target(e))activate(e);
+        else say.textContent=outfit?bedHints.outfit:bedHints.pillow;
+      };
+      b.onpointerup=b.onpointercancel=b.onlostpointercapture=release;
+      b.onclick=e=>{if(skipClick&&e.detail){skipClick=false;return;}activate(null);};
+    };
+
     const bedChoices=mode=>{
       const outfit=mode==="outfit";
       bedLayer.style.background="linear-gradient(155deg,"+C_WALL+","+C_BOX+")";
       const grid=el("div","display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;position:absolute;inset:4% 2%;align-items:center","",bedLayer);
       const scents=[["Lavender","#b4a1db","Little purple flowers, like the ones by the porch."],["Vanilla","#edc599","“It smells like cookies.”"],["Chamomile","#bac784","“Just like Mom’s tea.”"]];
+      const area=el("button","position:absolute;display:block;box-sizing:border-box;top:1%;left:3%;width:94%;height:"+(outfit?"60%":"52%")+";margin:0;padding:0;min-height:0;appearance:none;background:transparent;border:0;cursor:pointer;touch-action:none","",bedLayer);
+      area.type="button";area.dataset.bedTarget=mode;
+      area.setAttribute("aria-label",outfit?"Try on tomorrow’s outfit":"Fluff the pillow");
+      grid.style.top=outfit?"62%":"54%";grid.style.bottom="2%";
       if(!outfit){
-        grid.style.top="50%";
-        const pillow=sv("svg",{viewBox:"0 0 210 96",style:"position:absolute;top:1%;width:100%;height:48%"},bedLayer);
+        const pillow=sv("svg",{viewBox:"0 0 210 96",style:"display:block;width:100%;height:100%"},area);
         pillow.innerHTML='<ellipse cx="106" cy="82" rx="76" ry="9" fill="#130f2344"/><path d="M25 21Q18 7 37 15Q98 2 170 15Q193 6 184 25Q191 49 182 68Q192 87 169 79Q110 91 39 80Q17 88 26 70Q17 46 25 21Z" fill="#e1cdd4" stroke="#9e838e" stroke-width="2"/><path d="M33 23Q100 8 176 23Q183 48 174 72Q104 84 34 71Q25 51 33 23Z" fill="#fff2e4" stroke="#c397a6" stroke-dasharray="3 2"/><path d="M34 25l12 10m129-11-12 9M36 69l10-8m128 9-11-8" stroke="#e9cfc5" stroke-width="3"/><path d="M110 32a15 15 0 1 0 8 23q-21 1-8-23" fill="#dfad69"/><path d="M120 32l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#e8bd7f"/>';
       }
       const list=outfit?clothes.outfits:scents;
@@ -21065,9 +21166,71 @@ window.__ao3WillClothes = (() => {
         b.style.background=i===j?"#9b586991":"#160e224d";
         b.lastChild.textContent=(i===j?"✓ ":"")+list[j][0];
       });
+      let selected=outfit?clothes.planned():scents.findIndex(v=>v[0]===bits().scent);
+      const pillowArt=!outfit&&area.firstElementChild;
+      const puff=()=>{
+        if(!still)pillowArt.animate([{transform:"scale(1)"},{transform:"scale(1.05,.82)"},{transform:"scale(.97,1.08)"},{transform:"scale(1)"}],{duration:480,easing:"ease-out"});
+        SFX.rustle();
+      };
+      const spray=(index,point)=>{
+        const [name,base,reply]=scents[index];
+        bits().scent=name;markDone("pillow");
+        hiss("highpass",3500,.04,.32,.01,.09);
+        say.textContent=name+" on his pillow. "+reply;
+        const pic=pillowArt;
+        const spot=point&&new DOMPoint(point.clientX,point.clientY).matrixTransform(pic.getScreenCTM().inverse());
+        const x=spot?Math.max(51,Math.min(159,spot.x)):105,y=spot?Math.max(32,Math.min(64,spot.y)):47;
+        pic.querySelector("[data-spray]")?.remove();
+        const mist=sv("g",{"data-spray":name},pic);
+        for(let k=0;k<23;k++){
+          const a=k*2.4,r=Math.sqrt(k+1)*7.4;
+          const dx=Math.cos(a)*r,dy=Math.sin(a)*r*.58;
+          const dot=sv("circle",{cx:x+dx,cy:y+dy,r:1+k%3*.55,fill:base,opacity:.83},mist);
+          if(!still)dot.animate([{transform:"translate("+((spot?0:index*67-67)-dx)+"px,"+(spot?10-dy:91-y-dy)+"px)",opacity:0},
+            {offset:.42,transform:"translate(0,0)",opacity:.93},{transform:"translate(0,-12px)",opacity:0}],{duration:970+12*k,fill:"forwards"});
+        }
+        sprigArt(base);
+      };
+      const sprigArt=base=>{
+        const pic=pillowArt;
+        let sprig=pic.querySelector("[data-sprig]");
+        if(!sprig)sprig=sv("g",{"data-sprig":"",transform:"translate(49 61) rotate(23)"},pic);
+        sprig.innerHTML='<path d="M0 5V-12M0 1Q-9 -2 -7 -6Q-3 -7 0 1M0 2Q5 -6 8 -4Q7 1 0 2" fill="#80976a" stroke="#698158" stroke-width=".75"/>';
+        for(let k=0;k<6;k++)sv("ellipse",{cx:0,cy:-14,rx:1.55,ry:3.1,fill:base,stroke:"#a1876c","stroke-width":.27,transform:"rotate("+k*60+" 0 -11)"},sprig);
+        sv("circle",{cx:0,cy:-11,r:2.1,fill:"#d39553"},sprig);
+      };
+      if(!outfit&&selected>=0)sprigArt(scents[selected][1]);
+      const choose=(i,point)=>{
+        audio();giveSpace();selected=i;indicate(i);
+        if(outfit){
+          clothes.plan(i);dressMirror(area,i);SFX.rustle();
+          say.textContent=clothes.outfits[i][0]+" and jeans for tomorrow. Tap the mirror to see tonight’s pyjamas.";
+          area.setAttribute("aria-label","Switch between tomorrow’s outfit and tonight’s clothes");
+        }else spray(i,point);
+        saveBits();
+      };
+      if(outfit)dressMirror(area,selected);
+      area.onclick=()=>{
+        audio();giveSpace();
+        if(outfit){
+          if(selected==null){say.textContent=bedHints.outfit;return;}
+          if(area.querySelector("[data-try-on]")){
+            const preview=sv("svg",{viewBox:"0 -2 200 282",style:"display:block;width:100%;height:100%"});
+            preview.innerHTML=will().replaceAll("bs-plaid","wr-night-preview");
+            area.replaceChildren(preview);
+            say.textContent="Tonight’s clothes. Tap again to see his morning outfit.";
+          }else{
+            dressMirror(area,selected);say.textContent=clothes.outfits[selected][0]+" is laid out for tomorrow.";
+          }
+          SFX.rustle();
+        }else{
+          puff();say.textContent="You fluff his pillow. "+(selected<0?"Pick a scent below.":"It smells like "+scents[selected][0].toLowerCase()+".");
+        }
+      };
+
       list.forEach(([name,base,deep,pale],i)=>{
         const b=el("button","display:grid;box-sizing:border-box;width:100%;height:100%;max-height:"+(outfit?190:148)+"px;grid-template-rows:minmax(0,1fr) 22px;gap:3px;align-items:center;border:1px solid;border-radius:14px;padding:5px 1px;color:#ffefdb;font:clamp(11px,3.3vw,14px)/1 Georgia,serif;cursor:pointer;margin:0","",grid);
-        b.type="button";b.dataset.choice=i;
+        b.type="button";b.dataset.choice=i;Object.assign(b.style,{position:"relative",minHeight:"0",touchAction:"none",userSelect:"none",WebkitTouchCallout:"none"});
         const icon=sv("svg",{viewBox:"0 0 100 110",style:"display:block;width:100%;height:100%;min-height:0;filter:drop-shadow(0 3px 2px #15081d44)"},b);
         if(outfit){
           icon.innerHTML='<defs><pattern id="wr-fold-'+i+'" width="16" patternUnits="userSpaceOnUse"/></defs><rect x="14" y="46" width="72" height="55" rx="7" fill="#3f5878" stroke="#243754"/><path d="M15 90H85M47 95H84" stroke="#deb684" stroke-dasharray="3 2"/><g stroke="'+deep+'" stroke-width="1.5" fill="url(#wr-fold-'+i+')"><rect x="13" y="17" width="74" height="69" rx="8"/><path d="M16 45L70 63L64 80L12 65Q7 60 16 45Z"/><path d="M86 46L30 62L34 79L86 67Q94 62 86 46Z"/></g><path d="M32 17Q50 42 68 17Z" fill="'+deep+'" stroke="'+pale+'" stroke-width="4"/><path d="M31 62l4 17" stroke="'+deep+'" stroke-width="8"/>';
@@ -21078,32 +21241,9 @@ window.__ao3WillClothes = (() => {
           sv("circle",{cx:54,cy:64,r:2.8,fill:"#df924c"},icon);
         }
         el("span","",name,b);
-        b.onclick=()=>{
-          audio();indicate(i);giveSpace();
-          if(outfit){
-            clothes.plan(i);SFX.rustle();
-            say.textContent="The "+name.toLowerCase()+" sweater and jeans are folded for tomorrow.";
-          }else{
-            bits().scent=name;markDone("pillow");
-            hiss("highpass",3500,.04,.32,.01,.09);
-            say.textContent=name+" on his pillow. "+deep;
-            const pic=bedLayer.lastElementChild;
-            pic.querySelector("[data-spray]")?.remove();
-            const mist=sv("g",{"data-spray":name},pic);
-            for(let k=0;k<23;k++){
-              const x=42+(k*37)%128,y=22+(k*23)%45;
-              const dot=sv("circle",{cx:x,cy:y,r:1+k%3*.55,fill:base,opacity:.83},mist);
-              if(!still){
-                sv("animate",{attributeName:"cx",from:38+i*67,to:x,dur:".58s",fill:"freeze"},dot);
-                sv("animate",{attributeName:"cy",from:94,to:y,dur:".58s",fill:"freeze"},dot);
-                sv("animate",{attributeName:"opacity",values:".8;1;0",dur:"1.4s",fill:"freeze"},dot);
-              }
-            }
-          }
-          saveBits();
-        };
+        bedDrag(b,icon,area,outfit,point=>choose(i,point));
       });
-      indicate(outfit?clothes.planned():scents.findIndex(v=>v[0]===bits().scent));
+      indicate(selected);
     };
     // Glass coordinates refer to the centre of its rim. A sip only counts
     // while the rim is at his lips. A partial drink can be resumed.
@@ -21117,38 +21257,114 @@ window.__ao3WillClothes = (() => {
         pic.insertBefore(table,pic.children[2]);
         const glass=sv("g",{"data-glass":"",transform:water?"translate(166 110)":"translate(0 -27)"},water?pic:table);
         glass.innerHTML='<path d="M-12 0L-10 24Q0 29 10 24L12 0" fill="#c9f3ff66" stroke="#e9fafc" stroke-width="1.3"/><path data-liquid="" fill="#88d5ed"/><path d="M-8 4L-7 19" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/><ellipse rx="12" ry="2.6" stroke="#ecffff" stroke-width="1.2" fill="#a5d7ed66"/>';
-        liquid(water?sips:3);
+        if(water){
+          const progress=sv("g",{"aria-hidden":"true"},pic);
+          for(let n=1;n<=3;n++)sv("circle",{"data-sip":n,cx:146+n*10,cy:97,r:2.55,stroke:"#cef1ff","stroke-width":.8},progress);
+          updateDrink();
+        }else glass.querySelector("[data-liquid]").setAttribute("d","M-9 19Q0 21 9 19L9 23Q0 27 -9 23Z");
       }
       if(bedside==="stretch")liftArms(lifted);
     };
-    const liquid=n=>{
-      const level=6+n*4.4;
-      art.querySelector("[data-liquid]")?.setAttribute("d","M-9 "+level+"q9 2 18 0L9 23Q0 27 -9 23Z");
+    const updateDrink=()=>{
+      const pic=art.querySelector(".wr-scene");
+      for(const dot of pic?.querySelectorAll("[data-sip]")||[]){
+        dot.setAttribute("fill",Number(dot.dataset.sip)<=sips?"#bceaff":"#16132766");
+      }
+      const level=6+sips*4.4;
+      const shape=pic?.querySelector("[data-liquid]");
+      shape?.setAttribute("d","M-9 "+level+"q9 2 18 0L9 23Q0 27 -9 23Z");
     };
-    const placeGlass=(x,y,r=0)=>art.querySelector("[data-glass]")?.setAttribute("transform","translate("+x+" "+y+") rotate("+r+")");
+    const placeGlass=(x,y,r=0)=>{
+      const glass=art.querySelector("[data-glass]");
+      glass?.setAttribute("transform","translate("+x+" "+y+") rotate("+r+")");
+      // The surface of the water stays horizontal while the rim tilts.
+      if(glass){
+        const y0=6+sips*4.4,dy=Math.tan(-r*Math.PI/180)*9;
+        glass.querySelector("[data-liquid]").setAttribute("d","M-9 "+(y0-dy)+"L9 "+Math.min(23,y0+dy)+"L9 23Q0 27 -9 23Z");
+      }
+    };
     const stopSip=()=>{clearInterval(sipTimer);sipTimer=0;};
+    const slideGlass=(toLips,done)=>{
+      cancelAnimationFrame(glassFrame);glassFrame=0;
+      const start=performance.now();
+      const tick=time=>{
+        const t=still?1:Math.max(0,Math.min(1,(time-start)/310));
+        const u=t*t*(3-2*t),p=toLips?u:1-u;
+        placeGlass(166-64*p,110-46*p-9*Math.sin(p*Math.PI),-(11+4*sips)*p);
+        if(t<1)glassFrame=requestAnimationFrame(tick);
+        else{glassFrame=0;done?.();}
+      };
+      tick(start);
+    };
     const drink=()=>{
-      if(sipTimer||sips>=3)return;
-      placeGlass(102,64,-12);
+      if(sipTimer||sips>=3||bedside!=="water")return;
+      placeGlass(102,64,-11-sips*4);
       sipTimer=setInterval(()=>{
         if(!back.isConnected||bedside!=="water"){stopSip();return;}
-        sips++;liquid(sips);placeGlass(102,64,-12-sips*5);
+        sips++;bits().sips=sips;updateDrink();placeGlass(102,64,-11-sips*4);
         hiss("lowpass",650,.04,.17);
-        say.textContent=["","One little sip…","Another sip…","“Better.” You leave the glass on his nightstand."][sips];
-        if(sips===3){
-          stopSip();bedPointer=null;markDone("water");saveBits();
-          const glass=art.querySelector("[data-glass]");
-          placeGlass(166,110);
-          if(!still&&glass)sv("animateTransform",{attributeName:"transform",type:"translate",values:"102 64;133 76;166 110",dur:".46s"},glass);
+        const glass=art.querySelector("[data-glass]");
+        if(!still&&glass){
+          const ripples=glass.querySelector("ellipse");
+          ripples.animate([{opacity:1},{opacity:.36},{opacity:1}],{duration:340});
+          const bubble=sv("circle",{cx:3,cy:21,r:1.2,fill:"#f1ffff"},glass);
+          bubble.animate([{opacity:1},{opacity:0,transform:"translateY(-8px)"}],{duration:350}).onfinish=()=>bubble.remove();
         }
-      },510);
+        say.textContent=["","One little sip…","Another sip…","“Better.” He leaves the glass by his bed."][sips];
+        if(sips===3){
+          stopSip();bedPointer=null;markDone("water");slideGlass(false);
+        }
+        saveBits();
+      },490);
     };
+    const takeDrink=()=>{
+      if(sipTimer||glassFrame)return;
+      if(sips>=3){bits().sips=sips=0;updateDrink();say.textContent="A fresh glass of water.";saveBits();}
+      slideGlass(true,drink);
+    };
+    // Hand height follows the finger. Use a bent elbow between the two
+    // endpoints so neither forearm passes through Will's face.
     const liftArms=p=>{
       lifted=p;
       for(const arm of art.querySelectorAll("[data-stretch-arm]")){
-        arm.setAttribute("transform","rotate("+(-163*p)+" 19 3)");
+        const joint=t=>{
+          const bend=Math.sin(t*Math.PI);
+          const u=(12+156*t-30*bend)*Math.PI/180;
+          const v=(6+168*t+36*bend)*Math.PI/180;
+          const E=[19+25*Math.sin(u),3+25*Math.cos(u)];
+          return [E,[E[0]+25*Math.sin(v),E[1]+25*Math.cos(v)]];
+        };
+        let lo=0,hi=1;
+        for(let i=0;i<10;i++){
+          const mid=(lo+hi)/2;
+          if(joint(mid)[1][1]>52-98*p)lo=mid;else hi=mid;
+        }
+        const [E,H]=joint((lo+hi)/2);
+        const d="M19 3L"+E+"L"+H;
+        const upper="M19 3L"+E;
+        const paths=arm.querySelectorAll("path");
+        const tee=paths.length===5;
+        const start=tee?[19,3]:E,end=tee?E:H;
+        const norm=Math.hypot(end[0]-start[0],end[1]-start[1])||1;
+        const at=t=>end.map((v,i)=>v+(start[i]-v)*t/norm);
+        const band="M"+at(tee?5:8)+"L"+at(tee?1:3);
+        paths.forEach((path,i)=>path.setAttribute("d",i===paths.length-1?band:i<2?d:upper));
+        const palm=arm.querySelector("circle");
+        palm.setAttribute("cx",H[0]);palm.setAttribute("cy",H[1]);
       }
     };
+    const raiseArms=()=>{
+      if(act||lifted===1||liftFrame)return;
+      const start=performance.now(),from=lifted;
+      const raise=now=>{
+        const t=still?1:Math.max(0,Math.min(1,(now-start)/440));
+        liftArms(from+(1-from)*t*t*(3-2*t));
+        if(t<1)liftFrame=requestAnimationFrame(raise);
+        else{liftFrame=0;finishLift();}
+      };
+      raise(start);
+    };
+
     const finishLift=()=>{
       liftArms(1);markDone("stretch");SFX.rustle();saveBits();bedPointer=null;
       say.textContent="A biiig stretch…";
@@ -21159,7 +21375,7 @@ window.__ao3WillClothes = (() => {
         const lower=now=>{
           const t=Math.min(1,Math.max(0,(now-start)/650));
           liftArms(1-t*t*(3-2*t));
-          if(t<1)liftFrame=requestAnimationFrame(lower);
+          if(t<1)liftFrame=requestAnimationFrame(lower);else liftFrame=0;
         };
         if(still)liftArms(0);else liftFrame=requestAnimationFrame(lower);
         actT=setTimeout(()=>{if(bedside==="stretch"&&back.isConnected){act="";draw();}},1450);
@@ -21172,16 +21388,19 @@ window.__ao3WillClothes = (() => {
         const q=under(e);if(!q)return;
         const water=bedside==="water";
         if(type==="pointerdown"){
-          if(bedPointer||act||lifted===1||sipTimer)return;
+          if(bedPointer||act||lifted===1||sipTimer||liftFrame||glassFrame)return;
           if(water){
-            if(Math.hypot(q.x-166,q.y-123)>27)return;
-            if(sips===3){sips=0;liquid(0);}
-          }else if(Math.hypot(Math.abs(q.x-100)-34,q.y-142)>27)return;
+            if(Math.hypot(q.x-166,q.y-123)>28)return;
+            audio();
+          }else if(Math.hypot(Math.abs(q.x-100)-34,q.y-144)>28)return;
           e.preventDefault();bedLayer.setPointerCapture(e.pointerId);
           bedPointer={id:e.pointerId,x:q.x,y:q.y};
         }else if(bedPointer?.id===e.pointerId){
           if(type==="pointermove"){
+            if(!bedPointer.moved&&Math.hypot(q.x-bedPointer.x,q.y-bedPointer.y)<4)return;
+            bedPointer.moved=true;
             if(water){
+              if(sips>=3){bits().sips=sips=0;updateDrink();}
               const x=166+q.x-bedPointer.x,y=110+q.y-bedPointer.y;
               if(Math.hypot(x-102,y-64)<24)drink();
               else{stopSip();placeGlass(Math.max(14,Math.min(186,x)),Math.max(5,Math.min(164,y)));}
@@ -21190,9 +21409,13 @@ window.__ao3WillClothes = (() => {
               if(lifted>=.91)finishLift();
             }
           }else{
+            const tap=type==="pointerup"&&!bedPointer.moved;
             bedPointer=null;
-            if(water){stopSip();placeGlass(166,110);say.textContent=bedHints.water;}
-            else if(type==="pointerup"&&lifted>.68)finishLift();
+            if(tap){if(water)takeDrink();else raiseArms();return;}
+            if(water){
+              stopSip();placeGlass(166,110);
+              say.textContent=sips>0&&sips<3?(3-sips===1?"One sip left.":"Two more sips.")+" Tap the glass or lift it again.":bedHints.water;
+            }else if(type==="pointerup"&&lifted>.68)raiseArms();
             else liftArms(0);
           }
         }
@@ -21201,8 +21424,8 @@ window.__ao3WillClothes = (() => {
     bedLayer.onkeydown=e=>{
       if(!["Enter"," "].includes(e.key)||e.target!==bedLayer||e.repeat||act||bedPointer)return;
       e.preventDefault();
-      if(bedside==="water"){if(sips===3)sips=0;drink();}
-      if(bedside==="stretch"&&lifted<1)finishLift();
+      if(bedside==="water"){if(sips===3){sips=0;updateDrink();}if(!glassFrame)drink();}
+      if(bedside==="stretch"&&lifted<1)raiseArms();
     };
 
     const completeReady=() => { if (!(st.pj && st.hair === 3 && st.teeth && st.face)) return "Not quite: pyjamas, hair, teeth and face first."; clung = true; act = bright && !st.sleepProtest ? "notSleepy" : st.showered ? "yawn" : ""; SFX.ready(); chosen = st.pj; setTimeout(() => { finish(chosen); Object.assign(st, { nightBits:{}, spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }, 2600); return act === "notSleepy" ? "“I’m not even remotely sleepy.” His eyes keep drifting shut." : st.showered ? "He yawns. “Okay. Bed.”" : "“Okay. Bed.”"; };
