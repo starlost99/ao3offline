@@ -2,8 +2,7 @@
 
 // Day clothes follow the same 5 a.m. boundary as bedtime. An in-game
 // wake-up can also happen before the real clock rolls over.
-window.__ao3WillClothes = (() => {
-  const key="ao3-will-day-clothes";
+window.__ao3WillClothes = (function clothesFor(key) {
   const outfits=[
     ["Pine","#447663","#203f43","#ffe6b4"],
     ["Honey","#db9c45","#8d4737","#fff3d4"],
@@ -76,8 +75,9 @@ window.__ao3WillClothes = (() => {
     write({...v,current:id,worn:date()});style(pattern,id);
     return outfits[id][0];
   };
-  return {outfits,style,detail,planned,plan,clear,wake};
-})();
+  return {outfits,style,detail,planned,plan,clear,wake,
+    forDashboard:()=>clothesFor("ao3-wr-dash-clothes")};
+})("ao3-will-day-clothes");
 // ════════ lib/graveyard-store.js ════════
 // lib/graveyard-store.js — shared graveyard data helpers (flowers, candles, epitaphs, abandoned fics), used by the graveyard and its grounds.
 // Part of the keepsake world: see world.js for how the files fit together.
@@ -963,6 +963,7 @@ window.__ao3WillClothes = (() => {
     pick(chosen, room, bedtime) {      // chosen: what you put Will in at the closet; without it, both are random
       const w = chosen || 1 + Math.floor(Math.random() * 4), v = { w, m: w === 4 || Math.random() < 0.5 ? "green" : "tee", ready: !!chosen, room: room || "room", day: pjDay() };
       if(bedtime?.water)v.water=true;
+      if(chosen&&bedtime?.routine)v.routine=bedtime.routine;
       if(bedtime?.match&&w!==4)v.m="match";
       else if(bedtime?.m==="green"||bedtime?.m==="tee"&&w!==4)v.m=bedtime.m;
       try { localStorage.setItem(PJ_KEY, JSON.stringify(v)); } catch {}
@@ -970,7 +971,13 @@ window.__ao3WillClothes = (() => {
     },
     wear(w) {      // closet shut without "all ready": in pajamas, but free to be anywhere in the house (an "all ready" night stays one)
       const old = hkPj.get(), m = w === 4 ? "green" : old && old.m || (Math.random() < 0.5 ? "green" : "tee");
-      try { localStorage.setItem(PJ_KEY, JSON.stringify({ w, m, ready: !!(old && old.ready), room: "room", day: pjDay() })); } catch {}
+      try { localStorage.setItem(PJ_KEY, JSON.stringify({ ...(old?.ready?old:{}), w, m, ready: !!(old && old.ready), room: "room", day: pjDay() })); } catch {}
+    },
+    rememberTable(room, details) {
+      const v=hkPj.get();
+      if(!v?.ready||!v.routine||v.room!==room||hkSleep.at())return;
+      Object.assign(v.routine,details);
+      try{localStorage.setItem(PJ_KEY,JSON.stringify(v));}catch{}
     },
     bedside(sv,parent,x,y,room){
       const v=hkPj.get();
@@ -1135,7 +1142,7 @@ window.__ao3WillClothes = (() => {
   // ── the two figures: Will (left, bowl cut + flannel) and Mike (right, curls + teal pullover) ──
   // Drawn from scratch, shared by the basement table and the fort's inside. FIG gives each one's size and shoulder points;
   // the plaid pattern "bs-plaid" must exist in the calling scene's <defs>. A pose's blush:true deepens the cheeks.
-  function bsKit(sv, anim, FIG) {
+  function bsKit(sv, anim, FIG, dayClothes=window.__ao3WillClothes) {
     const SKIN_C = "#f3caa6", NECK_C = "#dfb391", KB_SLEEVE = "#f3d88f", KB_CUFF = "#e9c46f", SKIN_A = "#ecc6a6", SKIN_B = "#eec4a2", NECK_A = "#d9ae8e", NECK_B = "#dcb090", TEAL = "#2c8aa6", TEAL_D = "#1f6a82", GREY = "#5e6770", THERMAL = "#aab0bb";
     // pajamas (Mike's room, after the lamp goes off): Will in pale blue pinstripe flannel with white piping, Mike in a grey sleep tee with a maroon ringer neck and its tag showing (it is on backwards).
     // setPj(true) swaps both torsos and sleeves; every other scene leaves it off.
@@ -1308,7 +1315,7 @@ window.__ao3WillClothes = (() => {
       sv("path", { d: "M-10.4 -5.4 Q0 4.6 10.4 -5.4 L9 -10.4 Q0 -3.8 -9 -10.4 Z", fill: "#2b3862" }, g);
       sv("path", { d: "M-9 -9 Q0 -2.6 9 -9", stroke: "#4a5a8a", "stroke-width": 0.5, fill: "none", opacity: 0.6 }, g);
       sv("path", { d: "M-17 12 Q-19.4 34 -17.6 58 M17 12 Q19.4 34 17.6 58", stroke: "#7a6a5e", "stroke-width": 0.7, fill: "none", opacity: 0.5 }, g);
-      window.__ao3WillClothes.detail(g,dayIndex);
+      dayClothes.detail(g,dayIndex);
     };
     const torsoB = g => {
       if (pj) { if(mPj==="match")torsoA(sv("g",{transform:"scale(1.11 1.07)","data-twins":wPj},g));else if (mPj === "green") altTorsoB(g); else pjTorsoB(g); return; }                                   // a chunky dark knit with maroon patches, a ribbed navy crew neck over a white tee
@@ -16428,13 +16435,18 @@ window.__ao3WillClothes = (() => {
     };
 
   // ── getting Will ready for bed: a little dress-up screen behind Mike's closet ──
-  window.__ao3WillReady = (onClose, room, view) => {
+  window.__ao3WillReady = (onClose, room, view, dashboardTalk) => {
+    const bedding=window.__ao3WillReady.bedding;
+    const {plushArt,quilts}=bedding;
     const tableOnly = view === "table";      // opened by tapping the bedside furniture in a room
     const onDash = view === "dash";          // only the dashboard routine has the bedside button and start over
     // box, its edge, wall, floor, buttons, their edge: blue at Mike's, pine and rug at Will's
     const [C_BOX, C_EDGE, C_WALL, C_FLOOR, C_BTN, C_BTNE] = room === "wills" ? ["#2b1d14", "#7a5630", "#8c6236", "#37415e", "#47301d", "#96703f"] : ["#1b2340", "#4a4f7a", "#35527e", "#5a2a30", "#262f52", "#5a5f8a"];
     if (document.getElementById("ao3-will-ready")) return;
-    const KEY = "ao3-will-ready", day = new Date(Date.now() - 5 * 3600e3).toDateString();
+    // Only the two bedrooms share a save. Never copy or clear the older
+    // shared state from the tester. Mood and weather remain read-only inputs.
+    const clothes=onDash?window.__ao3WillClothes.forDashboard():window.__ao3WillClothes;
+    const KEY = onDash ? "ao3-wr-dash-ready" : "ao3-will-ready", day = new Date(Date.now() - 5 * 3600e3).toDateString();
     let st = {}; try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
     // The radiator keeps its pair and deadline independently of bedtime progress.
     if (st.day !== day) st = { day, warming: st.warming, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, wet: 0, fluffy: 0, milk: 0 };      // a fresh, rumpled Will every evening
@@ -16471,7 +16483,7 @@ window.__ao3WillClothes = (() => {
     const sv = (tag, attrs, parent) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
     const FIG = {};
     // this screen lives outside the scene modules, so it asks lib/figures for the drawing kit itself
-    const { WPJ, pjPrint, torsoA, torsoB, headA, headB, setPj } = window.__ao3WorldModules["lib/figures"]({}).bsKit(sv, n => n, FIG);
+    const { WPJ, pjPrint, torsoA, torsoB, headA, headB, setPj } = window.__ao3WorldModules["lib/figures"]({}).bsKit(sv, n => n, FIG, clothes);
     if (st.pj && !WPJ[st.pj]) st.pj = 0;
     // The shelf and the toy in his arms use the same SVG, including the original bear.
     const plushies = [
@@ -16484,64 +16496,6 @@ window.__ao3WillClothes = (() => {
     ];
     const chosenToy = () => plushies.find(t => t.id === st.plushie) || plushies[0];
     const heldName = () => st.hug === 1 ? "his " + chosenToy().name.toLowerCase() : HUG[st.hug];
-    const plushArt = id => {
-      const E = (x, y, rx, ry, f, o = "") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${o}/>`;
-      if (id === "bear") {
-        const OL = 'stroke="#6b4426" stroke-width="1.4"', fur = "#b98a5a", pale = "#ecd2ac";
-        return [-1, 1].map(d => C(100 + d * 13, 134, 6.5, fur, OL) + C(100 + d * 13, 134, 3, pale)).join("")                  // ears
-          + [-1, 1].map(d => E(100 + d * 14, 193, 9, 11, fur, OL + ` transform="rotate(${-d * 35} ${100 + d * 14} 193)"`) + E(100 + d * 18, 197, 4.6, 5.4, pale)).join("")   // legs and paw pads
-          + E(100, 177, 17, 19, fur, OL) + E(100, 180, 9.5, 12, pale)                                                                      // body and tummy
-          + [-1, 1].map(d => E(100 + d * 17, 169, 6.5, 12, fur, OL + ` transform="rotate(${-d * 40} ${100 + d * 17} 169)"`)).join("")        // arms
-          + C(100, 147, 16, fur, OL) + E(100, 153, 8, 6.5, pale) + E(100, 150.5, 3, 2.2, "#3a2c2a") + `<path d="M100 152.5V156M100 156Q97 158.5 95.5 156.5M100 156Q103 158.5 104.5 156.5" stroke="#3a2c2a" stroke-width="1" fill="none" stroke-linecap="round"/>`
-          + C(93.5, 143.5, 2.1, "#3a2c2a") + C(106.5, 143.5, 2.1, "#3a2c2a");
-      }
-      const tiger = id === "tiger", bunny = id === "bunny", dragon = id === "dragon", cat = id === "kitten", penguin = id === "penguin";
-      const [coat, belly, seam, accent] = {
-        tiger:["#f19a49","#fff0ca","#723e2a","#573226"],
-        bunny:["#fff0df","#fff9ee","#935959","#eb9fa9"],
-        dragon:["#81c5a0","#fff0ab","#365c52","#439779"],
-        kitten:["#b5a1d9","#fff0e8","#564368","#8270ad"],
-        penguin:["#455784","#fff8e6","#293456","#ffb14d"]
-      }[id];
-      const edge = `stroke="${seam}" stroke-width="1.5"`;
-      const path = (d,fill,stroke="none",width=1.4) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`;
-      const both = draw => [-1,1].map(side=>`<g transform="translate(100 0) scale(${side} 1)">${draw(side)}</g>`).join("");
-      const ink = "#3e2730";
-      let art = "";
-      if (dragon) art += both(() => path("M11 167Q21 151 33 151Q29 160 34 172Q28 168 25 176Q20 171 13 179Z",accent,seam)+path("M16 170L29 155M19 168L25 174","none",seam,1));
-      if (cat || tiger) {
-        art += path("M115 189Q136 190 130 171Q127 165 123 170Q121 173 125 178Q126 184 112 182Z",coat,seam);
-        art += path("M123 174L131 172M124 182L132 181","none",accent,2.7);
-      }
-      art += E(100,176,penguin ? 21 : 18,22,coat,edge)+E(100,177,penguin ? 17 : 12,17,belly);
-      art += both(() => E(19,171,penguin?5:6.7,13,coat,edge+' transform="rotate(-27 19 171)"'));
-      if (dragon) art += path("M92 174Q100 177 108 174M93 182Q100 185 107 182","none","#d39b51",1.3);
-      if (tiger) art += both(() => path("M10 166L18 163L16 168Z M12 172L24 171L23 175Z",accent));
-      if (penguin) art += both(()=> E(12,196,10,5.6,accent,edge+' transform="rotate(-14 12 196)"'));
-      else art += both(() => E(14,192,9.3,11,coat,edge+' transform="rotate(32 14 192)"')+E(15,194,5,5.4,belly)+C(12,188,1.3,belly)+C(16,187.5,1.3,belly)+C(19.5,189,1.3,belly));
-      if (tiger) art += both(()=>C(16,133,7.8,coat,edge)+C(16,133,4.6,accent));
-      if (bunny) art += both(side=>`<g transform="rotate(${side===1 ? 18 : -6} 10 138)">`+E(10,125,6.6,16.3,coat,edge)+E(10,125,3.8,12,accent)+"</g>");
-      if (cat) art += both(()=>path("M5 135L19 121Q22 122 20 144Z",coat,seam)+path("M11 135L17.6 126L18 138Z","#f69ca9"));
-      if (dragon) art += both(()=>path("M9 135Q12 130 11 120Q21 126 16 136Z","#ffda82",seam)+path("M16 139Q17 132 28 130Q28 144 18 145Z",accent,seam));
-      art += E(100,146,penguin?21:22,penguin?21:18,coat,edge);
-      if (tiger) {
-        art += path("M96 129Q100 127 104 129L100 138ZM89 131L94 130L94 136ZM106 130L111 131L106 136Z",accent);
-        art += both(()=>path("M21 142L14 145L21 146ZM21 149L14 150L19 153Z",accent));
-        art += E(100,155,15,8.5,belly);
-      }
-      if (penguin) art += path("M100 140C86 125 73 157 100 165C127 157 114 125 100 140Z",belly);
-      if (cat) art += both(()=>path("M12 151L22 149M12 154L22 156","none",seam,1.2));
-      if (dragon) art += E(100,155,13,8,belly,edge)+both(()=>C(5,153,1.1,seam));
-      if (cat) art += both(()=>path("M5 146Q8.5 150 12 146","none",ink,2));
-      else art += both(()=>C(8.7,145.5,2.45,ink)+C(8,144.6,.8,"#fff"));
-      art += both(()=>E(13.8,150.5,2.7,1.6,"#ef8793",'opacity=".72"'));
-      if (penguin) art += path("M94 151Q100 148 106 151L100 156Z",accent,"#ad6234",1);
-      else if (dragon) art += path("M96 157Q100 160 104 157","none",seam,1.3);
-      else art += path("M100 153V155Q98 158 95.5 155.5M100 155Q102 158 104.5 155.5","none",ink,1.25)+path("M97 151Q100 150 103 151L100 154Z",bunny||cat?"#dc7389":ink,ink,.8);
-      if (bunny || cat) art += both(()=>path("M0 166Q13 157 10 169Q9 173 0 168Z",bunny?"#df849c":"#efa960",seam,1))+C(100,166,2.6,"#ffdd9b",edge);
-      if (penguin) art += path("M83 162Q100 169 117 162L116 169Q101 175 84 169Z M105 170L112 169L115 182L107 184Z","#e0696a","#903d47",1.2)+path("M108 179L114 178","none","#ffe4b2",2);
-      return art;
-    };
     let wardrobeOpen = false;
     if(st.warming && (!Number.isInteger(st.warming.id)||!WPJ[st.warming.id]||!Number.isFinite(st.warming.until)))st.warming=null;
     // today's drawing: picked from the date, so it changes every day and nothing is saved. Each is drawn on a 66 x 50 sheet.
@@ -16650,7 +16604,7 @@ window.__ao3WillClothes = (() => {
     // Keep this out of the saved record and the separate goodnight visits.
     let callBeat = -1;
     // closes the screen once; pj is what he went to bed in (0: closed without "all ready")
-    const finish = pj => { if (finished) return; stopBrushing(); finished = true; clearInterval(littleClock); clearTimeout(mikeT); clearTimeout(visitT); clearTimeout(actT); clearBedGesture(); stopCorner(); clearTimeout(tuneT); dismissMoment(); spa=null;spaSound();clearInterval(moodTimer); clearInterval(robeTimer);clearTimeout(idleEnd); sizeObserver?.disconnect();stopSizing(); back.remove(); if (onClose) onClose(pj, st.towel ? 0 : st.pj,{water:!!st.bedtimeDone?.water,match:twinning(),m:nightOutfit?.m}); };
+    const finish = pj => { if (finished) return; stopBrushing(); finished = true; clearInterval(littleClock); clearTimeout(mikeT); clearTimeout(visitT); clearTimeout(actT); clearBedGesture(); stopCorner(); clearTimeout(tuneT); dismissMoment(); spa=null;spaSound();clearInterval(moodTimer); clearInterval(robeTimer);clearTimeout(idleEnd); sizeObserver?.disconnect();stopSizing(); back.remove(); if (onClose) onClose(pj, st.towel ? 0 : st.pj,{water:!!st.bedtimeDone?.water,match:twinning(),m:nightOutfit?.m,routine:nightOutfit?.routine}); };
     let dreaming = false, dreamT = 0;      // forehead kiss: a little smile in his sleep
     let handIn = 0, handT = 0;      // warm hands: which of his hands (-1 or 1) is in yours
     let soothe = 0, soothed = 0, petAt = null;      // stroking his hair under the blanket: soothe 0-3 is how slow his breathing has got
@@ -17359,7 +17313,7 @@ window.__ao3WillClothes = (() => {
       };
       const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, sv("defs", {}, root));
       [[0, 16, "#d8c9b0"], [0, 1.1, "#8a2c44"], [2.1, 3, "#2b3862"], [5.9, 1, "#8a2c44"]].forEach(([y, h, f]) => sv("rect", { y, width: 16, height: h, fill: f }, plaid));
-    window.__ao3WillClothes.style(plaid);
+      clothes.style(plaid);
       sv("ellipse", { cx: 100, cy: 263, rx: 40, ry: 6, fill: "#0005" }, root);
       // Mike comes in just beside Will. For a kiss: [spot on Will it lands, Mike's head tilt], and Mike is placed so his lips meet that spot.
       // For the hug: where he stands.
@@ -17552,7 +17506,10 @@ window.__ao3WillClothes = (() => {
       }
       // the head, exactly as drawn elsewhere
       const head = sv("g", { transform: "translate(100 80) scale(1.25)" }, root);
-      if(pose) robeFace(head,pose);
+      if(seated&&cornerState?.stirring){
+        headA(head,{head:[1,1,7],eyes:"closed",mood:"o",blush:true});
+        if(!still)sv("animateTransform",{attributeName:"transform",type:"rotate",from:"0 0 -8",to:"-5 0 -8",additive:"sum",dur:".7s",fill:"freeze"},head.lastElementChild);
+      }else if(pose) robeFace(head,pose);
       else if(mike==="lean"||act==="play"||act==="thanks"){
         headA(head,{head:[0,0,mike==="lean"?22:act==="play"?-8:6],eyes:mike==="lean"?"closed":act==="thanks"?"happy":"open",lookY:act==="play"?2:0,mood:"smile",blush:true});
         if(mike==="lean"&&!still){
@@ -18855,6 +18812,7 @@ window.__ao3WillClothes = (() => {
     const wearPyjamas = id => {
       const warm=st.warming?.id===id&&!warmLeft();
       if(st.warming?.id===id)st.warming=null;
+      bits().warmPj=warm?id:null;
       if (st.pj !== id && st.fixed < 4) st.fixed = 0;
       st.towel = 0; st.robe = null; st.robeFromTowel = false; st.pj = id;
       if (st.sockColour > 20) {
@@ -19621,7 +19579,7 @@ window.__ao3WillClothes = (() => {
         if(spa!==s||s.phase!=="sip"||spaFooter.lastElementChild!==key)return;
         s.sipping=false;key.disabled=false;
         if(s.sips===3){
-          key.remove();const drink=s.drink;
+          key.remove();const drink=s.drink;bits().drink=drink;
           spaFinish(drink==="Honey milk"?"“Just the right amount of honey.”":drink==="Chamomile"?"“It smells like the flowers in Mom’s garden.”":"“That made me a little sleepy.”");
         }else{spaDraw();spaLine.textContent="He warms his fingers on the mug. Tap for another sip.";}
       },still?850:1790);
@@ -20139,7 +20097,7 @@ window.__ao3WillClothes = (() => {
     const nookStage=el("div","position:relative;overflow:hidden;border-radius:15px;isolation:isolate;min-height:0;touch-action:none;background:#79536a","",corner);
     const nookLine=el("div",spaLine.style.cssText,"",corner);
     nookLine.setAttribute("aria-live","polite");
-    const cornerFooter=el("div","display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-width:216px;align-self:center;justify-self:center;padding:5px 0","",corner);
+    const cornerFooter=el("div","display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.42fr);gap:8px;width:100%;max-width:270px;align-self:center;justify-self:center;padding:5px 0","",corner);
     const cornerStyle="min-height:34px;padding:4px 5px;gap:5px;background:#784960;border-color:#ffc3ce;border-radius:12px;font-size:14px";
     const cuddleKey=cornerKey(cornerFooter,"mike","",()=>{
       if(!cornerOpen)return;
@@ -20149,7 +20107,7 @@ window.__ao3WillClothes = (() => {
       cornerStyle);
     el("span","font-size:17px;line-height:1;color:#ffcad8","♡",cuddleKey).setAttribute("aria-hidden","true");
     el("span","","Cuddle",cuddleKey);
-    const readyKey=cornerKey(cornerFooter,"ready","🌙 All ready",()=>{
+    const readyKey=cornerKey(cornerFooter,"ready","💤 Carry him to bed",()=>{
       if(!cornerOpen||chosen||finished)return;
       const line=completeReady();
       if(!chosen){nookLine.textContent=line;return;}
@@ -20208,9 +20166,9 @@ window.__ao3WillClothes = (() => {
           <linearGradient id="cc-quilt" x2="0" y2="1"><stop stop-color="#f6c6ab"/><stop offset="1" stop-color="#cf8a85"/></linearGradient>
           <radialGradient id="cc-halo"><stop stop-color="#ffe2a1" stop-opacity=".85"/><stop offset="1" stop-color="#ffc987" stop-opacity="0"/></radialGradient>
           <pattern id="cc-paper" width="28" height="36" patternUnits="userSpaceOnUse"><path d="M14 0L28 18 14 36 0 18Z" stroke="#ffe0cc" stroke-width=".7" fill="none"/><path d="M14 11Q14 18 19 18Q14 18 14 25Q14 18 9 18Q14 18 14 11" fill="#ffe1ce"/></pattern>
-          <pattern id="cc-knit" width="12" height="9" patternUnits="userSpaceOnUse"><path d="M1 1L5 5 9 1" stroke="#fff4d6" fill="none" stroke-width="1.5" opacity=".5"/></pattern>
-          <pattern id="cc-check" width="19" height="19" patternUnits="userSpaceOnUse"><path d="M4 0V19M0 5H19" stroke="#ffe3c3" stroke-width="6" opacity=".38"/><path d="M12 0V19M0 13H19" stroke="#9e4855" opacity=".56"/></pattern>
-          <pattern id="cc-stars" width="30" height="26" patternUnits="userSpaceOnUse"><path d="M9 4L10.5 9 15 10 10.5 11 9 16 7.5 11 3 10 7.5 9Z" fill="#fbe1ad"/><circle cx="23" cy="21" r="1.4" fill="#ffebce"/></pattern>
+          ${bedding.prints["cc-knit"]}
+          ${bedding.prints["cc-check"]}
+          ${bedding.prints["cc-stars"]}
           <clipPath id="cc-glass"><rect x="169" y="46" width="155" height="108" rx="3"/></clipPath>
           <clipPath id="cc-seat"><rect x="77" y="150" width="206" height="185" rx="33"/></clipPath>
           <path id="cc-cover" d="M96 320Q94 292 122 292Q146 280 173 293Q203 285 220 292Q259 282 265 315L268 369Q227 379 182 373Q137 381 93 369Z"/>
@@ -20459,7 +20417,7 @@ window.__ao3WillClothes = (() => {
       const s=cornerState;
       for(const id of ["mike-target","hand-target"])part(id).style.display=together?"":"none";
       part("hand-target").setAttribute("aria-pressed",String(!!s.holding));
-      part("mike-target").setAttribute("aria-label",s.asleep?"Mike, sleeping":"Hear Mike whisper");
+      part("mike-target").setAttribute("aria-label",s.asleep?"Wake Mike gently":"Hear Mike whisper");
       pair.dataset.mike=!together?"away":s.asleep?"asleep":s.kissing?"kiss":s.speaking?"speaking":"awake";
       part("forehead").setAttribute("x",together?116:146);
       // The seated crop uses the actual wrapped figure and whatever he's holding.
@@ -20469,7 +20427,8 @@ window.__ao3WillClothes = (() => {
         const friend=sv("g",{"data-spot":"mike"});
         pair.prepend(friend);
         const torso=sv("g",{transform:"translate(216 244) scale(1.46)"},friend);
-        setPj(true,{m:"green"});
+        const sleeveColors=twinning()?WPJ[st.pj]:["#4f7a62","#304839","#eadcba"];
+        setPj(true,twinning()?{w:st.pj,m:"match"}:{m:"green"});
         torsoB(torso);
         // The face can pass in front of Will while the shirt stays behind him.
         const faceLayer=s.kissing?sv("g",{"data-spot":"mike"},pair):friend;
@@ -20484,9 +20443,9 @@ window.__ao3WillClothes = (() => {
         const hug=sv("g",{"data-spot":"mike","stroke-linecap":"round",fill:"none"},pair);
         // Will's hand rests on the open edge of his wrap, alongside Mike's cuff.
         hug.innerHTML=`<g id="cc-sleeve">
-            <path stroke="#304839" stroke-width="21"/>
-            <path stroke="#4f7a62" stroke-width="17"/>
-            <path stroke="#eadcba" stroke-width="3.6"/>
+            <path stroke="${sleeveColors[1]}" stroke-width="21"/>
+            <path stroke="${sleeveColors[0]}" stroke-width="17"/>
+            <path stroke="${sleeveColors[2]}" stroke-width="3.6"/>
           </g>
           <g id="cc-palms">
             <circle cx="${s.holding?172:168}" cy="281" r="6.6" stroke="#b48571" fill="#ecc6a6"/>
@@ -20616,6 +20575,7 @@ window.__ao3WillClothes = (() => {
         pageAt=0;takeOver=false; s.page=-1;s.story=(s.story+1)%stories.length;drawBook();
         return mikeAwake()?"Mike marks the page with a ribbon. “One more?”":"You put the book back. There’s another story on the shelf.";
       }
+      if(s.page===stories[s.story].length-1){bits().story=s.story;saveBits();}
       drawBook();
       if(mikeAwake())return readWithMike();
       return stories[s.story][s.page][0]+(s.page===0?"  Tap the book to turn the page.":s.page===2?"  The end.":"");
@@ -20651,12 +20611,6 @@ window.__ao3WillClothes = (() => {
         "All three flowers are open. Will can see them when he wakes up."
       ][s.flowers-1];
     };
-    const quilts=[
-      ["#f6c6ab","#cf8a85","cc-knit","The soft peach knit is back over his knees."],
-      ["#867ca7","#5b537c","cc-stars","You spread the starry quilt over him."],
-      ["#d9aa87","#bd7977","cc-check","The patchwork quilt smells like fresh laundry."],
-      ["#a6bd9c","#65887a","cc-knit","You match the quilt to the little green throw."]
-    ];
     const dressQuilt=()=>{
       const [top,hem,print]=quilts[cornerState.quilt];
       const stops=part("quilt").children;
@@ -20738,6 +20692,7 @@ window.__ao3WillClothes = (() => {
     const settleCat=(up,announce=false)=>{
       const s=cornerState;
       s.catUp=up;
+      if(up&&!bits().catVisit){bits().catVisit=true;saveBits();}
       layoutLap();
       const cat=part("cat"), target=part("cat-target");
       target.setAttribute("aria-label",up?"Pet kitten. Press Down to return her to the rug.":"Pet kitten. Press Up to invite her onto the chair.");
@@ -20952,7 +20907,7 @@ window.__ao3WillClothes = (() => {
       if(mikeAwake()&&elapsed>=mikeNap){
         s.asleep=true;
         drawSleepers();
-        nookLine.textContent="Mike’s eyes drift shut. In another moment they’re both fast asleep.";
+        nookLine.textContent="They’re both asleep. Tap Mike’s head to wake him gently.";
         markQuiet(6);return;
       }
       if(mikeAwake()&&elapsed>=kissAt){startKiss();return;}
@@ -20985,6 +20940,17 @@ window.__ao3WillClothes = (() => {
       SFX.rustle();
       nookLine.textContent=takeOver?"Mike takes the book. “I’ll read the rest.”":"Mike settles beside Will. Tap him for a whisper or tap their hands.";
     };
+    const wakeCornerMike=()=>{
+      const s=cornerState;
+      if(!s.mike||!s.asleep)return;
+      s.asleep=false;s.kissing=false;s.speaking=false;
+      mikeNap=elapsed+64;
+      kissAt=elapsed+12+Math.random()*7;
+      markQuiet(5);
+      SFX.rustle();
+      drawSleepers();
+      return "Mike blinks. “Hey… I’m awake.” Will sleeps on.";
+    };
     const cornerAction=id=>{
       if(!cornerOpen||chosen)return;
       const s=cornerState;
@@ -20995,7 +20961,7 @@ window.__ao3WillClothes = (() => {
       else if(id==="hands")line=handHold();
       else if(id==="mike"){
         if(!s.mike)return;
-        if(s.asleep)line="Mike’s fast asleep too. His cheek rests against Will’s hair.";
+        if(s.asleep)line=wakeCornerMike();
         else{
           s.kissing=false;
           line=mikeSays("Mike whispers, "+pickLine(whispers,"whisper"));
@@ -21038,6 +21004,9 @@ window.__ao3WillClothes = (() => {
     scene.onclick=e=>{
       if(suppressClick){suppressClick=false;return;}
       const spot=e.target.closest("[data-spot]")?.dataset.spot;
+      if(spot==="mike"&&cornerState.asleep&&e.target!==part("mike-target")){
+        nookLine.textContent="Tap Mike’s head to wake him gently.";return;
+      }
       if(spot==="dream"&&performance.now()<ignoreKissUntil)return;
       if(spot)cornerAction(spot);
     };
@@ -21045,7 +21014,7 @@ window.__ao3WillClothes = (() => {
       clearTimeout(skyTimer);clearTimeout(dreamTimer);
       clearInterval(cornerClock);clearTimeout(puffTimer);
       fabricDrag=null;suppressClick=false;takeOver=false;pageAt=0;
-      if(cornerState)Object.assign(cornerState,{mike:false,asleep:false,kissing:false,speaking:false,holding:false});
+      if(cornerState)Object.assign(cornerState,{mike:false,asleep:false,kissing:false,speaking:false,stirring:false,holding:false});
       hairTouch=null;ignoreKissUntil=0;
       dragBlind=null;cornerOpen=false;
       scene.replaceChildren();
@@ -21090,7 +21059,6 @@ window.__ao3WillClothes = (() => {
     };
 
     // Bedside uses the existing stage and swaps the controls in place.
-    const clothes=window.__ao3WillClothes;
     let bedside="", bedPointer=null, sipTimer=0, sips=0, lifted=0, liftFrame=0, glassFrame=0;
     const bedLayer=el("div","display:none;position:absolute;inset:0;touch-action:none;overflow:hidden;border-radius:12px","",stage);
     bedLayer.id="wr-bedside";
@@ -21147,6 +21115,10 @@ window.__ao3WillClothes = (() => {
     });
     box.addEventListener("keydown",e=>{if(bedside&&e.key==="Escape"){e.preventDefault();bedKeys[4].click();}});
     const saveBits=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch{} updateButtons();};
+    // The bedside can be visited separately, even after All ready.
+    const rememberTable=details=>{
+      if(tableOnly)window.__ao3WillReady.environment?.hkPj?.rememberTable(room,details);
+    };
     // The mirror is a separate daytime figure. Trying on an outfit
     // never changes his bedtime clothes, socks or the toy he's holding.
     const dressMirror=(host,index)=>{
@@ -21209,9 +21181,9 @@ window.__ao3WillClothes = (() => {
       b.onclick=e=>{if(skipClick&&e.detail){skipClick=false;return;}activate(null);};
     };
 
-    // The top shelf belongs to the same bedside scene in both rooms and on the dashboard.
-    const alarm=window.__ao3WillReady.alarm;
-    const shelfKey="ao3-will-bedside";
+    const roomAlarm=window.__ao3WillReady.alarm;
+    const alarm=onDash?roomAlarm.forDashboard():roomAlarm;
+    const shelfKey=onDash?"ao3-wr-dash-bedside":"ao3-will-bedside";
     const readShelf=()=>{try{return JSON.parse(localStorage.getItem(shelfKey))||{};}catch{return {};}};
     const shelf=readShelf();
     const saveShelf=()=>{try{localStorage.setItem(shelfKey,JSON.stringify(shelf));}catch{}};
@@ -21400,7 +21372,7 @@ window.__ao3WillClothes = (() => {
       bedTap(g,label,fn);return g;
     };
     // A separate drawing kit keeps the photos independent of tonight's clothes.
-    const portrait=window.__ao3WorldModules["lib/figures"]({}).bsKit(sv,n=>n,{});
+    const portrait=window.__ao3WorldModules["lib/figures"]({}).bsKit(sv,n=>n,{},clothes);
     const snapshot=(parent,index,x,y,w)=>{
       const s=sv("svg",{x,y,width:w,height:w*.75,viewBox:"0 0 160 120",overflow:"hidden","aria-hidden":"true","pointer-events":"none"},parent);
       sv("rect",{width:160,height:120,fill:["#ffcb9c","#9bbdd3","#343451","#be7582"][index]},s);
@@ -21596,6 +21568,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           sv("path",{d:"M108 173C95 148 79 175 108 188C134 165 116 153 108 173Z",fill:"none",stroke:"#ae475d","stroke-width":2},leaf);
           paper.setAttribute("aria-label",lines.join(" ")+". Tap to fold.");
           if(shelf.unread){shelf.unread=false;saveShelf();}
+          bits().readNote=true;saveBits();rememberTable({note:true});
           say.textContent=fresh?"Will reads it twice. “Can I keep this one?”":"Will smooths the crease with his thumb.";
           if(!still)leaf.animate([{transform:"translateY(60px) scaleY(.5)"},{transform:"translateY(0) scaleY(1)"}],{duration:340,easing:"ease-out"});
         }else{
@@ -21819,7 +21792,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       };
       const spray=(index,point)=>{
         const [name,base,reply]=scents[index];
-        bits().scent=name;markDone("pillow");
+        bits().scent=name;markDone("pillow");rememberTable({scent:name});
         hiss("highpass",3500,.04,.32,.01,.09);
         say.textContent=name+" on his pillow. "+reply;
         const pic=pillowArt;
@@ -21968,7 +21941,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
         say.textContent=["","One little sip…","Another sip…","“Better.” He leaves the glass by his bed."][sips];
         if(sips===3){
-          stopSip();bedPointer=null;markDone("water");slideGlass(false);
+          stopSip();bedPointer=null;markDone("water");rememberTable({water:true});slideGlass(false);
         }
         saveBits();
       },490);
@@ -22088,7 +22061,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // of Will's tool/idle poses, especially when he was holding something.
     const walkToBed=(outfit,done)=>{
       const fromCorner=cornerOpen;
-      if(fromCorner)stopCorner();
+      if(fromCorner){clearTimeout(skyTimer);clearInterval(cornerClock);}
       clearInterval(drowsy);clearInterval(sleepyT);clearTimeout(visitT);clearTimeout(actT);
       box.inert=corner.inert=true;
       const veil=el("div","position:absolute;inset:0;z-index:500;display:grid;place-items:center;background:#0d0e1e;padding:10px;overflow:hidden","",back);
@@ -22135,7 +22108,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       sv("circle",{cx:180,cy:86,r:3,fill:"#ffd686",stroke:"#694035"},pic);
       const kit=window.__ao3WorldModules["lib/figures"]({}).bsKit(sv,n=>n,{
         a:{sl:[-21,5],sr:[21,5],u:20,f:23},b:{sl:[-24,5],sr:[24,5],u:22,f:24}
-      });
+      },clothes);
       kit.setPj(true,outfit);
       const group=(parent,transform="")=>sv("g",transform?{transform}:{},parent);
       const a=group(pic,"translate(51 71)"),enter=group(pic),b=group(enter,"translate(157 64)");
@@ -22151,6 +22124,97 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         line.textContent=text;
         faceA.replaceChildren();
         kit.headA(faceA,{head,eyes,mood,look:eyes==="open"?1:0,lookY:-1,blush:name==="hands"});
+      };
+      // The first shot is the live armchair, cropped around the two heads.
+      // No duplicate scene, and Will never switches to his standing poses.
+      const carryShot=()=>{
+        const s=cornerState,wasAsleep=s.mike&&s.asleep,alone=!s.mike;
+        clearInterval(cornerClock);clearTimeout(dreamTimer);clearTimeout(puffTimer);
+        part("thought").replaceChildren();part("murmur").replaceChildren();part("hearts").replaceChildren();
+        s.kissing=false;s.speaking=false;
+        if(alone)mikeArrives();
+        if(wasAsleep)wakeCornerMike();
+        part("pair").getAnimations?.().forEach(x=>x.cancel());
+        a.remove();enter.remove();
+        const chair=group(pic,"translate(-76 -156)");
+        scene.setAttribute("width","360");scene.setAttribute("height","424");
+        scene.style.cssText="display:block;pointer-events:none";
+        chair.appendChild(scene);
+        scene.querySelectorAll("[tabindex]").forEach(n=>n.setAttribute("tabindex","-1"));
+        const caption=(beat,text)=>{phase=veil.dataset.beat=beat;line.textContent=text;};
+        const wake=()=>{
+          s.speaking=true;
+          drawSleepers();
+          caption("whisper","“Hey, Will. Let’s get you to bed.”");
+        };
+        if(wasAsleep)caption("wake","Mike blinks awake. “Oh… we fell asleep.”");
+        else if(alone)caption("arrive","Mike finds Will fast asleep in the armchair.");
+        else wake();
+        const wait=wasAsleep||alone?1450:0;
+        const r=outfit.routine;
+        const carry=group(pic);
+        carry.style.display="none";
+        const mikeBody=group(carry);
+        kit.torsoB(mikeBody);
+        const mikeFace=group(mikeBody);
+        kit.headB(mikeFace,{head:[-2,1,-9],look:-1.6,lookY:2,mood:"calm",blush:true});
+        // Mike's left arm passes behind Will's shoulders. His right forearm
+        // supports the bent knees. The hands stay anchored to the same folds.
+        const far=group(carry),bundle=group(carry),near=group(carry);
+        const wrapped=group(bundle,"translate(-30 13) rotate(-52)");
+        const top=group(wrapped);
+        const clip=sv("clipPath",{id:"wr-carry-collar"},sv("defs",{},wrapped));
+        sv("path",{d:"M-24 -18H26V37L-24 22Z"},clip);
+        top.setAttribute("clip-path","url(#wr-carry-collar)");
+        kit.torsoA(top);
+        kit.headA(wrapped,{head:[0,1,16],eyes:"closed",mood:"dream",blush:true});
+        const edge=bedding.cloth(sv,bundle,r.quilt,
+          "M-45 15Q-40 7 -33 10Q-27 21 -10 17Q5 18 20 9Q32 0 44 14Q53 23 62 47L73 77L37 84L24 48Q6 58 -19 48Q-44 42 -45 15Z",.66);
+        const fold=(d,stroke,w)=>sv("path",{d,stroke,"stroke-width":w,"stroke-linecap":"round",fill:"none"},bundle);
+        fold("M-39 13Q-28 33 4 21Q30 8 38 14",edge,5.5);
+        fold("M-39 12Q-28 31 4 19Q30 6 38 12","#ffead0",1.3);
+        fold("M-24 36Q-9 45 12 39M41 25Q48 53 60 66",edge,1.3);
+        bedding.toy(sv,bundle,r,-13,15,.47,-20);
+        // The elbow comes around the quilt. Keep the upper sleeve behind
+        // it, and draw the cuff and hand only once, on the outside.
+        const sleeve=sv("line",{x1:-24,y1:5,x2:-42,y2:24,stroke:outfit.m==="match"?WPJ[outfit.w][0]:"#4f7a62","stroke-linecap":"round","stroke-width":11.8},far);
+        const forearm=group(bundle),elbow=[-42,24];
+        kit.drawArm(forearm,"b",true,[-24,40],0,0,null,elbow,elbow);
+        const lift=smooth=>{
+          const rise=smooth(0,830),lower=smooth(2900,1050);
+          const stride=still?0:Math.sin(Math.PI*4*smooth(820,2100));
+          const dip=still?0:Math.abs(stride)*1.3;
+          const y=61+10*(1-rise)+dip+11*lower;
+          const lean=still?0:-7*(1-rise)-10*lower;
+          const x=still?111:100+22*smooth(650,2400)+stride*.7;
+          carry.setAttribute("transform","translate("+x+" "+y+") rotate("+lean+" 0 54)");
+          const dy=still?0:5*(1-rise)+7*lower+dip*.35;
+          bundle.setAttribute("transform","translate(0 "+dy+")");
+          sleeve.setAttribute("y2",24+dy);
+          near.replaceChildren();
+          kit.drawArm(near,"b",false,[20,41+dy],0,0,null,null,[40,24+dy*.6]);
+        };
+        return (elapsed,smooth)=>{
+          const t=elapsed-wait;
+          if(t<0)return true;
+          if(phase==="wake"||phase==="arrive")wake();
+          if(t>=1460&&phase==="whisper"){
+            s.speaking=false;s.stirring=true;drawSleepers();
+            caption("stir","“Mmm… Mike?” Will stirs, eyes still closed.");
+          }
+          if(t<2850)return true;
+          if(phase==="stir"){
+            stopCorner();chair.remove();carry.style.display="";
+            caption("lift","“I’ve got you.” Mike lifts him, quilt and all.");
+            SFX.rustle();
+          }
+          const time=t-2850;
+          lift((at,length)=>smooth(wait+2850+at,length));
+          if(time>=1680&&phase==="lift"){
+            caption("carry",r.toy?"Will nestles closer, his "+r.toy+" tucked under his chin.":"Will nestles closer without opening his eyes.");
+          }
+          return time<3620;
+        };
       };
       // Only redraw the two inside arms. Each sleeve, cuff and palm follows
       // its own elbow, and the final hand positions overlap by a few pixels.
@@ -22178,6 +22242,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         path("M0 94Q52 89 103 97Q159 89 208 94V122H0Z","#a75b66");
         for(let x=0;x<208;x+=24)rect(x,98,11,24,"#773d521c");
         rect(0,105,208,7,"#ffcfad35");
+        if(fromCorner){
+          a.setAttribute("transform","translate(82 71)");
+          b.setAttribute("transform","translate(128 67)");
+          pose("bed","Mike settles beside him. Will barely stirs.",[2,2,14],"closed","dream");
+          bedding.bed(sv,pic,outfit.routine,"translate(68 85) scale(1.13)");
+        }
         skip.textContent="Done";
       };
       const escape=e=>{
@@ -22195,6 +22265,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const fade=(node,from,to,ms)=>{
         if(!still&&node.animate)node.animate([{opacity:from},{opacity:to}],{duration:ms,easing:"ease-in-out",fill:"forwards"});
       };
+      const carry=fromCorner?carryShot():null;
       fade(card,0,1,300);
       const start=performance.now();
       const tick=now=>{
@@ -22204,9 +22275,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const u=Math.min(1,Math.max(0,(t-at)/ms));
           return still?Number(u>0):u*u*(3-2*u);
         };
-        if(t<800){
+        if(carry){
+          if(carry(t,smooth)){frame=requestAnimationFrame(tick);return;}
+        }else if(t<800){
           if(phase!=="yawn"){
-            pose("yawn",fromCorner?"Will stirs and lets out a little yawn.":"Will tries to hide a yawn.",[0,0,-5],"closed","o");
+            pose("yawn","Will tries to hide a yawn.",[0,0,-5],"closed","o");
             kit.drawArm(armA,"a",false,[6,-7],0,0,null,null,[27,12]);
           }
         }else if(t<1920){
@@ -22227,23 +22300,54 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           reach(armA,"a",76-6.5*take,86-85.3*take);
           if(t>=3640&&phase==="door")pose("hands","“Yeah.” Will takes his hand.",[1,2,8],"happy","smile");
         }
-        if(t<5630){frame=requestAnimationFrame(tick);return;}
+        if(!carry&&t<5630){frame=requestAnimationFrame(tick);return;}
         fade(card,1,0,550);
         timer=setTimeout(()=>{
           if(!onDash){end();return;}
           bed();fade(card,0,1,500);
-          timer=setTimeout(end,still?1400:2300);
+          const talk=dashboardTalk?.(outfit,true);
+          const lines=talk?[...talk.memory,...talk.checkIn]:[];
+          if(talk?.memory.length){
+            const memory=talk.memory[0][2].whisper;
+            if(fromCorner)lines.unshift(["n",memory,{ms:Math.max(1450,900+memory.length*25)}]);
+            else line.textContent=memory;
+          }
+          let index=0;
+          const nextLine=()=>{
+            clearTimeout(timer);
+            if(ended)return;
+            if(index>=lines.length){end();return;}
+            const [who,text,patch]=lines[index++];
+            line.textContent=who==="n"?text:(who==="m"?"Mike":"Will")+"  “"+text+"”";
+            timer=setTimeout(nextLine,patch.ms+450);
+          };
+          card.onclick=e=>{if(e.target!==skip)nextLine();};
+          timer=setTimeout(nextLine,Math.max(1700,1000+line.textContent.length*26));
         },still?0:550);
       };
       tick(start);
+    };
+    // Take a small snapshot before the dressing screen clears its nightly progress.
+    const tonightRoutine=()=>{
+      const n=bits(),d=st.bedtimeDone||{},spaDone=st.spaDone||{};
+      const socks=st.sockMask==null?!!st.socks:st.sockMask===3;
+      return {
+        toy:st.hug===1&&!st.plushPending?chosenToy().id:null,sweater:st.hug===2,
+        socks:socks?(oddPair()?"odd":"pair"):null,warm:n.warmPj===st.pj,
+        hands:spaDone.hands,mask:spaDone.mask,mirror:spaDone.mirror,shower:!!st.showered,
+        drink:spaDone.drink?n.drink:null,cocoa:!!st.cocoa,cookie:d.cookie,
+        scent:n.scent,mist:d.mist,note:n.readNote,water:d.water,
+        talk:d.talk,lotion:d.lotion,balm:d.balm,drawing:d.drawing,wishes:d.wishes,cuddle:d.cuddle,goodnight:d.goodnight,
+        story:n.story,cat:n.catVisit,quilt:cornerOpen?cornerState.quilt:undefined
+      };
     };
     const completeReady=() => {
       if(chosen||finished)return;
       if(!(st.pj && st.hair===3 && st.teeth && st.face))return "Not quite: pyjamas, hair, teeth and face first.";
       clung=true;
-      SFX.ready();
+      if(cornerOpen)SFX.rustle();else SFX.ready();
       chosen=st.pj;
-      nightOutfit={w:chosen,m:twinning()?"match":chosen===4||Math.random()<.5?"green":"tee"};
+      nightOutfit={w:chosen,routine:tonightRoutine(),m:twinning()?"match":cornerOpen||chosen===4||Math.random()<.5?"green":"tee"};
       walkToBed(nightOutfit,()=>{
         if(finished)return;
         finish(chosen);
@@ -22251,7 +22355,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       });
     };
     action("ready", "🌙 all ready",completeReady);
-    action("reset", "↺ start over", () => { window.__ao3WillClothes.clear(); cornerState=null; reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { nightBits:{}, spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = rubbed = 0; return "Rumpled again, hair everywhere."; });
+    action("reset", "↺ start over", () => { clothes.clear(); cornerState=null; reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { nightBits:{}, spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
       if (!tableOnly && st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your " + (blanket ? "hand" : "finger") + ". “Stay a little?” (Tap ✕ again to go.)"; }
@@ -22487,10 +22591,119 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }, 6500);
   };
 
+  window.__ao3WillReady.bedding=(()=>{
+    const C = (x, y, r, f, o = "") => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${o}/>`;
+    const plushArt = id => {
+      const E = (x, y, rx, ry, f, o = "") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${o}/>`;
+      if (id === "bear") {
+        const OL = 'stroke="#6b4426" stroke-width="1.4"', fur = "#b98a5a", pale = "#ecd2ac";
+        return [-1, 1].map(d => C(100 + d * 13, 134, 6.5, fur, OL) + C(100 + d * 13, 134, 3, pale)).join("")                  // ears
+          + [-1, 1].map(d => E(100 + d * 14, 193, 9, 11, fur, OL + ` transform="rotate(${-d * 35} ${100 + d * 14} 193)"`) + E(100 + d * 18, 197, 4.6, 5.4, pale)).join("")   // legs and paw pads
+          + E(100, 177, 17, 19, fur, OL) + E(100, 180, 9.5, 12, pale)                                                                      // body and tummy
+          + [-1, 1].map(d => E(100 + d * 17, 169, 6.5, 12, fur, OL + ` transform="rotate(${-d * 40} ${100 + d * 17} 169)"`)).join("")        // arms
+          + C(100, 147, 16, fur, OL) + E(100, 153, 8, 6.5, pale) + E(100, 150.5, 3, 2.2, "#3a2c2a") + `<path d="M100 152.5V156M100 156Q97 158.5 95.5 156.5M100 156Q103 158.5 104.5 156.5" stroke="#3a2c2a" stroke-width="1" fill="none" stroke-linecap="round"/>`
+          + C(93.5, 143.5, 2.1, "#3a2c2a") + C(106.5, 143.5, 2.1, "#3a2c2a");
+      }
+      const tiger = id === "tiger", bunny = id === "bunny", dragon = id === "dragon", cat = id === "kitten", penguin = id === "penguin";
+      const [coat, belly, seam, accent] = {
+        tiger:["#f19a49","#fff0ca","#723e2a","#573226"],
+        bunny:["#fff0df","#fff9ee","#935959","#eb9fa9"],
+        dragon:["#81c5a0","#fff0ab","#365c52","#439779"],
+        kitten:["#b5a1d9","#fff0e8","#564368","#8270ad"],
+        penguin:["#455784","#fff8e6","#293456","#ffb14d"]
+      }[id];
+      const edge = `stroke="${seam}" stroke-width="1.5"`;
+      const path = (d,fill,stroke="none",width=1.4) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`;
+      const both = draw => [-1,1].map(side=>`<g transform="translate(100 0) scale(${side} 1)">${draw(side)}</g>`).join("");
+      const ink = "#3e2730";
+      let art = "";
+      if (dragon) art += both(() => path("M11 167Q21 151 33 151Q29 160 34 172Q28 168 25 176Q20 171 13 179Z",accent,seam)+path("M16 170L29 155M19 168L25 174","none",seam,1));
+      if (cat || tiger) {
+        art += path("M115 189Q136 190 130 171Q127 165 123 170Q121 173 125 178Q126 184 112 182Z",coat,seam);
+        art += path("M123 174L131 172M124 182L132 181","none",accent,2.7);
+      }
+      art += E(100,176,penguin ? 21 : 18,22,coat,edge)+E(100,177,penguin ? 17 : 12,17,belly);
+      art += both(() => E(19,171,penguin?5:6.7,13,coat,edge+' transform="rotate(-27 19 171)"'));
+      if (dragon) art += path("M92 174Q100 177 108 174M93 182Q100 185 107 182","none","#d39b51",1.3);
+      if (tiger) art += both(() => path("M10 166L18 163L16 168Z M12 172L24 171L23 175Z",accent));
+      if (penguin) art += both(()=> E(12,196,10,5.6,accent,edge+' transform="rotate(-14 12 196)"'));
+      else art += both(() => E(14,192,9.3,11,coat,edge+' transform="rotate(32 14 192)"')+E(15,194,5,5.4,belly)+C(12,188,1.3,belly)+C(16,187.5,1.3,belly)+C(19.5,189,1.3,belly));
+      if (tiger) art += both(()=>C(16,133,7.8,coat,edge)+C(16,133,4.6,accent));
+      if (bunny) art += both(side=>`<g transform="rotate(${side===1 ? 18 : -6} 10 138)">`+E(10,125,6.6,16.3,coat,edge)+E(10,125,3.8,12,accent)+"</g>");
+      if (cat) art += both(()=>path("M5 135L19 121Q22 122 20 144Z",coat,seam)+path("M11 135L17.6 126L18 138Z","#f69ca9"));
+      if (dragon) art += both(()=>path("M9 135Q12 130 11 120Q21 126 16 136Z","#ffda82",seam)+path("M16 139Q17 132 28 130Q28 144 18 145Z",accent,seam));
+      art += E(100,146,penguin?21:22,penguin?21:18,coat,edge);
+      if (tiger) {
+        art += path("M96 129Q100 127 104 129L100 138ZM89 131L94 130L94 136ZM106 130L111 131L106 136Z",accent);
+        art += both(()=>path("M21 142L14 145L21 146ZM21 149L14 150L19 153Z",accent));
+        art += E(100,155,15,8.5,belly);
+      }
+      if (penguin) art += path("M100 140C86 125 73 157 100 165C127 157 114 125 100 140Z",belly);
+      if (cat) art += both(()=>path("M12 151L22 149M12 154L22 156","none",seam,1.2));
+      if (dragon) art += E(100,155,13,8,belly,edge)+both(()=>C(5,153,1.1,seam));
+      if (cat) art += both(()=>path("M5 146Q8.5 150 12 146","none",ink,2));
+      else art += both(()=>C(8.7,145.5,2.45,ink)+C(8,144.6,.8,"#fff"));
+      art += both(()=>E(13.8,150.5,2.7,1.6,"#ef8793",'opacity=".72"'));
+      if (penguin) art += path("M94 151Q100 148 106 151L100 156Z",accent,"#ad6234",1);
+      else if (dragon) art += path("M96 157Q100 160 104 157","none",seam,1.3);
+      else art += path("M100 153V155Q98 158 95.5 155.5M100 155Q102 158 104.5 155.5","none",ink,1.25)+path("M97 151Q100 150 103 151L100 154Z",bunny||cat?"#dc7389":ink,ink,.8);
+      if (bunny || cat) art += both(()=>path("M0 166Q13 157 10 169Q9 173 0 168Z",bunny?"#df849c":"#efa960",seam,1))+C(100,166,2.6,"#ffdd9b",edge);
+      if (penguin) art += path("M83 162Q100 169 117 162L116 169Q101 175 84 169Z M105 170L112 169L115 182L107 184Z","#e0696a","#903d47",1.2)+path("M108 179L114 178","none","#ffe4b2",2);
+      return art;
+    };
+    const quilts=[
+      ["#f6c6ab","#cf8a85","cc-knit","The soft peach knit is back over his knees."],
+      ["#867ca7","#5b537c","cc-stars","You spread the starry quilt over him."],
+      ["#d9aa87","#bd7977","cc-check","The patchwork quilt smells like fresh laundry."],
+      ["#a6bd9c","#65887a","cc-knit","You match the quilt to the little green throw."]
+    ];
+    const prints={
+      "cc-knit":'<pattern id="cc-knit" width="12" height="9" patternUnits="userSpaceOnUse"><path d="M1 1L5 5 9 1" stroke="#fff4d6" fill="none" stroke-width="1.5" opacity=".5"/></pattern>',
+      "cc-check":'<pattern id="cc-check" width="19" height="19" patternUnits="userSpaceOnUse"><path d="M4 0V19M0 5H19" stroke="#ffe3c3" stroke-width="6" opacity=".38"/><path d="M12 0V19M0 13H19" stroke="#9e4855" opacity=".56"/></pattern>',
+      "cc-stars":'<pattern id="cc-stars" width="30" height="26" patternUnits="userSpaceOnUse"><path d="M9 4L10.5 9 15 10 10.5 11 9 16 7.5 11 3 10 7.5 9Z" fill="#fbe1ad"/><circle cx="23" cy="21" r="1.4" fill="#ffebce"/></pattern>'
+    };
+    // Share the actual toy drawings and the four throws. Keep only the quilt
+    // number and the toy id in tonight's record, never serialized SVG.
+    let serial=0;
+    const cloth=(sv,root,index,d,scale=1)=>{
+      const [top,hem,pattern]=quilts[index];
+      const id="wr-fold-"+(++serial);
+      const defs=sv("defs",{},root);
+      defs.innerHTML=prints[pattern].replace('id="'+pattern+'"','id="'+id+'" patternTransform="scale('+scale+')"');
+      sv("path",{d,fill:top,stroke:hem,"stroke-width":1.3},root);
+      sv("path",{d,fill:"url(#"+id+")"},root);
+      return hem;
+    };
+    const toy=(sv,root,r,x,y,scale,angle)=>{
+      if(!["bear","tiger","bunny","dragon","kitten","penguin"].includes(r.toy))return;
+      const item=sv("g",{"data-bed-toy":r.toy,transform:"translate("+x+" "+y+") rotate("+angle+") scale("+scale+") translate(-100 -160)"},root);
+      item.innerHTML=plushArt(r.toy);
+    };
+    const bed=(sv,parent,r,transform)=>{
+      const sheet=sv("g",{"data-chair-quilt":r.quilt,transform,"pointer-events":"none"},parent);
+      const hem=cloth(sv,sheet,r.quilt,"M-36 0 Q-31 -5 -8 -2 Q21 1 32 -2 L36 40 Q18 46 -20 40 L-42 41Z",.6);
+      sv("path",{d:"M-36 3Q-11 0 32 2L33 8Q3 5 -37 9Z",fill:hem},sheet);
+      sv("path",{d:"M-37 6Q-10 2 32 5M-39 37Q-8 35 33 39",stroke:"#fff0d6","stroke-width":1.2,"stroke-dasharray":"2 1.6",fill:"none"},sheet);
+      toy(sv,sheet,r,-16,3,.43,-10);
+      return sheet;
+    };
+    const present=r=>Number.isInteger(r?.quilt)&&!!quilts[r.quilt];
+    const room=(sv,cover,tuck,r)=>{
+      if(!present(r))return null;
+      const layer=bed(sv,cover,r,"translate(152 318)");
+      const raised=bed(sv,tuck,r,"translate(152 308) scale(1 1.12)");
+      return ()=>{layer.remove();raised.remove();};
+    };
+    const sleepy=pose=>({
+      a:{...pose.a,dy:5,eyes:"closed",mood:"dream",head:[4,4,11]},
+      b:{...pose.b,eyes:"open",look:-1,lookY:1,mood:"calm"}
+    });
+    return {prints,quilts,plushArt,cloth,toy,bed,present,room,sleepy};
+  })();
+
   // Follow the same overnight boundary as the outfit planner. A scheduled alarm
   // survives All Ready and the 5 am reset. Only the occupied bedroom signals it.
-  window.__ao3WillReady.alarm=(()=>{
-    const key="ao3-will-alarm";
+  window.__ao3WillReady.alarm=(function alarmFor(key){
     const format=m=>Math.floor(m/60)+":"+String(m%60).padStart(2,"0")+(m===720?" pm":" am");
     const clear=()=>{try{localStorage.removeItem(key);}catch{}};
     const get=()=>{
@@ -22527,8 +22740,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(!a||Date.now()<a.at)return [];
       return [["n","Will switches off the alarm he set for "+format(a.minutes)+". “Already?”",{ms:2100}]];
     };
-    return {get,set,clear,watch,wake,format};
-  })();
+    return {get,set,clear,watch,wake,format,
+      forDashboard:()=>alarmFor("ao3-wr-dash-alarm")};
+  })("ao3-will-alarm");
 
 // ════════ mikes-room.js ════════
 // mikes-room.js — Mike's bedroom, upstairs at the Wheelers' (openMikesRoom).
@@ -22736,6 +22950,109 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       lead: soft ? (feel && MR_FEEL_LEAD[feel] ? MR_FEEL_LEAD[feel] : late ? MR_GN_LATE : MR_GN_SOFT[gyHash(day + "lead") % MR_GN_SOFT.length]) : "",
       tail: feel && MR_FEEL_TAIL[feel] && !t.done.length ? MR_FEEL_TAIL[feel] : t.done.length ? ficTail() : (wxKind !== "clear" && MR_GN_TAIL[wxKind]) || MR_GN_TAIL[season] || MR_GN_TAIL.clear
     };
+  }
+  // Short, awake exchanges. The regular goodnight still owns the day's tone,
+  // reading recap, weather, last lines and the exact moment each closes his eyes.
+  function routineTalk(outfit, dashboard=false) {
+    const r=outfit?.routine;
+    if(!r)return {memory:[],checkIn:[]};
+    const feel=mrFeel(), tender=feel==="rough"||feel==="body";
+    const choices=[];
+    const add=(id,...lines)=>choices.push({id,lines});
+    if(r.hands||r.scent==="Vanilla"){
+      add("vanilla","You smell nice.","It’s the vanilla.","I know. Come closer.");
+      if(r.hands)add("cream","Your hands are so soft.","You can let go now.","I know.");
+    }
+    if(outfit.w===4){
+      add("shirt","Am I ever getting that back?","No.","Okay.");
+      add("shirtSleeves","You know I own other shirts.","This one smells like you.","Oh. Keep it, then.");
+    }
+    if(r.toy){
+      add("plush","Is there room for me, too?","You can have this side.");
+      const pet={
+        bear:["Do I have to ask the bear first?","He said yes.","You didn’t even ask.","He likes you."],
+        tiger:["Who’s on guard tonight?","The tiger. You’re off duty.","Finally."],
+        bunny:["There’s a bunny ear on my pillow.","He wants a goodnight kiss.","Well, why didn’t he say so?"],
+        dragon:["You brought a dragon to bed?","He keeps my feet warm.","I thought that was my job."],
+        kitten:["Your kitten’s staring at me.","She wants you to say goodnight.","Goodnight, little one."],
+        penguin:["Isn’t it too warm for a penguin?","He’s on vacation.","Oh. My mistake."]
+      }[r.toy];
+      if(Array.isArray(pet))add("toy-"+r.toy,...pet);
+    }
+    if(outfit.m==="match")add("twins","We match.","You planned this, didn’t you?","I laid them out this morning.");
+    if(r.warm)add("warm","Are those still warm from the radiator?","Here. Feel my sleeve.","Oh, wow. Move over.");
+    if(r.socks==="odd")add("odd","Those socks don’t match.","They do in the dark.","…You’ve got a point.");
+    else if(r.socks)add("socks","Hey. Your feet are warm.","Socks, Mike.","I owe those socks my life.");
+    if(r.sweater)add("sweater","You’ve got my sweater, too?","I like having something to hold.","I’m right here, you know.");
+    if(r.cocoa)add("cocoa","Did you save me any cocoa?","I saved you a marshmallow.","One?","It was a big one.");
+    if(r.cookie)add("cookie","Is that a cookie crumb?","No.","Will.","It’s a very small cookie crumb.");
+    if(r.drink==="Honey milk")add("honey","How much honey went in that milk?","A spoonful.","Which spoon?","…The big one.");
+    if(r.drink==="Warm milk")add("milk","Did the warm milk work?","I’m wide awake.","Your eyes are closed, Will.");
+    if(r.drink==="Chamomile")add("tea","What did the tea smell like?","Mom’s garden in June.","I like June.");
+    if(r.scent==="Lavender"||(!r.scent&&r.mist))add("lavender","Lavender?","Mm-hm. You like it?","I like knowing you’re here before I open my eyes.");
+    if(r.scent==="Chamomile")add("pillow","Your pillow smells like tea.","Chamomile.","Can we swap?","We can share.");
+    if(r.water)add("water","Want the water closer?","It’s fine. You could come closer, though.","How’s this?");
+    if(r.note)add("note","You found my note?","I’m keeping it.","You keep all of them.","Yeah. I do.");
+    if(r.drawing)add("drawing","Can I see your drawing in the morning?","Only if you promise not to ask for it.","What if I ask really nicely?");
+    if(r.wishes)add("wish","What did you wish for?","Can’t tell you.","Can I guess?","You’re getting warmer.");
+    if(r.cuddle)add("cuddle","You know that hug earlier?","Yeah?","I wasn’t quite done.");
+    if(r.goodnight)add("again","How many goodnights is that now?","You’re counting?","I’m trying to beat yesterday.");
+    if(r.cat)add("cat","Did you hear her purring?","I could feel it through the blanket.","She sounds like a tiny motor.");
+    if(r.story===0)add("fox","Why’d the fox take the long way home?","He liked having the moon for company.","Like us on our bikes?","Yeah. Like us.");
+    if(r.story===1)add("dragon","What would you keep in a wizard’s pocket?","A tiny dragon. Obviously.","Obviously.");
+    if(r.story===2)add("star","You and that star have a lot in common.","Five more minutes?","Every morning.");
+    if(r.mask)add("mask","How come your cheeks are so soft?","The face mask.","Can I try it tomorrow?");
+    if(r.lotion)add("lotion","Can I put my cheek against yours?","You just want some of my lotion.","That’s one reason.");
+    if(r.balm)add("balm","Do I smell strawberries?","It’s my chapstick.","I was going to check the kitchen.");
+    if(r.talk)add("talk","Anything else you want to tell me?","Maybe tomorrow.","Okay. I’ll ask again at breakfast.");
+    if(r.mirror)add("mirror","Next time the mirror fogs up, leave me a drawing?","What do you want?","A little us.");
+    if(r.shower&&!r.hands&&!r.mist&&!r.scent)add("shower","You smell like clean towels.","Is that good?","It’s my favorite.");
+    // When the essentials are all he needed tonight, notice what he picked.
+    if(!choices.length&&!tender){
+      if(outfit.w===2)add("stars","I counted the stars on your pajamas.","How many?","You rolled over at twelve.");
+      if(outfit.w===9)add("clouds","I like the clouds.","The sleeves are too long.","I like those, too.");
+      if(outfit.w===10)add("moons","There’s a moon on your sleeve.","Make a wish.","Already did.");
+      add("hair","You got your hair all neat.","Don’t even think about it.","I wasn’t going to.","You were.");
+      add("teeth","You know you hum when you brush your teeth?","You know you hum along?","…I do?");
+      add("pjs","You look comfy.","I am.","Good. That was the plan.");
+    }
+
+    // Remember only the most recent topics, never any mood or symptom data.
+    // Aim for a different detail even when several nights have the same routine.
+    const key=dashboard?"ao3-wr-dash-topics":"ao3-wr-topics";
+    let recent=[];
+    try{const a=JSON.parse(localStorage.getItem(key));if(Array.isArray(a))recent=a.slice(0,5);}catch{}
+    if(choices.length===1&&recent[0]===choices[0].id&&!tender){
+      add("pillowSide","Did you get the cold side of the pillow?","Yeah. Did you?","You flipped mine, too?","Of course.");
+    }
+    // Give the original exchanges their first turn before their variations.
+    const originals=choices.filter(c=>["vanilla","shirt","plush"].includes(c.id)&&!recent.includes(c.id));
+    let pool=originals.length?originals:choices.filter(c=>!recent.includes(c.id));
+    if(!pool.length&&choices.length)pool=[...choices].sort((a,b)=>recent.indexOf(b.id)-recent.indexOf(a.id)).slice(0,1);
+    const pick=pool.length?pool[Math.floor(Math.random()*pool.length)]:null;
+    if(pick)try{localStorage.setItem(key,JSON.stringify([pick.id,...recent.filter(id=>id!==pick.id)].slice(0,5)));}catch{}
+    const beats=lines=>lines.map((text,i)=>[i%2?"w":"m",text,{ms:Math.min(3500,1350+text.length*34),...(i===lines.length-1?{hearts:1}:{})}]);
+    const care=feel==="rough"?["Better now?","A little.","I’ll stay awake until you fall asleep."]:
+      feel==="body"?["Comfortable like that?","A little closer?","Here. Tell me if you want me to move."]:[];
+    const memory=beats(pick?.lines||[]);
+    if(pick){
+      const captions={
+        shirt:"Mike recognizes the collar of his favorite shirt.",
+        shirtSleeves:"Will tucks his chin into the collar of Mike’s shirt.",
+        vanilla:r.hands?"Mike notices the scent of Will’s hand cream.":"The pillow still smells faintly sweet.",
+        cream:"Mike runs his thumb across Will’s knuckles.",
+        twins:"Their cuffs meet on top of the covers.",
+        note:"Will smiles at the thought of the folded note.",
+        water:"The glass catches a little light from the window.",
+        fox:"Will is still thinking about the fox in his paper boat.",
+        dragon:"The little dragon from tonight’s story is still on Will’s mind.",
+        star:"Neither of them has quite forgotten the sleepy star."
+      };
+      const withToy=pick.id==="plush"||pick.id.startsWith("toy-");
+      memory[0][2].whisper=withToy?"Will makes a little space for his "+r.toy+" under the covers.":
+        captions[pick.id]||"They’re close enough now to whisper.";
+    }
+    return {memory,checkIn:beats(care)};
   }
   const MR_AWAY_SAY = ["The comforter is rumpled and the bed is empty. They’re somewhere else in the house.", "Nobody here. A comic lies open on the pillow, still warm.", "The room is quiet. Wherever they went, they left the lamp on."];
   const MR_ASLEEP_SAY = ["Fast asleep. Will’s breathing is slow and even, and Mike has not let go of his hand.", "Mike mumbles something about dragons and burrows a little closer. Best to leave them be.", "The room is dark and the covers rise and fall, slow as a tide. Tap the lamp when you want them awake.", "Somebody under the comforter lets out a very small, very soft snore. Nobody mentions it."];
@@ -23052,6 +23369,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     sv("path", { d: "M112 308 Q150 299 190 311 Q230 299 268 308 L281 372 L99 372 Z", fill: "url(#mr-grid)" }, tuckB);
     sv("path", { d: "M112 308 Q150 299 190 311 Q230 299 268 308 L269.4 317 Q230 309 190 320 Q150 309 110.6 317 Z", fill: "#c9b48a" }, tuckB);
     sv("path", { d: "M130 352 Q190 346 250 354 M116 366 Q190 360 270 368", stroke: "#a89870", "stroke-width": 1, fill: "none", opacity: 0.7 }, tuckB);
+    const bedding=window.__ao3WillReady.bedding;
+    const carryNight=hkPj.get();
+    let carried=!away&&carryNight?.room==="room"&&bedding.present(carryNight.routine);
+    const removeQuilt=carried?bedding.room(sv,coverG,tuckB,carryNight.routine):null;
     let tucked = false, nUntuck = 0;
     const setTuck = on => { tucked = on; tuckG.style.opacity = on ? "1" : "0"; tuckG.style.transform = on ? "none" : "translateY(22px)"; tuckB.style.cssText = on ? "transform-box:fill-box;transform-origin:50% 100%;animation:mrCover " + BREATH + "s ease-in-out infinite" : ""; };
     const keepTuck = on => { try { if (on) localStorage.setItem("ao3-ws-tucked", "1"); else localStorage.removeItem("ao3-ws-tucked"); } catch {} };
@@ -23394,6 +23715,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const sunk = { dy: 22, L: "lap", R: "lap" };                                                                    // sunk down under the comforter, only their heads on the pillows
       const up = { dy: 0, mood: "smile", blush: true };
       const ready = !!hkPj.get(), outfit = ready ? hkPj.get() : hkPj.pick();                                          // not got ready at the closet: tonight's pajamas are picked at random
+      const talk=routineTalk(outfit);
       const changing = ready ? [] : [
         ["m", "Wait. We’re still in our clothes.", { ms: 1700, b: { look: -1, mood: "o" } }],
         ["w", "Pajamas. Right.", { ms: 1200, a: { mood: "calm", look: 1 } }],
@@ -23408,11 +23730,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       ];
       runBeats([
         ...back,
+        ...(carried?[
+          ["n","Mike turns out the light without disturbing Will.",{reset:true,lamp:"off",ms:1700,...bedding.sleepy(MR_CUDDLE)}],
+          ["w","Mm… stay?",{}]
+        ]:[
         ["n", "Will reaches past Mike and clicks the lamp off.", { reset: true, lamp: "off", ms: 1500, a: { L: [118, 306], look: -1, mood: "calm" } }],
         ["w", "Okay. Lights out.", { a: { L: "lap", look: 1, mood: "smile" } }],
+        ]),
         ...changing,
+        carried?["m","Of course I’m staying.",{hearts:2}]:
         ["m", "Come here. You’re cold.", Object.assign({ hearts: 3 }, MR_CUDDLE)],
+        ...talk.memory,
         ["n", "They shuffle together until there’s no space left. A head on a shoulder, two hands on the comforter.", {}],
+        ...talk.checkIn,
         ...gn.beats,
         ["n", "They slide down under the comforter until only their faces show. The covers begin to rise and fall.", { a: MR_SLEEP.a, b: MR_SLEEP.b, zz: true }],
         ["n", "Asleep. The house ticks and the window glows faintly blue. They’ll stay like this until somebody taps the lamp.", { hearts: 1 }]
@@ -23431,6 +23761,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       return { beats };
     };
     const wakeUp = () => {
+      carried=false;removeQuilt?.();
       const sweater=window.__ao3WillClothes.wake(plaid);
       const alarmBeats=window.__ao3WillReady.alarm.wake();
       asleep = false; hkSleep.set(false); nLamp = 0; hkWhere.set("room");                                              // awake again, and in the room for the next while
@@ -23662,6 +23993,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const [who, text, patch0] = list[i++];
         const patch = skipping && patch0 && patch0.voice ? Object.assign({}, patch0, { voice: null }) : patch0;           // skipping: no call through the floor
         setPose(patch || {});
+        if(patch?.whisper)say(patch.whisper);
         if (who === "n") { hideBubble(); say(text); } else speak(who, text);
         tid = setTimeout(go, skipping ? 150 : (patch && patch.ms) || (fast ? Math.min(3400, 1200 + text.length * 28) : readTime(text)));
       };
@@ -23745,7 +24077,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     let first = Math.floor(Math.random() * MOMS.length);
     try { const last = parseInt(localStorage.getItem(MKEY), 10); if (Number.isFinite(last) && last >= 0 && last < MOMS.length) first = (last + 1 + Math.floor(Math.random() * (MOMS.length - 1))) % MOMS.length; } catch {}
     const settling=fromRoutine===true&&!asleep&&!away&&hkPj.ready();
-    if (!settling && !asleep && !away) tid = setTimeout(() => play(first), reduce ? 400 : 1800);
+    if(carried&&!asleep)setPose(bedding.sleepy(MR_CUDDLE));
+    if (!settling && !carried && !asleep && !away) tid = setTimeout(() => play(first), reduce ? 400 : 1800);
 
     sub.textContent = "hawkins · mike’s room";
     say(asleep ? "Mike’s room in the dark. The lamp is off, and the two of them are fast asleep." : solo ? "Mike’s room: blue walls, a lamp left on, and Will on his own, with the other half of the bed empty." : away ? "Mike’s room: blue walls, a lamp left on, a rumpled comforter and nobody home." + hkWhere.hint() : "Mike’s room: blue walls, a lamp left on, and a ONE WAY sign over the closet.");
@@ -23778,12 +24111,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { close(); openHawkins(false); });
     document.body.appendChild(sh.back);
     if(settling){
-      say("They settle under the covers together. Tap the lamp for a soft glow, then again for lights out.");
+      say(carried?"Mike settles beside Will, who’s already drifting off. Tap the lamp twice for lights out.":"They settle under the covers together. Tap the lamp for a soft glow, then again for lights out.");
       if(!reduce&&sh.box.animate)sh.box.animate([{opacity:0},{opacity:1}],{duration:850,easing:"ease-in-out"});
     }
   }
 
-  return { openMikesRoom, mrGoodnight };
+  return { openMikesRoom, mrGoodnight, routineTalk };
 };
 
 // ════════ kitchen.js ════════
@@ -27331,6 +27664,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     sv("path", { d: "M112 308 Q150 299 190 311 Q230 299 268 308 L281 372 L99 372 Z", fill: "#0a1226", opacity: 0.2 }, tuckB);
     sv("path", { d: "M112 308 Q150 299 190 311 Q230 299 268 308 L269.4 317 Q230 309 190 320 Q150 309 110.6 317 Z", fill: "#eef1f6" }, tuckB);
     sv("path", { d: "M130 352 Q190 346 250 354 M116 366 Q190 360 270 368", stroke: "#0a1226", "stroke-width": 1, fill: "none", opacity: 0.35 }, tuckB);
+    const bedding=window.__ao3WillReady.bedding;
+    const carryNight=hkPj.get();
+    let carried=!away&&carryNight?.room==="wills"&&bedding.present(carryNight.routine);
+    const removeQuilt=carried?bedding.room(sv,coverG,tuckB,carryNight.routine):null;
     let tucked = false, nUntuck = 0;
     const setTuck = on => { tucked = on; tuckG.style.opacity = on ? "1" : "0"; tuckG.style.transform = on ? "none" : "translateY(22px)"; tuckB.style.cssText = on ? "transform-box:fill-box;transform-origin:50% 100%;animation:mrCover " + BREATH + "s ease-in-out infinite" : ""; };
     const keepTuck = on => { try { if (on) localStorage.setItem("ao3-ws-tucked", "1"); else localStorage.removeItem("ao3-ws-tucked"); } catch {} };
@@ -27562,6 +27899,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const [who, text, patch0] = list[i++];
         const patch = skipping && patch0 && patch0.voice ? Object.assign({}, patch0, { voice: null }) : patch0;
         setPose(patch || {});
+        if(patch?.whisper)say(patch.whisper);
         if (who === "n") { hideBubble(); say(text); } else speak(who, text);
         tid = setTimeout(go, skipping ? 150 : (patch && patch.ms) || (fast ? Math.min(3400, 1200 + text.length * 28) : readTime(text)));
       };
@@ -27587,9 +27925,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       asleep = true; hkSleep.set(true, "wills"); nLamp = 1; hkWhere.set("wills");
       const sunk = { dy: 22, L: "lap", R: "lap" }, up = { dy: 0, mood: "smile", blush: true };
       const ready = hkPj.ready(), outfit = ready ? hkPj.get() : hkPj.pick(0, "wills");   // not got ready at the drawers: random pajamas
+      const talk=world.routineTalk(outfit);
       runBeats([
+        ...(carried?[
+          ["n","Mike turns out the light without disturbing Will.",{reset:true,lamp:"off",ms:1700,...bedding.sleepy(WR_CUDDLE)}],
+          ["w","Mm… stay?",{}]
+        ]:[
         ["n", "Will leans over and clicks his lamp off. Mike gets the one on his side, and then the little green one by the door.", { reset: true, lamp: "off", ms: 1700, a: { L: [120, 268], lean: -5, look: -1, mood: "calm" }, b: { R: [262, 262], lean: 4, look: 1 } }],
         ["w", "Okay. Lights out.", { a: { L: "lap", lean: 0, look: 1, mood: "smile" }, b: { R: "lap", lean: 0 } }],
+        ]),
         ...(ready ? [] : [
         ["m", "Wait. We’re still in our clothes.", { ms: 1700, b: { look: -1, mood: "o" } }],
         ["w", "Pajamas. Right.", { ms: 1200, a: { mood: "calm", look: 1 } }],
@@ -27602,8 +27946,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         ["w", outfit.m === "tee" ? "Mike. Your shirt’s on backwards." : "Mike. Your buttons are done up wrong.", { ms: 1700, a: { mood: "smirk", look: 1 }, b: { look: 1 } }],
         ["m", "It’s a style.", { ms: 1100, b: { mood: "smirk", look: -1 }, hearts: 1 }],
         ]),
+        carried?["m","Of course I’m staying.",{hearts:2}]:
         ["m", "Come here. You’re cold.", Object.assign({ hearts: 3 }, WR_CUDDLE)],
+        ...talk.memory,
         ["n", "They shuffle together until there’s no space left, and the afghan goes over both of them. A head on a shoulder, two hands on the comforter.", {}],
+        ...talk.checkIn,
         ...goodnightBeats(HK_WX[hkWxGet()][0]),
         ["n", "They slide down under the comforter until only their faces show. The covers begin to rise and fall.", { a: WR_SLEEP.a, b: WR_SLEEP.b, zz: true }],
         ["n", "Asleep. The pine walls tick as they cool. They’ll stay like this until somebody taps a lamp.", { hearts: 1 }]
@@ -27619,6 +27966,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       later(() => bfFade(sh, () => openByersKitchen()), reduce ? 200 : 2200);
     };
     const wakeUp = () => {
+      carried=false;removeQuilt?.();
       const sweater=window.__ao3WillClothes.wake(plaid);
       const alarmBeats=window.__ao3WillReady.alarm.wake();
       asleep = false; hkSleep.set(false); nLamp = 0; hkWhere.set("wills");
@@ -27857,7 +28205,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     let first = Math.floor(Math.random() * MOMS.length);
     try { const last = parseInt(localStorage.getItem(MKEY), 10); if (Number.isFinite(last) && last >= 0 && last < MOMS.length) first = (last + 1 + Math.floor(Math.random() * (MOMS.length - 1))) % MOMS.length; } catch {}
     const settling=fromRoutine===true&&!asleep&&!away&&hkPj.ready();
-    if (!settling && !asleep && !away) tid = setTimeout(() => play(first), reduce ? 400 : 1800);
+    if(carried&&!asleep)setPose(bedding.sleepy(WR_CUDDLE));
+    if (!settling && !carried && !asleep && !away) tid = setTimeout(() => play(first), reduce ? 400 : 1800);
 
     sub.textContent = "the byers’ · will’s room";
     say(asleep ? "Will’s room in the dark. Every lamp is off, and the two of them are fast asleep." : sleptElsewhere ? "Will’s room, every lamp on, a rumpled bed and nobody home. Wherever they are, they are asleep." : away ? "Will’s room: pine walls, a shark on the wall, every lamp left on and nobody home." + hkWhere.hint() : "Will’s room: pine walls, a shark on the wall, and every lamp left on.");
@@ -27875,7 +28224,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
     document.body.appendChild(sh.back);
     if(settling){
-      say("They settle under the covers together. Tap the lamp for a soft glow, then again for lights out.");
+      say(carried?"Mike settles beside Will, who’s already drifting off. Tap the lamp twice for lights out.":"They settle under the covers together. Tap the lamp for a soft glow, then again for lights out.");
       if(!reduce&&sh.box.animate)sh.box.animate([{opacity:0},{opacity:1}],{duration:850,easing:"ease-in-out"});
     }
   }
@@ -37871,7 +38220,7 @@ window.__ao3WorldInit = function (core) {
   PUBLIC.forEach(n => { api[n] = world[n]; });
   // the evening recap on its own, for the "Tonight" button
   // getting Will ready for bed from the home page: just the screen, nothing in Hawkins changes (no one moves, no school or bedtime check)
-  api.openWillReady = () => window.__ao3WillReady(null, undefined, "dash");
+  api.openWillReady = () => window.__ao3WillReady(null, undefined, "dash", world.routineTalk);
   api.openTonight = () => {
     if (document.querySelector("[data-ns-standalone]")) return;
     const back = document.createElement("div");
