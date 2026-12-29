@@ -16429,6 +16429,7 @@ window.__ao3WillClothes = (() => {
   // ── getting Will ready for bed: a little dress-up screen behind Mike's closet ──
   window.__ao3WillReady = (onClose, room, view) => {
     const tableOnly = view === "table";      // opened by tapping the bedside furniture in a room
+    const onDash = view === "dash";          // only the dashboard routine has the bedside button and start over
     // box, its edge, wall, floor, buttons, their edge: blue at Mike's, pine and rug at Will's
     const [C_BOX, C_EDGE, C_WALL, C_FLOOR, C_BTN, C_BTNE] = room === "wills" ? ["#2b1d14", "#7a5630", "#8c6236", "#37415e", "#47301d", "#96703f"] : ["#1b2340", "#4a4f7a", "#35527e", "#5a2a30", "#262f52", "#5a5f8a"];
     if (document.getElementById("ao3-will-ready")) return;
@@ -21138,9 +21139,14 @@ window.__ao3WillClothes = (() => {
         if(!mode&&bedside!=="table")return changeBed("table");
         if(!mode&&tableOnly){finish(chosen);return;}
         const line=changeBed(mode);
+        if(!mode)actions.get("bedside")?.focus({preventScroll:true});
         return line;
       });
       key.dataset.bedside="1";return key;
+    });
+    if(onDash)action("bedside","🛏️ bedside",()=>{
+      if(st.towel)return "Let’s get him dressed first.";
+      const line=changeBed("table");bedKeys[0].focus({preventScroll:true});return line;
     });
     box.addEventListener("keydown",e=>{if(bedside&&e.key==="Escape"){e.preventDefault();bedKeys[4].click();}});
     const saveBits=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch{} updateButtons();};
@@ -22103,7 +22109,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     box.insertBefore(reset,heading);
     // Bedtime button layout: keep every tile the same size. Fit the label inside
     // its tile, never resize one button to accommodate the text. Recheck on rotation.
-    const order = ["spa","pajamas","socks","teeth","share","cookie","cocoa","cuddle","plushie","hold","blanket","goodnight","corner","ready"];
+    const order = ["spa","pajamas","socks","teeth","share","cookie","cocoa","cuddle","plushie","hold",...(onDash?["bedside"]:[]),"blanket","goodnight","corner","ready"];
     const tiles = order.map(id => actions.get(id));
     row.append(...tiles,...bedKeys);
     initCare();
@@ -22125,7 +22131,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     });
     // The full 3 by 5 grid swaps to one row of bedside controls.
     for(const tile of tiles)tile.style.gridColumn="span 2";
-    actions.get("blanket").style.gridColumn="2 / span 2";      // centres the last row of four
+    if(!onDash)actions.get("blanket").style.gridColumn="2 / span 2";      // centres the last row of four
     for (const tile of bedKeys) tile.style.gridColumn="span 2";
     for(const [node,name] of [[heading,"title"],[spaBar,"bar"],[stage,"stage"],[tray,"tray"],[spaStage,"detail"],[spaMenu,"detail-menu"],[spaFooter,"detail-footer"],[robeGrid,"rack"],[slipperGrid,"rack"],[toyGrid,"rack"],[shelves,"shelves"]])node.classList.add("wr-"+name);
     row.id="wr-bed-controls";
@@ -22262,7 +22268,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const giveSpace = () => { quietAfter = Date.now() + 3200; };
     back.addEventListener("pointerdown", giveSpace, true);
     back.addEventListener("keydown", giveSpace, true);
-    if (tableOnly) { reset.style.display = "none"; say.textContent = changeBed("table"); }
+    if (!onDash) reset.remove();
+    if (tableOnly) { say.textContent = changeBed("table"); }
     const idleMoment = () => {
       if (!back.isConnected || finished) { clearInterval(moodTimer); return; }
       if (bedside || spa || Date.now() < quietAfter || document.hidden || sharing || moment || wardrobeOpen || act || tool || showering || st.towel || mike || blanket || telling || showing || hugging || kissed || tickled || handIn || chosen || clung || askingHug || wrongButtons()) return;
@@ -37688,7 +37695,7 @@ window.__ao3WorldInit = function (core) {
   PUBLIC.forEach(n => { api[n] = world[n]; });
   // the evening recap on its own, for the "Tonight" button
   // getting Will ready for bed from the home page: just the screen, nothing in Hawkins changes (no one moves, no school or bedtime check)
-  api.openWillReady = () => window.__ao3WillReady();
+  api.openWillReady = () => window.__ao3WillReady(null, undefined, "dash");
   api.openTonight = () => {
     if (document.querySelector("[data-ns-standalone]")) return;
     const back = document.createElement("div");
