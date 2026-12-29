@@ -16439,7 +16439,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const bedding=window.__ao3WillReady.bedding;
     const {plushArt,quilts}=bedding;
     const tableOnly = view === "table";      // opened by tapping the bedside furniture in a room
-    const onDash = view === "dash";          // only the dashboard routine has the bedside button and start over
+    const onDash = view === "dash";          // only the dashboard routine has the bedside button
     // box, its edge, wall, floor, buttons, their edge: blue at Mike's, pine and rug at Will's
     const [C_BOX, C_EDGE, C_WALL, C_FLOOR, C_BTN, C_BTNE] = room === "wills" ? ["#2b1d14", "#7a5630", "#8c6236", "#37415e", "#47301d", "#96703f"] : ["#1b2340", "#4a4f7a", "#35527e", "#5a2a30", "#262f52", "#5a5f8a"];
     if (document.getElementById("ao3-will-ready")) return;
@@ -22341,12 +22341,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         story:n.story,cat:n.catVisit,quilt:cornerOpen?cornerState.quilt:undefined
       };
     };
+    // Both bedrooms share tonight’s ready flag. Wearing pajamas alone
+    // doesn't finish the routine, and dashboard resets always stay local.
+    const canRestart=()=>onDash||(!tableOnly&&!chosen&&!window.__ao3WillReady.environment.hkPj.ready());
     const completeReady=() => {
       if(chosen||finished)return;
       if(!(st.pj && st.hair===3 && st.teeth && st.face))return "Not quite: pyjamas, hair, teeth and face first.";
       clung=true;
       if(cornerOpen)SFX.rustle();else SFX.ready();
       chosen=st.pj;
+      if(!onDash)reset.remove();
       nightOutfit={w:chosen,routine:tonightRoutine(),m:twinning()?"match":cornerOpen||chosen===4||Math.random()<.5?"green":"tee"};
       walkToBed(nightOutfit,()=>{
         if(finished)return;
@@ -22355,7 +22359,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       });
     };
     action("ready", "🌙 all ready",completeReady);
-    action("reset", "↺ start over", () => { clothes.clear(); cornerState=null; reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { nightBits:{}, spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = rubbed = 0; return "Rumpled again, hair everywhere."; });
+    action("reset", "↺ start over", () => {
+      if(!canRestart()){reset.remove();return;}
+      clothes.clear(); cornerState=null; reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { nightBits:{}, spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
       if (!tableOnly && st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your " + (blanket ? "hand" : "finger") + ". “Stay a little?” (Tap ✕ again to go.)"; }
@@ -22534,7 +22540,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const giveSpace = () => { quietAfter = Date.now() + 3200; };
     back.addEventListener("pointerdown", giveSpace, true);
     back.addEventListener("keydown", giveSpace, true);
-    if (!onDash) reset.remove();
+    if (!canRestart()) reset.remove();
     if (tableOnly) { say.textContent = changeBed("table"); }
     const idleMoment = () => {
       if (!back.isConnected || finished) { clearInterval(moodTimer); return; }
