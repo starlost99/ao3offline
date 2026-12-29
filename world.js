@@ -21225,16 +21225,154 @@ window.__ao3WillClothes = (() => {
       ["If you wake up and","it’s still dark, you","can wake me up too.","I mean it."],
       ["I kept the drawing","you did on my math","homework. I handed","in a copy instead."]
     ];
-    // A letter on the first visit, then a chance of a new one each evening.
-    // The last letter stays tucked in the envelope between deliveries.
+    // A new letter every day: an opening paired with a sign-off (two lines each, split by "|").
+    const noteOpens=[
+      "I drew us a new map.|You get to name the river.",
+      "Your wizard needs a hat.|I voted for a big one.",
+      "I heard our song today.|I turned it way up.",
+      "Dustin ate my sandwich.|I missed yours more.",
+      "I found your red crayon.|It was in my sock.",
+      "You laughed so hard today|that milk came out. Gross.",
+      "I practiced my voices.|The troll is very bad now.",
+      "Lucas says I talk about|you a lot. So what.",
+      "I kept your dragon.|He guards my desk.",
+      "I saw a yellow leaf shaped|like a tiny hand.",
+      "Holly drew on my binder.|She says it’s you. Sorry.",
+      "I almost beat your score.|Almost doesn’t count.",
+      "Mom made meatloaf.|You escaped just in time.",
+      "I fixed the walkie.|Now you have no excuse.",
+      "The basement was too quiet|until you came down.",
+      "I rolled a natural twenty|and you weren’t there to see.",
+      "You had paint on your nose.|I didn’t tell you. Oops.",
+      "I saved you the comic|with the good ending.",
+      "My bike chain fell off.|I said a very bad word.",
+      "I liked your blue sweater.|It looks like a good day.",
+      "You were right about the|movie. Don’t get used to it.",
+      "I made up a new monster.|It hates homework too.",
+      "I counted three stars from|my window. One is yours.",
+      "The dog down the street|asked about you. Woof.",
+      "I tried drawing a horse.|Please never ask to see it.",
+      "You hum when you draw.|I never told you that.",
+      "I found a really good rock.|It’s yours if you want it.",
+      "Dustin has a new theory.|Pretend you agree. Trust me.",
+      "I burned the toast twice.|The third one was perfect.",
+      "Your drawing is still up.|Nobody is allowed to move it.",
+      "I thought of a joke in|class and saved it for you.",
+      "You shared your headphones.|I liked that part best.",
+      "I cleaned under my bed.|I found two of your pencils.",
+      "The paladin is worried|about his favorite wizard.",
+      "I dreamed we had a castle.|You picked all the colors.",
+      "I wore mismatched socks|all day and only you saw.",
+      "Nancy stole the phone|so I’m writing instead.",
+      "You beat me to the swings.|I want a rematch.",
+      "I smelled cookies and|thought of your mom.",
+      "I learned a card trick.|Act surprised, okay?",
+      "The vending machine gave me|two candy bars. One’s yours.",
+      "I read the scary chapter.|I wasn’t scared. Much.",
+      "You looked happy today.|I liked seeing that.",
+      "I put fresh batteries in|the big flashlight.",
+      "I almost told a secret|to the cat. She walked off.",
+      "I practiced whistling.|It’s mostly just air.",
+      "My pencil broke and I used|your green one. It’s lucky.",
+      "You wait for me at the door.|Thanks for doing that.",
+      "I named a goblin after|the math teacher. Shh.",
+      "I saw a cloud that looked|like a waffle with a tail.",
+      "The fort survived Holly.|Barely. We need more chairs.",
+      "I kept the funny note you|passed me. It’s in my shoe.",
+      "You said my story was good.|I thought about it all day.",
+      "I want to hear the rest|of that dream you had.",
+      "I tied my shoes like you do.|They still came undone.",
+      "The radio played your tape|song. Well, nearly.",
+      "I found a four leaf clover.|Okay, three and a half.",
+      "You make the best maps.|Mine look like potatoes.",
+      "I guarded your seat at lunch|like a true knight.",
+      "I sneezed during a quiz.|Twelve times. I counted.",
+      "Your birthday idea list is|already getting long.",
+      "I looked up at the moon|and it looked kind of smug.",
+      "You drew me with big ears.|I’ve decided I love it.",
+      "I got the good swing today.|I’d have traded you.",
+      "I packed extra popcorn|for the next movie night.",
+      "The campaign has a twist.|No, you can’t peek.",
+      "I tried your cocoa recipe.|Mine came out lumpy.",
+      "You’re really good at|listening. Even to me.",
+      "I spilled glue on my notes.|History is stuck forever.",
+      "I hid a drawing for you.|Hint: it’s not the fridge.",
+      "The squirrel is back.|I named him Sir Nibbles.",
+      "I liked walking home slow.|We should do that more.",
+      "I beat Lucas at checkers.|Please be very impressed.",
+      "You’d have hated the soup.|I hated it for both of us.",
+      "I’m making you a bookmark.|It’s a little crooked.",
+      "I saw your bike outside|and felt glad right away.",
+      "I finally finished the map.|There’s a tower for you.",
+      "You were quiet today.|That’s okay. I like quiet too.",
+      "My hair did a weird thing.|You’d have laughed.",
+      "I remembered the first time|we built a fort. Good day.",
+      "I traded my pudding for|your favorite sticker.",
+      "The wizard wins next game.|Don’t tell the others.",
+      "I kept thinking about|your giggle in the library.",
+      "I drew a tiny you on my|hand. It washed off. Rude.",
+      "You give good advice.|I even took some of it.",
+      "I found the missing dice.|They were in the cereal.",
+      "I want to show you a place|by the creek. Bring boots.",
+      "You smiled at my bad joke.|That’s friendship.",
+      "I waited by the phone.|Then I remembered this note.",
+      "The blanket still smells|like popcorn. Your fault.",
+      "I made a list of best days.|You’re on every one.",
+      "I can’t wait to see what|you paint next.",
+      "I wrote you a poem.|I threw it out. Too mushy.",
+      "You always save me a seat.|I noticed. I always notice.",
+      "I stayed up finishing our|story. It’s really good now.",
+      "I liked today. Mostly the|parts with you in them.",
+      "I put your picture where|I can see it from bed.",
+      "You’re my favorite person|to do nothing with."
+    ];
+    const noteCloses=[
+      "Sleep tight.|See you at breakfast.",
+      "Dream something cool|and tell me all of it.",
+      "Call me on the walkie|if you can’t sleep.",
+      "I’ll save you a seat|tomorrow. Always.",
+      "Don’t let the demo dogs|bite. I’m on watch.",
+      "Goodnight, Will the Wise.|Rest your magic.",
+      "Pull your blanket up.|Higher. There.",
+      "I’m really glad you’re|my best friend.",
+      "Think of one good thing.|Mine was you.",
+      "Come over tomorrow.|I mean it.",
+      "No bad dreams allowed.|I made it a rule.",
+      "Night. I’m right here,|even from across town.",
+      "Hug your pillow once|and pretend it’s from me.",
+      "You did great today.|Even the hard parts.",
+      "Sweet dreams.|Save me the good ones.",
+      "Close your eyes now.|The map can wait.",
+      "If it gets too dark,|think of the basement lamp.",
+      "Tomorrow we ride bikes.|Or nap. You pick.",
+      "I miss you already,|which is kind of silly.",
+      "Sleep first. Draw later.|I know you.",
+      "Your party member says|goodnight.",
+      "Wake up happy, okay?|I’ll be around.",
+      "You’re safe. You’re home.|You’re really loved.",
+      "Count dice, not sheep.|It works, I think.",
+      "I’m yawning while I write.|Your turn.",
+      "Keep this under your|pillow if you want.",
+      "Goodnight from me and|from Sir Paladin.",
+      "Drink your water.|Yes, I’m checking.",
+      "Whatever tomorrow is,|we’ll do it together.",
+      "I like you a whole lot.|Night.",
+      "Stay cozy, wizard.|That’s an order.",
+      "See you in the morning.|Don’t be late, sleepyhead.",
+      "I’m sending you one|very big goodnight.",
+      "Rest up. We have a|dragon to beat.",
+      "Promise you’ll tell me|if you feel scared.",
+      "Night night. I’ll think|of you till I drop off.",
+      "Always, always|on your team."
+    ];
+    const noteLines=()=>Number.isInteger(shelf.note)
+      ?[...noteOpens[shelf.note%noteOpens.length].split("|"),...noteCloses[shelf.note%noteCloses.length].split("|")]
+      :letters[shelf.letter];
     const checkMail=()=>{
-      if(shelf.checked===day&&letters[shelf.letter])return;
+      if(shelf.checked===day&&noteLines())return;
       shelf.checked=day;
-      const first=!letters[shelf.letter];
-      if(first||Math.random()<.4){
-        shelf.letter=first?0:(shelf.letter+1+Math.floor(Math.random()*(letters.length-1)))%letters.length;
-        shelf.delivered=day;shelf.unread=true;
-      }
+      shelf.note=Number.isInteger(shelf.note)?shelf.note+1:0;
+      shelf.delivered=day;shelf.unread=true;
       saveShelf();
     };
     const pictures=["At the lake","Snow day","Blanket fort","Photo booth"];
@@ -21442,7 +21580,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if(opened){
           leaf.innerHTML='<rect x="18" y="23" width="211" height="201" rx="3" fill="#251e35" opacity=".34"/><path d="M15 19H225V200L206 219H15Z" fill="#fff1cf"/><path d="M206 219V200H225" fill="#ddb67e"/><path d="M15 118H225" stroke="#c89d6f" stroke-width="3" opacity=".35"/><path d="M15 120H225" stroke="white"/><path d="M32 19V219" stroke="#dc7e87" opacity=".55"/>';
           for(let y=53;y<209;y+=25)sv("path",{d:"M15 "+y+"H225",stroke:"#779ec5",opacity:.42},leaf);
-          const lines=["Will,",...letters[shelf.letter],"— Mike"];
+          const lines=["Will,",...noteLines(),"— Mike"];
           lines.forEach((line,i)=>{
             const x=i===5?135:39,y=50+i*25;
             const t=ink(leaf,x,y,line,16,"#324a76",'WillNote,"Bradley Hand","Noteworthy","Segoe Print","Comic Sans MS",cursive');
@@ -21605,24 +21743,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         clothes.detail(badge,fit);
         svg.querySelector("[data-fold]").parentNode.appendChild(badge);
       }
-      clothes.style(svg.querySelector("#wr-fold-table"),fit);
-      if(fit>=4){
-        const badge=sv("g",{transform:"translate(50 28) scale(.83)"});
-        clothes.detail(badge,fit);
-        const fabric=svg.querySelector("[data-fold]");fabric.insertBefore(badge,fabric.children[1]);
-      }
       const k=bits().keep??(bits().keep=Math.floor(Math.random()*KEEPSAKES.length));saveBits();
       const [,art,found,reply]=KEEPSAKES[k]||KEEPSAKES[0];
-      const drawer=sv("g",{"data-drawer":"",style:still?"":"transition:transform .32s ease-out"},svg);
+      const drawer=sv("g",{"data-drawer":"",style:still?"":"transition:transform .46s cubic-bezier(.33,0,.2,1)"},svg);
       drawer.innerHTML='<rect x="50" y="102" width="140" height="40" rx="4" fill="#bc8560" stroke="#4d3030" stroke-width="1.5"/><circle cx="120" cy="122" r="5" fill="#e8c178" stroke="#6b493b"/>';
-      const tray=sv("g",{style:"display:none"},svg);
-      tray.innerHTML='<rect x="56" y="104" width="128" height="30" rx="3" fill="#4a2f2c"/><g transform="translate(120 119)">'+art+'</g>';
+      const well=sv("g",{"clip-path":"url(#wr-drawer-clip)"});
+      svg.insertBefore(well,drawer);
+      well.innerHTML='<clipPath id="wr-drawer-clip"><rect x="40" y="102" width="160" height="90"/></clipPath>';
+      const tray=sv("g",{style:"visibility:hidden"+(still?"":";transition:transform .46s cubic-bezier(.33,0,.2,1),visibility 0s linear .46s")},well);
+      tray.innerHTML='<path d="M54 70H186V104H54Z" fill="#8a5a43" stroke="#4d3030" stroke-width="1.5"/><rect x="60" y="73" width="120" height="29" fill="#4a2f2c"/><path d="M60 73H180V79H60Z" fill="#3b2425"/><g transform="translate(120 88) scale(.85)">'+art+'</g>';
       let open=false,startY=null,dragged=false;
       const setOpen=on=>{
         if(on===open)return;
         open=on;SFX.rustle();
-        drawer.style.transform=on?"translateY(32px)":"";
-        tray.style.display=on?"":"none";
+        drawer.style.transform="translateY("+(on?32:0)+"px)";
+        if(!still)tray.style.transition="transform .46s cubic-bezier(.33,0,.2,1),visibility 0s linear "+(on?"0s":".46s");
+        tray.style.transform="translateY("+(on?32:0)+"px)";
+        tray.style.visibility=on?"visible":"hidden";
         svg.querySelector("[data-peek]")?.remove();
         drawer.setAttribute("aria-expanded",String(on));
         say.textContent=on?found+" Tap it to show Will.":"You slide the drawer shut.";
@@ -21647,7 +21784,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const dismiss=sv("rect",{x:30,y:-38,width:180,height:76,rx:10,fill:"transparent"},peek);
         tap(dismiss,"Return to the shelf",()=>peek.remove());
       });
-      if(!still)svg.animate([{transform:"translate(22%,18%) scale(.45)",opacity:0},{transform:"none",opacity:1}],{duration:380,easing:"ease-out"});
+      if(!still){
+        const timing={duration:420,delay:40,easing:"cubic-bezier(.22,.7,.25,1)",fill:"backwards"};
+        bedLayer.animate([{opacity:0},{opacity:1}],timing);
+        svg.animate([{transform:"translateY(3%) scale(.93)"},{transform:"none"}],timing);
+      }
     };
     const art_=()=>art.querySelector(".wr-scene");
     const bedChoices=mode=>{
@@ -21768,17 +21909,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const pic=art.querySelector(".wr-scene");
       if(!pic||spa||cornerOpen||mike||tool||hugging||showing||showering)return;
       const water=bedside==="water";
-      if(water||(!bedside&&st.bedtimeDone?.water&&!act)){
-        const table=sv("g",{transform:water?"translate(166 137)":"translate(171 183) scale(.86)"});
+      if(water){
+        const table=sv("g",{transform:"translate(166 137)"});
         table.innerHTML='<path d="M-23 4V53H-17V35H17V53H23V4Z" fill="#623e38" stroke="#3b2425"/><rect x="-24" y="4" width="48" height="28" rx="3" fill="#9f694d" stroke="#4d3030"/><rect x="-20" y="10" width="40" height="17" rx="2" fill="#bc8560" stroke="#6b493e"/><circle cy="19" r="2.8" fill="#edc780" stroke="#8c5941"/><rect x="-28" width="56" height="6" rx="2" fill="#d39a6f" stroke="#684437"/><ellipse cy="0" rx="16" ry="2.8" fill="#f1d3ac"/>';
         pic.insertBefore(table,pic.children[2]);
-        const glass=sv("g",{"data-glass":"",transform:water?"translate(166 110)":"translate(0 -27)"},water?pic:table);
+        const glass=sv("g",{"data-glass":"",transform:"translate(166 110)"},pic);
         glass.innerHTML='<path d="M-12 0L-10 24Q0 29 10 24L12 0" fill="#c9f3ff66" stroke="#e9fafc" stroke-width="1.3"/><path data-liquid="" fill="#88d5ed"/><path d="M-8 4L-7 19" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/><ellipse rx="12" ry="2.6" stroke="#ecffff" stroke-width="1.2" fill="#a5d7ed66"/>';
-        if(water){
-          const progress=sv("g",{"aria-hidden":"true"},pic);
-          for(let n=1;n<=3;n++)sv("circle",{"data-sip":n,cx:146+n*10,cy:97,r:2.55,stroke:"#cef1ff","stroke-width":.8},progress);
-          updateDrink();
-        }else glass.querySelector("[data-liquid]").setAttribute("d","M-9 19Q0 21 9 19L9 23Q0 27 -9 23Z");
+        const progress=sv("g",{"aria-hidden":"true"},pic);
+        for(let n=1;n<=3;n++)sv("circle",{"data-sip":n,cx:146+n*10,cy:97,r:2.55,stroke:"#cef1ff","stroke-width":.8},progress);
+        updateDrink();
       }
       if(bedside==="stretch")liftArms(lifted);
     };
