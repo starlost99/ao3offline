@@ -16427,7 +16427,8 @@ window.__ao3WillClothes = (() => {
     };
 
   // ── getting Will ready for bed: a little dress-up screen behind Mike's closet ──
-  window.__ao3WillReady = (onClose, room) => {
+  window.__ao3WillReady = (onClose, room, view) => {
+    const tableOnly = view === "table";      // opened by tapping the bedside furniture in a room
     // box, its edge, wall, floor, buttons, their edge: blue at Mike's, pine and rug at Will's
     const [C_BOX, C_EDGE, C_WALL, C_FLOOR, C_BTN, C_BTNE] = room === "wills" ? ["#2b1d14", "#7a5630", "#8c6236", "#37415e", "#47301d", "#96703f"] : ["#1b2340", "#4a4f7a", "#35527e", "#5a2a30", "#262f52", "#5a5f8a"];
     if (document.getElementById("ao3-will-ready")) return;
@@ -21135,15 +21136,11 @@ window.__ao3WillClothes = (() => {
     const bedKeys=[["water","💧 water"],["stretch","🙌 stretch"],["outfit","👖 tomorrow"],["pillow","🌿 pillow"],["","‹ back"]].map(([mode,label])=>{
       const key=action(mode||"returnBed",label,()=>{
         if(!mode&&bedside!=="table")return changeBed("table");
+        if(!mode&&tableOnly){finish(chosen);return;}
         const line=changeBed(mode);
-        if(!mode)actions.get("bedside").focus({preventScroll:true});
         return line;
       });
       key.dataset.bedside="1";return key;
-    });
-    action("bedside","🛏️ bedside",()=>{
-      if(st.towel)return "Let’s get him dressed first.";
-      const line=changeBed("table");bedKeys[0].focus({preventScroll:true});return line;
     });
     box.addEventListener("keydown",e=>{if(bedside&&e.key==="Escape"){e.preventDefault();bedKeys[4].click();}});
     const saveBits=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch{} updateButtons();};
@@ -21786,8 +21783,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       });
       if(!still){
         const timing={duration:420,delay:40,easing:"cubic-bezier(.22,.7,.25,1)",fill:"backwards"};
-        bedLayer.animate([{opacity:0},{opacity:1}],timing);
-        svg.animate([{transform:"translateY(3%) scale(.93)"},{transform:"none"}],timing);
+        // the layer stays solid so Will never shows through: only the drawing on it fades and settles
+        svg.animate([{opacity:0,transform:"translateY(3%) scale(.93)"},{opacity:1,transform:"none"}],timing);
       }
     };
     const art_=()=>art.querySelector(".wr-scene");
@@ -22089,7 +22086,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     action("reset", "↺ start over", () => { window.__ao3WillClothes.clear(); cornerState=null; reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { nightBits:{}, spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
-      if (st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your " + (blanket ? "hand" : "finger") + ". “Stay a little?” (Tap ✕ again to go.)"; }
+      if (!tableOnly && st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your " + (blanket ? "hand" : "finger") + ". “Stay a little?” (Tap ✕ again to go.)"; }
       finish(chosen);
     });
     // Close sits in the top corner, separate from the action grid.
@@ -22106,7 +22103,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     box.insertBefore(reset,heading);
     // Bedtime button layout: keep every tile the same size. Fit the label inside
     // its tile, never resize one button to accommodate the text. Recheck on rotation.
-    const order = ["spa","pajamas","socks","teeth","share","cookie","cocoa","cuddle","plushie","hold","bedside","blanket","goodnight","corner","ready"];
+    const order = ["spa","pajamas","socks","teeth","share","cookie","cocoa","cuddle","plushie","hold","blanket","goodnight","corner","ready"];
     const tiles = order.map(id => actions.get(id));
     row.append(...tiles,...bedKeys);
     initCare();
@@ -22128,6 +22125,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     });
     // The full 3 by 5 grid swaps to one row of bedside controls.
     for(const tile of tiles)tile.style.gridColumn="span 2";
+    actions.get("blanket").style.gridColumn="2 / span 2";      // centres the last row of four
     for (const tile of bedKeys) tile.style.gridColumn="span 2";
     for(const [node,name] of [[heading,"title"],[spaBar,"bar"],[stage,"stage"],[tray,"tray"],[spaStage,"detail"],[spaMenu,"detail-menu"],[spaFooter,"detail-footer"],[robeGrid,"rack"],[slipperGrid,"rack"],[toyGrid,"rack"],[shelves,"shelves"]])node.classList.add("wr-"+name);
     row.id="wr-bed-controls";
@@ -22264,6 +22262,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const giveSpace = () => { quietAfter = Date.now() + 3200; };
     back.addEventListener("pointerdown", giveSpace, true);
     back.addEventListener("keydown", giveSpace, true);
+    if (tableOnly) { reset.style.display = "none"; say.textContent = changeBed("table"); }
     const idleMoment = () => {
       if (!back.isConnected || finished) { clearInterval(moodTimer); return; }
       if (bedside || spa || Date.now() < quietAfter || document.hidden || sharing || moment || wardrobeOpen || act || tool || showering || st.towel || mike || blanket || telling || showing || hugging || kissed || tickled || handIn || chosen || clung || askingHug || wrongButtons()) return;
@@ -23316,7 +23315,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       paintNL();
       say(nlOn ? "Click. The little wizard hat glows on the wall." : "Click. The little wizard hat goes dark.");
     });
-    hit(52, 236, 56, 106, "The nightstand and lamp", () => say(asleep ? "A lamp with a red base, switched off for once." : "A lamp with a red base, left on. Nobody here turns it off."));
+    hit(52, 236, 56, 106, "The bedside table", () => {
+      if (leaving || headingDown) return;
+      if (scene) { say("They’re settling in. Give them a moment."); return; }
+      if (asleep || sleptAtWills) { say("Shh. Will’s already in bed."); return; }
+      if (hkWhere.school()) { say("Will’s at school. The bedside table can wait until he’s home."); return; }
+      window.__ao3WillReady(null, "room", "table");
+    });
     hit(74, 238, 28, 54, "The lamp: tap for a blue or yellow glow, again to put them to bed, again to wake them", tapLamp);
     // ── Mike's diary: one entry for every night they fall asleep in this room ──
     const MIKE_DIARY = ["Christmas. Mom made me wear the sweater. Will said it looked nice and he wasn’t even joking, so now I guess I like the sweater. He fell asleep on my shoulder before the movie ended. I didn’t move for an hour. My arm died. Worth it.", "It snowed all day. Holly made a snowman with no neck. Will drew it anyway and made it look dignified. How does he do that? He makes dumb things look like they matter. I think he does it to me too.", "I love him. I’m writing it down because I keep almost saying it at breakfast and Nancy would never let me live.", "Nothing happened today. Dad read the paper. I ate two bowls of cereal. The radiator clanked all afternoon. Will wasn’t over until four, so really nothing happened until four.", "He laughed so hard at my goblin voice that cocoa came out of his nose. Best day of the week. I’m doing the goblin voice forever.", "Sometimes I watch him draw and he sticks his tongue out a little at the corner. If I tell him he’ll stop, so I will never, ever tell him.", "Freezing. The bike chain stuck and I walked it the whole way to the Byers’. Joyce put my socks on the radiator. Will gave me his spare pair. They have a hole in the heel. I’m not giving them back.", "He asked if I ever get tired of him. That’s the stupidest question anyone has ever asked me and I’ve met Dustin. I told him no, never, not once. I hope he believed me.", "Lost my other glove. Will says I’d lose my head if it wasn’t attached. We shared his, one each, and held the bare hands in my pocket. Losing gloves is great actually.", "Dustin talked about a radio antenna for two hours. I nodded. Will drew him as a radio antenna and passed it to me under the table and I almost died.", "I love him so much it’s a little bit annoying. I was trying to do fractions.", "Will had a bad dream. I woke up because he was holding my sleeve. I told him about the dumbest campaign I could make up, with a duck king, until he was asleep again. The duck king is canon now.", "Mom asked why I’ve been so cheerful. I said vitamins.", "Foggy. Couldn’t see the end of the driveway. Will said it looked like the world wasn’t finished being drawn yet. I’ve been thinking about that all day.", "He fixed the corner of my poster without asking. It’s such a small thing. He just notices what’s mine and takes care of it.", "Grounded from the TV for talking back. Will stayed and played cards with me anyway even though his house has a perfectly good TV. He chose me over TV. That’s basically a proposal.", "His hands are always cold. I’ve decided it’s my job. Nobody gave me the job. I took it.", "We argued about whether a hot dog is a sandwich. He’s wrong. He’s so wrong. He was smiling the whole time and I forgot what my side was.", "Made toast at midnight and set off nothing, for once. Will ate his in bed and got crumbs everywhere. If anyone else did that I’d be furious.", "I like the way he says my name when he’s sleepy. It comes out all soft, with hardly any k.", "Today was just bad. Failed a quiz, snapped at Holly, felt like a jerk. Will didn’t try to fix it. He just sat on the floor next to me until I wasn’t one anymore.", "Said sorry to Holly. Drew her a dragon. It looked like a potato. Will added wings and now it’s on the fridge with my name on it. I’m a fraud.", "Sun came out for about six minutes. Will stood in the patch on the carpet with his eyes closed like a cat. I got to look at him the whole six minutes.", "I can’t wait until we’re older and nobody tells us when to go home. We’d just be home.", "He wore my old blue shirt today. It’s too big on him. I had to go and get a glass of water for no reason.", "Library day. He found a book about lighthouses and now he wants to live in one. Fine. I’ll carry the groceries up all the stairs.", "I told him his painting was good and he said \"you have to say that.\" I don’t. I’d tell him if it was bad. It’s never bad.", "Hiccups for forty minutes. Will tried to scare me and was so bad at it that I laughed them away.", "It’s sleeting. Gross, sideways, useless weather. We built a fort instead and stayed in it until Mom found all her sheets missing.", "When he’s happy he bumps my shoulder instead of saying anything. I got three bumps today. Personal record.", "I love him. Not like how I love pizza or Dungeons and Dragons. Like if he’s not in the room I keep looking at the door.", "Nancy says I have a dopey face when the phone rings. I don’t. It was Will. I had a normal face.", "Practiced whistling. Still can’t. Will can do it with two fingers and he’s unbearable about it.", "He cried a little about something from a long time ago. I didn’t say anything smart. I just stayed. I’d stay all night. I’d stay all year.", "Better day. He was humming while he brushed his teeth and didn’t know I could hear.", "Dad asked if that Byers boy lives here now. I said I wish. Out loud. Dad went back to his paper so I think I survived.", "Made him a tape. It took three tries because I kept talking over the ends of songs. He listened to it twice in a row with his eyes shut and I didn’t know where to put my hands.", "Wind rattled the window all night. Will pretended it didn’t bother him. I pretended I was the one who was scared so he’d scoot over. Genius.", "He has a freckle by his ear. That’s it. That’s the entry.", "Ate so many waffles I had to lie down. Will drew my gravestone. \"Here lies Mike. Syrup.\" It’s on the wall now.", "I was jealous today because he laughed a lot at something Lucas said. It was a pretty good joke. I hate that. Then he came and sat by me and it was fine.", "Told him I was jealous. He went pink and said \"Mike, you’re my favorite.\" I’ve been useless ever since.", "Snow again. We lay in it until we couldn’t feel our ears. He had flakes on his eyelashes. I nearly said something huge and said \"cold, huh\" instead.", "He’s my best friend. He’s also the person I want to kiss goodnight. It turns out those can be the same guy.", "Holly made us a wedding with a curtain and a plastic ring. I complained the whole time. I still have the ring.", "Couldn’t sleep. Counted his breaths instead of sheep and got to two hundred and something. Better than sheep.", "I don’t need him to be brave all the time. I hope he knows that here he’s allowed to be tired.", "We did the crossword, badly. Seven letters for \"where you live.\" He wrote HAWKINS. I was looking at him and thinking something else.", "Caught a cold. He brought me tissues and the good comics and sat way too close. If he gets sick it’s his own fault. (I’ll bring him soup.)", "He did get sick. I brought soup. Mom made it, but I carried it very carefully and that counts.", "He’s better. He drew me asleep with my mouth open. I love it. I hate it. I put it in the back of this diary.", "Thawed a bit today, everything dripping. He says spring is coming. I said good, we can bike to the quarry. I just want to ride behind him and watch his hair.", "I think I loved him before I knew that’s what it was called. All those years I just thought everyone felt like that about their best friend.", "Learned one chord on the guitar. It’s a sad one. Will clapped like I’d done a whole concert.", "He saves me the middle of the cinnamon roll. Nobody gives away the middle. Nobody.", "Ordinary day. School, chores, rain. He put his cold feet on me and I yelled. I want a thousand more exactly like it.", "I asked what he was thinking about and he said \"nothing, I’m just happy.\" I had to look at the ceiling for a while.", "If I could only keep one thing from this whole winter it’d be him saying \"stay\" when I got up to turn off the light.", "I practiced saying it in the mirror. I love you. I love you, Will. Went red both times. Going to need more practice.", "I said it. Really quiet, when I thought he was asleep. He wasn’t. He said it back. I love him so much I don’t know where to put it all, so some of it goes here.", "Woke up and he was still here and he still meant it. Sunny or not, I don’t care. Best day. Starting a new list of best days just to put this one at the top."];
@@ -27552,7 +27557,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         leaving = true; hkWhere.call("wills"); bfFade(sh, () => openWillsRoom());
       }, "wills");
     });
-    hit(62, 60, 36, 282, "The tall bookshelf", () => say("A tall bookshelf: a globe, a bowling pin on top, a clock, and books going in every direction."));
+    hit(62, 60, 36, 282, "The tall bookshelf: Will’s bedside", () => {
+      if (leaving || headingDown) return;
+      if (scene) { say("They’re settling in. Give them a moment."); return; }
+      if (asleep || sleptElsewhere) { say("Shh. Will’s already in bed."); return; }
+      if (hkWhere.school()) { say("Will’s at school. His bedside can wait until he’s home."); return; }
+      window.__ao3WillReady(null, "wills", "table");
+    });
     hit(112, 56, 80, 144, "The window", () => say(skyLine()));
     const toggleCurtains = () => {
       curtainsClosed = !curtainsClosed;
