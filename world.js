@@ -28773,7 +28773,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   // with pines between them and leafy crowns, a hedge of undergrowth, and two near trunks at the edges with foliage hanging in; ferns
   // and bushes sit in front of the floor at the sides. All its greens come from the one `FOREST` palette at the top of that block (so
   // the seasons can swap it later); nothing there reads the season yet.
-  // Drawn at 360 x 640. In portrait the frame ends at the top of the log, just below the fort.
+  // Drawn at 360 x 640. Fit the whole clearing, including the foreground, in the scene field.
   // **Time, weather and season** are the live Hawkins environment, same logic as Will's house (willshouse.js): the sky in the gaps, stars, the
   // warm light through the trees (sun by day, moon by night), a colour tint per hour, the lantern, string lights, the glow round the cloth
   // and the rug pool brighten as it gets dark, rain, storm (lightning and thunder), fog, snow (ground, roof logs, heap, teepee, log) and falling
@@ -28793,40 +28793,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       entering = true;
       bfFade(sh, openCastleInside);
     };
-    pill("🏰 inside", "Lift the curtain and enter Castle Byers", enter);
-    box.style.background = "#1c1712";
-
+    const controls = pill("🏰 inside", "Lift the curtain and enter Castle Byers", enter).parentNode;
+    // Keep the shell at its native size. Safari handles pinch zoom and the
+    // safe-area insets. Only the artwork shrinks when the browser bars appear.
+    sh.back.style.cssText += "max-width:100%;max-height:100dvh;";
+    box.style.cssText += "background:#1c1712;min-width:0;box-sizing:border-box;";
+    field.style.cssText += "min-width:0;overflow:hidden;container-type:size;background:#100e18;";
+    caption.style.cssText += "box-sizing:border-box;min-height:54px;line-height:1.35;overflow-wrap:anywhere;";
     const VW = 360, VH = 640;
-    const svg = sv("svg", { viewBox: `0 0 ${VW} ${VH}`, preserveAspectRatio: "xMidYMid slice" });
-    svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
-    // Safari can expose more of the page than the fixed layout viewport when
-    // zoomed out. Fit the clearing to the visible area, leaving pinch zoom alone.
-    const viewport = window.visualViewport;
-    const backStyle = sh.back.style.cssText, boxStyle = box.style.cssText;
-    const fitClearing = () => {
-      if (viewport && viewport.scale > 1.01 && sh.back.isConnected) return;
-      const w = viewport?.width || window.innerWidth, h = viewport?.height || window.innerHeight;
-      const portrait = w > 0 && w < 600 && h > w;
-      svg.dataset.par0 = portrait ? "xMidYMax slice" : "xMidYMid slice";
-      if (!portrait) {
-        sh.back.style.cssText = backStyle;
-        box.style.cssText = boxStyle;
-        svg.setAttribute("viewBox", `0 0 ${VW} ${VH}`);
-        svg.setAttribute("preserveAspectRatio", svg.dataset.fit === "meet" ? "xMidYMid meet" : svg.dataset.par0);
-        return;
-      }
-      // Match the reference panel's proportions while reserving room for Safari's bars.
-      const scale = Math.max(1, Math.min(w / 316, h / 640, 1.4));
-      const gap = 8 * scale;
-      sh.back.style.cssText = backStyle + `left:${viewport?.offsetLeft || 0}px;top:${viewport?.offsetTop || 0}px;right:auto;bottom:auto;width:${w}px;height:${h}px;overflow:hidden;`;
-      box.style.cssText = boxStyle + `box-sizing:border-box;left:${gap}px;top:calc(env(safe-area-inset-top,0px) + ${gap}px);right:auto;bottom:auto;
-        width:${w / scale - 16}px;height:calc((100% - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) / ${scale} - 16px);
-        transform-origin:top left;transform:scale(${scale});`;
-      // Keep the curtain and its hit area in the same SVG. Extra height
-      // reveals treetops instead of moving the fort up and exposing the tyre.
-      svg.setAttribute("viewBox", `0 0 ${VW} 582`);
-      svg.setAttribute("preserveAspectRatio", svg.dataset.par0);
-    };
+    const svg = sv("svg", { viewBox: `0 0 ${VW} ${VH}`, preserveAspectRatio: "xMidYMid meet" });
+    svg.style.cssText = "position:absolute;inset:0;margin:auto;width:100%;height:100%;max-width:56.25cqh;max-height:177.7778cqw;display:block;overflow:hidden;";
     const defs = sv("defs", {}, svg);
     const grad = (id, stops, x2, y2) => {
       const g = sv("linearGradient", { id, x1: 0, y1: 0, x2: x2 || 0, y2: y2 == null ? 1 : y2 }, defs);
@@ -29264,15 +29240,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     castleHit(A("path", { d: clothD, fill: "transparent" }), "Lift the curtain", enter);
     applyTime(false);
     paintWeather();
-    fitClearing();
-    window.addEventListener("resize", fitClearing);
-    viewport?.addEventListener("resize", fitClearing);
-    viewport?.addEventListener("scroll", fitClearing);
-    sh.back.addEventListener("ao3-hk-closed", () => {
-      window.removeEventListener("resize", fitClearing);
-      viewport?.removeEventListener("resize", fitClearing);
-      viewport?.removeEventListener("scroll", fitClearing);
-    });
+    // Two rows on phones so the last controls never disappear off the right edge.
+    controls.style.cssText += "display:grid;grid-template-columns:1fr 1.35fr 1fr;min-width:0;padding:7px 8px;gap:6px;overflow:visible;";
+    for (const button of controls.children) {
+      button.style.cssText += "box-sizing:border-box;min-width:0;min-height:32px;padding:5px 3px;white-space:normal;overflow-wrap:anywhere;font-size:12px;line-height:1.25;";
+    }
     document.body.appendChild(sh.back);
   }
 
