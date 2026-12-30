@@ -28773,7 +28773,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   // with pines between them and leafy crowns, a hedge of undergrowth, and two near trunks at the edges with foliage hanging in; ferns
   // and bushes sit in front of the floor at the sides. All its greens come from the one `FOREST` palette at the top of that block (so
   // the seasons can swap it later); nothing there reads the season yet.
-  // Drawn in its own units (360 x 640, fort base at y 560; the phone shows roughly y 30 to 610), so to move something, give it those numbers.
+  // Drawn at 360 x 640. In portrait the frame ends at the top of the log, just below the fort.
   // **Time, weather and season** are the live Hawkins environment, same logic as Will's house (willshouse.js): the sky in the gaps, stars, the
   // warm light through the trees (sun by day, moon by night), a colour tint per hour, the lantern, string lights, the glow round the cloth
   // and the rug pool brighten as it gets dark, rain, storm (lightning and thunder), fog, snow (ground, roof logs, heap, teepee, log) and falling
@@ -28799,6 +28799,34 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const VW = 360, VH = 640;
     const svg = sv("svg", { viewBox: `0 0 ${VW} ${VH}`, preserveAspectRatio: "xMidYMid slice" });
     svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+    // Safari can expose more of the page than the fixed layout viewport when
+    // zoomed out. Fit the clearing to the visible area, leaving pinch zoom alone.
+    const viewport = window.visualViewport;
+    const backStyle = sh.back.style.cssText, boxStyle = box.style.cssText;
+    const fitClearing = () => {
+      if (viewport && viewport.scale > 1.01 && sh.back.isConnected) return;
+      const w = viewport?.width || window.innerWidth, h = viewport?.height || window.innerHeight;
+      const portrait = w > 0 && w < 600 && h > w;
+      svg.dataset.par0 = portrait ? "xMidYMax slice" : "xMidYMid slice";
+      if (!portrait) {
+        sh.back.style.cssText = backStyle;
+        box.style.cssText = boxStyle;
+        svg.setAttribute("viewBox", `0 0 ${VW} ${VH}`);
+        svg.setAttribute("preserveAspectRatio", svg.dataset.fit === "meet" ? "xMidYMid meet" : svg.dataset.par0);
+        return;
+      }
+      // Match the reference panel's proportions while reserving room for Safari's bars.
+      const scale = Math.max(1, Math.min(w / 316, h / 640, 1.4));
+      const gap = 8 * scale;
+      sh.back.style.cssText = backStyle + `left:${viewport?.offsetLeft || 0}px;top:${viewport?.offsetTop || 0}px;right:auto;bottom:auto;width:${w}px;height:${h}px;overflow:hidden;`;
+      box.style.cssText = boxStyle + `box-sizing:border-box;left:${gap}px;top:calc(env(safe-area-inset-top,0px) + ${gap}px);right:auto;bottom:auto;
+        width:${w / scale - 16}px;height:calc((100% - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) / ${scale} - 16px);
+        transform-origin:top left;transform:scale(${scale});`;
+      // Keep the curtain and its hit area in the same SVG. Extra height
+      // reveals treetops instead of moving the fort up and exposing the tyre.
+      svg.setAttribute("viewBox", `0 0 ${VW} 582`);
+      svg.setAttribute("preserveAspectRatio", svg.dataset.par0);
+    };
     const defs = sv("defs", {}, svg);
     const grad = (id, stops, x2, y2) => {
       const g = sv("linearGradient", { id, x1: 0, y1: 0, x2: x2 || 0, y2: y2 == null ? 1 : y2 }, defs);
@@ -29236,6 +29264,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     castleHit(A("path", { d: clothD, fill: "transparent" }), "Lift the curtain", enter);
     applyTime(false);
     paintWeather();
+    fitClearing();
+    window.addEventListener("resize", fitClearing);
+    viewport?.addEventListener("resize", fitClearing);
+    viewport?.addEventListener("scroll", fitClearing);
+    sh.back.addEventListener("ao3-hk-closed", () => {
+      window.removeEventListener("resize", fitClearing);
+      viewport?.removeEventListener("resize", fitClearing);
+      viewport?.removeEventListener("scroll", fitClearing);
+    });
     document.body.appendChild(sh.back);
   }
 
@@ -29474,7 +29511,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const die = group(svg, "translate(255 448) rotate(12)");
     path("M0 -14L13 -6L12 8L0 14L-12 7L-13 -6Z", "#a52d2c", die, "#f7bf6b", 1);
     line("M0 -14L-9 5H9ZM-13 -6H13L0 14L-13 -6M-12 7L-9 5M12 8L9 5", "#ffae6f", .8, die);
-    sv("text", { x: 0, y: 3, "text-anchor": "middle", "font-size": 7, fill: "#fff1a3" }, die).textContent = "20";
+    const faceNumber = sv("text", { x: 0, y: 3, "text-anchor": "middle", "font-size": 7, fill: "#fff1a3" }, die);
+    faceNumber.textContent = "20";
     for (const [x, y, c] of [[283, 414, "#b94c36"], [306, 437, "#5c94a7"]]) {
       const mug = group(svg, `translate(${x} ${y})`);
       oval(2, 6, 18, 5, "#643322", mug);
@@ -29545,17 +29583,62 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     bubble.hidden = true;
     bubble.setAttribute("aria-live", "polite");
     wrap.appendChild(bubble);
-    let moment = -1, beat = 0;
+    // The box stays in the castle, even when the boys are somewhere else.
+    const keepsakes = [
+      "A strip of bark. Mike’s pencilled two dots and a dash. Underneath, Will’s drawn a tiny dented helmet.",
+      "A scrap of map in Will’s handwriting. “The long way home. Allow two hours if Mike’s telling the story.”",
+      "A biscuit wrapper. On the back, two signatures and a tiny dragon’s paw print in jam.",
+      "A recipe card. “Two spoons of cocoa. Three if Will had a bad day.” Someone’s crossed out “if” and written “always.”",
+      "A paper crown, just big enough for a rabbit. Inside the band it says “Employee of the Month.”",
+      "A cardboard key. Mike’s written on the tag, “I’d still knock. I like hearing you knock back.”"
+    ];
+    const memoryKey = "ao3-castle-keepsakes";
+    let saved = [];
+    try {
+      const ids = JSON.parse(localStorage.getItem(memoryKey) || "[]");
+      if (Array.isArray(ids)) saved = [...new Set(ids.filter(i => Number.isInteger(i) && keepsakes[i]))];
+    } catch {}
+    const chest = group(svg, "translate(180 519) rotate(-3)");
+    oval(0, 15, 44, 5, "#241421", chest);
+    rect(-35, -7, 70, 23, "#804329", chest, 3);
+    path("M-36 -4V-12Q-35 -19 -28 -19H28Q35 -19 36 -12V-4Z", "#bb7540", chest, "#44211a", 1.6);
+    for (const x of [-27, 21]) rect(x, -18, 6, 33, "#d59a50", chest, 1);
+    line("M-35 -4H35", "#3b201b", 2, chest);
+    rect(-6, -8, 12, 14, "#ffcb74", chest, 2);
+    oval(0, -2, 1.8, 2.4, "#61351e", chest);
+    const glint = group(chest);
+    star(36, -17, 1.1, "#ffe18a", glint);
+    anim(glint, "animation:hkPulse 3s ease-in-out infinite;");
+    let moment = -1, beat = 0, scene, reading = false, page = 0;
+    const readBox = () => {
+      if (leaving) return;
+      clearTimeout(timer);
+      bubble.hidden = true;
+      if (!reading) page = 0;
+      reading = true;
+      const notes = saved.slice().reverse().map(i => keepsakes[i]);
+      notes.push("A folded note from Will. “For stuff we’ll want to remember.” Mike’s added, “We’re gonna need a bigger box.”");
+      sub.textContent = "memory box · " + (page + 1) + " / " + notes.length + " · tap the box again";
+      say(notes[page]);
+      page = (page + 1) % notes.length;
+    };
+    hit(137, 498, 86, 50, "Memory box", readBox);
     const step = () => {
       clearTimeout(timer);
       if (leaving) return;
-      const scene = CASTLE_MOMENTS[moment];
+      reading = false;
+      sub.textContent = "castle byers · " + scene.name;
       bubble.hidden = true;
       if (beat >= scene.beats.length) {
-        say("Tap Will or Mike for another moment, or pick something in the castle.");
+        say("Tap the little box for a memory, or Will or Mike for another moment.");
         return;
       }
       const [who, text, cue] = scene.beats[beat++];
+      if (beat === scene.beats.length && !saved.includes(moment)) {
+        saved.push(moment);
+        try { localStorage.setItem(memoryKey, JSON.stringify(saved)); } catch {}
+        sub.textContent += " · ✦ new keepsake in the box";
+      }
       if (cue === "rabbit") {
         rabbit.removeAttribute("display");
         if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
@@ -29578,11 +29661,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       timer = setTimeout(step, 2600 + text.length * 48);
     };
-    const play = index => {
+    const play = (index, story = CASTLE_MOMENTS[index]) => {
       for (const prop of [rabbit, littleCrown, detour]) prop.setAttribute("display", "none");
       moment = index;
       beat = 0;
-      sub.textContent = "castle byers · " + CASTLE_MOMENTS[index].name;
+      scene = story;
       try { localStorage.setItem("ao3-castle-moment", String(index)); } catch {}
       step();
     };
@@ -29590,7 +29673,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const n = CASTLE_MOMENTS.length;
       play(moment < 0 ? Math.floor(Math.random() * n) : (moment + 1 + Math.floor(Math.random() * (n - 1))) % n);
     };
-    const next = () => beat < CASTLE_MOMENTS[moment].beats.length ? step() : another();
+    const next = () => beat < scene.beats.length ? step() : another();
+    const roll = () => {
+      const n = Math.floor(Math.random() * 20) + 1;
+      faceNumber.textContent = String(n);
+      if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        die.animate?.([{ transform: "translate(255px,448px) rotate(-348deg)" },
+          { transform: "translate(255px,429px) rotate(-155deg)" },
+          { transform: "translate(255px,448px) rotate(12deg)" }], { duration: 420, easing: "ease-out" });
+      }
+      const lines = n === 1 ? ["You trip over your own cape.", "Did anybody see?", "The dragon. He’s trying really hard to be polite."]
+        : n <= 7 ? ["The dragon steals your sword.", "Can I trade him my sandwich for it?", "He wants to know if you cut it into triangles."]
+        : n <= 13 ? ["You speak fluent dragon for one minute.", "I ask him why he’s guarding the tower.", "He’s locked out. He thought YOU had the key."]
+        : n < 20 ? ["The dragon offers you a ride home.", "Can my wizard come too?", "Your wizard’s already up there. He saved you a seat."]
+        : ["Twenty! You get one wish. Anything.", "Can we do this again tomorrow?", "Mike. You can have that one for free."];
+      play(2, { name: "dragon quest · " + n + " / 20", beats: [
+        ["n", "Mike rolls a " + n + ". Will peers over the top of his notes.", "down"],
+        ["w", lines[0], "grin"], ["m", lines[1], n === 20 ? "shy" : "o"],
+        ["w", lines[2], n >= 14 ? "shy" : "smirk"],
+        ["n", n === 20 ? "Will writes “Tomorrow, same time” on the back of the map. Mike gets to keep his wish." : "Mike reaches for the die. “Best two out of three?”", n >= 14 ? "close" : "laugh"]
+      ] });
+    };
     const leave = action => {
       if (leaving) return;
       leaving = true;
@@ -29631,8 +29734,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       [28, 337, 66, 100, "The lantern"], [27, 222, 73, 73, "The drawing"]
     ];
     objects.forEach(([x, y, w, h, label], i) => hit(x, y, w, h, label, () => {
-      if (here) play(i);
-      else say(CASTLE_MOMENTS[i].hint);
+      if (here) { if (i === 2) roll(); else play(i); }
+      else { reading = false; sub.textContent = "castle byers · the woods"; say(CASTLE_MOMENTS[i].hint); }
     }));
     pill("◀ outside", "Back out to the clearing", () => leave(openCastleByers));
     pill("🗺️ map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
