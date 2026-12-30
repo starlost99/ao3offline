@@ -22199,9 +22199,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       rect(112,6,81,120,"url(#wr-hall)");
       rect(112,81,81,41,"#a45a44");
       rect(112,80,81,3,"#db8a55");
-      path("M193 6L177 14V124H193Z","#8b4936");
-      path("M192 10L181 16V77L192 76Z","#aa6041");
-      sv("circle",{cx:180,cy:86,r:3,fill:"#ffd686",stroke:"#694035"},pic);
+      if(!fromCorner){
+        path("M193 6L177 14V124H193Z","#8b4936");
+        path("M192 10L181 16V77L192 76Z","#aa6041");
+        sv("circle",{cx:180,cy:86,r:3,fill:"#ffd686",stroke:"#694035"},pic);
+      }
       const kit=window.__ao3WorldModules["lib/figures"]({}).bsKit(sv,n=>n,{
         a:{sl:[-21,5],sr:[21,5],u:20,f:23},b:{sl:[-24,5],sr:[24,5],u:22,f:24}
       },clothes);
@@ -22209,7 +22211,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const group=(parent,transform="")=>sv("g",transform?{transform}:{},parent);
       const a=group(pic,"translate(51 71)"),enter=group(pic),b=group(enter,"translate(157 64)");
       kit.torsoA(a);kit.torsoB(b);
-      kit.drawArm(a,"a",true,[-27,47]);kit.drawArm(b,"b",false,[31,50]);
+      const outerB=group(b);
+      kit.drawArm(a,"a",true,[-27,47]);kit.drawArm(outerB,"b",false,[31,50]);
       const faceA=group(a),armA=group(a),armB=group(b);
       kit.headB(b,{head:[-1,1,-6],look:-1,lookY:1,mood:"smile"});
       enter.setAttribute("opacity",0);
@@ -22221,8 +22224,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         faceA.replaceChildren();
         kit.headA(faceA,{head,eyes,mood,look:eyes==="open"?1:0,lookY:-1,blush:name==="hands"});
       };
-      // The first shot is the live armchair, cropped around the two heads.
-      // No duplicate scene, and Will never switches to his standing poses.
+      // The three gestures pause the story. One clock drives the transitions
+      // between them, so Skip can cancel the current shot at any point.
       const carryShot=()=>{
         const s=cornerState,wasAsleep=s.mike&&s.asleep,alone=!s.mike;
         clearInterval(cornerClock);clearTimeout(dreamTimer);clearTimeout(puffTimer);
@@ -22232,27 +22235,98 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if(wasAsleep)wakeCornerMike();
         part("pair").getAnimations?.().forEach(x=>x.cancel());
         a.remove();enter.remove();
-        const chair=group(pic,"translate(-76 -156)");
+        const chair=group(pic,"translate(-35 -126) scale(.78)");
         scene.setAttribute("width","360");scene.setAttribute("height","424");
         scene.style.cssText="display:block;pointer-events:none";
         chair.appendChild(scene);
         scene.querySelectorAll("[tabindex]").forEach(n=>n.setAttribute("tabindex","-1"));
         const caption=(beat,text)=>{phase=veil.dataset.beat=beat;line.textContent=text;};
-        const wake=()=>{
-          s.speaking=true;
-          drawSleepers();
-          caption("whisper","“Hey, Will. Let’s get you to bed.”");
-        };
-        if(wasAsleep)caption("wake","Mike blinks awake. “Oh… we fell asleep.”");
-        else if(alone)caption("arrive","Mike finds Will fast asleep in the armchair.");
-        else wake();
-        const wait=wasAsleep||alone?2700:0;
         const r=outfit.routine;
+        pic.removeAttribute("aria-hidden");
+        pic.style.touchAction="none";
+        chair.setAttribute("aria-hidden","true");
+        const later=(ms,next)=>{timer=setTimeout(()=>{if(!ended)next();},ms);};
+        const run=(ms,draw,next)=>{
+          if(ended)return;
+          if(still){draw(1);later(ms,next);return;}
+          const start=performance.now();
+          const step=now=>{
+            if(ended)return;
+            const t=Math.min(1,Math.max(0,(now-start)/ms));
+            draw(t);
+            if(t<1)frame=requestAnimationFrame(step);
+            else next();
+          };
+          step(start);
+        };
+        const cut=next=>{
+          fade(pic,1,0,340);
+          later(still?0:340,()=>{next();fade(pic,0,1,420);});
+        };
+        const move=(node,x,y,angle=0,scale=1)=>node.setAttribute("transform",
+          "translate("+x+" "+y+") rotate("+angle+") scale("+scale+")");
+        const gesture=(id,label,bounds,arrow,dx,dy,paint,next)=>{
+          caption(id,label);
+          const [x,y,width,height]=bounds;
+          const control=group(pic);
+          const guide=group(control,"translate("+arrow.join(" ")+") rotate("+(Math.atan2(dy,dx)*180/Math.PI)+")");
+          sv("circle",{r:8.5,fill:"#382438",opacity:.78,stroke:"#ffe1ba","stroke-width":.65},guide);
+          sv("path",{d:"M-4 0H4M0 -4L4 0L0 4",stroke:"#fff1df","stroke-width":1.6,"stroke-linecap":"round","stroke-linejoin":"round",fill:"none"},guide);
+          const hit=sv("rect",{x,y,width,height,rx:6,role:"button",tabindex:0,"aria-label":label,
+            "data-carry-action":id,fill:"transparent",style:"cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent"},control);
+          let drag=null,progress=0;
+          const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(pic.getScreenCTM().inverse());
+          const complete=()=>{
+            if(ended||!control.isConnected)return;
+            control.remove();
+            SFX.rustle();
+            run(still?0:Math.max(160,840*(1-progress)),t=>paint(progress+(1-progress)*smoothPose(t)),next);
+          };
+          hit.onpointerdown=e=>{
+            if(drag||!e.isPrimary||e.button!==0)return;
+            e.stopPropagation();
+            drag={id:e.pointerId,start:point(e)};
+            hit.setPointerCapture(e.pointerId);
+          };
+          hit.onpointermove=e=>{
+            if(drag?.id!==e.pointerId)return;
+            const p=point(e),mx=p.x-drag.start.x,my=p.y-drag.start.y;
+            if(!drag.moved&&Math.hypot(mx,my)<4)return;
+            drag.moved=true;
+            progress=Math.min(1,Math.max(0,(mx*dx+my*dy)/(dx*dx+dy*dy)));
+            guide.style.opacity=0;
+            paint(progress);
+          };
+          hit.onpointerup=hit.onlostpointercapture=hit.onpointercancel=e=>{
+            if(drag?.id!==e.pointerId)return;
+            const accept=e.type==="pointerup"&&(!drag.moved||progress>=.3);
+            drag=null;
+            if(accept)complete();
+            else{progress=0;paint(0);guide.style.opacity=1;}
+          };
+          hit.onclick=e=>{if(!e.detail&&!drag)complete();};
+          hit.onkeydown=e=>{
+            if(e.key==="Enter"||e.key===" "){e.stopPropagation();e.preventDefault();complete();}
+          };
+        };
+        // A hinged door, seen from the hallway. The knob follows the free edge.
+        const door=group(pic);
+        pic.insertBefore(door,chair);
+        const panel=sv("path",{fill:"#894534",stroke:"#673729","stroke-width":1},door);
+        const inset=sv("path",{fill:"#aa6041",stroke:"#763b2c","stroke-width":1},door);
+        const knob=sv("circle",{r:4.2,fill:"#ffda87",stroke:"#693e33","stroke-width":1.2},door);
+        const open=t=>{
+          const x=112+65*(1-Math.cos(t*Math.PI/2)),y=6+8*t;
+          panel.setAttribute("d","M193 6L"+x+" "+y+"V126H193Z");
+          inset.setAttribute("d","M190 11L"+(x+4)+" "+(y+5)+"V70L190 69Z");
+          knob.setAttribute("cx",x+10-6*t);knob.setAttribute("cy",80+6*t);
+        };
+        open(0);
         const carry=group(pic);
         carry.style.display="none";
         const mikeBody=group(carry);
         kit.torsoB(mikeBody);
-        const mikeFace=group(mikeBody);
+        const backArm=group(mikeBody),mikeFace=group(mikeBody);
         kit.headB(mikeFace,{head:[-2,1,-9],look:-1.6,lookY:2,mood:"calm",blush:true});
         // Mike's left arm passes behind Will's shoulders. His right forearm
         // supports the bent knees. The hands stay anchored to the same folds.
@@ -22263,65 +22337,135 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         sv("path",{d:"M-24 -18H26V37L-24 22Z"},clip);
         top.setAttribute("clip-path","url(#wr-carry-collar)");
         kit.torsoA(top);
-        kit.headA(wrapped,{head:[0,1,16],eyes:"closed",mood:"dream",blush:true});
+        const sleepyHead=group(wrapped),stirHead=group(wrapped);
+        kit.headA(sleepyHead,{head:[0,1,16],eyes:"closed",mood:"dream",blush:true});
+        kit.headA(stirHead,{head:[1,0,20],eyes:"closed",mood:"o",blush:true});
         const edge=bedding.cloth(sv,bundle,r.quilt,
           "M-45 15Q-40 7 -33 10Q-27 21 -10 17Q5 18 20 9Q32 0 44 14Q53 23 62 47L73 77L37 84L24 48Q6 58 -19 48Q-44 42 -45 15Z",.66);
         const fold=(d,stroke,w)=>sv("path",{d,stroke,"stroke-width":w,"stroke-linecap":"round",fill:"none"},bundle);
         fold("M-39 13Q-28 33 4 21Q30 8 38 14",edge,5.5);
         fold("M-39 12Q-28 31 4 19Q30 6 38 12","#ffead0",1.3);
         fold("M-24 36Q-9 45 12 39M41 25Q48 53 60 66",edge,1.3);
-        bedding.toy(sv,bundle,r,-13,15,.47,-20);
+        const hugArm=group(bundle);
         // The elbow comes around the quilt. Keep the upper sleeve behind
         // it, and draw the cuff and hand only once, on the outside.
         const sleeve=sv("line",{x1:-24,y1:5,x2:-42,y2:24,stroke:outfit.m==="match"?WPJ[outfit.w][0]:"#4f7a62","stroke-linecap":"round","stroke-width":11.8},far);
         const forearm=group(bundle),elbow=[-42,24];
         kit.drawArm(forearm,"b",true,[-24,40],0,0,null,elbow,elbow);
-        const lift=smooth=>{
-          const rise=smooth(0,1700),lower=smooth(7850,2050);
-          const stride=still?0:Math.sin(Math.PI*6*smooth(1520,5930));
-          const dip=still?0:Math.abs(stride)*1.3;
-          const y=61+10*(1-rise)+dip+11*lower;
-          const lean=still?0:-7*(1-rise)-10*lower;
-          const x=still?111:96+34*smooth(1350,6200)+stride*.8;
-          const nest=still?0:smooth(2550,1900);
-          wrapped.setAttribute("transform","translate("+(-30+2*nest)+" "+(13-nest)+") rotate("+(-52+4*nest)+")");
-          mikeFace.setAttribute("transform","rotate("+(-4*nest+3*lower)+" 0 -7)");
-          carry.setAttribute("transform","translate("+x+" "+y+") rotate("+lean+" 0 54)");
-          const dy=still?0:5*(1-rise)+7*lower+dip*.35;
-          bundle.setAttribute("transform","translate(0 "+dy+")");
+        let lastRise,lastHug;
+        const held=(rise,hug,walk)=>{
+          const stride=still?0:Math.sin(Math.PI*6*walk);
+          const dy=5*(1-rise);
+          move(carry,66+50*walk,75-10*walk+12*(1-rise)+Math.abs(stride)*1.3,-4*(1-rise),.84+.16*walk);
+          if(lastRise===rise&&lastHug===hug)return;
+          lastRise=rise;lastHug=hug;
+          move(bundle,0,dy);
           sleeve.setAttribute("y2",24+dy);
+          const stir=hug>0&&hug<.65;
+          sleepyHead.style.display=stir?"none":"";
+          stirHead.style.display=stir?"":"none";
+          move(wrapped,-30+4*hug,13-3*hug-3*Math.sin(hug*Math.PI),-52+6*hug);
+          mikeFace.setAttribute("transform","rotate("+(-5*hug)+" 0 -7)");
           near.replaceChildren();
           kit.drawArm(near,"b",false,[20,41+dy],0,0,null,null,[40,24+dy*.6]);
+          // One sleeve slips behind Mike's chin. The other crosses the
+          // front of his collar while both hands rise from Will's chest.
+          backArm.replaceChildren();hugArm.replaceChildren();
+          kit.drawArm(backArm,"a",false,[-12+21*hug,10-21*hug+dy],0,0,null,[-21,4+dy],[-12,-5+dy]);
+          kit.drawArm(hugArm,"a",true,[-14+22*hug,14-18*hug],0,0,null,[-32+3*hug,14-2*hug],[-18+5*hug,26-18*hug]);
         };
-        return (elapsed,smooth)=>{
-          const t=elapsed-wait;
-          if(t<0)return true;
-          if(phase==="wake"||phase==="arrive")wake();
-          if(t>=2600&&phase==="whisper"){
-            s.speaking=false;s.stirring=true;drawSleepers();
-            caption("stir","“Mmm… Mike?” Will stirs, eyes still closed.");
-          }
-          const pickup=5050;
-          if(t<pickup)return true;
-          if(phase==="stir"){
-            stopCorner();chair.remove();carry.style.display="";
-            caption("lift","“I’ve got you.” Mike lifts him, quilt and all.");
+        const arrive=()=>{
+          const covers=bed();
+          // Front view at the pillow. Mike supports Will until he settles,
+          // then draws his arm away and shifts his weight onto the mattress.
+          faceA.replaceChildren();
+          kit.headA(faceA,{head:[2,2,12],eyes:"closed",mood:"dream"});
+          pic.insertBefore(b,a);
+          const lower=t=>{
+            const u=smoothPose(t),bend=Math.sin(Math.PI*u);
+            move(a,90-15*u,55+19*u,-26+28*u);
+            const letGo=smoothPose((t-.05)/.7);
+            armA.replaceChildren();
+            kit.drawArm(armA,"a",false,[46-37*letGo,20+11*letGo],0,0,null,null,[33-7*letGo,24-2*letGo]);
+            move(b,144-6*u,56+12*u+4*bend,-13+6*u-5*bend);
+            armB.replaceChildren();
+            kit.drawArm(armB,"b",true,[-51+3*u,8+5*u],0,0,null,null,[-24,26]);
+          };
+          lower(0);
+          const pull=t=>move(covers,0,22*t);
+          const settle=()=>{
+            caption("climb","Mike climbs in beside him and draws up the covers.");
             SFX.rustle();
-          }
-          const time=t-pickup;
-          lift((at,length)=>smooth(wait+pickup+at,length));
-          if(time>=2400&&phase==="lift"){
-            caption("carry",r.toy?"Will nestles closer, his "+r.toy+" tucked under his chin.":"Will nestles closer without opening his eyes.");
-          }
-          if(time>=5400&&phase==="carry"){
-            caption("steps","Mike takes the long way around the creaky floorboard.");
-          }
-          if(time>=7950&&phase==="steps"){
-            caption("lower","“Almost there,” he whispers, easing Will down.");
-            SFX.rustle();
-          }
-          return time<10450;
+            run(3400,t=>{
+              const release=smoothPose(t/.33),rise=smoothPose((t-.1)/.4),inBed=smoothPose((t-.42)/.55);
+              const arc=rise-inBed;
+              move(b,138+18*arc-10*inBed,68-14*arc-inBed,-7+10*arc+7*inBed);
+              move(a,75+6*inBed,74-3*inBed,2-2*inBed);
+              armB.replaceChildren();
+              kit.drawArm(armB,"b",true,[-48+23*release,13+34*release],0,0,null,null,[-24-6*release,26]);
+              // Keep the outside hand on the hem as it comes up, then slip
+              // the hand underneath without detaching it from the cuff.
+              const pullUp=smoothPose((t-.45)/.43),releaseHem=smoothPose((t-.88)/.12);
+              const grip=smoothPose((t-.25)/.2)*(1-releaseHem);
+              const hem=81+22*(1-pullUp);
+              const wrist=hem-(68-14*arc-inBed)-2;
+              outerB.replaceChildren();
+              kit.drawArm(outerB,"b",false,[31-grip*(6+13*pullUp),50+(wrist-50)*grip]);
+              pull(1-pullUp);
+            },()=>{
+              const leave=()=>{fade(card,1,0,500);later(still?0:500,end);};
+              if(!r.toy){
+                caption("goodnight",bedding.whisper);
+                later(3200,onDash?dialogue:leave);
+              }else if(onDash)tryFloor(dialogue);
+              else leave();
+            });
+          };
+          gesture("comforter","Pull the comforter down or tap its edge.",[0,73,208,49],[103,98],0,25,pull,()=>{
+            caption("lower","Mike carefully lowers Will onto his pillow.");
+            run(3000,lower,settle);
+          });
         };
+        const through=()=>{
+          caption("stir","“Mike?” Will stirs and wraps his arms around Mike’s neck.");
+          run(3100,t=>held(1,smoothPose((t-.1)/.65),0),()=>{
+            caption("steps","“I’ve got you.” Mike steps around the creaky floorboard.");
+            run(3500,t=>held(1,1,smoothPose(t)),()=>cut(arrive));
+          });
+        };
+        const pickup=()=>cut(()=>{
+          stopCorner();chair.remove();carry.style.display="";
+          caption("lift","Mike slips an arm under Will’s knees and lifts him gently.");
+          SFX.rustle();
+          run(2500,t=>held(smoothPose(t/.8),0,0),()=>{
+            gesture("door","Slide the door open for Mike, or tap it.",[110,5,85,117],[148,80],55,0,open,through);
+          });
+        });
+        const takeToy=()=>{
+          s.speaking=false;
+          drawSleepers();
+          if(!r.toy){pickup();return;}
+          scene.querySelector("[data-held-plushie]")?.remove();
+          quiltHeight(0);
+          const plush=group(pic);
+          bedding.toy(sv,plush,r,0,0,.51,-9);
+          const lift=t=>{
+            move(plush,80-32*t*t,96-69*t,-8*t);
+            plush.setAttribute("opacity",1-smoothPose((t-.65)/.35));
+          };
+          lift(0);
+          gesture("plushie","Lift his "+r.toy+" out of his arms, or tap it.",[48,60,64,62],[52,77],0,-54,lift,()=>{
+            plush.remove();pickup();
+          });
+        };
+        const wake=()=>{
+          s.speaking=true;drawSleepers();
+          caption("whisper","“Hey, Will. Let’s get you to bed.”");
+          later(2400,takeToy);
+        };
+        if(wasAsleep)caption("wake","Mike blinks awake. “Oh… we fell asleep.”");
+        else if(alone)caption("arrive","Mike finds Will fast asleep in the armchair.");
+        if(wasAsleep||alone)later(2400,wake);else wake();
       };
       // Only redraw the two inside arms. Each sleeve, cuff and palm follows
       // its own elbow, and the final hand positions overlap by a few pixels.
@@ -22344,7 +22488,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         b.setAttribute("transform","translate(133 67)");
         pic.append(a,b);
         armA.replaceChildren();armB.replaceChildren();
-        pose("bed","They settle under the covers together.",[2,1,6],"open","smile");
+        if(!fromCorner)pose("bed","They settle under the covers together.",[2,1,6],"open","smile");
         const covers=group(pic);
         const cover=(d,fill)=>sv("path",{d,fill},covers);
         cover("M0 83Q52 78 103 86Q159 78 208 83V122H0Z",pine?"#e8e1d7":"#834758");
@@ -22360,22 +22504,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           for(let x=0;x<208;x+=24)sv("rect",{x,y:98,width:11,height:24,fill:"#773d521c"},covers);
           sv("rect",{x:0,y:105,width:208,height:7,fill:"#ffcfad35"},covers);
         }
-        if(fromCorner){
-          a.setAttribute("transform","translate(82 71)");
-          b.setAttribute("transform","translate(128 67)");
-          pose("bed","Will sinks into the pillow. Mike pulls up the covers.",[2,2,14],"closed","dream");
-          if(!still){
-            const settle=(node,from,to,duration,delay)=>node.animate([{transform:from},{transform:to}],{duration,delay,fill:"backwards",easing:"ease-in-out"});
-            settle(a,"translate(76px,63px)","translate(82px,71px)",1700,0);
-            settle(b,"translate(137px,64px)","translate(128px,67px)",1700,500);
-            settle(covers,"translateY(12px)","translateY(0)",1600,1250);
-          }
-        }
         if(onDash&&!fromCorner)skip.textContent="Done";
+        return covers;
       };
       // The tester has no bedroom to return to. Give it a small floor of
       // its own and let the player take as long as they like before dialogue.
       const tryFloor=resume=>{
+        veil.dataset.beat="tuck";
         pic.setAttribute("viewBox","0 0 208 222");
         pic.removeAttribute("aria-hidden");
         const initialWidth=card.style.width;
@@ -22385,7 +22520,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         rect(15,159,178,54,"#384567",12);
         for(const y of [165,169,202,206])rect(20,y,168,2,"#8590ae",1);
         const rug=group(pic,"translate(35 -155) scale(.71)");
-        const demo=bedding.floor(sv,rug,rug,outfit.routine,t=>line.textContent=t,still,{restY:452});
+        const demo=bedding.floor(sv,rug,rug,outfit.routine,t=>{
+          line.textContent=t;veil.dataset.beat=outfit.routine.floor===3?"goodnight":"tuck";
+        },still,{restY:452});
         line.textContent=demo.hint();
         skip.textContent="Continue ›";
         skip.onclick=()=>{
@@ -22393,7 +22530,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           pic.setAttribute("viewBox","0 0 208 122");
           pic.setAttribute("aria-hidden","true");card.style.width=initialWidth;
           skip.onclick=end;skip.textContent="Done";
-          line.textContent="Mike settles beside him. Will barely stirs.";
+          if(outfit.routine.floor===3)line.textContent="Will nestles closer without opening his eyes.";
+          else line.textContent=bedding.whisper;
           resume();
         };
       };
@@ -22420,7 +22558,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const fade=(node,from,to,ms)=>{
         if(!still&&node.animate)node.animate([{opacity:from},{opacity:to}],{duration:ms,easing:"ease-in-out",fill:"forwards"});
       };
-      const carry=fromCorner?carryShot():null;
       fade(card,0,1,300);
       const start=performance.now();
       const tick=now=>{
@@ -22430,9 +22567,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const u=Math.min(1,Math.max(0,(t-at)/ms));
           return still?Number(u>0):u*u*(3-2*u);
         };
-        if(carry){
-          if(carry(t,smooth)){frame=requestAnimationFrame(tick);return;}
-        }else if(t<800){
+        if(t<800){
           if(phase!=="yawn"){
             pose("yawn","Will tries to hide a yawn.",[0,0,-5],"closed","o");
             kit.drawArm(armA,"a",false,[6,-7],0,0,null,null,[27,12]);
@@ -22455,17 +22590,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           reach(armA,"a",76-6.5*take,86-85.3*take);
           if(t>=3640&&phase==="door")pose("hands","“Yeah.” Will takes his hand.",[1,2,8],"happy","smile");
         }
-        if(!carry&&t<5630){frame=requestAnimationFrame(tick);return;}
+        if(t<5630){frame=requestAnimationFrame(tick);return;}
         fade(card,1,0,550);
         timer=setTimeout(()=>{
-          if(!onDash&&!carry){end();return;}
-          bed();fade(card,0,1,500);
-          if(carry){
-            timer=setTimeout(()=>{
-              if(onDash)tryFloor(dialogue);
-              else{fade(card,1,0,550);timer=setTimeout(end,still?0:550);}
-            },3700);
-          }else dialogue();
+          if(!onDash){end();return;}
+          bed();fade(card,0,1,500);dialogue();
         },still?0:550);
       };
       const dialogue=()=>{
@@ -22488,7 +22617,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         card.onclick=e=>{if(e.target!==skip)nextLine();};
         timer=setTimeout(nextLine,Math.max(1700,1000+line.textContent.length*26));
       };
-      tick(start);
+      if(fromCorner)carryShot();else tick(start);
     };
     // Take a small snapshot before the dressing screen clears its nightly progress.
     const tonightRoutine=()=>{
@@ -22866,6 +22995,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // One small stool and a pillow on the floor, independent of the bed's
     // normal/raised covers. Draw below the room lighting, handle input above
     // the room hotspots. The dashboard passes its own local record instead.
+    const whisper="Mike whispers, “We’re all here. You can sleep.”";
     const floor=(sv,art,hits,r,say,reduce,{save,disabled=()=>false,restY=398}={})=>{
       const hasToy=toys.includes(r.toy);
       const layer=sv("g",{"data-chair-quilt":r.quilt,"pointer-events":"none"},art);
@@ -22947,7 +23077,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           for(const node of [layer,reset])node.animate(slide,{duration:360,easing:"ease-in-out"});
           blanket.animate([{transform:"translate("+x+"px,"+(y+19)+"px) scale(1,.48)"},{transform:"translate("+x+"px,"+(y-2)+"px)"},{transform:"translate("+x+"px,"+y+"px)"}],{duration:570,easing:"ease-out"});
         }
-        say(hint());
+        say(tucked()?whisper:hint());
       };
       activate(reset,()=>{
         for(const node of [layer,reset,blanket])node.getAnimations?.().forEach(a=>a.cancel());
@@ -23001,7 +23131,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       wrap.style.width="min(100%,66.66cqh)";
       wrap.style.margin="0 auto";
     };
-    return {prints,quilts,plushArt,cloth,toy,present,floor,fitFloor,sleepy};
+    return {prints,quilts,plushArt,cloth,toy,present,floor,fitFloor,sleepy,whisper};
   })();
 
   // Follow the same overnight boundary as the outfit planner. A scheduled alarm
@@ -24039,6 +24169,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       runBeats([
         ...back,
         ...(carried?[
+          ...(carryNight.routine.toy&&carryNight.routine.floor!==3?[["n",bedding.whisper,{ms:2600}]]:[]),
           ["n","Mike turns out the light without disturbing Will.",{reset:true,lamp:"off",ms:1700,...bedding.sleepy(MR_CUDDLE)}],
           ["w","Mm… stay?",{}]
         ]:[
@@ -28240,6 +28371,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const talk=world.routineTalk(outfit);
       runBeats([
         ...(carried?[
+          ...(carryNight.routine.toy&&carryNight.routine.floor!==3?[["n",bedding.whisper,{ms:2600}]]:[]),
           ["n","Mike turns out the light without disturbing Will.",{reset:true,lamp:"off",ms:1700,...bedding.sleepy(WR_CUDDLE)}],
           ["w","Mm… stay?",{}]
         ]:[
