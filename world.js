@@ -30460,7 +30460,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 // One evening on the dock. Replaying a memory never changes the boys' whereabouts.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["lovers-lake"] = function (ctx) {
   'use strict';
-  const { hkShell, hkWhere, hkSleep, hkSchool, hkPj, hkFindThem, hkAmbience, hkSoundPill } = ctx.lib["hawkins-kit"];
+  const { hkShell, hkWhere, hkSleep, hkSchool, hkPj, hkFindThem, hkAmbience, hkSoundPill,
+    hkPrague, hkTimeGet, hkTimeSet, hkTimeNext, HK_TIMES, hkWxGet, hkWxSet, hkWxNext, HK_WX,
+    hkWxOverlay, hkEnvWatch } = ctx.lib["hawkins-kit"];
   const { bsKit } = ctx.lib.figures;
 
   // [speaker, line, expression, action]. Props linger until the next moment.
@@ -30501,8 +30503,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       ["w", "He looked more like a Watt.", "grin"]
     ] },
     { name: "The sleeping dragon", beats: [
-      ["w", "See those two stars? Just above the trees, to the left of the moon.", "up", "eyes"],
-      ["m", "Yeah. The really close ones?", "up"],
+      ["w", "Picture two stars over the trees. Right there, where I’m pointing.", "up", "eyes"],
+      ["m", "Right next to each other?", "up"],
       ["w", "Those are his eyes. Follow the little ones up and over…", "up", "dragon"],
       ["m", "Oh! His tail curls all the way back under his chin.", "up"],
       ["w", "He sleeps there in the summer. He keeps an eye on the lake."],
@@ -30572,12 +30574,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const sky = gradient("ll-sky", [[0,"#101435"],[.36,"#34386f"],[.66,"#91659a"],[.88,"#f49994"],[1,"#ffd69b"]]);
     const lake = gradient("ll-water", [[0,"#f8aa92"],[.13,"#926ba0"],[.34,"#424e85"],[.65,"#202f59"],[1,"#0b142d"]]);
     const timber = gradient("ll-timber", [[0,"#a36b56"],[.55,"#754954"],[1,"#35263b"]]);
-    const blueHour = gradient("ll-blue", [[0,"#0d1537"],[.6,"#2b4181"],[1,"#be819f"]]);
+    // Indexed like HK_TIMES. The shore stays in place when the live sky changes.
+    const skies = [
+      gradient("ll-midnight",[[0,"#060a21"],[.6,"#182253"],[1,"#635885"]]), sky,
+      gradient("ll-dawn",[[0,"#364577"],[.55,"#94a9db"],[.85,"#ffbeb4"],[1,"#ffdeaf"]]),
+      gradient("ll-day",[[0,"#3987c4"],[.56,"#8ac9ef"],[1,"#f4f4dc"]])
+    ];
+    const waters = [
+      gradient("ll-dark",[[0,"#615680"],[.29,"#29375d"],[1,"#080f26"]]), lake,
+      gradient("ll-early",[[0,"#ffd1b2"],[.26,"#828fbd"],[1,"#202f55"]]),
+      gradient("ll-bright",[[0,"#b7ddeb"],[.29,"#569ab3"],[1,"#173e63"]])
+    ];
     const horizon = 264;
-    rect(-560,-50,1480,314,sky);
-    const night = rect(-560,-50,1480,314,blueHour);
-    night.style.transition = reduce ? "" : "opacity 1.6s";
-    oval(243,263,340,101,haze);
+    const skyRect=rect(-560,-50,1480,314,sky);
+    const horizonLight=oval(243,263,340,101,haze);
     const stars = group();
     for (let i=0;i<320;i++) {
       const x = r("sx"+i)*1480-560, y = r("sy"+i)*255-40, s = .35+r("size"+i)*.87;
@@ -30585,25 +30595,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if (i%10===0) anim(star,"animation:hkTwinkle 4s ease-in-out -"+r(i)*4+"s infinite");
       if (i%19===0) line(`M${x-2.6} ${y}h5.2m-2.6 -3v6`,"#fefaff",.65,stars,.78);
     }
-    oval(264,146,91,91,pearl);
-    oval(264,146,20,20,"#fff5ce");
+    const orb=group();
+    oval(264,146,91,91,pearl,orb);
+    const disc=oval(264,146,20,20,"#fff5ce",orb);
+    const craters=group(orb);
     for (const [x,y,s] of [[254,142,4],[260,155,2.4],[276,149,3],[259,138,1.8]])
-      oval(x,y,s,s,"#ecc199",svg,.35);
+      oval(x,y,s,s,"#ecc199",craters,.35);
+    const clouds=group();
     // Wisps of sunset light and hazy, receding headlands.
     for (let i=0;i<29;i++) {
       const x = r("cloud"+i)*1240-480, y = 160+r("base"+i)*78;
       const w = 34+r("wisp"+i)*122;
-      const g = group(svg,`translate(${x} ${y}) scale(${w/100} ${.4+r("high"+i)})`);
+      const g = group(clouds,`translate(${x} ${y}) scale(${w/100} ${.4+r("high"+i)})`);
       path("M-60 0Q-26 -1 -18 -3Q-9 -5 -1 -3Q9 -9 24 -4L62 -3Q28 0 -60 0","#ffc5aa",g,.26);
       path("M-34 2L21 1L4 3Z","#ffe2bd",g,.4);
     }
+    const overcast=rect(-560,-50,1480,314,"#505976");
+    const ridges=[];
     for (let j=0;j<3;j++) {
       let d="M-560 265";
       for(let x=-560;x<=920;x+=9) {
         const y=214+j*13+13*Math.sin(x/61+j)+7*Math.cos(x/37-j)+r("hill"+j+x)*2;
         d+="L"+x+" "+y.toFixed(1);
       }
-      path(d+"V265Z",["#96678a","#665581","#444775"][j],svg,.8);
+      ridges.push(path(d+"V265Z",["#96678a","#665581","#444775"][j],svg,.8));
     }
 
     // One jagged silhouette per bank, reflected in the lake at its own waterline.
@@ -30616,9 +30631,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const sides=points.concat([[.018,0],[-.018,0]],points.slice().reverse().map(([a,b])=>[-a,b]));
       return "M"+sides.map(([a,b])=>(x+a*h).toFixed(1)+" "+(y+b*h).toFixed(1)).join("L")+"Z";
     };
-    rect(-560,horizon,1480,466,lake);
-    const tint = rect(-560,horizon,1480,466,"#102354");
-    tint.style.transition = night.style.transition;
+    const waterRect=rect(-560,horizon,1480,466,lake);
+    const waterShade=rect(-560,horizon,1480,466,"#273452");
     const bank = (id,base,colour,height) => {
       let d="M-560 "+base;
       for(let x=-560;x<925;x+=6) d+="L"+x+" "+(base-height(x)*.19).toFixed(1);
@@ -30639,23 +30653,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     path("M-25 -12L-11 -25H11L25 -12H-2L-11 -21L-20 -12Z","#121a32",cabin);
     rect(9,-29,4,10,"#191932",cabin);
     line("M-25 -12L-11 -25H11L25 -12","#d28b78",.8,cabin);
+    const windows=group(cabin);
     for(const x of [-12,4,13]){
-      oval(x,-7,14,14,glow,cabin,.55);
-      rect(x-2,-10,4,6,"#ffd389",cabin);
+      oval(x,-7,14,14,glow,windows,.55);
+      rect(x-2,-10,4,6,"#ffd389",windows);
       line(`M${x} -10v6`,"#8c5550",.6,cabin);
     }
     // Horizontal flecks break the reflection, widening towards the viewer.
-    const shimmer = (x,y,span,wide,count,col) => {
+    const shimmer = (x,y,span,wide,count,col,parent) => {
       for(let i=0;i<count;i++){
         const t=r("depth"+x+i), dx=(r("glint"+x+i)-.5)*wide*(.55+t);
         const w=(2+r("len"+x+i)*wide*.32)*(.5+t);
-        const streak=oval(x+dx,y+span*t,w/2,.34+t*.7,col,svg,.85-t*.58);
+        const streak=oval(x+dx,y+span*t,w/2,.34+t*.7,col,parent,.85-t*.58);
         if(i%6===0) anim(streak,`animation:hkTwinkle ${3+r(i)*4}s ease-in-out -${r(i)*3}s infinite`);
       }
     };
-    oval(264,326,55,120,haze);
-    shimmer(264,267,176,54,94,"#ffedbf");
-    shimmer(71,277,49,26,34,"#ffb875");
+    const reflection=group(), cabinLight=group();
+    oval(264,326,55,120,haze,reflection);
+    shimmer(264,267,176,54,94,"#ffedbf",reflection);
+    shimmer(71,277,49,26,34,"#ffb875",cabinLight);
     for(let i=0;i<290;i++){
       const y=269+r("wave"+i)*328;
       oval(1320*r("at"+i)-477,y,2+r("length"+i)*27,.3+(y-260)/450,i%3?"#d5b9e8":"#131a39",svg,.12+r(i)*.19);
@@ -30706,14 +30722,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       for(let i=0;i<3;i++) line(`M${x-9} ${416+3*i}q8 4 18 -1`,"#b78d70",2.1,dock);
     }
     const lamp = group(dock,"translate(65 384)");
-    oval(0,50,95,20,glow,lamp,.63);
+    const lampPool=oval(0,50,95,20,glow,lamp,.63);
     line("M-8 -13C-17 -41 17 -41 8 -13","#27192c",2,lamp);
     path("M-11 17L-8 12L-9 -10L-12 -12L-5 -17V-21H5V-17L12 -12L9 -10L8 12L11 17Z","#271831",lamp);
-    rect(-7,-10,14,22,"#ffbe5e",lamp,3);
-    oval(0,1,6,9,"#fff9c6",lamp);
+    const glass=rect(-7,-10,14,22,"#ffbe5e",lamp,3);
+    const flame=oval(0,1,6,9,"#fff9c6",lamp);
     line("M-7 -10L7 12M7 -10L-7 12","#9a4537",.9,lamp);
-    anim(oval(0,0,66,66,glow,lamp),"animation:hkFlicker 4s ease-in-out infinite");
-    shimmer(66,494,61,44,32,"#ffa756");
+    const lampGlow=group(lamp), lampTrail=group();
+    anim(oval(0,0,66,66,glow,lampGlow),"animation:hkFlicker 4s ease-in-out infinite");
+    shimmer(66,494,61,44,32,"#ffa756",lampTrail);
     const props = group();
 
     // Use the shared day clothes, faces and articulated arms. The knees sit
@@ -30809,9 +30826,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     path("M-560 415Q-190 450 18 568Q167 632 346 560Q555 414 920 446V720H-560Z","#0d1429",foreground);
     for(const [x,h] of [[-90,445],[-34,378],[402,385],[452,485],[-231,525],[607,515],[-385,473],[759,405]])
       path(pine(x,555,h,.24,19),"#0d162c",foreground);
+    const bugs=group(foreground);
     for(let i=0;i<34;i++){
       const x=180+(i%2?1:-1)*(115+155*r("bugX"+i)), y=314+255*r("bugY"+i);
-      firefly(x,y,anim(group(foreground),`animation:hkFirefly ${5+r("bug"+i)*6}s ease-in-out -${r(i)*8}s infinite`),.46+r("sizeB"+i)*.62);
+      firefly(x,y,anim(group(bugs),`animation:hkFirefly ${5+r("bug"+i)*6}s ease-in-out -${r(i)*8}s infinite`),.46+r("sizeB"+i)*.62);
     }
 
     // Short, self-contained actions. Removing a prop ends its animation.
@@ -30899,6 +30917,228 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     sound.addEventListener("click",soundLabel);
     soundLabel();
     const tools=primary.parentElement;
+    // Play on the same dock. Keep the current line and location untouched.
+    let game=null;
+    const playBtn=pill("✦ Play","Play at the lake",()=>game ? finishGames() : startGame(0));
+    const gameNames=["Skip stones","Fireflies","Stars"];
+    const tabs=gameNames.map((name,i)=>pill(name,name,()=>startGame(i)));
+    const layer=group(svg);
+    const skyPad=group(layer), effects=group(layer);
+    const usual=[primary,picker,find];
+    const visible=(nodes,on)=>nodes.forEach(n=>n.style.display=on?"":"none");
+    visible(tabs,false);
+    tools.prepend(playBtn);
+    const readGame=(key,fallback)=>{
+      try { return JSON.parse(localStorage.getItem("ao3-lake-"+key)) ?? fallback; } catch { return fallback; }
+    };
+    const saveGame=(key,value)=>{
+      try { localStorage.setItem("ao3-lake-"+key,JSON.stringify(value)); } catch {}
+    };
+    function clearGame(){
+      if(game?.frame) cancelAnimationFrame(game.frame);
+      skyPad.replaceChildren();
+      effects.replaceChildren();
+    }
+    function finishGames(){
+      clearGame();
+      game=null;
+      svg.setAttribute("aria-hidden","true");
+      tools.prepend(playBtn,...usual);
+      visible(tabs,false);
+      visible(usual,true);
+      playBtn.textContent="✦ Play";
+      playBtn.title="Play at the lake";
+      arrow.style.display="";
+      if(playing) play(moment,beat); else quiet();
+      playBtn.focus();
+    }
+    function startGame(i){
+      toggleMenu(false);
+      clearTimeout(timer);
+      clearGame();
+      auto=false;
+      clearProps();
+      if(playing) pose("n",i===2?"up":"watch","");
+      game={i};
+      svg.setAttribute("aria-hidden","false");
+      visible(usual,false);
+      visible(tabs,true);
+      playBtn.textContent="‹ Back";
+      playBtn.title="Return to the dock";
+      tools.prepend(playBtn,...tabs);
+      tabs.forEach((b,k)=>{
+        b.style.background=k===i?"#785269":"#29253f";
+        b.setAttribute("aria-pressed",String(k===i));
+      });
+      tabs[i].focus();
+      label("lake games · "+gameNames[i]);
+      words.style.fontStyle="normal";
+      arrow.style.display="none";
+
+      rect(22,99,316,166,"#101334",skyPad,22).setAttribute("opacity",.73);
+      [skipGame,flyGame,starGame][i]();
+    }
+    function target(parent,x,y,label,fn){
+      const g=group(parent,`translate(${x} ${y})`);
+      g.setAttribute("role","button");
+      g.setAttribute("aria-label",label);
+      g.setAttribute("tabindex","0");
+      oval(0,0,24,24,"transparent",g);
+      g.addEventListener("click",e=>{ e.stopPropagation(); fn(); });
+      g.addEventListener("keydown",e=>{
+        if(e.key==="Enter" || e.key===" "){ e.preventDefault(); e.stopPropagation(); fn(); }
+      });
+      return g;
+    }
+    function skipGame(){
+      let best=Number(readGame("best",0))||0, center=184;
+      const zone=rect(center-16,162,32,28,"#ffcf76",skyPad,7);
+      rect(51,172,258,8,"#eee3ff",skyPad,4).setAttribute("opacity",.54);
+      const pointer=oval(0,176,7,11,"#fff9df",skyPad);
+      const position=()=>180+125*Math.sin(performance.now()/485);
+      function tick(){
+        pointer.setAttribute("cx",position());
+        game.frame=requestAnimationFrame(tick);
+      }
+      const label=sv("text",{x:180,y:226,"text-anchor":"middle",fill:"#fff3d4","font-size":15},skyPad);
+      label.textContent="✦   Best  "+best+"   ✦";
+      byline.textContent="Skip stones · Tap to throw";
+      say("Tap when the white stone crosses the gold patch. How many skips can you get?");
+      next.title="Throw a stone";
+      tick();
+      game.press=()=>{
+        const skips=Math.max(1,7-Math.floor(Math.abs(position()-center)/16));
+        best=Math.max(best,skips);
+        saveGame("best",best);
+        effects.replaceChildren();
+        for(let j=0;j<skips;j++){
+          const x=76+j*34,y=319-j*6;
+          const splash=group(effects,`translate(${x} ${y})`);
+          const ring=line("M-12 0a12 3 0 1 0 24 0a12 3 0 1 0 -24 0M-4 -5l-3 -5M3 -6l2 -6","#fff4d3",1.3,splash);
+          motion(ring,[{transform:"scale(.25)",opacity:0},{transform:"scale(1)",opacity:1},{transform:"scale(1.35)",opacity:.4}],850,j*150);
+        }
+        label.textContent=skips+(skips===1?" skip":" skips")+"   ·   Best "+best;
+        say(skips===7?"Seven! A perfect throw. Tap to try again.":"Tap again when the stone reaches the gold.");
+        center=95+Math.random()*170;
+        zone.setAttribute("x",center-16);
+        if(playing) pose("n",skips>=5?"laugh":"watch","skip");
+      };
+    }
+    function flyGame(){
+      let caught=0;
+      byline.textContent="Fireflies · 0 / 6";
+      say("Tap each drifting firefly to bring it to the lantern. Then set them free together.");
+      next.title="Tap the glowing fireflies";
+      game.press=()=>{};
+      for(let j=0;j<6;j++){
+        const holder=group(skyPad);
+        const bug=target(holder,80+j%3*98,146+Math.floor(j/3)*68,"Firefly "+(j+1),()=>{
+          holder.remove();
+          const x=65+Math.cos(j*Math.PI/3)*26,y=378+Math.sin(j*Math.PI/3)*25;
+          firefly(x,y,effects,1.35);
+          byline.textContent="Fireflies · "+(++caught)+" / 6";
+          if(caught===6){
+            say("All six are glowing. Tap the lake to release them.");
+            next.title="Release fireflies";
+            game.press=()=>{
+              [...effects.children].forEach((node,k)=>{
+                const flight=group(effects);
+                flight.appendChild(node);
+                motion(flight,[{transform:"translate(0,0)"},{transform:`translate(${45+k*34}px,-${150+Math.random()*120}px)`,opacity:0}],2400,k*140);
+              });
+              if(reduce) effects.replaceChildren();
+              if(playing) pose("n","up","");
+              say("Tap to find another six.");
+              next.title="Play again";
+              game.press=()=>startGame(1);
+            };
+          }
+        });
+        firefly(0,0,bug,2);
+        if(!reduce) holder.animate?.([{transform:"translate(-17px,-9px)"},{transform:"translate(17px,9px)"}],
+          {duration:1500+Math.random()*1200,iterations:Infinity,direction:"alternate",easing:"ease-in-out"});
+      }
+    }
+    function starGame(){
+      const points=[[57,145],[111,128],[172,144],[235,128],[297,157],[65,220],[123,189],[177,232],[231,196],[295,229]];
+      const saved=readGame("stars",[]);
+      let trail=Array.isArray(saved)?saved.filter(k=>Number.isInteger(k)&&points[k]).slice(0,32):[];
+      const trace=line("","#ffe09b",1.7,skyPad);
+      const stars=points.map(([x,y],k)=>{
+        const hit=target(skyPad,x,y,"Star "+(k+1),()=>{
+          if(trail.at(-1)===k) trail.pop();
+          else if(trail.length<32) trail.push(k);
+          draw();
+        });
+        oval(0,0,18,18,pearl,hit);
+        return path("M0 -9L2 -2L9 0L2 2L0 9L-2 2L-9 0L-2 -2Z","#fff",hit);
+      });
+      function draw(){
+        trace.setAttribute("d",trail.length?"M"+trail.map(k=>points[k]).join("L"):"");
+        stars.forEach((s,k)=>s.setAttribute("fill",trail.includes(k)?"#ffbd58":"#fff"));
+        saveGame("stars",trail);
+        byline.textContent="Your constellation · "+new Set(trail).size+" / 10 stars";
+        say("Tap stars to connect them. Tap the last star to undo. Tap here to clear. Your drawing saves automatically.");
+      }
+      next.title="Clear constellation";
+      game.press=()=>{trail=[];draw();};
+      draw();
+    }
+
+    // Keep weather separate from the interactive SVG so a refresh never
+    // replaces the active game, dialogue, or drawing.
+    let timeIndex=-1, weatherIndex=-1;
+    const timeBtn=pill("", "Change the time of day throughout Hawkins",()=>{
+      hkTimeSet(hkTimeNext(timeIndex));
+      environment(hkTimeGet(),hkWxGet());
+    });
+    const wxBtn=pill("", "Change the weather throughout Hawkins",()=>{
+      hkWxSet(hkWxNext(weatherIndex));
+      environment(hkTimeGet(),hkWxGet());
+    });
+    let locationLabel="";
+    function label(text=locationLabel){
+      locationLabel=text;
+      const minutes=hkPrague().min;
+      const clock=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,"0")).join(":");
+      sub.textContent=clock+" · "+text;
+    }
+    function environment(t,w){
+      label();
+      if(t===timeIndex && w===weatherIndex) return;
+      const tm=HK_TIMES[t], [kind,weather]=HK_WX[w];
+      const cover=[0,.53,.42,.32,.06,.79][w];
+      const light=kind==="storm" ? .95 : tm.lit;
+      timeBtn.textContent=tm.label;
+      wxBtn.textContent=weather;
+      const fill=(node,color)=>node.setAttribute("fill",color);
+      const opacity=(node,value)=>node.style.opacity=String(value);
+      fill(skyRect,skies[t]);
+      fill(waterRect,waters[t]);
+      fill(overcast,kind==="snow" || kind==="fog" ? "#bccbda" : "#404c6a");
+      opacity(overcast,cover);
+      opacity(waterShade,cover*.63);
+      opacity(stars,tm.stars*(1-cover)**3);
+      opacity(clouds,t===0 ? .34 : 1);
+      opacity(horizonLight,[.1,1,.8,.14][t]*(1-cover));
+      const visibility=(1-cover)**3;
+      opacity(orb,visibility);
+      opacity(reflection,visibility);
+      fill(disc,tm.orb);
+      opacity(craters,t===0?1:0);
+      orb.setAttribute("transform","translate(0 "+[0,47,38,-8][t]+")");
+      const hills=[["#514774","#363964","#282e51"],["#96678a","#665581","#444775"],
+        ["#9888ab","#786f95","#505578"],["#91b6c0","#6e98aa","#497787"]];
+      ridges.forEach((node,i)=>fill(node,hills[t][i]));
+      for(const node of [windows,cabinLight,lampTrail,lampGlow,lampPool,flame]) opacity(node,light*light);
+      fill(glass,light>.4?"#ffbe5e":"#838fa0");
+      opacity(bugs,kind==="clear" && t<2 ? 1:0);
+      if(w!==weatherIndex) hkWxOverlay(field,kind,reduce);
+      amb.set(kind,tm.name);
+      timeIndex=t;
+      weatherIndex=w;
+    }
+
     tools.style.cssText+=";padding:7px 5px;gap:4px;flex-wrap:wrap;justify-content:center;";
     for(const b of tools.children) b.style.cssText+=";padding:7px 8px;font:500 12px/1.2 system-ui,sans-serif;";
     primary.style.cssText+=";background:#f8d19b;color:#2b1c35;font-weight:650;border-color:#ffe8bc;";
@@ -30914,6 +31154,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     caption.setAttribute("aria-live","polite");
     caption.setAttribute("aria-atomic","true");
     const menu=el("div","position:absolute;top:8px;left:50%;transform:translateX(-50%);width:min(310px,94%);max-height:calc(100% - 16px);box-sizing:border-box;overflow:auto;background:#18172cf7;border:1px solid #dbb58a80;border-radius:14px;padding:6px;box-shadow:0 12px 44px #100f2999;z-index:2;");
+    menu.style.zIndex="3";
     menu.id="ll-moments";
     menu.hidden=true;
     picker.setAttribute("aria-controls",menu.id);
@@ -30947,9 +31188,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       picker.textContent=invite?"Memories ▾":"Moments ▾";
       find.style.display=here || playing?"none":"";
       for(const layer of [boys,hands,faces]) layer.style.display=playing?"":"none";
-      night.style.opacity=playing?moment*.22:0;
-      tint.style.opacity=playing?moment*.115:0;
-      amb.set("clear",playing && moment>=3?"night":"dusk");
+
     }
     function clearProps(){
       action="";
@@ -30964,18 +31203,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       playing=auto=false;
       clearProps();
       controls();
-      sub.textContent="hawkins · the dock · dusk";
+      label("hawkins · the dock");
       byline.textContent=here?"Join Will & Mike":"Will & Mike · Lake memories";
       next.title=here?"Join them on the dock":"Play a lake memory";
       words.style.fontStyle="italic";
       say(here?"Will and Mike are just down the dock. Tap to join them.":
-        hkSleep.get()?"They’re asleep "+hkSleep.up()+". Tap to remember an evening on the dock.":
-        hkSchool.on()?"They’re at school. Tap to remember a summer evening together.":
-        "Two sets of initials in the wood. Tap to remember an evening with Will and Mike.");
+        hkSleep.get()?"They’re asleep "+hkSleep.up()+". Tap to remember a visit on the dock.":
+        hkSchool.on()?"They’re at school. Tap to remember a visit together.":
+        "Two sets of initials in the wood. Tap to remember a visit with Will and Mike.");
     }
     function schedule(){
       clearTimeout(timer);
-      if(!leaving && playing && auto && menu.hidden && !document.hidden)
+      if(!game && !leaving && playing && auto && menu.hidden && !document.hidden)
         timer=setTimeout(advance,2600+words.textContent.length*49);
     }
     function show(){
@@ -30983,7 +31222,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const last=beat===scene.beats.length-1;
       if(cue) { action=cue; act(cue); }
       pose(who,expression,action==="skip" && !cue ? "" : action);
-      sub.textContent=(here?"on the dock":"lake memory")+" · "+scene.name;
+      label((here?"on the dock":"lake memory")+" · "+scene.name);
       byline.textContent=(who==="w"?"Will":who==="m"?"Mike":scene.name)+"  ·  "+(last?"next moment":(beat+1)+" / "+scene.beats.length);
       next.title=last?"Start the next moment":"Next line";
       words.style.fontStyle=who==="n"?"italic":"normal";
@@ -31006,7 +31245,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       controls();
       show();
     }
-    function advance(){
+    function advance(event){
+      if(game){ if(game.i!==2 || event?.currentTarget===next) game.press(); return; }
       if(leaving) return;
       if(!menu.hidden) { toggleMenu(false); return; }
       if(!playing) play(moment,beat);
@@ -31019,6 +31259,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     document.addEventListener("visibilitychange",schedule);
     sh.onClose=()=>{
       leaving=true;
+      clearGame();
       clearTimeout(timer);
       observer?.disconnect();
       window.removeEventListener("resize",fit);
@@ -31026,6 +31267,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       amb.stop();
     };
     document.body.appendChild(sh.back);
+    environment(hkTimeGet(),hkWxGet());
+    hkEnvWatch(box,environment);
     if(here) play(moment,beat); else quiet();
     fit();
   }
