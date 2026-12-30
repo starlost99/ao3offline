@@ -973,6 +973,13 @@ window.__ao3WillClothes = (function clothesFor(key) {
       const old = hkPj.get(), m = w === 4 ? "green" : old && old.m || (Math.random() < 0.5 ? "green" : "tee");
       try { localStorage.setItem(PJ_KEY, JSON.stringify({ ...(old?.ready?old:{}), w, m, ready: !!(old && old.ready), room: "room", day: pjDay() })); } catch {}
     },
+    rememberFloor(night, bits) {
+      // Read afresh so that table visits and lights-out changes are retained.
+      const v=hkPj.get(), r=v?.routine;
+      if(!r||v.day!==night.day||v.room!==night.room||r.quilt!==night.routine.quilt||r.toy!==night.routine.toy)return;
+      r.floor=bits;
+      try{localStorage.setItem(PJ_KEY,JSON.stringify(v));}catch{}
+    },
     rememberTable(room, details) {
       const v=hkPj.get();
       if(!v?.ready||!v.routine||v.room!==room||hkSleep.at())return;
@@ -16467,6 +16474,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     // his buttons: about one night in three he does them up wrong (st.crooked), and each tap redoes one, from the top (st.fixed)
     const rollButtons = () => Math.random() < 1 / 3 ? 1 : 0;
     if (st.crooked === undefined) { st.crooked = rollButtons(); st.fixed = 0; }
+    if(onDash&&!Number.isFinite(st.fixed))st.fixed=0;  // A partial tester save can open the clock before the wardrobe.
     // plaster and a kiss: about one evening in four he has a paper cut on his arm (st.cut: 1 cut, 2 plaster on, 3 kissed)
     const rollCut = () => Math.random() < 1 / 4 ? 1 : 0;
     if (st.cut === undefined) st.cut = rollCut();
@@ -17289,9 +17297,22 @@ window.__ao3WillClothes = (function clothesFor(key) {
       const palm=sv("circle",{cx:pose.hx,cy:pose.hy,r:4.5,fill:"#eec4a2",stroke:"#b98f72","stroke-width":.6},arm);
       tween(palm,"hx","cx");tween(palm,"hy","cy");
     };
-    const will = (pose=null,seated=false) => {
+    // All ready clears the dressing progress. Draw the separate bedside visit
+    // from Hawkins without copying the worn clothes back into that progress.
+    const worn=tableOnly?window.__ao3WillReady.environment.hkPj.get():null;
+    // Fill in missing clothes for a preview without marking a single step done.
+    const demoLook=()=>({...st,pj:st.pj||2,hair:3,face:1,wet:0,milk:0,fluffy:0,
+      robe:null,towel:0,slippers:null,hug:1});
+    const bedsideLook=()=>{
+      if(onDash&&bedside&&st.towel)return {...demoLook(),hug:0};
+      if(!tableOnly)return st;
+      const pj=WPJ[worn?.w]?worn.w:0;
+      return {...st,pj,robe:null,slippers:null,towel:0,hug:0,wet:0,milk:0,
+        face:1,hair:3,fluffy:0,sockMask:worn?.routine?.feet?3:0};
+    };
+    const will = (pose=null,seated=false,st=onDash&&seated?demoLook():bedsideLook()) => {
       const wrapped=pose?.wrap||spa?.wrap;
-      const cut = exposedCut();
+      const cut = tableOnly?0:exposedCut();
       const robe = !underWater && !st.towel && robes.find(r=>r.id===st.robe);
       const hoodUp = robe && robe.ears && !wrapped && (!pose?.mode || pose.mode==="home" || pose.mode==="belt") && tool !== "dry" && tool !== "brush" && !closeUp() && !mike && !hugging && !blanket;
       const pj = WPJ[st.pj], loose = !robe && st.pj >= 9, big = !robe && st.pj === 4, cocoa = act === "blow" || act === "sip" || act === "mug" || act === "nibble";      // nibble: the same raised arms, holding a cookie
@@ -17349,7 +17370,8 @@ window.__ao3WillClothes = (function clothesFor(key) {
       const legs = pj && !big ? pj[0] : "#3f5878", skin = robe ? !pj || st.pj === 4 : big;
       [-1, 1].forEach(sd => {
         const X = v => sd * v;
-        const colour = footColour(sd), bare = skin && !colour;
+        const savedFoot=worn?.routine?.feet?.[sd<0?0:1];
+        const colour=tableOnly?(Number.isInteger(savedFoot)&&SOCKS[savedFoot]?savedFoot:pj?0:1):footColour(sd), bare=skin&&!colour;
         const leg = sv("path", { d: bare ? bareOutline(sd,0) : skin ? `M${X(3)} 54 L${X(19)} 54 Q${X(18.5)} 78 ${X(16.2)} 96 Q${X(18.2)} 108 ${X(15)} 135 L${X(7)} 135 Q${X(4.8)} 110 ${X(5.8)} 96 Q${X(3.4)} 76 ${X(3)} 54 Z` : `M${X(0.9)} 54 L${X(22.5)} 54 L${X(21)} 96 L${X(17.2)} 135 L${X(5.6)} 135 L${X(1.9)} 96 Z`,
           fill: skin ? "#f3caa6" : legs, stroke: skin ? "#b98f72" : "#2c4058", "stroke-width": 0.7, "stroke-linejoin": "round" }, g);
         if (st.pj >= 5) {
@@ -17417,7 +17439,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
           return;
         }
         const a = sv("g", { transform: `scale(${sd} 1)` }, ag);
-        if (arriving && !still && sd === 1 && canWave()) {
+        if (!tableOnly && arriving && !still && sd === 1 && canWave()) {
           helloArm(a,cloth,line,cuff);
           return;
         }
@@ -17456,7 +17478,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       if(special)extraArms(ag,special,cloth,line,cuff,big,loose);
       if (!special && cut && !held2 && !showing && !cocoa) patch(ag, -25.9, big ? 37 : 38, big ? 2 : 6);          // arm hanging
       if (!special && cut && held2 && !cocoa) patch(ag, -17, big ? 34 : 35, big ? -79 : -85);                  // arm bent round what he holds
-      if (wrongButtons()) {          // every button still to do sits one hole out
+      if (!tableOnly && wrongButtons()) {          // every button still to do sits one hole out
         const [main, edge, trim] = pj;
         body.querySelectorAll('circle[r="1.3"], path[d="M0 9 V58"]').forEach(n => n.remove());
         const add = (d, fill, stroke, w) => sv("path", { d, fill, stroke, "stroke-width": w, "stroke-linejoin": "round", "stroke-linecap": "round" }, body);
@@ -18644,7 +18666,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
         : moment === "note" || moment === "pocket" || moment === "hiccup" ? "19 0 162 169"
         : moment === "nap" || moment === "sneeze" || moment === "tissue" || moment === "again" || moment === "call" || (tool === "brush" && st.springs > 0) ? "32 -10 136 144"
         : act === "plush" && !mike ? "25 0 150 157" : showing && keepsake ? "0 0 200 210" : closeUp() ? "48 4 104 104" : act === "notSleepy" || waiting ? "40 1 120 124" : tool === "socks" || act === "warm" ? "22 144 156 144" : "";
-      art.innerHTML = `<svg class="wr-scene" viewBox="${zoom || (spa && !mike && !hugging ? "0 -9 200 300" : ["comic","cocoa","brush","collar","smooth","cold","lean","brow"].includes(mike) ? "48 -16 158 192" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280")}" style="display:block;width:100%;height:100%">${will(robeIdle)}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} if (showerFx) art.querySelector("svg").appendChild(showerFx); };
+      art.innerHTML = `<svg class="wr-scene" viewBox="${zoom || (spa && !mike && !hugging ? "0 -9 200 300" : ["comic","cocoa","brush","collar","smooth","cold","lean","brow"].includes(mike) ? "48 -16 158 192" : mike ? "42 -12 140 188" : hugging ? "40 14 120 168" : "0 0 200 280")}" style="display:block;width:100%;height:100%">${will(robeIdle).replaceAll("bs-plaid","wr-dressing-day")}</svg>`; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} if (showerFx) art.querySelector("svg").appendChild(showerFx); };
     // Keep progress with the existing nightly record. Only add flags for actions
     // whose completion cannot be read from the outfit or grooming state.
     const markDone = id => {
@@ -20070,7 +20092,8 @@ window.__ao3WillClothes = (function clothesFor(key) {
     cornerButton.type="button";
     cornerButton.setAttribute("aria-controls","wr-corner");
     let cornerState=null, cornerOpen=false, skyTimer=0, dragBlind=null;
-    const canEnterCorner=()=>blanket && soothe===3 && !mike && !moment && !waiting &&
+    let beforeCorner=null;
+    const canEnterCorner=()=>(onDash || (blanket && soothe===3 && !mike && !moment && !waiting)) &&
       !chosen && !showering && !spa && !wardrobeOpen && !finished;
     const syncCorner=()=>{
       const locked=!canEnterCorner();
@@ -20109,6 +20132,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     el("span","","Cuddle",cuddleKey);
     const readyKey=cornerKey(cornerFooter,"ready","💤 Carry him to bed",()=>{
       if(!cornerOpen||chosen||finished)return;
+      if(onDash){previewCarry();return;}
       const line=completeReady();
       if(!chosen){nookLine.textContent=line;return;}
       readyKey.disabled=cuddleKey.disabled=returnKey.disabled=true;
@@ -21022,9 +21046,13 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const leaveCorner=()=>{
       if(chosen)return;
       stopCorner();
+      if(beforeCorner){
+        ({blanket,soothe,soothed}=beforeCorner);
+        beforeCorner=null;
+      }
       corner.style.display="none"; box.style.display="";
       giveSpace(); draw(); fit();
-      say.textContent="He’s still fast asleep under his blanket.";
+      say.textContent=onDash?"Back to bedtime.":"He’s still fast asleep under his blanket.";
       cornerButton.focus({preventScroll:true});
     };
     corner.onkeydown=e=>{
@@ -21033,6 +21061,14 @@ window.__ao3WillClothes = (function clothesFor(key) {
     // Use a dedicated handler. Ordinary bedtime actions unwrap him on tap.
     cornerButton.onclick=()=>{
       if(!canEnterCorner()||cornerOpen)return;
+      if(onDash){
+        beforeCorner={blanket,soothe,soothed};
+        hold("");dismissMoment();audio();
+        sharing=showing=telling=praised=askingHug=waiting=false;
+        praise.style.display=talk.style.display="none";
+        tears=0;wipe=null;clearTimeout(kissT);kissed=0;handIn=0;
+        blanket=true;soothe=3;soothed=0;
+      }
       clearTimeout(visitT);clearTimeout(actT);act="";clung=false;
       cornerOpen=true;petAt=null;
       if(!cornerState)cornerState={floor:true,fairy:true,blind:0,mike:false,catUp:false,tuck:false,rough:0,story:0,page:-1,flowers:0,pets:0,quilt:0,dreamIndex:0};
@@ -21095,7 +21131,10 @@ window.__ao3WillClothes = (function clothesFor(key) {
         else if(mode==="letter")notePage();
         else bedChoices(mode);
       }else{delete row.dataset.open;delete box.dataset.bedside;}
-      heading.textContent=mode?"Bedside":"Getting Will ready for bed";
+      if(onDash){
+        dashTitle.textContent=mode?"Bedside":"Will’s bedtime";
+        previewKey.hidden=!!mode;
+      }else heading.textContent=mode?"Bedside":"Getting Will ready for bed";
       giveSpace();requestAnimationFrame(()=>{if(back.isConnected)fit();});
       return bedHints[mode]||"He’s getting cosy.";
     };
@@ -21109,10 +21148,59 @@ window.__ao3WillClothes = (function clothesFor(key) {
       });
       key.dataset.bedside="1";return key;
     });
-    if(onDash)action("bedside","🛏️ bedside",()=>{
-      if(st.towel)return "Let’s get him dressed first.";
-      const line=changeBed("table");bedKeys[0].focus({preventScroll:true});return line;
-    });
+    let dashTitle,previewKey;
+    if(onDash){
+      const tableKey=action("bedside","🛏️ bedside",()=>{
+        const line=changeBed("table");bedKeys[0].focus({preventScroll:true});return line;
+      });
+      // Keep the 15 tiles and the full-height stage. The preview list sits
+      // over the tester and opens the same interactive views as its buttons.
+      heading.replaceChildren();
+      heading.style.gap="12px";
+      dashTitle=el("span","white-space:nowrap","Will’s bedtime",heading);
+      previewKey=el("button","font:13px Georgia,serif;line-height:1;white-space:nowrap;border:1px solid #ad768a;background:#52374e;color:#ffe1ed;border-radius:20px;min-height:28px;padding:4px 10px;cursor:pointer","Previews",heading);
+      const playIcon=sv("svg",{width:10,height:11,viewBox:"0 0 10 12",style:"vertical-align:-1px;margin-right:5px","aria-hidden":"true"});
+      sv("path",{d:"M1 1L9 6L1 11Z",fill:"#ffd2e4",stroke:"#ffd2e4","stroke-linejoin":"round"},playIcon);
+      previewKey.prepend(playIcon);
+      previewKey.type="button";
+      previewKey.setAttribute("aria-haspopup","dialog");
+      previewKey.setAttribute("aria-label","Bedtime previews");
+      previewKey.onclick=()=>{
+        if(!canEnterCorner()||bedside||cornerOpen||box.inert)return;
+        const shade=el("div","position:absolute;inset:0;display:grid;place-items:center;background:#090a1cbf;z-index:480;padding:12px","",back);
+        const menu=el("div","box-sizing:border-box;width:min(100%,302px);display:grid;gap:8px;padding:12px;border-radius:20px;background:#1b2340;border:1px solid #665679;color:#fff4f5;box-shadow:0 12px 45px #05061966","",shade);
+        menu.id="wr-previews";
+        menu.setAttribute("role","dialog");
+        menu.setAttribute("aria-modal","true");
+        menu.setAttribute("aria-label","Bedtime previews");
+        const close=()=>{shade.remove();box.inert=false;giveSpace();previewKey.focus({preventScroll:true});};
+        const bar=el("div","display:flex;align-items:center;justify-content:space-between;font-size:18px;padding-left:4px","Bedtime previews",menu);
+        const x=el("button","background:none;border:none;color:#ffd2e4;width:32px;height:32px;cursor:pointer;font-size:17px","✕",bar);
+        x.type="button";x.setAttribute("aria-label","Close previews");x.onclick=close;
+        const option=(id,icon,label,fn)=>{
+          const key=el("button","display:flex;align-items:center;gap:12px;padding:9px 13px;border:1px solid #605785;border-radius:13px;background:#292f53;color:#fcebf7;font:16px Georgia,serif;min-height:46px;cursor:pointer","",menu);
+          key.type="button";key.dataset.preview=id;
+          el("span","font-size:19px",icon,key).setAttribute("aria-hidden","true");
+          el("span","",label,key);
+          el("span","margin-left:auto;color:#ffc1d6;font-size:20px","›",key).setAttribute("aria-hidden","true");
+          key.onclick=()=>{close();fn();};
+        };
+        option("corner","🪑","Cosy Corner",()=>cornerButton.click());
+        option("carry","💤","Carry him to bed",()=>{cornerButton.click();if(cornerOpen)readyKey.click();});
+        option("table","🛏️","Bedside table",()=>tableKey.click());
+        el("div","text-align:center;font:italic 13px/1.35 Georgia,serif;color:#e4bed4;padding:3px","Dashboard only. Hawkins stays as you left it.",menu);
+        box.inert=true;
+        shade.onclick=e=>{if(e.target===shade)close();};
+        shade.onkeydown=e=>{
+          if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close();}
+          if(e.key==="Tab"){
+            const keys=[...menu.querySelectorAll("button")];
+            e.preventDefault();keys[(keys.indexOf(document.activeElement)+(e.shiftKey?-1:1)+keys.length)%keys.length].focus();
+          }
+        };
+        menu.querySelector("[data-preview]").focus({preventScroll:true});
+      };
+    }
     box.addEventListener("keydown",e=>{if(bedside&&e.key==="Escape"){e.preventDefault();bedKeys[4].click();}});
     const saveBits=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch{} updateButtons();};
     // The bedside can be visited separately, even after All ready.
@@ -21827,15 +21915,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }else spray(i,point);
         saveBits();
       };
-      if(outfit)dressMirror(area,selected);
+      const showCurrent=()=>{
+        const preview=sv("svg",{viewBox:"0 -2 200 282",style:"display:block;width:100%;height:100%"});
+        preview.innerHTML=will().replaceAll("bs-plaid","wr-night-preview");
+        area.replaceChildren(preview);
+      };
+      if(outfit){
+        if(tableOnly)showCurrent();else dressMirror(area,selected);
+      }
       area.onclick=()=>{
         audio();giveSpace();
         if(outfit){
           if(selected==null){say.textContent=bedHints.outfit;return;}
           if(area.querySelector("[data-try-on]")){
-            const preview=sv("svg",{viewBox:"0 -2 200 282",style:"display:block;width:100%;height:100%"});
-            preview.innerHTML=will().replaceAll("bs-plaid","wr-night-preview");
-            area.replaceChildren(preview);
+            showCurrent();
             say.textContent="Tonight’s clothes. Tap again to see his morning outfit.";
           }else{
             dressMirror(area,selected);say.textContent=clothes.outfits[selected][0]+" is laid out for tomorrow.";
@@ -22062,7 +22155,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const walkToBed=(outfit,done)=>{
       const fromCorner=cornerOpen;
       if(fromCorner){clearTimeout(skyTimer);clearInterval(cornerClock);}
-      clearInterval(drowsy);clearInterval(sleepyT);clearTimeout(visitT);clearTimeout(actT);
+      const preview=onDash&&fromCorner;
+      const sceneStyle=preview?scene.style.cssText:"";
+      if(!preview){clearInterval(drowsy);clearInterval(sleepyT);}
+      clearTimeout(visitT);clearTimeout(actT);
       box.inert=corner.inert=true;
       const veil=el("div","position:absolute;inset:0;z-index:500;display:grid;place-items:center;background:#0d0e1e;padding:10px;overflow:hidden","",back);
       veil.id="wr-walk";
@@ -22150,7 +22246,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if(wasAsleep)caption("wake","Mike blinks awake. “Oh… we fell asleep.”");
         else if(alone)caption("arrive","Mike finds Will fast asleep in the armchair.");
         else wake();
-        const wait=wasAsleep||alone?1450:0;
+        const wait=wasAsleep||alone?2700:0;
         const r=outfit.routine;
         const carry=group(pic);
         carry.style.display="none";
@@ -22181,12 +22277,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const forearm=group(bundle),elbow=[-42,24];
         kit.drawArm(forearm,"b",true,[-24,40],0,0,null,elbow,elbow);
         const lift=smooth=>{
-          const rise=smooth(0,830),lower=smooth(2900,1050);
-          const stride=still?0:Math.sin(Math.PI*4*smooth(820,2100));
+          const rise=smooth(0,1700),lower=smooth(7850,2050);
+          const stride=still?0:Math.sin(Math.PI*6*smooth(1520,5930));
           const dip=still?0:Math.abs(stride)*1.3;
           const y=61+10*(1-rise)+dip+11*lower;
           const lean=still?0:-7*(1-rise)-10*lower;
-          const x=still?111:100+22*smooth(650,2400)+stride*.7;
+          const x=still?111:96+34*smooth(1350,6200)+stride*.8;
+          const nest=still?0:smooth(2550,1900);
+          wrapped.setAttribute("transform","translate("+(-30+2*nest)+" "+(13-nest)+") rotate("+(-52+4*nest)+")");
+          mikeFace.setAttribute("transform","rotate("+(-4*nest+3*lower)+" 0 -7)");
           carry.setAttribute("transform","translate("+x+" "+y+") rotate("+lean+" 0 54)");
           const dy=still?0:5*(1-rise)+7*lower+dip*.35;
           bundle.setAttribute("transform","translate(0 "+dy+")");
@@ -22198,22 +22297,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const t=elapsed-wait;
           if(t<0)return true;
           if(phase==="wake"||phase==="arrive")wake();
-          if(t>=1460&&phase==="whisper"){
+          if(t>=2600&&phase==="whisper"){
             s.speaking=false;s.stirring=true;drawSleepers();
             caption("stir","“Mmm… Mike?” Will stirs, eyes still closed.");
           }
-          if(t<2850)return true;
+          const pickup=5050;
+          if(t<pickup)return true;
           if(phase==="stir"){
             stopCorner();chair.remove();carry.style.display="";
             caption("lift","“I’ve got you.” Mike lifts him, quilt and all.");
             SFX.rustle();
           }
-          const time=t-2850;
-          lift((at,length)=>smooth(wait+2850+at,length));
-          if(time>=1680&&phase==="lift"){
+          const time=t-pickup;
+          lift((at,length)=>smooth(wait+pickup+at,length));
+          if(time>=2400&&phase==="lift"){
             caption("carry",r.toy?"Will nestles closer, his "+r.toy+" tucked under his chin.":"Will nestles closer without opening his eyes.");
           }
-          return time<3620;
+          if(time>=5400&&phase==="carry"){
+            caption("steps","Mike takes the long way around the creaky floorboard.");
+          }
+          if(time>=7950&&phase==="steps"){
+            caption("lower","“Almost there,” he whispers, easing Will down.");
+            SFX.rustle();
+          }
+          return time<10450;
         };
       };
       // Only redraw the two inside arms. Each sleeve, cuff and palm follows
@@ -22228,9 +22335,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         kit.drawArm(g,who,left,joint(elbow,lower,left?24:23),0,0,null,null,elbow);
       };
       const bed=()=>{
-        // A self-contained final shot on the dashboard. No Hawkins state changes.
+        // The last close-up uses the bed covers only. The throw stays off the bed.
         pic.replaceChildren();
-        rect(0,0,208,122,"#293d60");
+        rect(0,0,208,122,pine?"#835638":"#293d60");
         rect(9,24,190,103,"#694338",8);rect(12,26,184,99,"#925942",6);
         for(const x of [18,106])rect(x,34,84,76,"#efdfcb",10);
         a.setAttribute("transform","translate(75 70)");
@@ -22238,17 +22345,57 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         pic.append(a,b);
         armA.replaceChildren();armB.replaceChildren();
         pose("bed","They settle under the covers together.",[2,1,6],"open","smile");
-        path("M0 83Q52 78 103 86Q159 78 208 83V122H0Z","#834758");
-        path("M0 94Q52 89 103 97Q159 89 208 94V122H0Z","#a75b66");
-        for(let x=0;x<208;x+=24)rect(x,98,11,24,"#773d521c");
-        rect(0,105,208,7,"#ffcfad35");
+        const covers=group(pic);
+        const cover=(d,fill)=>sv("path",{d,fill},covers);
+        cover("M0 83Q52 78 103 86Q159 78 208 83V122H0Z",pine?"#e8e1d7":"#834758");
+        cover("M0 94Q52 89 103 97Q159 89 208 94V122H0Z",pine?"#253657":"#a75b66");
+        if(pine){
+          for(let x=14;x<208;x+=28){
+            const fish=group(covers,"translate("+x+" "+(103+(x%56>28?10:0))+")");
+            sv("ellipse",{rx:7,ry:3.3,fill:"#9aaac7"},fish);
+            sv("path",{d:"M-5 0L-10 -3V3Z",fill:"#9aaac7"},fish);
+            sv("circle",{cx:4,cy:-.6,r:.65,fill:"#253657"},fish);
+          }
+        }else{
+          for(let x=0;x<208;x+=24)sv("rect",{x,y:98,width:11,height:24,fill:"#773d521c"},covers);
+          sv("rect",{x:0,y:105,width:208,height:7,fill:"#ffcfad35"},covers);
+        }
         if(fromCorner){
           a.setAttribute("transform","translate(82 71)");
           b.setAttribute("transform","translate(128 67)");
-          pose("bed","Mike settles beside him. Will barely stirs.",[2,2,14],"closed","dream");
-          bedding.bed(sv,pic,outfit.routine,"translate(68 85) scale(1.13)");
+          pose("bed","Will sinks into the pillow. Mike pulls up the covers.",[2,2,14],"closed","dream");
+          if(!still){
+            const settle=(node,from,to,duration,delay)=>node.animate([{transform:from},{transform:to}],{duration,delay,fill:"backwards",easing:"ease-in-out"});
+            settle(a,"translate(76px,63px)","translate(82px,71px)",1700,0);
+            settle(b,"translate(137px,64px)","translate(128px,67px)",1700,500);
+            settle(covers,"translateY(12px)","translateY(0)",1600,1250);
+          }
         }
-        skip.textContent="Done";
+        if(onDash&&!fromCorner)skip.textContent="Done";
+      };
+      // The tester has no bedroom to return to. Give it a small floor of
+      // its own and let the player take as long as they like before dialogue.
+      const tryFloor=resume=>{
+        pic.setAttribute("viewBox","0 0 208 222");
+        pic.removeAttribute("aria-hidden");
+        const initialWidth=card.style.width;
+        card.style.width="min(100%,410px,calc(90 * var(--screen-unit) - 128px))";
+        rect(0,122,208,100,"#583741");
+        rect(0,122,208,8,"#402637");
+        rect(15,159,178,54,"#384567",12);
+        for(const y of [165,169,202,206])rect(20,y,168,2,"#8590ae",1);
+        const rug=group(pic,"translate(35 -155) scale(.71)");
+        const demo=bedding.floor(sv,rug,rug,outfit.routine,t=>line.textContent=t,still);
+        line.textContent=demo.hint();
+        skip.textContent="Continue ›";
+        skip.onclick=()=>{
+          demo.remove();rug.remove();
+          pic.setAttribute("viewBox","0 0 208 122");
+          pic.setAttribute("aria-hidden","true");card.style.width=initialWidth;
+          skip.onclick=end;skip.textContent="Done";
+          line.textContent="Mike settles beside him. Will barely stirs.";
+          resume();
+        };
       };
       const escape=e=>{
         if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();end();}
@@ -22258,6 +22405,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         ended=true;
         clearTimeout(timer);cancelAnimationFrame(frame);
         window.removeEventListener("keydown",escape,true);
+        if(preview){
+          // The carry shot borrows the live chair. Put it back even when
+          // Skip is pressed before Mike has picked Will up.
+          scene.style.cssText=sceneStyle;
+          scene.setAttribute("width","100%");scene.setAttribute("height","100%");
+          nookStage.appendChild(scene);
+          veil.remove();box.inert=corner.inert=false;
+        }
         done();
       };
       window.addEventListener("keydown",escape,true);
@@ -22303,27 +22458,35 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if(!carry&&t<5630){frame=requestAnimationFrame(tick);return;}
         fade(card,1,0,550);
         timer=setTimeout(()=>{
-          if(!onDash){end();return;}
+          if(!onDash&&!carry){end();return;}
           bed();fade(card,0,1,500);
-          const talk=dashboardTalk?.(outfit,true);
-          const lines=talk?[...talk.memory,...talk.checkIn]:[];
-          if(talk?.memory.length){
-            const memory=talk.memory[0][2].whisper;
-            if(fromCorner)lines.unshift(["n",memory,{ms:Math.max(1450,900+memory.length*25)}]);
-            else line.textContent=memory;
-          }
-          let index=0;
-          const nextLine=()=>{
-            clearTimeout(timer);
-            if(ended)return;
-            if(index>=lines.length){end();return;}
-            const [who,text,patch]=lines[index++];
-            line.textContent=who==="n"?text:(who==="m"?"Mike":"Will")+"  “"+text+"”";
-            timer=setTimeout(nextLine,patch.ms+450);
-          };
-          card.onclick=e=>{if(e.target!==skip)nextLine();};
-          timer=setTimeout(nextLine,Math.max(1700,1000+line.textContent.length*26));
+          if(carry){
+            timer=setTimeout(()=>{
+              if(onDash)tryFloor(dialogue);
+              else{fade(card,1,0,550);timer=setTimeout(end,still?0:550);}
+            },3700);
+          }else dialogue();
         },still?0:550);
+      };
+      const dialogue=()=>{
+        const talk=dashboardTalk?.(outfit,true);
+        const lines=talk?[...talk.memory,...talk.checkIn]:[];
+        if(talk?.memory.length){
+          const memory=talk.memory[0][2].whisper;
+          if(fromCorner)lines.unshift(["n",memory,{ms:Math.max(1450,900+memory.length*25)}]);
+          else line.textContent=memory;
+        }
+        let index=0;
+        const nextLine=()=>{
+          clearTimeout(timer);
+          if(ended)return;
+          if(index>=lines.length){end();return;}
+          const [who,text,patch]=lines[index++];
+          line.textContent=who==="n"?text:(who==="m"?"Mike":"Will")+"  “"+text+"”";
+          timer=setTimeout(nextLine,patch.ms+450);
+        };
+        card.onclick=e=>{if(e.target!==skip)nextLine();};
+        timer=setTimeout(nextLine,Math.max(1700,1000+line.textContent.length*26));
       };
       tick(start);
     };
@@ -22333,7 +22496,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const socks=st.sockMask==null?!!st.socks:st.sockMask===3;
       return {
         toy:st.hug===1&&!st.plushPending?chosenToy().id:null,sweater:st.hug===2,
-        socks:socks?(oddPair()?"odd":"pair"):null,warm:n.warmPj===st.pj,
+        feet:[footColour(-1),footColour(1)],socks:socks?(oddPair()?"odd":"pair"):null,warm:n.warmPj===st.pj,
         hands:spaDone.hands,mask:spaDone.mask,mirror:spaDone.mirror,shower:!!st.showered,
         drink:spaDone.drink?n.drink:null,cocoa:!!st.cocoa,cookie:d.cookie,
         scent:n.scent,mist:d.mist,note:n.readNote,water:d.water,
@@ -22344,6 +22507,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // Both bedrooms share tonight’s ready flag. Wearing pajamas alone
     // doesn't finish the routine, and dashboard resets always stay local.
     const canRestart=()=>onDash||(!tableOnly&&!chosen&&!window.__ao3WillReady.environment.hkPj.ready());
+    // Preview the full carry and floor interaction without using All ready
+    // or clearing the tester. Missing pyjamas and toys are drawing defaults.
+    const previewCarry=()=>{
+      if(!onDash||!cornerOpen||chosen||finished)return;
+      const routine={...tonightRoutine(),toy:chosenToy().id,sweater:false};
+      const w=demoLook().pj;
+      chosen=w;
+      SFX.rustle();
+      walkToBed({w,routine,m:twinning()?"match":"green"},()=>{
+        chosen=0;leaveCorner();
+        say.textContent="Preview finished. Your bedtime progress is still here.";
+      });
+    };
     const completeReady=() => {
       if(chosen||finished)return;
       if(!(st.pj && st.hair===3 && st.teeth && st.face))return "Not quite: pyjamas, hair, teeth and face first.";
@@ -22673,38 +22849,147 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     let serial=0;
     const cloth=(sv,root,index,d,scale=1)=>{
       const [top,hem,pattern]=quilts[index];
-      const id="wr-fold-"+(++serial);
+      const id="wr-corner-fabric-"+(++serial);
       const defs=sv("defs",{},root);
       defs.innerHTML=prints[pattern].replace('id="'+pattern+'"','id="'+id+'" patternTransform="scale('+scale+')"');
       sv("path",{d,fill:top,stroke:hem,"stroke-width":1.3},root);
       sv("path",{d,fill:"url(#"+id+")"},root);
       return hem;
     };
+    const toys=["bear","tiger","bunny","dragon","kitten","penguin"];
     const toy=(sv,root,r,x,y,scale,angle)=>{
-      if(!["bear","tiger","bunny","dragon","kitten","penguin"].includes(r.toy))return;
+      if(!toys.includes(r.toy))return;
       const item=sv("g",{"data-bed-toy":r.toy,transform:"translate("+x+" "+y+") rotate("+angle+") scale("+scale+") translate(-100 -160)"},root);
       item.innerHTML=plushArt(r.toy);
     };
-    const bed=(sv,parent,r,transform)=>{
-      const sheet=sv("g",{"data-chair-quilt":r.quilt,transform,"pointer-events":"none"},parent);
-      const hem=cloth(sv,sheet,r.quilt,"M-36 0 Q-31 -5 -8 -2 Q21 1 32 -2 L36 40 Q18 46 -20 40 L-42 41Z",.6);
-      sv("path",{d:"M-36 3Q-11 0 32 2L33 8Q3 5 -37 9Z",fill:hem},sheet);
-      sv("path",{d:"M-37 6Q-10 2 32 5M-39 37Q-8 35 33 39",stroke:"#fff0d6","stroke-width":1.2,"stroke-dasharray":"2 1.6",fill:"none"},sheet);
-      toy(sv,sheet,r,-16,3,.43,-10);
-      return sheet;
-    };
     const present=r=>Number.isInteger(r?.quilt)&&!!quilts[r.quilt];
-    const room=(sv,cover,tuck,r)=>{
-      if(!present(r))return null;
-      const layer=bed(sv,cover,r,"translate(152 318)");
-      const raised=bed(sv,tuck,r,"translate(152 308) scale(1 1.12)");
-      return ()=>{layer.remove();raised.remove();};
+    // One small stool and a pillow on the floor, independent of the bed's
+    // normal/raised covers. Draw below the room lighting, handle input above
+    // the room hotspots. The dashboard passes its own local record instead.
+    const floor=(sv,art,hits,r,say,reduce,save,disabled=()=>false)=>{
+      const hasToy=toys.includes(r.toy);
+      const layer=sv("g",{"data-chair-quilt":r.quilt,"pointer-events":"none"},art);
+      const controls=sv("g",{"data-floor-controls":""},hits);
+      // Mobile browsers may ignore touch-action on individual SVG shapes.
+      const canvas=controls.ownerSVGElement,previousTouch=canvas.style.touchAction;
+      canvas.style.touchAction="none";
+      const group=(parent,transform)=>sv("g",transform?{transform}:{},parent);
+      const at=(x,y)=>"translate("+x+" "+y+")";
+      const shadow=(x,y,rx,ry)=>sv("ellipse",{cx:x,cy:y,rx,ry,fill:"#1e102b",opacity:.34},layer);
+      const stool=group(layer,at(56,409));
+      stool.innerHTML=`
+        <ellipse cy="28" rx="46" ry="7" fill="#190f23" opacity=".35"/>
+        <path d="M-39 1L-41 27H-34L-30 6H30L34 27H41L39 0Z" fill="#945537" stroke="#4d2a27" stroke-width="1.5"/>
+        <rect x="-41" y="-2" width="82" height="10" rx="3" fill="#79402e" stroke="#4d2a27" stroke-width="1.4"/>
+        <path d="M-44 -4L-37 -13H37L44 -4Z" fill="#dc9b61" stroke="#713e2e"/>
+        <rect x="-44" y="-5" width="88" height="7" rx="3" fill="#b46b43" stroke="#67362b" stroke-width="1.4"/>
+        <path d="M-41 -4H41" stroke="#efb67a" stroke-width="1.5"/>
+        <path d="M-31 6H31" stroke="#4e2a29" stroke-width="1.3"/>`;
+      const x=130,y=477;
+      shadow(x,y+24,48,13);
+      const pillow=group(layer,at(x,y));
+      pillow.innerHTML=`
+        <path d="M-43 16Q-42 -9 -33 -23Q0 -30 33 -23Q43 -6 43 18Q44 32 30 33Q-7 38 -34 33Q-46 31 -43 16Z" fill="#b57e76" stroke="#653e46" stroke-width="1.7"/>
+        <path d="M-43 19Q-40 -8 -34 -22Q-36 -30 -26 -27Q0 -32 26 -27Q36 -30 34 -21Q41 -3 43 19Q48 29 36 26Q3 32 -36 26Q-49 30 -43 19Z" fill="#efd4b8" stroke="#91605e" stroke-width="1.5"/>
+        <path d="M-38 20L-29 -21Q0 -26 29 -21L38 20Q0 27 -38 20Z" fill="none" stroke="#c58e81" stroke-width="1.4" stroke-dasharray="2.4 2"/>
+        <path d="M-34 -21l6 7M34 -21l-6 7M-38 22l8 -8M38 22l-8 -8" stroke="#cb9685" fill="none" stroke-width="2"/>`;
+      const halo=sv("ellipse",{cx:x,cy:y,rx:52,ry:40,stroke:"#ffe5ad","stroke-width":2,"stroke-dasharray":"5 5",fill:"#ffc98733",opacity:0},layer);
+      const pet=group(layer),fold=group(layer),blanket=group(layer);
+      if(hasToy)toy(sv,pet,r,0,0,.61,-5);
+      const edge=cloth(sv,fold,r.quilt,"M-21 -10Q-15 -15 0 -12Q23 -14 22 -6L23 7Q21 13 3 11L-18 12Q-24 10 -22 5Z",.47);
+      fold.innerHTML+=`<path d="M-22 4Q-15 7 0 5T22 4L22 9Q14 12 0 11H-17Q-23 11 -22 4" fill="${edge}"/>
+        <path d="M-21 7Q-12 9 2 8T22 7" fill="none" stroke="#fff1d7" stroke-width="1.2" stroke-dasharray="2 1.6"/>
+        <path d="M-19 -9Q-14 -12 1 -10T20 -9" fill="none" stroke="#fff6e3" opacity=".63" stroke-width="1.4"/>`;
+      // Keep the face and ears above the turned-down hem for all six toys.
+      blanket.setAttribute("transform",at(x,y));
+      cloth(sv,blanket,r.quilt,"M-31 -5Q-25 -9 -14 -5Q0 0 16 -5Q29 -9 32 -5Q39 3 42 23Q44 32 33 31Q12 36 -8 33Q-39 35 -42 29Q-44 25 -38 10Z",.57);
+      blanket.innerHTML+=`<path d="M-32 -5Q-25 -9 -14 -5Q0 0 16 -5Q29 -9 32 -5L35 2Q23 0 12 4Q-1 8 -16 3Q-24 0 -35 3Z" fill="${edge}"/>
+        <path d="M-32 -1Q-22 -4 -13 0Q0 4 14 0Q22 -3 33 -1M-39 26Q-29 31 -9 29Q13 32 38 27" stroke="#fff1d7" stroke-width="1.4" stroke-dasharray="2 2" fill="none"/>
+        <path d="M-34 25Q-26 16 -28 10M33 25Q26 21 28 11" stroke="${edge}" opacity=".72" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+      let placed=(Number(r.floor)||0)&(hasToy?3:2),drag=null;
+      const tucked=()=>placed===3;
+      const hint=()=>!hasToy?(placed?"The quilt is folded on the floor pillow.":"Drag the folded quilt onto the floor pillow."):
+        tucked()?"His "+r.toy+" is tucked in, too.":placed===1?"Pull the quilt over his "+r.toy+".":
+        placed===2?"Slip his "+r.toy+" under the quilt.":"Drag his "+r.toy+" and quilt onto the floor pillow.";
+      const items=[];
+      const render=()=>{
+        for(const item of items){
+          const down=placed&item.bit;
+          item.x=down?x:item.sx;item.y=down?y+(item.bit===1?-6:2):item.sy;
+          item.art.setAttribute("transform",at(item.x,item.y));
+          item.hit.setAttribute("transform",at(item.x,item.y));
+          item.hit.style.display=down?"none":"";
+        }
+        fold.style.display=tucked()?"none":"";
+        blanket.style.display=tucked()?"":"none";
+        halo.setAttribute("opacity",0);
+        reset.style.display=placed?"":"none";
+        controls.dataset.placed=placed;
+      };
+      const reset=sv("rect",{x:x-45,y:y-35,width:90,height:70,rx:15,fill:"transparent",role:"button",tabindex:0,"aria-label":"Return the quilt and any plushie to the stool",style:"cursor:pointer"},controls);
+      const activate=(el,fn)=>{
+        el.addEventListener("click",e=>{e.stopPropagation();if(!drag&&!disabled())fn(e);});
+        el.onkeydown=e=>{
+          if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();if(!drag&&!disabled())fn(e);}
+        };
+      };
+      const update=bits=>{
+        placed=bits;r.floor=bits;save?.(bits);render();
+        if(tucked()&&!reduce&&blanket.animate){
+          blanket.animate([{transform:"translate("+x+"px,"+(y+19)+"px) scale(1,.48)"},{transform:"translate("+x+"px,"+(y-2)+"px)"},{transform:"translate("+x+"px,"+y+"px)"}],{duration:570,easing:"ease-out"});
+        }
+        say(hint());
+      };
+      activate(reset,()=>update(0));
+      const add=(art,bit,sx,sy,label)=>{
+        const hit=sv("rect",{x:-23,y:-25,width:46,height:50,rx:6,fill:"transparent",role:"button",tabindex:0,"aria-label":label,style:"touch-action:none;cursor:grab"},controls);
+        const item={art,hit,bit,sx,sy};
+        items.push(item);
+        const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(layer.getScreenCTM().inverse());
+        const onFloor=p=>p.y>=439&&p.y<=561&&p.x>=-8&&p.x<=368;
+        activate(hit,e=>{if(!e.detail&&!(placed&bit))update(placed|bit);});
+        hit.onpointerdown=e=>{
+          if(disabled()||drag||e.button!==0||!e.isPrimary)return;
+          e.stopPropagation();
+          drag={id:e.pointerId,item,start:point(e)};
+          hit.setPointerCapture(e.pointerId);
+          hit.style.cursor="grabbing";
+          halo.setAttribute("opacity",.65);
+        };
+        hit.onpointermove=e=>{
+          if(drag?.id!==e.pointerId||drag.item!==item)return;
+          const p=point(e),dx=p.x-drag.start.x,dy=p.y-drag.start.y;
+          if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+          drag.moved=true;
+          art.setAttribute("transform",at(sx+dx,sy+dy)+" scale(1.09)");
+          halo.setAttribute("opacity",onFloor(p)?1:.55);
+        };
+        hit.onpointerup=hit.onpointercancel=hit.onlostpointercapture=e=>{
+          if(drag?.id!==e.pointerId||drag.item!==item)return;
+          const moved=drag.moved;
+          drag=null;hit.style.cursor="grab";
+          if(e.type==="pointerup"&&!disabled()&&(!moved||onFloor(point(e)))){
+            update(placed|bit);
+          }else render();
+        };
+      };
+      if(hasToy)add(pet,1,32,378,"Put the "+r.toy+" on the floor pillow");
+      add(fold,2,hasToy?79:56,393,"Put the quilt on the floor pillow");
+      render();
+      return {hint,remove:()=>{canvas.style.touchAction=previousTouch;controls.remove();layer.remove();}};
     };
     const sleepy=pose=>({
       a:{...pose.a,dy:5,eyes:"closed",mood:"dream",head:[4,4,11]},
       b:{...pose.b,eyes:"open",look:-1,lookY:1,mood:"calm"}
     });
-    return {prints,quilts,plushArt,cloth,toy,bed,present,room,sleepy};
+    const fitFloor=(field,wrap)=>{
+      // Keep the entire 360 × 540 scene and the speech layer together, even
+      // when a short screen would otherwise put the pillow below the fold.
+      field.style.containerType="size";
+      wrap.style.width="min(100%,66.66cqh)";
+      wrap.style.margin="0 auto";
+    };
+    return {prints,quilts,plushArt,cloth,toy,present,floor,fitFloor,sleepy};
   })();
 
   // Follow the same overnight boundary as the outfit planner. A scheduled alarm
@@ -22973,7 +23258,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       add("shirt","Am I ever getting that back?","No.","Okay.");
       add("shirtSleeves","You know I own other shirts.","This one smells like you.","Oh. Keep it, then.");
     }
-    if(r.toy){
+    if(r.toy&&window.__ao3WillReady.bedding.present(r)){
+      if(r.floor===3)add("tucked","Your "+r.toy+" got tucked in, too.","All the way up to the chin?","All the way.");
+      else add("nearby","Your "+r.toy+" is right here.","Say goodnight for me?","Goodnight, little one.");
+    }else if(r.toy){
       add("plush","Is there room for me, too?","You can have this side.");
       const pet={
         bear:["Do I have to ask the bear first?","He said yes.","You didn’t even ask.","He likes you."],
@@ -23043,6 +23331,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const memory=beats(pick?.lines||[]);
     if(pick){
       const captions={
+        tucked:"A little face peeks out of the quilt on the floor.",
+        nearby:"Will murmurs something about his "+r.toy+".",
         shirt:"Mike recognizes the collar of his favorite shirt.",
         shirtSleeves:"Will tucks his chin into the collar of Mike’s shirt.",
         vanilla:r.hands?"Mike notices the scent of Will’s hand cream.":"The pillow still smells faintly sweet.",
@@ -23378,7 +23668,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const bedding=window.__ao3WillReady.bedding;
     const carryNight=hkPj.get();
     let carried=!away&&carryNight?.room==="room"&&bedding.present(carryNight.routine);
-    const removeQuilt=carried?bedding.room(sv,coverG,tuckB,carryNight.routine):null;
+    let floorBed=null;
     let tucked = false, nUntuck = 0;
     const setTuck = on => { tucked = on; tuckG.style.opacity = on ? "1" : "0"; tuckG.style.transform = on ? "none" : "translateY(22px)"; tuckB.style.cssText = on ? "transform-box:fill-box;transform-origin:50% 100%;animation:mrCover " + BREATH + "s ease-in-out infinite" : ""; };
     const keepTuck = on => { try { if (on) localStorage.setItem("ao3-ws-tucked", "1"); else localStorage.removeItem("ao3-ws-tucked"); } catch {} };
@@ -23767,7 +24057,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       return { beats };
     };
     const wakeUp = () => {
-      carried=false;removeQuilt?.();
+      carried=false;floorBed?.remove();floorBed=null;
       const sweater=window.__ao3WillClothes.wake(plaid);
       const alarmBeats=window.__ao3WillReady.alarm.wake();
       asleep = false; hkSleep.set(false); nLamp = 0; hkWhere.set("room");                                              // awake again, and in the room for the next while
@@ -23895,6 +24185,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const ov = el("div", "position:absolute;inset:0;pointer-events:none;overflow:hidden;");
     // no grey box when tapping (phones highlight and try to select tap areas, especially on a double tap)
     svg.style.cssText += ";-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation";
+    if(carried)floorBed=bedding.floor(sv,A,gA,carryNight.routine,say,reduce,
+      bits=>hkPj.rememberFloor(carryNight,bits),()=>scene||leaving||headingDown);
+    if(floorBed)bedding.fitFloor(field,wrap);
     svg.classList.add("ao3-notap");
     if (!document.getElementById("ao3-notap-css")) { const st = document.createElement("style"); st.id = "ao3-notap-css"; st.textContent = ".ao3-notap [role=button]:focus:not(:focus-visible){outline:none}"; document.head.appendChild(st); }
     wrap.appendChild(svg); wrap.appendChild(ov); field.appendChild(wrap);
@@ -24116,8 +24409,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     hkSoundPill(pill, { refresh: () => { amb.refresh(); snd.refresh(); } });
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { close(); openHawkins(false); });
     document.body.appendChild(sh.back);
+    if(floorBed&&!asleep)say(floorBed.hint()+" Tap the lamp twice for lights out.");
     if(settling){
-      say(carried?"Mike settles beside Will, who’s already drifting off. Tap the lamp twice for lights out.":"They settle under the covers together. Tap the lamp for a soft glow, then again for lights out.");
+      if(!carried)say("They settle under the covers together. Tap the lamp for a soft glow, then again for lights out.");
       if(!reduce&&sh.box.animate)sh.box.animate([{opacity:0},{opacity:1}],{duration:850,easing:"ease-in-out"});
     }
   }
@@ -27673,7 +27967,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const bedding=window.__ao3WillReady.bedding;
     const carryNight=hkPj.get();
     let carried=!away&&carryNight?.room==="wills"&&bedding.present(carryNight.routine);
-    const removeQuilt=carried?bedding.room(sv,coverG,tuckB,carryNight.routine):null;
+    let floorBed=null;
     let tucked = false, nUntuck = 0;
     const setTuck = on => { tucked = on; tuckG.style.opacity = on ? "1" : "0"; tuckG.style.transform = on ? "none" : "translateY(22px)"; tuckB.style.cssText = on ? "transform-box:fill-box;transform-origin:50% 100%;animation:mrCover " + BREATH + "s ease-in-out infinite" : ""; };
     const keepTuck = on => { try { if (on) localStorage.setItem("ao3-ws-tucked", "1"); else localStorage.removeItem("ao3-ws-tucked"); } catch {} };
@@ -27972,7 +28266,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       later(() => bfFade(sh, () => openByersKitchen()), reduce ? 200 : 2200);
     };
     const wakeUp = () => {
-      carried=false;removeQuilt?.();
+      carried=false;floorBed?.remove();floorBed=null;
       const sweater=window.__ao3WillClothes.wake(plaid);
       const alarmBeats=window.__ao3WillReady.alarm.wake();
       asleep = false; hkSleep.set(false); nLamp = 0; hkWhere.set("wills");
@@ -28200,6 +28494,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     // no grey box when tapping (phones highlight and try to select tap areas, especially on a double tap)
     svg.style.cssText += ";-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation";
+    if(carried){
+      const floorArt=sv("g",{});svg.insertBefore(floorArt,darkEl);
+      floorBed=bedding.floor(sv,floorArt,hg,carryNight.routine,say,reduce,
+        bits=>hkPj.rememberFloor(carryNight,bits),()=>scene||leaving||headingDown);
+      bedding.fitFloor(field,wrap);
+    }
     svg.classList.add("ao3-notap");
     if (!document.getElementById("ao3-notap-css")) { const st = document.createElement("style"); st.id = "ao3-notap-css"; st.textContent = ".ao3-notap [role=button]:focus:not(:focus-visible){outline:none}"; document.head.appendChild(st); }
     wrap.appendChild(svg); wrap.appendChild(ov); field.appendChild(wrap);
@@ -28229,8 +28529,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     hkSoundPill(pill, { refresh: () => { amb.refresh(); snd.refresh(); } });
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
     document.body.appendChild(sh.back);
+    if(floorBed&&!asleep)say(floorBed.hint()+" Tap the lamp twice for lights out.");
     if(settling){
-      say(carried?"Mike settles beside Will, who’s already drifting off. Tap the lamp twice for lights out.":"They settle under the covers together. Tap the lamp for a soft glow, then again for lights out.");
+      if(!carried)say("They settle under the covers together. Tap the lamp for a soft glow, then again for lights out.");
       if(!reduce&&sh.box.animate)sh.box.animate([{opacity:0},{opacity:1}],{duration:850,easing:"ease-in-out"});
     }
   }
