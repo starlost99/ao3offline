@@ -22385,7 +22385,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         rect(15,159,178,54,"#384567",12);
         for(const y of [165,169,202,206])rect(20,y,168,2,"#8590ae",1);
         const rug=group(pic,"translate(35 -155) scale(.71)");
-        const demo=bedding.floor(sv,rug,rug,outfit.routine,t=>line.textContent=t,still);
+        const demo=bedding.floor(sv,rug,rug,outfit.routine,t=>line.textContent=t,still,{restY:452});
         line.textContent=demo.hint();
         skip.textContent="Continue ›";
         skip.onclick=()=>{
@@ -22866,7 +22866,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // One small stool and a pillow on the floor, independent of the bed's
     // normal/raised covers. Draw below the room lighting, handle input above
     // the room hotspots. The dashboard passes its own local record instead.
-    const floor=(sv,art,hits,r,say,reduce,save,disabled=()=>false)=>{
+    const floor=(sv,art,hits,r,say,reduce,{save,disabled=()=>false,restY=398}={})=>{
       const hasToy=toys.includes(r.toy);
       const layer=sv("g",{"data-chair-quilt":r.quilt,"pointer-events":"none"},art);
       const controls=sv("g",{"data-floor-controls":""},hits);
@@ -22908,6 +22908,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <path d="M-34 25Q-26 16 -28 10M33 25Q26 21 28 11" stroke="${edge}" opacity=".72" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
       let placed=(Number(r.floor)||0)&(hasToy?3:2),drag=null;
       const tucked=()=>placed===3;
+      // Use the stool’s footprint beside the bed once the plushie is tucked in.
+      // The smaller dashboard view has a lower floor line.
+      const besideBed="translate(57px,"+restY+"px) scale(.9) translate("+(-x)+"px,"+(-y)+"px)";
       const hint=()=>!hasToy?(placed?"The quilt is folded on the floor pillow.":"Drag the folded quilt onto the floor pillow."):
         tucked()?"His "+r.toy+" is tucked in, too.":placed===1?"Pull the quilt over his "+r.toy+".":
         placed===2?"Slip his "+r.toy+" under the quilt.":"Drag his "+r.toy+" and quilt onto the floor pillow.";
@@ -22920,6 +22923,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           item.hit.setAttribute("transform",at(item.x,item.y));
           item.hit.style.display=down?"none":"";
         }
+        stool.style.display=placed===(hasToy?3:2)?"none":"";
+        // Keep the pillow, shadow, toy, quilt and tap target together, including
+        // when reopening an already tucked-in night or resetting the pillow.
+        layer.style.transform=reset.style.transform=tucked()?besideBed:"";
         fold.style.display=tucked()?"none":"";
         blanket.style.display=tucked()?"":"none";
         halo.setAttribute("opacity",0);
@@ -22936,11 +22943,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const update=bits=>{
         placed=bits;r.floor=bits;save?.(bits);render();
         if(tucked()&&!reduce&&blanket.animate){
+          const slide=[{transform:"none"},{transform:besideBed}];
+          for(const node of [layer,reset])node.animate(slide,{duration:360,easing:"ease-in-out"});
           blanket.animate([{transform:"translate("+x+"px,"+(y+19)+"px) scale(1,.48)"},{transform:"translate("+x+"px,"+(y-2)+"px)"},{transform:"translate("+x+"px,"+y+"px)"}],{duration:570,easing:"ease-out"});
         }
         say(hint());
       };
-      activate(reset,()=>update(0));
+      activate(reset,()=>{
+        for(const node of [layer,reset,blanket])node.getAnimations?.().forEach(a=>a.cancel());
+        update(0);
+      });
       const add=(art,bit,sx,sy,label)=>{
         const hit=sv("rect",{x:-23,y:-25,width:46,height:50,rx:6,fill:"transparent",role:"button",tabindex:0,"aria-label":label,style:"touch-action:none;cursor:grab"},controls);
         const item={art,hit,bit,sx,sy};
@@ -24186,7 +24198,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // no grey box when tapping (phones highlight and try to select tap areas, especially on a double tap)
     svg.style.cssText += ";-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation";
     if(carried)floorBed=bedding.floor(sv,A,gA,carryNight.routine,say,reduce,
-      bits=>hkPj.rememberFloor(carryNight,bits),()=>scene||leaving||headingDown);
+      {save:bits=>hkPj.rememberFloor(carryNight,bits),disabled:()=>scene||leaving||headingDown});
     if(floorBed)bedding.fitFloor(field,wrap);
     svg.classList.add("ao3-notap");
     if (!document.getElementById("ao3-notap-css")) { const st = document.createElement("style"); st.id = "ao3-notap-css"; st.textContent = ".ao3-notap [role=button]:focus:not(:focus-visible){outline:none}"; document.head.appendChild(st); }
@@ -28497,7 +28509,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if(carried){
       const floorArt=sv("g",{});svg.insertBefore(floorArt,darkEl);
       floorBed=bedding.floor(sv,floorArt,hg,carryNight.routine,say,reduce,
-        bits=>hkPj.rememberFloor(carryNight,bits),()=>scene||leaving||headingDown);
+        {save:bits=>hkPj.rememberFloor(carryNight,bits),disabled:()=>scene||leaving||headingDown});
       bedding.fitFloor(field,wrap);
     }
     svg.classList.add("ao3-notap");
