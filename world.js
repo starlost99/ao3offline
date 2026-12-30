@@ -28802,7 +28802,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     caption.style.cssText += "box-sizing:border-box;min-height:54px;line-height:1.35;overflow-wrap:anywhere;";
     const VW = 360, VH = 640;
     const svg = sv("svg", { viewBox: `0 0 ${VW} ${VH}`, preserveAspectRatio: "xMidYMid meet" });
-    svg.style.cssText = "position:absolute;inset:0;margin:auto;width:100%;height:100%;max-width:56.25cqh;max-height:177.7778cqw;display:block;overflow:hidden;";
+    svg.style.cssText = "position:absolute;inset:0;margin:auto;width:100%;height:100%;display:block;overflow:visible;";
+    // The 360 × 640 viewBox still sets the camera distance. Draw past its
+    // edges into the full field, which clips the forest at the actual screen.
+    // Give Safari an explicit wide viewBox. Expand the visible coordinates,
+    // never the panel or the scale of the 360 × 640 centre.
+    if (window.ResizeObserver) {
+      const observer = new ResizeObserver(entries => {
+        const { width, height } = entries[0].contentRect;
+        if (!(width > 0 && height > 0)) return;
+        const extra = Math.max(0, (VH * width / height - VW) / 2);
+        svg.setAttribute("viewBox", `${-extra} 0 ${VW + 2 * extra} ${VH}`);
+      });
+      observer.observe(field);
+      sh.back.addEventListener("ao3-hk-closed", () => observer.disconnect());
+    }
+    const span = { x: -1800, width: 3960 };
+    const clearing = "M-1800 418H-160Q-65 440 0 430Q90 410 180 420T360 412Q430 394 550 418H2160V640H-1800Z";
     const defs = sv("defs", {}, svg);
     const grad = (id, stops, x2, y2) => {
       const g = sv("linearGradient", { id, x1: 0, y1: 0, x2: x2 || 0, y2: y2 == null ? 1 : y2 }, defs);
@@ -28842,7 +28858,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       brush: ["#1f3a2c", "#2a4a34", "#18301f", "#355a3a"],    // undergrowth and bushes
       bark: ["#3a3230", "#2e2a2c", "#403630"]
     };
-    A("rect", { x: 0, y: 0, width: VW, height: VH, fill: FOREST.sky });
+    A("rect", { ...span, y: 0, height: VH, fill: FOREST.sky });
     const starG = A("g", { "pointer-events": "none", opacity: 0 });                                // stars in the gaps of the canopy
     for (let i = 0; i < 70; i++) A("circle", { cx: (r("sx" + i) * VW).toFixed(0), cy: (r("sy" + i) * 230).toFixed(0), r: (0.5 + r("sr" + i) * 0.9).toFixed(1), fill: "#f4f1ff", opacity: (0.5 + r("so" + i) * 0.5).toFixed(2) }, starG);
     // every leafy shape is registered here with its base green, so the season can recolour or drop it (paintFoliage below)
@@ -28867,12 +28883,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       return top;
     };
+    // Receding evergreens, trunks and branches on both sides. The same
+    // foliage palette and lighting run through the centre and the wings.
+    const margins = fn => {
+      for (const dir of [-1, 1]) {
+        const edge = dir < 0 ? 0 : VW;
+        fn(d => edge + dir * d, dir);
+      }
+    };
+    margins((at, dir) => {
+      for (let j = 0; j < 42; j++) {
+        const k = "ridge" + dir + "-" + j, x = at(12 + j * 44);
+        const h = 132 + r(k) * 207;
+        A("path", { d: `M${x-49} 437l31 -106h-15l23 -82h-8l18 -${h*.45}l19 ${h*.45}h-9l26 82h-14l26 106Z`,
+          fill: FOREST.farPine[j%2], opacity: .8 });
+        A("circle", { cx: x, cy: r(k+"s")*190, r: 1, fill: "#fff6c9" }, starG);
+        if (j < 5) pine(x, 444, h, 45, FOREST.farPine, k, .84);
+      }
+    });
     // 1 · far pines, thin and misty, standing in rows so the forest goes back and back
     for (let i = 0; i < 34; i++) {
       const x = -8 + i * 11.2 + (r("fp" + i) - 0.5) * 8, h = 110 + r("fh" + i) * 120, w = 22 + r("fw" + i) * 20;
       pine(x, 436, h, w, FOREST.farPine, "fp" + i, 0.62 + r("fo" + i) * 0.2);
     }
-    A("rect", { x: 0, y: 250, width: VW, height: 190, fill: "url(#cb-mist)" });                  // mist between the rows
+    A("rect", { ...span, y: 250, height: 190, fill: "url(#cb-mist)" });                  // mist between the rows
     for (let i = 0; i < 26; i++) {                                                               // far thin trunks, between the pines
       const x = r("ft" + i) * VW, w = 1.5 + r("fw2" + i) * 2.5;
       A("rect", { x, y: 0, width: w, height: 430, fill: "#4a4452", opacity: 0.3 + r("fo2" + i) * 0.25 });
@@ -28902,6 +28936,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const x = 10 + i * 24 + (r("mp" + i) - 0.5) * 16, h = 190 + r("mh2" + i) * 110, w = 44 + r("mw2" + i) * 26;
       pine(x, 446, h, w, FOREST.midPine, "mp" + i, 0.97);
     }
+    margins((at, dir) => {
+      for (let j = 0; j < 12; j++) {
+        const k = "bank"+dir+"/"+j, d = 13+j*31+r(k)*9;
+        const x = at(d), lean = dir * (r(k+"tilt")-.5)*36;
+        L(x, -10, x+lean, 437, FOREST.bark[j%3], 5+r(k+"b")*9);
+        L(x+2, 0, x+lean+2, 437, "#dcb89a", 1.6, { opacity:.22 });
+        for (let n = 0; n < 3; n++) {
+          const y = 55 + n*86 + r(k+n)*34, sx = x+lean*y/440;
+          const dx = (n%2 ? -dir : dir)*(20+r(k+"twig"+n)*50);
+          L(sx, y, sx+dx, y-44, "#312929", 2);
+          L(sx+dx*.6, y-26, sx+dx*.68, y-54, "#312929", 1.3);
+        }
+        if (j < 6) {
+          pine(at(d+7), 449, 172+r(k+"h")*156, 61, FOREST.midPine, k, .96);
+          clump(x, 26, 51, 53, FOREST.canopy, 8, k+"leaf", .96);
+          clump(x, 415, 32, 21, FOREST.brush, 8, k+"bush", .94);
+        }
+      }
+    });
     // 4 · undergrowth: a hedge of bushes where the trees meet the ground (the fort stands in front of its middle)
     for (let i = 0; i < 16; i++) clump(i * 24 + (r("ub" + i) - 0.5) * 14, 424 + r("uy" + i) * 14, 30 + r("ur" + i) * 14, 16 + r("uq" + i) * 8, FOREST.brush, 11, "ub" + i, 1);
     // warm dusk light coming through the trees behind the fort, so the sticks read against the green
@@ -28927,7 +28980,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     });
 
     // ── forest floor: leaf litter with a few patches of old snow ──
-    A("path", { d: `M0 430 Q90 410 180 420 T360 412 V640 H0 Z`, fill: "url(#cb-floor)" });
+    A("path", { d: clearing, fill: "url(#cb-floor)" });
     for (let i = 0; i < 260; i++) {
       const x = r("lx" + i) * VW, y = 420 + Math.pow(r("ly" + i), 0.8) * 220, s = 1 + (y - 420) / 70;
       A("ellipse", { cx: x, cy: y, rx: 1.6 * s, ry: 0.8 * s, fill: ["#8a6a48", "#6e5236", "#a07e58", "#4e3a28"][i % 4], opacity: 0.7, transform: `rotate(${r("lr" + i) * 180} ${x} ${y})` });
@@ -28951,6 +29004,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     clump(34, 472, 26, 11, FOREST.brush, 8, "sb1", 1);
     clump(330, 482, 28, 12, FOREST.brush, 8, "sb2", 1);
 
+    margins((at, dir) => {
+      for (let j = 0; j < 60; j++) {
+        const k = "moss"+dir+"/"+j, x = at(6+r(k)*210), y = 437 + r(k+"y")*200;
+        A("ellipse", {cx:x,cy:y,rx:1+r(k+"w")*6,ry:1.6,fill:j%2?"#a67f58":"#372620",opacity:.54});
+        if (j%5 === 0) A("ellipse", {cx:x,cy:y,rx:12+j*.4,ry:3+j*.07,fill:"#f1f3fc",opacity:.5}, oldSnowG);
+      }
+      for (const [d,y,scale] of [[28,456,1.1],[39,552,1.6],[14,592,.8],[82,492,1.5],[94,629,2],[145,528,1.3]]) fern(at(d), y, scale, "edge"+dir+d);
+      // A low evergreen bough reaches in from each side of the clearing.
+      for (let j=0; j<3; j++) {
+        const y = 65 + j*84 + (dir>0 ? 32 : 0), reach = [6,21,30][j];
+        L(at(108), y-70, at(reach), y, "#232322", 4);
+        for (let k=0; k<10; k++) {
+          const x = at(reach + (108-reach)*k/10), h = y-7*k, len=15+r("needle"+dir+j+k)*25;
+          foliage("pine", A("path", {d:`M${x} ${h-5}l${-dir*17} ${len}l${dir*11} -8l${-dir*2} 7l${dir*13} -${len-1}Z`,fill:FOREST.midPine[k%2]}));
+        }
+      }
+    });
     // ── the flag on a short pole, right (planted in the ground beside the teepee) ──
     const flag = A("g", { transform: "translate(69 134) scale(0.8)" });
     L(321, 0, 321, 540, "#2e251c", 4, {}, flag);
@@ -29047,9 +29117,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const fw = A("text", { x: 0, y: 3.4, "text-anchor": "middle", textLength: 86, lengthAdjust: "spacingAndGlyphs", rotate: "-3 2 -2 3 0 -3 2 -2 3 0 -2 3 -3 2 0 -2 3 -2 2", "font-family": "'Marker Felt','Comic Sans MS','Chalkboard SE',cursive", "font-size": 9, "font-weight": 700, fill: "#e8c050" }, board);
     fw.textContent = "ALL FRIENDS WELCOME";
 
-    const late = A("rect", { x: 0, y: 0, width: VW, height: VH, fill: "#2a1f3a", opacity: 0.16, "pointer-events": "none" });   // the last of the daylight, so the lights can show
+    const late = A("rect", { ...span, y: 0, height: VH, fill: "#2a1f3a", opacity: 0.16, "pointer-events": "none" });   // the last of the daylight, so the lights can show
     // the colour of the hour, the weather's grey and a mist over the forest and the fort; the lights are drawn above these so they still glow
-    const OV = (fill) => A("rect", { x: -20, y: -20, width: VW + 40, height: VH + 40, fill, opacity: 0, "pointer-events": "none" });
+    const OV = (fill) => A("rect", { ...span, y: -20, height: VH + 40, fill, opacity: 0, "pointer-events": "none" });
     const tint = OV("#000"), ovc = OV("#7d8a99"), dim = OV("#0a1230"), mistTop = OV("#cdd3dc");
     const doorG = A("g", { "pointer-events": "none", opacity: 0 });                             // the room behind the cloth glows through it at night
     A("path", { d: clothD, fill: "#ffc060", opacity: 0.4, style: "mix-blend-mode:screen" }, doorG);
@@ -29105,7 +29175,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     const dynG = A("g", { "pointer-events": "none" });                                           // snow on the fort, fireflies (paintDyn)
     const flash = OV("#eaf0ff");                                                                 // lightning
-    A("rect", { x: 0, y: 0, width: VW, height: VH, fill: "url(#cb-vig)", "pointer-events": "none" });
+    A("rect", { ...span, y: 0, height: VH, fill: "url(#cb-vig)", "pointer-events": "none" });
 
 
     // ── time of day, weather and season: the live Hawkins clock and weather, same logic as Will's house ──
@@ -29173,7 +29243,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       oldSnowG.style.display = cover ? "" : "none";
       if (cover) {
         const sop = { night: 0.55, dusk: 0.8, dawn: 0.9, day: 1 }[n];
-        A("path", { d: "M0 430 Q90 410 180 420 T360 412 V640 H0 Z", fill: "#eef2fb", opacity: 0.72 * sop }, groundG);
+        A("path", { d: clearing, fill: "#eef2fb", opacity: 0.72 * sop }, groundG);
         for (let i = 0; i < 26; i++) { const y = r1("dy" + i, 440, 630), k = (y - 430) / 210; eli(r1("dx" + i, 0, VW).toFixed(0), y.toFixed(0), (14 + k * 34).toFixed(0), (2.5 + k * 6).toFixed(1), "#fbfcff", { opacity: 0.7 * sop }, groundG); }
         const sg = A("g", { opacity: sop }, dynG);
         eli(180, 254, 88, 10, "#f4f7ff", { opacity: 0.92 }, sg);                                  // the heap of leaves on the red plank
@@ -29413,8 +29483,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       oval(x, 28, 2.5, 2.5, "#4b3631", picture);
       line(`M${x} 31v6m-3 -4l6 1`, x === 23 ? "#a94334" : "#2b5771", 1.6, picture);
     }
+    const pinned = group(picture);
     oval(29, 4, 2.5, 2.5, "#a23723", picture);
-    const crown = group(svg, "translate(283 237) rotate(9)");
+    const crown = group();
     path("M0 0L13 13L23 -4L34 12L46 0L42 28H5Z", "#e7a54a", crown, "#f5d686", 1.3);
     star(23, 17, .85, "#a84132", crown);
     // The paper guard rabbit's shadow falls on the wall above the drawing.
@@ -29432,13 +29503,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const littleCrown = path("M-9 -44L-15 -59L-3 -53L1 -64L8 -54L17 -61L15 -45Z", "#ffcb60", rabbit, ink, 1.4);
     // String lights and their reflections on the wood.
     line("M-4 20Q180 140 364 20", "#211e1a", 2.4);
+    const bulbs = [];
     for (let i = 0; i < 13; i++) {
       const t = (i + .5) / 13, x = -4 + 368*t, y = 20 + 240*t*(1-t);
       const g = group(svg, `translate(${x} ${y}) rotate(${(t-.5)*53})`);
       rect(-2.8, -1, 5.6, 8, "#241e19", g, 1);
       const glow = oval(0, 11, 24, 24, "url(#cb-fire)", g);
       anim(glow, `animation:hkPulse ${3 + rnd(i)}s ease-in-out -${i * .71}s infinite;`);
-      oval(0, 11, 3.8, 6, ["#ffc854", "#f27762", "#77d9ca", "#ffe4a5"][i % 4], g);
+      const bulb = oval(0, 11, 3.8, 6, "#ffc854", g);
+      bulbs.push({ bulb, glow, x, y: y+11 });
       oval(-1, 10, 1.1, 2.6, "#fff2c6", g);
     }
     // Cushions against the wall, a blue camp blanket and a low crate for a table.
@@ -29461,6 +29534,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       line("M59 411Q80 380 122 390T214 387T300 404", "#f7d49e", 2);
     }
     const arms = group();
+    const quilt = group();
     oval(176, 502, 168, 29, "#2a191d");
     path("M46 405L307 405L339 466V501L26 505V469Z", "#6f3928", svg, "#371e20", 3);
     path("M46 403L307 403L339 466L26 469Z", "#b3693d", svg, "#4e271e", 2);
@@ -29582,6 +29656,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     star(36, -17, 1.1, "#ffe18a", glint);
     anim(glint, "animation:hkPulse 3s ease-in-out infinite;");
     let moment = -1, beat = 0, scene, reading = false, page = 0;
+    const souvenir = group();
     const readBox = () => {
       if (leaving) return;
       clearTimeout(timer);
@@ -29591,6 +29666,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const notes = saved.slice().reverse().map(i => keepsakes[i]);
       notes.push("A folded note from Will. “For stuff we’ll want to remember.” Mike’s added, “We’re gonna need a bigger box.”");
       sub.textContent = "memory box · " + (page + 1) + " / " + notes.length + " · tap the box again";
+      showSouvenir(saved[saved.length-1-page]);
       say(notes[page]);
       page = (page + 1) % notes.length;
     };
@@ -29599,10 +29675,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       clearTimeout(timer);
       if (leaving) return;
       reading = false;
+      souvenir.replaceChildren();
       sub.textContent = "castle byers · " + scene.name;
       bubble.hidden = true;
       if (beat >= scene.beats.length) {
-        say("Tap the little box for a memory, or Will or Mike for another moment.");
+        say("Drag the crown or blanket, tap the lights, or open the little box.");
         return;
       }
       const [who, text, cue] = scene.beats[beat++];
@@ -29707,11 +29784,292 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     ];
     objects.forEach(([x, y, w, h, label], i) => hit(x, y, w, h, label, () => {
       if (here) { if (i === 2) roll(); else play(i); }
-      else { reading = false; sub.textContent = "castle byers · the woods"; say(CASTLE_MOMENTS[i].hint); }
+      else { reading = false; souvenir.replaceChildren(); sub.textContent = "castle byers · the woods"; say(CASTLE_MOMENTS[i].hint); }
     }));
+    // Keep gestures in artwork coordinates even when Safari changes the field size.
+    const point = e => {
+      const p = svg.createSVGPoint();
+      p.x = e.clientX; p.y = e.clientY;
+      return p.matrixTransform(svg.getScreenCTM().inverse());
+    };
+    const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
+    const pause = () => {
+      clearTimeout(timer);
+      bubble.hidden = true;
+      souvenir.replaceChildren();
+      reading = false;
+      sub.textContent = "castle byers · make it yours";
+    };
+    function gesture(node, label, move, finish, cancel) {
+      let id = null, start;
+      node.style.touchAction = "none";
+      node.style.cursor = "grab";
+      node.setAttribute("role", "button");
+      node.setAttribute("tabindex", "0");
+      node.setAttribute("aria-label", label);
+      node.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pause(); finish(null, false); }
+      });
+      node.addEventListener("pointerdown", e => {
+        if (id !== null || e.button !== 0 || !e.isPrimary || leaving) return;
+        e.preventDefault();
+        node.setPointerCapture(e.pointerId);
+        pause();
+        id = e.pointerId;
+        start = point(e);
+      });
+      node.addEventListener("pointermove", e => {
+        if (e.pointerId === id) move(point(e), start);
+      });
+      node.addEventListener("pointerup", e => {
+        if (e.pointerId !== id) return;
+        id = null;
+        const p = point(e);
+        finish(p, Math.hypot(p.x-start.x, p.y-start.y) > 5);
+      });
+      const reset = e => { if (id === e.pointerId) { id = null; cancel(); } };
+      node.addEventListener("pointercancel", reset);
+      node.addEventListener("lostpointercapture", reset);
+    }
+
+    // Change a single bulb at a time. The string keeps its colours between visits.
+    const lightColors = ["#ffc854", "#f27762", "#77d9ca", "#ffe4a5", "#a298ff", "#ff8fc9", "#93de79"];
+    let lights = [];
+    try { lights = JSON.parse(localStorage.getItem("ao3-castle-lights")) || []; } catch {}
+    lights = bulbs.map((b,j) => Number.isInteger(lights[j]) && lightColors[lights[j]] ? lights[j] : j%4);
+    lightColors.forEach((c,j) => gradient("cb-bulb-"+j,[[0,c,.76],[1,c,0]]));
+    bulbs.forEach(({bulb,glow,x,y},j) => {
+      const halo = oval(x,y,20,20,"none");
+      halo.setAttribute("opacity",".62");
+      halo.setAttribute("pointer-events","none");
+      const light = () => {
+        const c = lightColors[lights[j]];
+        bulb.setAttribute("fill",c);
+        halo.setAttribute("fill", "url(#cb-bulb-"+lights[j]+")");
+        glow.setAttribute("ry",lights[j] > 3 ? 30 : 24);
+      };
+      light();
+      hit(x-14,y-20,28,40,"Change fairy light " + (j+1), () => {
+        pause();
+        lights[j] = (lights[j]+1)%lightColors.length;
+        light();
+        try { localStorage.setItem("ao3-castle-lights", JSON.stringify(lights)); } catch {}
+        if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+          halo.animate?.([{opacity:1},{opacity:.62}], {duration:400});
+        say("Tap any bulb to change its colour.");
+      });
+    });
+
+    // A stitched edge follows the finger. The blanket covers their arms as it rises.
+    if (here) {
+      let tucked = false;
+      const grip = rect(99,362,162,42,"transparent");
+      const drape = amount => {
+        quilt.replaceChildren();
+        grip.setAttribute("y", 362 - 53*amount);
+        if (!amount) return;
+        const y = 378 - 53*amount;
+        const cloth = group(quilt, `translate(0 ${y})`);
+        const hem = "M77 10Q104 -6 138 2T216 1Q250 -6 283 9";
+        path(hem + `L300 ${408-y}H60Z`, "#325375", cloth, "#202b45", 2);
+        for (const [dy,c,w] of [[4,"#9cc5bc",5],[10,"#edcc8f",2]]) {
+          line(hem,c,w,group(cloth,`translate(0 ${dy})`));
+        }
+        for (let k=0;k<8;k++) {
+          const x = 89+k*26;
+          if (y<367) star(x, 26+Math.sin(k)*3, .71, "#ffd793",cloth);
+          if (y<344) star(x+8, 48+Math.cos(k)*3, .48, "#9ed2d0",cloth);
+        }
+        line("M104 21l-5 39M167 19l9 54M250 15l6 59","#233951",1.3,cloth).setAttribute("opacity",.48);
+      };
+      gesture(grip,"Pull the blanket up or down",p=>drape(clamp((382-p.y)/53,0,1)),(p,dragged)=>{
+        tucked = dragged ? p.y < 356 : !tucked;
+        drape(tucked ? 1 : 0);
+        pose("n",tucked ? "close" : "laugh");
+        say(tucked ? "They settle under the stars. Pull the blanket down to uncover them." : "Tap or drag the blanket up to tuck them in.");
+      },()=>drape(tucked ? 1 : 0));
+    }
+
+    // Crown either boy, swap places or put it back on the peg.
+    svg.appendChild(crown);
+    const crownGrip = rect(-5,-10,56,48,"transparent",crown);
+    const spots = [[305,251,9],[131,226,-10],[229,219,9]];
+    let owner = 0;
+    const wear = (x,y,angle) => crown.setAttribute("transform",`translate(${x} ${y}) rotate(${angle}) translate(-23 -14)`);
+    wear(...spots[0]);
+    gesture(crownGrip,"Move the paper crown",p=>wear(clamp(p.x,24,336),clamp(p.y,24,526),-6),(p,dragged)=>{
+      owner = !here ? 0 : dragged ? (p.y>148 && p.y<321 && p.x>76 && p.x<279 ? (p.x<180?1:2) : 0) : (owner+1)%3;
+      wear(...spots[owner]);
+      if (here) pose(owner===1?"w":"m",owner?"grin":"laugh");
+      say(owner===1 ? "Will the Wise takes the throne." : owner===2 ? "Sir Michael, protector of the biscuits." :
+        here ? "Drag the crown onto Will or Mike, or tap to take turns." : "The crown goes back on its peg until they return.");
+    },()=>wear(...spots[owner]));
+
+    // Each keepsake can be seen as well as read, without blocking the boys.
+    function showSouvenir(index) {
+      souvenir.replaceChildren();
+      const card = group(souvenir,"translate(180 153) rotate(-4)");
+      rect(-67,-42,134,91,"#28101b",card,6);
+      rect(-68,-46,134,90,"#efd6a5",card,6);
+      rect(-24,-51,48,13,"#fff1c1",card,1).setAttribute("opacity",.76);
+      if (index === 0) {
+        path("M-47 -13L-28 -18L45 -15L40 0L47 14L-43 18Z","#875137",card);
+        for (const x of [-24,-8]) oval(x,0,3,3,"#331e21",card);
+        line("M7 0H28","#331e21",5,card);
+      } else if (index === 1) {
+        const copy = map.cloneNode(true);
+        copy.setAttribute("transform","translate(-48 -21) scale(.8)");
+        card.appendChild(copy);
+      } else if (index === 2) {
+        path("M-46 -25L-36 -18H36L46 -25V25L36 18H-36L-46 25Z","#ac4236",card);
+        oval(0,4,10,7,"#ffcf88",card);
+        for(const x of [-12,0,12]) oval(x,x?-5:-9,3,4,"#ffcf88",card);
+      } else if (index === 3) {
+        line("M14 -10Q43 -10 26 6L14 10","#508397",6,card);
+        path("M-26 -12H17V11Q-5 24 -26 11Z","#508397",card);
+        oval(-5,-12,22,5,"#5a3320",card);
+        star(-5,1,1.15,"#ffdb85",card);
+        line("M-12 -19q6 -5 1 -11M0 -19q5 -5 1 -11","#fff9e2",2,card);
+      } else if (index === 4) {
+        path("M-34 -15L-16 0L0 -24L16 0L34 -15L28 21H-28Z","#ebaa37",card,"#9f522f",2);
+        star(0,7,1.2,"#a83331",card);
+      } else if (index === 5) {
+        oval(-22,0,17,17,"#c18a41",card);
+        oval(-22,0,8,8,"#efd6a5",card);
+        line("M-7 0H35V13M21 0V9","#c18a41",8,card);
+      } else {
+        rect(-41,-23,82,48,"#ffefcc",card,2);
+        line("M-40 -22L0 6L40 -22M-39 24L-9 1M39 24L9 1","#bb8d58",1.6,card);
+        star(0,4,1.6,"#a54237",card);
+      }
+    }
+    // The pinned drawing and the large sketchpad share the same stroke data.
+    // Only numeric points and palette indices are stored. No markup is loaded.
+    const pictureKey = "ao3-castle-sketch";
+    const pencils = ["#39304b","#be4633","#2f7187","#47805c","#e29923","#995488"];
+    let sketch = [];
+    try {
+      const data = JSON.parse(localStorage.getItem(pictureKey));
+      if (Array.isArray(data)) sketch = data.filter(s => Array.isArray(s) && s.length >= 3 && s.length <= 4097 &&
+        s.length%2 && s.every(Number.isFinite) && Number.isInteger(s[0]) && pencils[s[0]]).slice(0,200);
+    } catch {}
+    const stroke = (s, parent) => line("M"+s.slice(1).join(" ")+"l.01 .01",pencils[s[0]],4.5,parent);
+    const pin = () => {
+      pinned.replaceChildren();
+      if (!sketch.length) return;
+      rect(0,0,58,66,"#fff0cc",pinned);
+      const drawing = group(pinned,"scale(.25)");
+      sketch.forEach(s => stroke(s,drawing));
+    };
+    pin();
+    let pad = null;
+    const openPad = () => {
+      if (pad || leaving) return;
+      pause();
+      sub.textContent = "castle byers · Will’s sketchpad";
+      say("Draw with your finger. Pin your picture to the castle wall.");
+      pad = group();
+      pad.setAttribute("role","group");
+      pad.setAttribute("aria-label","Sketchpad");
+      rect(0,0,360,550,"#150e19",pad).setAttribute("opacity",.8);
+      rect(39,29,282,486,"#673b2c",pad,13);
+      rect(43,32,274,478,"#ab623c",pad,12);
+      const text = (x,y,t,size,fill,parent) => {
+        sv("text",{x,y,"font-family":"Georgia,serif","font-size":size,fill,"text-anchor":"middle"},parent).textContent=t;
+      };
+      text(180,63,"Will’s sketchpad",19,"#fff0cb",pad);
+      const sheet = group(pad,"translate(64 83)");
+      rect(2,5,232,264,"#652f24",sheet,3);
+      rect(0,0,232,264,"#fff0cc",sheet,3);
+      for(let j=0;j<12;j++) line(`M${9+19*j} -6v12`,"#4c3730",3,sheet);
+      const strokes = group(sheet);
+      let draft=sketch.map(s=>s.slice()), pen=0, pointer=null, active;
+      const paint = () => { strokes.replaceChildren(); draft.forEach(s=>stroke(s,strokes)); };
+      paint();
+      const paper=rect(0,0,232,264,"transparent",sheet);
+      paper.style.cssText="touch-action:none;cursor:crosshair;";
+      paper.setAttribute("aria-label","Drawing paper");
+      const addPoint = e => {
+        const p=point(e), x=clamp(Math.round(p.x-64),3,229), y=clamp(Math.round(p.y-83),3,261);
+        const s=draft[draft.length-1];
+        if (s.length>1 && (s.length>=4097 || Math.hypot(x-s[s.length-2],y-s[s.length-1])<1.6)) return;
+        s.push(x,y);
+        if (!active) active=stroke(s,strokes);
+        else active.setAttribute("d","M"+s.slice(1).join(" ")+"l.01 .01");
+      };
+      paper.addEventListener("pointerdown",e=>{
+        if (!e.isPrimary || e.button!==0 || pointer!==null) return;
+        if (draft.length>=200) { say("This page is full. Pin it, undo a stroke or clear the page."); return; }
+        e.preventDefault();
+        paper.setPointerCapture(e.pointerId);
+        pointer=e.pointerId;
+        active=null;
+        draft.push([pen]);
+        addPoint(e);
+      });
+      paper.addEventListener("pointermove",e=>{ if(pointer===e.pointerId) addPoint(e); });
+      for(const type of ["pointerup","pointercancel","lostpointercapture"]) {
+        paper.addEventListener(type,e=>{if(pointer===e.pointerId)pointer=null;});
+      }
+      const ring=oval(70,381,18,18,"none",pad);
+      ring.setAttribute("stroke","#fff6d8");ring.setAttribute("stroke-width",2);
+      pencils.forEach((color,j)=>{
+        const x=70+j*44;
+        oval(x,381,14,14,color,pad);
+        oval(x-4,376,5,3,"#fff",pad).setAttribute("opacity",.24);
+        castleHit(rect(x-21,358,42,45,"transparent",pad),["Ink","Red","Blue","Green","Gold","Purple"][j]+" pencil",()=>{
+          pen=j;
+          ring.setAttribute("cx",x);
+        });
+      });
+      const button = (x,y,w,label,fn) => {
+        rect(x,y,w,37,y===457?"#325c55":"#633a32",pad,9);
+        text(x+w/2,y+24,label,14,"#fff4d6",pad);
+        castleHit(rect(x,y,w,37,"transparent",pad),label,()=>{ if(pointer===null)fn(); });
+      };
+      const done = save => {
+        let stored=true;
+        if (save) {
+          sketch=draft;
+          pin();
+          try { localStorage.setItem(pictureKey,JSON.stringify(sketch)); } catch { stored=false; }
+        }
+        pad.remove(); pad=null;
+        sub.textContent="castle byers · the woods";
+        if (here && save) pose("n","laugh");
+        say(!save ? "The pencils go back in their tin." : !stored ? "Pinned for this visit. Storage is unavailable." :
+          sketch.length ? "Your picture is on the wall. It’ll be here next time." : "Will’s castle drawing is back on the wall.");
+        drawButton.focus?.();
+      };
+      button(55,411,78,"Undo",()=>{ draft.pop();paint(); });
+      button(141,411,78,"Clear",()=>{ draft=[];paint(); });
+      button(227,411,78,"Cancel",()=>done(false));
+      button(55,457,250,"Pin to wall",()=>done(true));
+    };
+    const drawButton = pill("✎ draw","Draw a picture and pin it up",openPad);
+    // Pause the story while drawing, even when a toolbar control has focus.
+    for (const button of drawButton.parentNode.children) {
+      if (button === drawButton) continue;
+      const run=button.onclick;
+      button.onclick=()=>{if(!pad)run();};
+    }
+    const tin = group(svg,"translate(60 517) rotate(-8)");
+    pencils.slice(0,4).forEach((color,j)=>{
+      const x=j*8,y=-12-j%3*5;
+      line(`M${x} 3V${y}`,color,5,tin);
+      path(`M${x-3} ${y}l3 -7l3 7Z`,"#f0c482",tin);
+    });
+    rect(-7,-6,39,26,"#4f8286",tin,4);
+    line("M-6 -4H31","#f5da99",2,tin);
+    star(13,8,1,"#ffcf77",tin);
+    hit(40,488,67,62,"Pencil tin",openPad);
+
     pill("◀ outside", "Back out to the clearing", () => leave(openCastleByers));
     pill("🗺️ map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
     hkSoundPill(pill, amb);
+    const tools = drawButton.parentNode;
+    tools.style.cssText += "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:6px;min-width:0;";
+    for (const button of tools.children) button.style.cssText += "min-width:0;padding:5px 2px;white-space:normal;font-size:12px;min-height:31px;";
     document.body.appendChild(sh.back);
     environment(hkTimeGet(), hkWxGet());
     hkEnvWatch(box, environment);
