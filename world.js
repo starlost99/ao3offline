@@ -1004,14 +1004,14 @@ window.__ao3WillClothes = (function clothesFor(key) {
     up: () => hkSleep.at() === "wills" ? "at Will\u2019s" : "upstairs"                                         // for the empty rooms' captions: where everyone is asleep
   };
 
-  // Where Will and Mike are while they are awake: ONE place at a time (Mike's room, the table in the basement, inside the blanket fort, or the kitchen; plus the split place "mom": Mike is in the kitchen with his mother and Will is alone in Mike's room; "byers": the sofa in the Byers' living room; "byerskitchen": the Byers' kitchen across town; and "wills": Will's room at the Byers'), and every other
+  // Where Will and Mike are while they are awake: ONE place at a time (Mike's room, the table in the basement, inside the blanket fort, or the kitchen; plus the split place "mom": Mike is in the kitchen with his mother and Will is alone in Mike's room; "byers": the sofa in the Byers' living room; "byerskitchen": the Byers' kitchen across town; "wills": Will's room at the Byers'; and "castle": Castle Byers in the woods), and every other
   // scene is empty until you find them or call them over (the "call them here" pills). They move on by themselves every 12 to 40 minutes, never to the place
   // they just left (saved under "ao3-hk-where"). Asleep, they are in whichever bedroom they went to bed in (hkSleep.at()). A scene asks once, when it opens: hkWhere.here("basement").
   const WHERE_KEY = "ao3-hk-where";
   // Where they hang out, one per day. A new hangout (the lake, say) is one more line here, once its places have a scene, a HK_HINTS line and a HK_FIND entry.
   const HK_HANGOUTS = {
     mike: ["room", "basement", "fort", "kitchen", "mom", "dining"],
-    will: ["byers", "byerskitchen", "wills"]
+    will: ["byers", "byerskitchen", "wills", "castle"]
   };
   const HK_PLACES = Object.values(HK_HANGOUTS).flat();
   // Today's hangout: random, never the same one more than HOUSE_STREAK days running (counted over the days you looked for them). Days turn at 2 am Prague time.
@@ -1030,7 +1030,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     try { localStorage.setItem(HOUSE_KEY, JSON.stringify([...log, { d: day, h }].slice(-7))); } catch {}
     return h;
   }
-  const HK_HINTS = { room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, a school bell rings, and a hallway fills with slamming lockers and two boys who are not looking at each other on purpose." };
+  const HK_HINTS = { castle: "Out in the woods behind Will’s house, two voices are debating the password.", room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, a school bell rings, and a hallway fills with slamming lockers and two boys who are not looking at each other on purpose." };
   const hkWhere = {
     set(p, lo, hi) { try { const a = lo || 12, b = hi || 40; localStorage.setItem(WHERE_KEY, JSON.stringify({ p, until: Date.now() + (a + Math.random() * (b - a)) * 60000 })); } catch {} },
     get() {
@@ -1039,8 +1039,14 @@ window.__ao3WillClothes = (function clothesFor(key) {
       if (hkSchool.on()) return "school";                                                                              // weekday morning: at Hawkins High, in no room at all
       if (hkPj.ready()) return hkPj.get().room || "room";                                                                 // got ready from the closet: they stay in bed
       let st = null; try { st = JSON.parse(localStorage.getItem(WHERE_KEY) || "null"); } catch {}
-      if (st && (hkPj.get() ? HK_HANGOUTS.mike : HK_PLACES).includes(st.p) && Date.now() < st.until) return st.p;
-      const house = hkPj.get() ? "mike" : hkHangoutToday(), opts = (house ? HK_HANGOUTS[house] : HK_PLACES).filter(x => !st || x !== st.p), p = opts[Math.floor(Math.random() * opts.length)];
+      // Weekday mornings can otherwise draw from all places, even before breakfast.
+      // Check the saved visit too, in case it crosses into a school day.
+      const available = p => p !== "castle" || !hkSchool.open();
+      const pj = hkPj.get();
+      if (st && (pj ? HK_HANGOUTS.mike : HK_PLACES).includes(st.p) && Date.now() < st.until && available(st.p)) return st.p;
+      const house = pj ? "mike" : hkHangoutToday();
+      const opts = (house ? HK_HANGOUTS[house] : HK_PLACES).filter(x => (!st || x !== st.p) && available(x));
+      const p = opts[Math.floor(Math.random() * opts.length)];
       hkWhere.set(p); return p;
     },
     here: place => hkWhere.get() === place,
@@ -1079,6 +1085,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     fort: ["openFortInside", "Giggling, from under a blanket. You follow it\u2026", true],
     kitchen: ["openKitchen", "A cupboard bangs. You follow the noise\u2026"],
     mom: ["openKitchen", "Mrs. Wheeler\u2019s Very Calm Voice, and a boy answering far too quickly. You follow it\u2026"],
+    castle: ["openCastleInside", "You follow two sets of bike tracks through the woods to Castle Byers…"],
     byers: ["openByersLivingRoom", "An afghan rustles. You follow the sound\u2026"],
     byerskitchen: ["openByersKitchen", "Across town, two voices arguing happily about pancakes. You follow them\u2026"],
     wills: ["openWillsRoom", "Across town, a lamp glows in a pine-panelled room. You follow the whispering\u2026"],
@@ -6110,7 +6117,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
 
   // where they say they went (HK_PLACES in hawkins-kit)
   const PLACE = { room: "Mike’s room", basement: "the Wheelers’ basement", fort: "the blanket fort", kitchen: "the Wheelers’ kitchen", mom: "the Wheelers’ kitchen",
-    byers: "the Byers’ living room", byerskitchen: "the Byers’ kitchen", wills: "Will’s room", dining: "the Wheelers’ dining room" };
+    byers: "the Byers’ living room", byerskitchen: "the Byers’ kitchen", wills: "Will’s room", castle: "Castle Byers", dining: "the Wheelers’ dining room" };
   // three goodbyes: Mike (m) and Will (w) each say a line; a = Will, b = Mike in the pose patches
   const BYE = [
     [["m", "Okay. We should get back before somebody starts looking for us.", { b: { mood: "smile" } }],
@@ -26440,6 +26447,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     });
     field.appendChild(svg);
     pill("\u{1F6CB}\uFE0F living room", "Step inside to the living room", () => goLiving());
+    pill("🏰 Castle Byers", "Follow the path into the woods", () => { close(); world.openCastleByers(); });
     pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
     applyTime(true);
     paintWeather();
@@ -28740,14 +28748,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   const openHawkins = (...args) => world.openHawkins(...args);
   const openWillsHouse = (...args) => world.openWillsHouse(...args);
 
-  // ── CASTLE BYERS: THE PLACE ONLY ──
+  const { hkWhere, hkSleep, hkSchool, hkPj, hkFindThem, bfFade, hkWindowSky } = ctx.lib["hawkins-kit"];
+  const { bsKit } = ctx.lib.figures;
+
+  function castleHit(rect, label, action) {
+    rect.setAttribute("role", "button");
+    rect.setAttribute("tabindex", "0");
+    rect.setAttribute("aria-label", label);
+    rect.style.cursor = "pointer";
+    rect.addEventListener("click", action);
+    rect.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); action(); }
+    });
+  }
+
+  // ── CASTLE BYERS: THE CLEARING ──
   // Drawn after the reference photo, tidied for a phone, and made cosy: a thick forest at dusk with a little late-winter snow on the
   // ground, and the fort lit from inside and out. Left: a wall of leaning sticks with a lantern hanging from the roof logs. Middle: the
   // doorway is closed by a piece of faded ochre fabric hung from a stick rod under the roof logs (no door; warm light leaks round its
   // edges and under the hem onto a rag rug), under a stack of roof logs with a string of coloured lights, a blue striped blanket poking
   // out beside the painted CASTLE BYERS plank, a red plank on top and dry leaves heaped on that. Right: a teepee of sticks. An ALL FRIENDS WELCOME board slants across the top-left corner of the fort (nailed to it, propped by a crooked stick), and a flag on a short pole at the right, a fallen log with a plaid blanket and a mug of cocoa,
-  // and an old tyre with a cushion for a seat. Nothing is tappable; the only movement is the lights and lanterns glowing (still in
-  // reduced motion).
+  // and an old tyre with a cushion for a seat. Tap the cloth to duck inside.
   // **The forest** (the block "the woods behind"): five layers, back to front: far misty pines, a closed canopy across the top, mid trunks
   // with pines between them and leafy crowns, a hedge of undergrowth, and two near trunks at the edges with foliage hanging in; ferns
   // and bushes sit in front of the floor at the sides. All its greens come from the one `FOREST` palette at the top of that block (so
@@ -28763,7 +28784,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const { sv, rnd, anim } = sh.kit;
     const { box, sub, field, caption, pill, close, later } = sh;
     sub.textContent = "castle byers";
-    caption.textContent = "All friends welcome.";
+    caption.textContent = hkWhere.here("castle")
+      ? "Two bikes against a tree. Will and Mike are laughing inside. Tap the curtain."
+      : "All friends welcome. Tap the curtain to go inside.";
+    let entering = false;
+    const enter = () => {
+      if (entering) return;
+      entering = true;
+      bfFade(sh, openCastleInside);
+    };
+    pill("🏰 inside", "Lift the curtain and enter Castle Byers", enter);
     box.style.background = "#1c1712";
 
     const VW = 360, VH = 640;
@@ -29203,12 +29233,416 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     field.appendChild(svg);
     pill("\u{1F3DA}️ Will’s house", "Back through the woods to the Byers’ house", () => { close(); openWillsHouse(); });
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
-    applyTime(false);                                                                            // the caption stays "All friends welcome." until you change something
+    castleHit(A("path", { d: clothD, fill: "transparent" }), "Lift the curtain", enter);
+    applyTime(false);
     paintWeather();
     document.body.appendChild(sh.back);
   }
 
-  return { openCastleByers };
+  // Each object in the castle has its own conversation. A tap can also pick it directly.
+  const CASTLE_MOMENTS = [
+    { name: "the password", hint: "Three little dents in the doorpost, just the right height for a small fist.", beats: [
+      ["n", "Mike reaches behind him and knocks on the doorpost. Two quick taps, one slow."],
+      ["w", "You know you’re already inside, right?", "smirk"],
+      ["m", "You used to do the other half.", "calm"],
+      ["n", "Will knocks once, waits, then taps twice. Mike grins."],
+      ["w", "Jonathan showed me how to do that. So I’d know it was him."],
+      ["m", "Oh. Should I get my own?", "o"],
+      ["w", "You have one. You hit your head on that beam and go, “Ow. I’m fine.”", "grin"],
+      ["n", "Mike sits up a little too fast. Thunk."],
+      ["m", "…I’m fine.", "smirk"],
+      ["n", "Will has to put his face in Mike’s sleeve to stop laughing.", "laugh"]
+    ] },
+    { name: "the long way", hint: "A dotted pencil line winds from the castle all the way to Maple Street.", beats: [
+      ["n", "Mike turns Will’s map sideways. Then upside down.", "down"],
+      ["m", "Why’s there a road from my house to yours that goes all the way around the quarry?", "o"],
+      ["w", "That’s the way you take me home.", "smile"],
+      ["m", "It’s flatter."],
+      ["w", "Mike, I have to get off my bike and walk up that hill.", "smirk"],
+      ["m", "Okay. Sometimes you’re still telling me stuff when we get to the turn.", "shy"],
+      ["m", "And if I go straight, I get to hear the end."],
+      ["n", "Will picks up the green pencil and draws another loop around the lake.", "detour"],
+      ["w", "I’ve got a really long one today.", "shy"]
+    ] },
+    { name: "roll for biscuits", hint: "A red twenty-sided die. The twenty has been carefully filled in with gold paint.", beats: [
+      ["w", "There’s a dragon outside the castle. What do you do?", "grin"],
+      ["m", "I open the door."],
+      ["w", "You’re supposed to roll for initiative.", "o"],
+      ["m", "Will. You drew him with a little satchel. He’s obviously delivering something.", "smirk"],
+      ["n", "Will checks his notes. The dragon was going to eat them both.", "down"],
+      ["w", "Okay. He’s selling biscuits. For his troop.", "grin"],
+      ["m", "I buy six boxes.", "grin"],
+      ["w", "You have three copper pieces."],
+      ["m", "I take a job with the dragon."],
+      ["n", "Half an hour later, they’ve got matching satchels and a very good dental plan.", "laugh"]
+    ] },
+    { name: "the chipped mug", hint: "One enamel mug has a little chip. Someone’s painted a tiny sun around it.", beats: [
+      ["n", "Mike turns the blue mug round so the chipped bit faces away from Will.", "down"],
+      ["w", "You always do that."],
+      ["m", "Do what?", "o"],
+      ["w", "The mug. And you put my bike on the end of the rack so I can get it out."],
+      ["m", "You always save me the corner of the brownie.", "shy"],
+      ["w", "You like the edges."],
+      ["m", "Yeah. And you cut your lip on this once. In fifth grade."],
+      ["n", "Will turns the other mug so the handle’s on Mike’s favourite side.", "down"],
+      ["m", "See?", "shy"],
+      ["n", "They drink their cocoa with their knees touching.", "close"]
+    ] },
+    { name: "shadow theatre", hint: "A little paper rabbit on a stick is tucked behind the lantern.", beats: [
+      ["n", "A rabbit’s shadow hops up the stick wall. It has one very crooked ear.", "rabbit"],
+      ["w", "Sir, this is a private castle.", "smirk"],
+      ["m", "I’ve come for the position of guard rabbit.", "grin"],
+      ["w", "Any experience?"],
+      ["m", "Last Tuesday I scared a guy off his bike."],
+      ["w", "That was you. You rode into a bush.", "grin"],
+      ["m", "Then you’ve seen my work.", "smirk"],
+      ["n", "Will makes a tiny paper crown. The rabbit gets the job.", "crowned"]
+    ] },
+    { name: "the spare key", hint: "Two tiny figures in the tower of a pencil castle. One wears a crooked paper crown.", beats: [
+      ["n", "Mike spots a drawing pinned to the wall. A tower, a drawbridge, two small figures."],
+      ["m", "Hey. You finally gave my guy a sword.", "grin"],
+      ["w", "Look closer."],
+      ["m", "That’s a really weird sword.", "o"],
+      ["w", "It’s a key, Mike.", "smirk"],
+      ["m", "Oh."],
+      ["w", "In case you ever want to come here and I’m not home yet.", "shy"],
+      ["m", "I’d probably just sit here and wait for you."],
+      ["w", "Yeah. I put a chair in the tower.", "shy"],
+      ["n", "Mike looks again. Two chairs. He slips his hand into Will’s.", "close"]
+    ] }
+  ];
+
+  function openCastleInside() {
+    const sh = hkShell("ao3-castle-inside", "🏰 Inside Castle Byers");
+    const { box, field, sub, caption, pill, close } = sh;
+    const { sv, anim, rnd, el } = sh.kit;
+    const here = hkWhere.here("castle"), asleep = hkSleep.get();
+    const say = line => { caption.textContent = line; };
+    let leaving = false, timer = 0;
+    const amb = hkAmbience({ owner: sh.back, muffled: true });
+    sh.onClose = () => { clearTimeout(timer); amb.stop(); };
+    box.style.background = "#24161c";
+    sub.textContent = "hawkins · the woods behind Will’s house";
+    caption.setAttribute("aria-live", "polite");
+    field.style.cssText += "container-type:size;display:grid;place-items:center;overflow:hidden;background:#160f15;";
+    const wrap = el("div", "position:relative;width:100%;width:min(100%,65.45cqh);aspect-ratio:360/550;container-type:inline-size;");
+    field.appendChild(wrap);
+    const svg = sv("svg", { viewBox: "0 0 360 550", "stroke-linecap": "round", "stroke-linejoin": "round" }, wrap);
+    svg.style.cssText = "display:block;width:100%;height:100%;";
+    const defs = sv("defs", {}, svg);
+    const group = (parent = svg, transform) => sv("g", transform ? { transform } : {}, parent);
+    const path = (d, fill, parent = svg, stroke = "none", width = 1) => sv("path", { d, fill, stroke, "stroke-width": width }, parent);
+    const line = (d, stroke, width = 1, parent = svg) => path(d, "none", parent, stroke, width);
+    const oval = (cx, cy, rx, ry, fill, parent = svg) => sv("ellipse", { cx, cy, rx, ry, fill }, parent);
+    const rect = (x, y, width, height, fill, parent = svg, rx = 0) => sv("rect", { x, y, width, height, fill, rx }, parent);
+    const gradient = (id, colors) => {
+      const g = sv("radialGradient", { id }, defs);
+      colors.forEach(([offset, color, opacity]) => sv("stop", { offset, "stop-color": color, "stop-opacity": opacity }, g));
+    };
+    gradient("cb-room", [[0, "#ffc070", .86], [.66, "#a25228", .35], [1, "#21121b", .68]]);
+    gradient("cb-fire", [[0, "#fffac1", .93], [.3, "#ffb43e", .46], [1, "#ff7d24", 0]]);
+    gradient("cb-edge", [[.56, "#130c19", 0], [1, "#130c19", .52]]);
+    const star = (x, y, s, color, parent = svg) =>
+      path("M0 -7L2 -2L7 -2L3 1L4 6L0 3L-4 6L-3 1L-7 -2L-2 -2Z", color, group(parent, `translate(${x} ${y}) scale(${s})`));
+
+    // The branch walls, chinks of sky, and the two roof supports lashed together.
+    rect(0, 0, 360, 550, "#311e21");
+    for (let i = 0; i < 32; i++) {
+      const x = i * 12 - 6, dx = (180 - x) * .32, w = 9 + 6 * rnd("bark" + i);
+      const d = `M${x} 405q${dx * .5 + 9 * rnd(i)} -184 ${dx} -430`;
+      line(d, ["#674032", "#825336", "#59392a", "#995935"][i % 4], w);
+      line(d, "#47291f", .9);
+      if (i % 3) oval(x + dx * .45, 205 + rnd("knot" + i) * 55, 2, 6, "#412419");
+    }
+    rect(0, 0, 360, 410, "url(#cb-room)");
+    const sky = group();
+    const environment = (t, w) => {
+      const time = HK_TIMES[t], weather = HK_WX[w][0];
+      sky.replaceChildren();
+      hkWindowSky(sv, rnd, sky, 113, 62, 134, 117, time, weather);
+      for (let i = 0; i < 9; i++) {
+        const h = 25 + rnd("pine" + i) * 64;
+        path(`M0 0l-10 30h5l-11 30h7l-12 30h42L9 60h7L5 30h5Z`, i % 2 ? "#294641" : "#1c3032",
+          group(sky, `translate(${114 + i * 16} ${179 - h}) scale(.89 ${h / 90})`));
+      }
+      amb.set(weather, time.name);
+    };
+    const clip = sv("clipPath", { id: "cb-opening" }, defs);
+    rect(113, 62, 134, 117, "#fff", clip);
+    sky.setAttribute("clip-path", "url(#cb-opening)");
+    const beam = (d, w) => {
+      line(d, "#2c1719", w + 4);
+      line(d, "#77402a", w);
+      line(d, "#a86039", w * .56);
+      line(d, "#643322", 1.4);
+    };
+    beam("M105 61L256 59M110 180L252 177M111 55L114 185M247 52L246 187", 10);
+    line("M182 64L179 175", "#59311f", 5);
+    for (const side of [0, 1]) {
+      const g = group(svg, side ? "translate(360 0) scale(-1 1)" : "");
+      for (let i = 0; i < 8; i++) {
+        const x = 172 - i * 26;
+        line(`M${x} -20L-35 ${348 - i * 29}`, "#3c2422", 21, g);
+        line(`M${x} -20L-35 ${348 - i * 29}`, "#633922", 15, g);
+        line(`M${x} -20L-35 ${348 - i * 29}`, "#a76035", 2, g);
+      }
+    }
+    beam("M-12 355Q70 131 166 -17M372 355Q302 137 194 -17", 18);
+    beam("M-10 206Q166 213 371 198", 15);
+    for (const x of [49, 307]) {
+      const g = group(svg, `translate(${x} ${x === 49 ? 208 : 200})`);
+      for (let i = -2; i <= 2; i++) line(`M-13 ${-11 + 3*i}L13 ${11 + 3*i}M-12 ${10 + 3*i}L13 ${-10 + 3*i}`, "#d8a76a", 2, g);
+    }
+    // A child's drawing and the paper crown above the lookout.
+    const picture = group(svg, "translate(38 225) rotate(-8)");
+    rect(-2, 3, 59, 67, "#361f1c", picture);
+    rect(0, 0, 58, 66, "#edd7a5", picture);
+    path("M6 57V26L13 18L20 26V38H37V22L44 14L51 22V57Z", "#aaacaa", picture, "#635963", 1.2);
+    path("M5 26L13 12L21 26ZM36 22L44 8L52 22Z", "#ab4533", picture);
+    path("M23 57V49Q28 40 34 49V57", "#725040", picture);
+    for (const x of [23, 31]) {
+      oval(x, 28, 2.5, 2.5, "#4b3631", picture);
+      line(`M${x} 31v6m-3 -4l6 1`, x === 23 ? "#a94334" : "#2b5771", 1.6, picture);
+    }
+    oval(29, 4, 2.5, 2.5, "#a23723", picture);
+    const crown = group(svg, "translate(283 237) rotate(9)");
+    path("M0 0L13 13L23 -4L34 12L46 0L42 28H5Z", "#e7a54a", crown, "#f5d686", 1.3);
+    star(23, 17, .85, "#a84132", crown);
+    // The paper guard rabbit's shadow falls on the wall above the drawing.
+    const rabbit = group(svg, "translate(43 169)");
+    rabbit.setAttribute("display", "none");
+    oval(0, -9, 69, 72, "url(#cb-fire)", rabbit);
+    const ink = "#2b1920";
+    oval(-3, 0, 15, 17, ink, rabbit);
+    oval(-18, 7, 6, 6, ink, rabbit);
+    oval(8, 12, 14, 5, ink, rabbit);
+    oval(6, -17, 15, 12, ink, rabbit);
+    oval(0, -33, 5, 16, ink, rabbit);
+    line("M8 -24L13 -42L22 -36", ink, 7, rabbit);
+    oval(13, -20, 1.7, 1.7, "#ffd389", rabbit);
+    const littleCrown = path("M-9 -44L-15 -59L-3 -53L1 -64L8 -54L17 -61L15 -45Z", "#ffcb60", rabbit, ink, 1.4);
+    // String lights and their reflections on the wood.
+    line("M-4 20Q180 140 364 20", "#211e1a", 2.4);
+    for (let i = 0; i < 13; i++) {
+      const t = (i + .5) / 13, x = -4 + 368*t, y = 20 + 240*t*(1-t);
+      const g = group(svg, `translate(${x} ${y}) rotate(${(t-.5)*53})`);
+      rect(-2.8, -1, 5.6, 8, "#241e19", g, 1);
+      const glow = oval(0, 11, 24, 24, "url(#cb-fire)", g);
+      anim(glow, `animation:hkPulse ${3 + rnd(i)}s ease-in-out -${i * .71}s infinite;`);
+      oval(0, 11, 3.8, 6, ["#ffc854", "#f27762", "#77d9ca", "#ffe4a5"][i % 4], g);
+      oval(-1, 10, 1.1, 2.6, "#fff2c6", g);
+    }
+    // Cushions against the wall, a blue camp blanket and a low crate for a table.
+    rect(0, 378, 360, 172, "#492b24");
+    for (let i = 0; i < 10; i++) line(`M${40*i} 378L${(i-4.5)*75+180} 550`, "#311f21", 2);
+    oval(180, 424, 227, 76, "#7b3835");
+    oval(180, 424, 209, 66, "#d1975d");
+    oval(180, 424, 196, 60, "#8d4936");
+    for (let i = 0; i < 3; i++) {
+      const cushion = group(svg, `translate(${72+108*i} 359) rotate(${(i-1)*15})`);
+      const shape = "M-63 -39Q-2 -31 60 -43Q50 0 62 37Q0 28 -62 39Q-51 8 -63 -39Z";
+      path(shape, ["#9b4536", "#d49a53", "#53655a"][i], cushion, "#321c1f", 3);
+      path(shape, "none", group(cushion, "scale(.91 .89)"), "#f3ca84", 1.4).setAttribute("stroke-dasharray", "3 3");
+      for (let j = -2; j <= 2; j++) star(19*j, 0, .9, "#edd08a", cushion);
+    }
+    const bodies = group();
+    if (here) {
+      path("M46 429Q66 359 111 371Q153 380 205 372Q292 355 317 433Z", "#304963", svg, "#202638", 2);
+      line("M58 406Q79 374 122 384T214 381T300 398", "#88afb4", 4);
+      line("M59 411Q80 380 122 390T214 387T300 404", "#f7d49e", 2);
+    }
+    const arms = group();
+    oval(176, 502, 168, 29, "#2a191d");
+    path("M46 405L307 405L339 466V501L26 505V469Z", "#6f3928", svg, "#371e20", 3);
+    path("M46 403L307 403L339 466L26 469Z", "#b3693d", svg, "#4e271e", 2);
+    line("M43 419L314 418M34 444L321 443M29 486L338 483", "#6d3823", 1.5);
+    line("M28 470L337 467", "#e19454", 3);
+    rect(142, 477, 78, 13, "#3b2020", svg, 7);
+    for (const x of [37, 327]) for (const y of [478, 494]) oval(x, y, 2, 2, "#382321");
+    const map = group(svg, "translate(107 410) rotate(-3)");
+    path("M0 0L42 2L83 0L122 1L128 51L85 49L41 52L-5 50Z", "#f1d59b", map, "#7a442a");
+    line("M41 3V50M82 0L85 49", "#cea76f", 1, map);
+    line("M67 2C46 16 81 23 68 35T56 49", "#639ba0", 3, map);
+    line("M9 35Q32 37 25 24T54 19Q77 24 97 10", "#954632", 1.7, map).setAttribute("stroke-dasharray", "2 3");
+    line("M95 7l7 7m-7 0l7 -7", "#ba3a23", 2.2, map);
+    for (const [x,y] of [[12,11],[20,12],[16,18],[45,31],[51,36],[94,29],[102,32],[110,27]]) path(`M${x} ${y}l-4 8h8Z`, "#506944", map);
+    oval(49, 12, 7, 4, "#78a5a1", map);
+    const detour = line("M40 20C26 1 66 -1 56 19", "#427657", 1.8, map);
+    detour.setAttribute("display", "none");
+    line("M-9 23L38 4", "#427657", 3.2, map);
+    line("M-12 24L-7 22", "#443029", 1.8, map);
+    const die = group(svg, "translate(255 448) rotate(12)");
+    path("M0 -14L13 -6L12 8L0 14L-12 7L-13 -6Z", "#a52d2c", die, "#f7bf6b", 1);
+    line("M0 -14L-9 5H9ZM-13 -6H13L0 14L-13 -6M-12 7L-9 5M12 8L9 5", "#ffae6f", .8, die);
+    sv("text", { x: 0, y: 3, "text-anchor": "middle", "font-size": 7, fill: "#fff1a3" }, die).textContent = "20";
+    for (const [x, y, c] of [[283, 414, "#b94c36"], [306, 437, "#5c94a7"]]) {
+      const mug = group(svg, `translate(${x} ${y})`);
+      oval(2, 6, 18, 5, "#643322", mug);
+      line("M11 -14C29 -17 23 3 12 0", c, 4, mug);
+      path("M-13 -17L-12 2Q0 9 12 2L13 -17Z", c, mug);
+      oval(0, -17, 14, 4.5, "#f1daa7", mug);
+      oval(0, -16.5, 12, 3.1, "#592d20", mug);
+      star(0, -6, .62, "#fff3c9", mug);
+    }
+    const lamp = group(svg, "translate(64 424)");
+    oval(0, 6, 34, 8, "#693522", lamp);
+    line("M-21 -31C-34 -107 34 -107 21 -31", "#372021", 3, lamp);
+    rect(-18, -55, 36, 52, "#ffd273", lamp, 12);
+    rect(-7, -45, 14, 36, "#fffbd5", lamp, 7);
+    line("M-22 0V-39Q-22 -56 0 -60Q22 -56 22 -39V0M-16 -48L16 -9M16 -48L-16 -9", "#68331f", 2, lamp);
+    path("M-23 -50L-13 -61V-68H13V-61L23 -50ZM-19 -9H19L24 4Q0 10 -24 4Z", "#983326", lamp, "#391e1a", 2);
+    line("M-17 1H16M-12 -57H12", "#ec8650", 2, lamp);
+    anim(oval(0, -29, 100, 100, "url(#cb-fire)", lamp), "animation:hkFlicker 4s ease-in-out infinite;");
+    rect(0, 0, 360, 550, "url(#cb-edge)");
+
+    // Use the same outfits, facial expressions and jointed arms as the basement.
+    const FIG = {
+      a: { x: 133, y: 313, u: 21, f: 20, sl: [-21,5], sr: [21,5] },
+      b: { x: 227, y: 307, u: 23, f: 22, sl: [-24,5], sr: [24,5] }
+    };
+    const { torsoA, torsoB, headA, headB, drawArm } = bsKit(sv, anim, FIG);
+    if (here) {
+      const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);   // Will's striped sweater (bsKit asks for this id)
+      sv("rect", { width: 16, height: 16, fill: "#d8c9b0" }, plaid); sv("rect", { y: 0, width: 16, height: 1.1, fill: "#8a2c44" }, plaid); sv("rect", { y: 2.1, width: 16, height: 3, fill: "#2b3862" }, plaid); sv("rect", { y: 5.9, width: 16, height: 1, fill: "#8a2c44" }, plaid);
+      window.__ao3WillClothes.style(plaid);
+      const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
+      sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
+      sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+      for (const [k, f] of Object.entries(FIG)) {
+        const transform = `translate(${f.x} ${f.y}) scale(1.7)`;
+        const breath = `animation:hkBreathe ${k === "a" ? 4.2 : 4.8}s ease-in-out infinite;`;
+        f.body = anim(group(group(bodies, transform)), breath);
+        f.arms = anim(group(group(arms, transform)), breath);
+        (k === "a" ? torsoA : torsoB)(f.body);
+        f.head = group(f.body);
+      }
+    }
+    function pose(who, cue) {
+      for (const [key, f] of Object.entries(FIG)) {
+        const will = key === "a", sign = will ? 1 : -1;
+        const speaking = who === (will ? "w" : "m");
+        const closeUp = cue === "close", laughing = cue === "laugh", shy = speaking && cue === "shy";
+        const down = shy || cue === "down" || cue === "detour";
+        const mood = laughing || cue === "crowned" ? "grin" : closeUp ? "calm" : speaking && cue && !shy ? cue : "smile";
+        f.head.replaceChildren();
+        (will ? headA : headB)(f.head, {
+          head: [sign * (closeUp ? 5 : 1), down ? 3 : 1, sign * (speaking ? 7 : closeUp ? 9 : 3)],
+          look: down ? sign * .3 : sign, lookY: down ? 2 : 0, mood,
+          eyes: laughing || closeUp ? "happy" : "open", blush: shy || closeUp
+        });
+        f.arms.replaceChildren();
+        drawArm(f.arms, key, will, [-sign * 16, 43], 0, 0, 0);
+        const hand = closeUp ? [sign * 25, will ? 38 : 41.5] : speaking && cue === "o" ? [sign * 12, 12] : [sign * 12, 42];
+        drawArm(f.arms, key, !will, hand, 0, 0, 0, null, closeUp ? [sign * 18, 25] : null);
+      }
+    }
+
+    const hit = (x, y, w, h, label, action) => castleHit(rect(x, y, w, h, "transparent"), label, action);
+    const bubble = el("div", "position:absolute;bottom:61%;box-sizing:border-box;width:67%;padding:8px 12px;border-radius:15px;background:#fff3d7;color:#41272a;box-shadow:0 4px 12px #160c1288;font:italic 14px/1.35 Georgia,serif;font-size:clamp(12px,4cqw,19px);text-align:center;pointer-events:none;");
+    const tail = el("div", "position:absolute;bottom:-5px;width:12px;height:12px;transform:rotate(45deg);background:#fff3d7;");
+    const words = el("span");
+    bubble.append(words, tail);
+    bubble.hidden = true;
+    bubble.setAttribute("aria-live", "polite");
+    wrap.appendChild(bubble);
+    let moment = -1, beat = 0;
+    const step = () => {
+      clearTimeout(timer);
+      if (leaving) return;
+      const scene = CASTLE_MOMENTS[moment];
+      bubble.hidden = true;
+      if (beat >= scene.beats.length) {
+        say("Tap Will or Mike for another moment, or pick something in the castle.");
+        return;
+      }
+      const [who, text, cue] = scene.beats[beat++];
+      if (cue === "rabbit") {
+        rabbit.removeAttribute("display");
+        if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+          rabbit.animate?.([{ transform: "translate(43px,187px)" }, { transform: "translate(43px,160px)" },
+            { transform: "translate(43px,169px)" }], { duration: 460, easing: "ease-out" });
+        }
+      }
+      if (cue === "crowned") littleCrown.removeAttribute("display");
+      if (cue === "detour") detour.removeAttribute("display");
+      pose(who, cue);
+      if (who === "n") say(text);
+      else {
+        const will = who === "w";
+        words.textContent = text;
+        const shadow = rabbit.getAttribute("display") !== "none";
+        bubble.style.left = will && !shadow ? "5%" : "28%";
+        tail.style.left = will ? (shadow ? "11%" : "45%") : "51%";
+        bubble.hidden = false;
+        say((will ? "Will" : "Mike") + " · " + scene.name + " · tap to continue");
+      }
+      timer = setTimeout(step, 2600 + text.length * 48);
+    };
+    const play = index => {
+      for (const prop of [rabbit, littleCrown, detour]) prop.setAttribute("display", "none");
+      moment = index;
+      beat = 0;
+      sub.textContent = "castle byers · " + CASTLE_MOMENTS[index].name;
+      try { localStorage.setItem("ao3-castle-moment", String(index)); } catch {}
+      step();
+    };
+    const another = () => {
+      const n = CASTLE_MOMENTS.length;
+      play(moment < 0 ? Math.floor(Math.random() * n) : (moment + 1 + Math.floor(Math.random() * (n - 1))) % n);
+    };
+    const next = () => beat < CASTLE_MOMENTS[moment].beats.length ? step() : another();
+    const leave = action => {
+      if (leaving) return;
+      leaving = true;
+      clearTimeout(timer);
+      bfFade(sh, action);
+    };
+    if (here) {
+      hit(88, 225, 92, 176, "Will", next);
+      hit(180, 218, 91, 183, "Mike", next);
+      pill("💬 next", "Hear the next line", next);
+      pill("🔁 another", "Play a different moment", another);
+      try {
+        const last = parseInt(localStorage.getItem("ao3-castle-moment"), 10);
+        if (last >= 0 && last < CASTLE_MOMENTS.length) moment = last;
+      } catch {}
+      another();
+    } else {
+      say(asleep ? "The castle is quiet. Will and Mike are asleep " + hkSleep.up() + "."
+        : hkWhere.school() ? "Two empty cushions. Will and Mike are still at school."
+        : "Nobody here. A map and a red die are waiting on the crate." + hkWhere.hint());
+      pill("🔍 find them", "Go to wherever Will and Mike are right now", () => {
+        if (leaving) return;
+        leaving = true;
+        hkFindThem(sh, say);
+      });
+      if (!asleep && !hkSchool.open() && !hkPj.get()) {
+        pill("✦ call them here", "Invite Will and Mike to Castle Byers", () => {
+          if (leaving || hkSleep.get() || hkSchool.open() || hkPj.get()) return;
+          hkWhere.call("castle");
+          say("Two quick taps, one slow. The curtain lifts…");
+          leave(openCastleInside);
+        });
+      }
+    }
+    const objects = [
+      [0, 124, 84, 98, "The doorpost"], [99, 404, 134, 64, "Will’s map"],
+      [234, 426, 43, 45, "The red die"], [272, 383, 66, 70, "The cocoa mugs"],
+      [28, 337, 66, 100, "The lantern"], [27, 222, 73, 73, "The drawing"]
+    ];
+    objects.forEach(([x, y, w, h, label], i) => hit(x, y, w, h, label, () => {
+      if (here) play(i);
+      else say(CASTLE_MOMENTS[i].hint);
+    }));
+    pill("◀ outside", "Back out to the clearing", () => leave(openCastleByers));
+    pill("🗺️ map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
+    hkSoundPill(pill, amb);
+    document.body.appendChild(sh.back);
+    environment(hkTimeGet(), hkWxGet());
+    hkEnvWatch(box, environment);
+  }
+
+  return { openCastleByers, openCastleInside };
 };
 
 // ════════ lovers-lake.js ════════
