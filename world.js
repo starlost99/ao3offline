@@ -22340,18 +22340,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const sleepyHead=group(wrapped),stirHead=group(wrapped);
         kit.headA(sleepyHead,{head:[0,1,16],eyes:"closed",mood:"dream",blush:true});
         kit.headA(stirHead,{head:[1,0,20],eyes:"closed",mood:"o",blush:true});
+        // Will's sleeves belong inside the wrap. Draw the entire folded
+        // edge over them, so his arm clears the fold as he reaches up.
+        const hugArm=group(bundle);
         const edge=bedding.cloth(sv,bundle,r.quilt,
           "M-45 15Q-40 7 -33 10Q-27 21 -10 17Q5 18 20 9Q32 0 44 14Q53 23 62 47L73 77L37 84L24 48Q6 58 -19 48Q-44 42 -45 15Z",.66);
         const fold=(d,stroke,w)=>sv("path",{d,stroke,"stroke-width":w,"stroke-linecap":"round",fill:"none"},bundle);
         fold("M-39 13Q-28 33 4 21Q30 8 38 14",edge,5.5);
         fold("M-39 12Q-28 31 4 19Q30 6 38 12","#ffead0",1.3);
         fold("M-24 36Q-9 45 12 39M41 25Q48 53 60 66",edge,1.3);
-        const hugArm=group(bundle);
         // The elbow comes around the quilt. Keep the upper sleeve behind
         // it, and draw the cuff and hand only once, on the outside.
-        const sleeve=sv("line",{x1:-24,y1:5,x2:-42,y2:24,stroke:outfit.m==="match"?WPJ[outfit.w][0]:"#4f7a62","stroke-linecap":"round","stroke-width":11.8},far);
-        const forearm=group(bundle),elbow=[-42,24];
-        kit.drawArm(forearm,"b",true,[-24,40],0,0,null,elbow,elbow);
+        const elbow=[-47,23];
+        const sleeve=sv("line",{x1:-24,y1:5,x2:elbow[0],y2:elbow[1],stroke:outfit.m==="match"?WPJ[outfit.w][0]:"#4f7a62","stroke-linecap":"round","stroke-width":11.8},far);
+        const forearm=group(bundle);
+        kit.drawArm(forearm,"b",true,[-29,40],0,0,null,elbow,elbow);
         let lastRise,lastHug;
         const held=(rise,hug,walk)=>{
           const stride=still?0:Math.sin(Math.PI*6*walk);
@@ -22360,7 +22363,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if(lastRise===rise&&lastHug===hug)return;
           lastRise=rise;lastHug=hug;
           move(bundle,0,dy);
-          sleeve.setAttribute("y2",24+dy);
+          sleeve.setAttribute("y2",elbow[1]+dy);
           const stir=hug>0&&hug<.65;
           sleepyHead.style.display=stir?"none":"";
           stirHead.style.display=stir?"":"none";
@@ -22371,8 +22374,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           // One sleeve slips behind Mike's chin. The other crosses the
           // front of his collar while both hands rise from Will's chest.
           backArm.replaceChildren();hugArm.replaceChildren();
-          kit.drawArm(backArm,"a",false,[-12+21*hug,10-21*hug+dy],0,0,null,[-21,4+dy],[-12,-5+dy]);
-          kit.drawArm(hugArm,"a",true,[-14+22*hug,14-18*hug],0,0,null,[-32+3*hug,14-2*hug],[-18+5*hug,26-18*hug]);
+          kit.drawArm(backArm,"a",false,[-14+23*hug,12-24*hug+dy],0,0,null,[-21,4+dy],[-11-hug,3-8*hug+dy]);
+          kit.drawArm(hugArm,"a",true,[-11+19*hug,6-10*hug],0,0,null,[-31+3*hug,13-3*hug],[-23+10*hug,16-8*hug]);
         };
         const arrive=()=>{
           const covers=bed();
@@ -22383,16 +22386,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           pic.insertBefore(b,a);
           const lower=t=>{
             const u=smoothPose(t),bend=Math.sin(Math.PI*u);
-            move(a,90-15*u,55+19*u,-26+28*u);
+            // Keep the high corner of even the shortest shirt below the
+            // comforter at full pull, including the first frame of the lean.
+            move(a,88-13*u,60+14*u,-18+20*u);
             const letGo=smoothPose((t-.05)/.7);
             armA.replaceChildren();
-            kit.drawArm(armA,"a",false,[46-37*letGo,20+11*letGo],0,0,null,null,[33-7*letGo,24-2*letGo]);
+            kit.drawArm(armA,"a",false,[47-38*letGo,8+23*letGo],0,0,null,null,[36-10*letGo,17+5*letGo]);
             move(b,144-6*u,56+12*u+4*bend,-13+6*u-5*bend);
             armB.replaceChildren();
             kit.drawArm(armB,"b",true,[-51+3*u,8+5*u],0,0,null,null,[-24,26]);
           };
           lower(0);
-          const pull=t=>move(covers,0,22*t);
+          const pullDistance=17;
+          const pull=t=>move(covers,0,pullDistance*t);
           const settle=()=>{
             caption("climb","Mike climbs in beside him and draws up the covers.");
             SFX.rustle();
@@ -22407,7 +22413,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               // the hand underneath without detaching it from the cuff.
               const pullUp=smoothPose((t-.45)/.43),releaseHem=smoothPose((t-.88)/.12);
               const grip=smoothPose((t-.25)/.2)*(1-releaseHem);
-              const hem=81+22*(1-pullUp);
+              const hem=81+pullDistance*(1-pullUp);
               const wrist=hem-(68-14*arc-inBed)-2;
               outerB.replaceChildren();
               kit.drawArm(outerB,"b",false,[31-grip*(6+13*pullUp),50+(wrist-50)*grip]);
