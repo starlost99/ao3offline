@@ -22269,18 +22269,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           caption(id,label);
           const [x,y,width,height]=bounds;
           const control=group(pic);
-          const guide=group(control,"translate("+arrow.join(" ")+") rotate("+(Math.atan2(dy,dx)*180/Math.PI)+")");
-          sv("circle",{r:8.5,fill:"#382438",opacity:.78,stroke:"#ffe1ba","stroke-width":.65},guide);
-          sv("path",{d:"M-4 0H4M0 -4L4 0L0 4",stroke:"#fff1df","stroke-width":1.6,"stroke-linecap":"round","stroke-linejoin":"round",fill:"none"},guide);
+          const guide=arrow?group(control,"translate("+arrow.join(" ")+") rotate("+(Math.atan2(dy,dx)*180/Math.PI)+")"):null;
+          if(guide){
+            sv("circle",{r:8.5,fill:"#382438",opacity:.78,stroke:"#ffe1ba","stroke-width":.65},guide);
+            sv("path",{d:"M-4 0H4M0 -4L4 0L0 4",stroke:"#fff1df","stroke-width":1.6,"stroke-linecap":"round","stroke-linejoin":"round",fill:"none"},guide);
+          }
           const hit=sv("rect",{x,y,width,height,rx:6,role:"button",tabindex:0,"aria-label":label,
             "data-carry-action":id,fill:"transparent",style:"cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent"},control);
-          let drag=null,progress=0;
+          let drag=null,progress=0,offsetX=0;
           const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(pic.getScreenCTM().inverse());
           const complete=()=>{
             if(ended||!control.isConnected)return;
             control.remove();
             SFX.rustle();
-            run(still?0:Math.max(160,840*(1-progress)),t=>paint(progress+(1-progress)*smoothPose(t)),next);
+            run(still?0:Math.max(240,840*(1-progress)),t=>{
+              const finish=smoothPose(t);
+              paint(progress+(1-progress)*finish,offsetX,finish);
+            },next);
           };
           hit.onpointerdown=e=>{
             if(drag||!e.isPrimary||e.button!==0)return;
@@ -22294,15 +22299,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             if(!drag.moved&&Math.hypot(mx,my)<4)return;
             drag.moved=true;
             progress=Math.min(1,Math.max(0,(mx*dx+my*dy)/(dx*dx+dy*dy)));
-            guide.style.opacity=0;
-            paint(progress);
+            if(guide)guide.style.opacity=0;
+            offsetX=mx;
+            paint(progress,offsetX,0);
           };
           hit.onpointerup=hit.onlostpointercapture=hit.onpointercancel=e=>{
             if(drag?.id!==e.pointerId)return;
             const accept=e.type==="pointerup"&&(!drag.moved||progress>=.3);
             drag=null;
             if(accept)complete();
-            else{progress=0;paint(0);guide.style.opacity=1;}
+            else{
+              progress=offsetX=0;
+              paint(0,0,0);
+              if(guide)guide.style.opacity=1;
+            }
           };
           hit.onclick=e=>{if(!e.detail&&!drag)complete();};
           hit.onkeydown=e=>{
@@ -22444,23 +22454,53 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           caption("lift","Mike slips an arm under Will’s knees and lifts him gently.");
           SFX.rustle();
           run(2500,t=>held(smoothPose(t/.8),0,0),()=>{
-            gesture("door","Slide the door open for Mike, or tap it.",[110,5,85,117],[148,80],55,0,open,through);
+            gesture("door","Slide the door open for Mike, or tap it.",[110,5,85,117],null,55,0,open,through);
           });
         });
         const takeToy=()=>{
+          // Keep the original plushie in Will's arms while Mike's expression
+          // changes. Neither the toy nor the lap quilt moves before input.
+          const plush=scene.querySelector("[data-held-plushie]");
           s.speaking=false;
           drawSleepers();
-          if(!r.toy){pickup();return;}
-          scene.querySelector("[data-held-plushie]")?.remove();
-          quiltHeight(0);
-          const plush=group(pic);
-          bedding.toy(sv,plush,r,0,0,.51,-9);
-          const lift=t=>{
-            move(plush,80-32*t*t,96-69*t,-8*t);
-            plush.setAttribute("opacity",1-smoothPose((t-.65)/.35));
+          if(!r.toy||!plush){pickup();return;}
+          scene.querySelector("[data-held-plushie]").replaceWith(plush);
+          const lap=part("lap");
+          const seat=plush.parentNode,after=plush.nextSibling,original=plush.getAttribute("transform");
+          let home,rest;
+          const lift=(t,dx,finish)=>{
+            if(!t&&!dx&&!finish){
+              // A cancelled lift goes back to breathing with Will.
+              if(home){
+                seat.insertBefore(plush,after);
+                plush.setAttribute("transform",original);
+                plush.removeAttribute("opacity");
+                if(s.tuck)quiltHeight(1);
+                home=null;
+              }
+              return;
+            }
+            if(!home){
+              // Move out of the seat's clip, but stay behind both layers of
+              // the quilt. Preserve the current breathing pose and toy scale.
+              const layer=lap.parentNode;
+              const inverse=layer.getScreenCTM().inverse();
+              home=inverse.multiply(plush.getScreenCTM());
+              rest=inverse.multiply(pic.getScreenCTM());
+              layer.insertBefore(plush,lap);
+            }
+            // Follow the finger until release, then carry the toy to the
+            // nearest side. A tap follows the same path from its resting spot.
+            const x=Math.max(-65,Math.min(96,dx))+(dx>10?1:-1)*36*finish;
+            const y=-86*t;
+            const pose=home.translate(0,0);
+            pose.e+=rest.a*x+rest.c*y;
+            pose.f+=rest.b*x+rest.d*y;
+            plush.setAttribute("transform","matrix("+[pose.a,pose.b,pose.c,pose.d,pose.e,pose.f].join(" ")+")");
+            plush.setAttribute("opacity",1-smoothPose((finish-.58)/.42));
+            if(s.tuck)quiltHeight(1-.65*smoothPose(t*3));
           };
-          lift(0);
-          gesture("plushie","Lift his "+r.toy+" out of his arms, or tap it.",[48,60,64,62],[52,77],0,-54,lift,()=>{
+          gesture("plushie","Lift his "+r.toy+" out from under the quilt, or tap his lap.",[48,67,64,55],null,0,-86,lift,()=>{
             plush.remove();pickup();
           });
         };
