@@ -1030,7 +1030,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     try { localStorage.setItem(HOUSE_KEY, JSON.stringify([...log, { d: day, h }].slice(-7))); } catch {}
     return h;
   }
-  const HK_HINTS = { lake: "Down at Lover’s Lake, two pairs of sneakers swing over the water.", castle: "Out in the woods behind Will’s house, two voices are debating the password.", room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, a school bell rings, and a hallway fills with slamming lockers and two boys who are not looking at each other on purpose." };
+  const HK_HINTS = { lake: "Down at Lover’s Lake, two pairs of sneakers swing over the water.", castle: "Out in the woods behind Will’s house, two voices are debating the password.", room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, the school bell rings." };
   const hkWhere = {
     set(p, lo, hi) { try { const a = lo || 12, b = hi || 40; localStorage.setItem(WHERE_KEY, JSON.stringify({ p, until: Date.now() + (a + Math.random() * (b - a)) * 60000 })); } catch {} },
     get() {
@@ -1053,7 +1053,9 @@ window.__ao3WillClothes = (function clothesFor(key) {
     here: place => hkWhere.get() === place,
     school: () => hkSchool.on(),                                                                                       // true while they are at school: the "call them here" pills hide
     call(place) { if (hkSchool.on()) return; hkPj.move(place); hkWhere.set(place, 20, 45); },                                                                      // you called them over: they stay a good while
-    hint() { const p = hkWhere.get(); return Math.random() < 0.6 ? " " + ((hkSleep.get() && HK_HINTS[p + "Asleep"]) || HK_HINTS[p]) : ""; }   // a faint clue, now and then, for an empty room
+    hint() { const p = hkWhere.get();
+      if(p==="school"){const day=ctx.lib["school-day"];return " Will and Mike are "+(day.places[day.where()]||"at Hawkins High")+".";}
+      return Math.random() < 0.6 ? " " + ((hkSleep.get() && HK_HINTS[p + "Asleep"]) || HK_HINTS[p]) : ""; }   // a faint clue, now and then, for an empty room
   };
 
   // School: on weekdays, after the breakfast scene at Will’s house or at the Wheelers’ (dining room), Will and Mike go to Hawkins High and are simply gone (in no room, hkWhere.get() is "school")
@@ -1091,11 +1093,16 @@ window.__ao3WillClothes = (function clothesFor(key) {
     byers: ["openByersLivingRoom", "An afghan rustles. You follow the sound\u2026"],
     byerskitchen: ["openByersKitchen", "Across town, two voices arguing happily about pancakes. You follow them\u2026"],
     wills: ["openWillsRoom", "Across town, a lamp glows in a pine-panelled room. You follow the whispering\u2026"],
-    dining: ["openWheelersDining", "A chandelier tinkles in the next room, and somebody giggles. You follow it\u2026"],
-    school: ["openHawkinsHighHall", "A bell rings across town. You follow the slamming lockers into the main hall\u2026"]
+    dining: ["openWheelersDining", "A chandelier tinkles in the next room, and somebody giggles. You follow it\u2026"]
   };
   function hkFindThem(sh, say) {
     const p = hkWhere.get(), t = HK_FIND[p] || HK_FIND.room;
+    if(p==="school"){
+      const day=ctx.lib["school-day"], room=day.where();
+      say(room?"Will and Mike are "+day.places[room]+".":"The last bell rings.");
+      bfFade(sh,day.follow);
+      return;
+    }
     const sa = hkSleep.at();                                                         // asleep: they are in whichever bedroom they went to bed in
     if (sa) { say(sa === "wills" ? "Everyone is asleep. You tiptoe across town to Will\u2019s room\u2026" : "Everyone is asleep. You tiptoe up to Mike\u2019s room\u2026"); bfFade(sh, () => ctx.world[sa === "wills" ? "openWillsRoom" : "openMikesRoom"]()); return; }
     say(t[1]);
@@ -22439,12 +22446,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               kit.drawArm(outerB,"b",false,[31-grip*(6+13*pullUp),50+(wrist-50)*grip]);
               pull(1-pullUp);
             },()=>{
-              const leave=()=>{fade(card,1,0,500);later(still?0:500,end);};
-              if(!r.toy){
-                caption("goodnight",bedding.whisper);
-                later(3200,onDash?dialogue:leave);
-              }else if(onDash)tryFloor(dialogue);
-              else leave();
+              // Let Will find Mike's shoulder after the last hand slips
+              // under the hem. The covers lift and fall with one breath.
+              caption("nestle",r.toy?"Will settles against Mike’s shoulder.":bedding.whisper);
+              run(2200,t=>{
+                const lean=smoothPose(t/.63),reply=smoothPose((t-.21)/.52);
+                const breath=Math.sin(Math.PI*t)**2;
+                move(a,81+3*lean,71+3*lean-breath,4*lean);
+                move(b,128-2*reply,67+2*reply-.7*breath,-3*reply);
+                covers.setAttribute("transform","translate(0 122) scale(1 "+(1+.045*breath)+") translate(0 -122)");
+              },()=>{
+                if(!r.toy)later(1000,onDash?dialogue:revealRoom);
+                else if(onDash)tryFloor(dialogue);
+                else revealRoom();
+              });
             });
           };
           gesture("comforter","Pull the comforter down or tap its edge.",[0,73,208,49],[103,98],0,25,pull,()=>{
@@ -22544,7 +22559,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         b.setAttribute("transform","translate(133 67)");
         pic.append(a,b);
         armA.replaceChildren();armB.replaceChildren();
-        if(!fromCorner)pose("bed","They settle under the covers together.",[2,1,6],"open","smile");
+        if(!fromCorner){
+          pose("bed","They settle under the covers together.",[2,1,6],"open","smile");
+          kit.drawArm(armA,"a",false,[18,46]);
+          kit.drawArm(armB,"b",true,[-18,48]);
+        }
         const covers=group(pic);
         const cover=(d,fill)=>sv("path",{d,fill},covers);
         cover("M0 83Q52 78 103 86Q159 78 208 83V122H0Z",pine?"#e8e1d7":"#834758");
@@ -22578,7 +22597,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const rug=group(pic,"translate(35 -155) scale(.71)");
         const demo=bedding.floor(sv,rug,rug,outfit.routine,t=>{
           line.textContent=t;veil.dataset.beat=outfit.routine.floor===3?"goodnight":"tuck";
-        },still,{restY:452});
+        },still,{restY:452,restScale:.9});
         line.textContent=demo.hint();
         skip.textContent="Continue ›";
         skip.onclick=()=>{
@@ -22614,6 +22633,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const fade=(node,from,to,ms)=>{
         if(!still&&node.animate)node.animate([{opacity:from},{opacity:to}],{duration:ms,easing:"ease-in-out",fill:"forwards"});
       };
+      // Keep the last shot over the freshly opened room. Fade the frame
+      // first, then the dark surround, without exposing the old room.
+      const revealRoom=()=>{
+        if(ended)return;
+        if(still||!veil.animate){end();return;}
+        card.inert=true;
+        veil.setAttribute("aria-hidden","true");
+        veil.style.setProperty("--screen-unit",back.style.getPropertyValue("--screen-unit"));
+        Object.assign(veil.style,{position:"fixed",zIndex:back.style.zIndex,fontFamily:"Georgia,serif"});
+        document.body.appendChild(veil);
+        fade(card,1,0,720);
+        const dissolve=veil.animate([{opacity:1,offset:.27},{opacity:0}],
+          {duration:1250,easing:"ease-in-out",fill:"forwards"});
+        dissolve.onfinish=dissolve.oncancel=()=>veil.remove();
+        end();
+      };
       fade(card,0,1,300);
       const start=performance.now();
       const tick=now=>{
@@ -22647,11 +22682,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if(t>=3640&&phase==="door")pose("hands","“Yeah.” Will takes his hand.",[1,2,8],"happy","smile");
         }
         if(t<5630){frame=requestAnimationFrame(tick);return;}
-        fade(card,1,0,550);
+        fade(pic,1,0,420);
         timer=setTimeout(()=>{
-          if(!onDash){end();return;}
-          bed();fade(card,0,1,500);dialogue();
-        },still?0:550);
+          if(ended)return;
+          const covers=bed();
+          fade(pic,0,1,520);
+          if(onDash){dialogue();return;}
+          if(!still&&covers.animate)covers.animate([{transform:"translateY(12px)"},{transform:"translateY(0)"}],
+            {duration:1100,easing:"ease-in-out"});
+          timer=setTimeout(revealRoom,1850);
+        },still?0:420);
       };
       const dialogue=()=>{
         const talk=dashboardTalk?.(outfit,true);
@@ -23052,7 +23092,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // normal/raised covers. Draw below the room lighting, handle input above
     // the room hotspots. The dashboard passes its own local record instead.
     const whisper="Mike whispers, “We’re all here. You can sleep.”";
-    const floor=(sv,art,hits,r,say,reduce,{save,disabled=()=>false,restY=398}={})=>{
+    const floor=(sv,art,hits,r,say,reduce,{save,disabled=()=>false,restY=410,restScale=.72}={})=>{
       const hasToy=toys.includes(r.toy);
       const layer=sv("g",{"data-chair-quilt":r.quilt,"pointer-events":"none"},art);
       const controls=sv("g",{"data-floor-controls":""},hits);
@@ -23096,7 +23136,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const tucked=()=>placed===3;
       // Use the stool’s footprint beside the bed once the plushie is tucked in.
       // The smaller dashboard view has a lower floor line.
-      const besideBed="translate(57px,"+restY+"px) scale(.9) translate("+(-x)+"px,"+(-y)+"px)";
+      const besideBed="translate(57px,"+restY+"px) scale("+restScale+") translate("+(-x)+"px,"+(-y)+"px)";
+      // The room wash already dims everything. Keep the pale fabric and
+      // stitching in deeper shade down at floor level when the lamp is out.
+      if(!reduce)layer.style.transition="filter 1.4s ease";
+      const lightsOut=off=>{layer.style.filter=off?"brightness(.66) saturate(.62)":"none";};
       const hint=()=>!hasToy?(placed?"The quilt is folded on the floor pillow.":"Drag the folded quilt onto the floor pillow."):
         tucked()?"His "+r.toy+" is tucked in, too.":placed===1?"Pull the quilt over his "+r.toy+".":
         placed===2?"Slip his "+r.toy+" under the quilt.":"Drag his "+r.toy+" and quilt onto the floor pillow.";
@@ -23174,7 +23218,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(hasToy)add(pet,1,32,378,"Put the "+r.toy+" on the floor pillow");
       add(fold,2,hasToy?79:56,393,"Put the quilt on the floor pillow");
       render();
-      return {hint,remove:()=>{canvas.style.touchAction=previousTouch;controls.remove();layer.remove();}};
+      return {hint,lightsOut,remove:()=>{canvas.style.touchAction=previousTouch;controls.remove();layer.remove();}};
     };
     const sleepy=pose=>({
       a:{...pose.a,dy:5,eyes:"closed",mood:"dream",head:[4,4,11]},
@@ -23187,7 +23231,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       wrap.style.width="min(100%,66.66cqh)";
       wrap.style.margin="0 auto";
     };
-    return {prints,quilts,plushArt,cloth,toy,present,floor,fitFloor,sleepy,whisper};
+    const pullBack=(wrap,svg,reduce)=>{
+      if(reduce||!svg.animate)return;
+      wrap.style.overflow="clip";
+      svg.style.transformOrigin="53% 52%";
+      svg.animate([{transform:"scale(1.32)"},{transform:"scale(1)"}],
+        {duration:1900,easing:"cubic-bezier(.36,0,.24,1)"});
+    };
+    return {prints,quilts,plushArt,cloth,toy,present,floor,fitFloor,sleepy,whisper,pullBack};
   })();
 
   // Follow the same overnight boundary as the outfit planner. A scheduled alarm
@@ -24195,6 +24246,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const c = LAMP[key], off = key === "off", on = key !== "base" && !off;
       lampKey = on ? key : null;
       lampGlowEl.setAttribute("display", off ? "none" : ""); lampPool.setAttribute("display", off ? "none" : ""); darkEl.style.opacity = off ? 0.55 : 0;
+      floorBed?.lightsOut(off);
       lampShade.style.fill = c.shade; lampRim.style.stroke = c.rim;
       [lampGlowStops, lampWashStops].forEach(st => st.forEach(n => n.setAttribute("stop-color", c.glow)));
       lampAmb.setAttribute("fill", c.glow); lampAmb.style.opacity = on ? 0.1 : 0; lampRad.style.opacity = on ? 1 : 0;
@@ -24386,7 +24438,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     svg.style.cssText += ";-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation";
     if(carried)floorBed=bedding.floor(sv,A,gA,carryNight.routine,say,reduce,
       {save:bits=>hkPj.rememberFloor(carryNight,bits),disabled:()=>scene||leaving||headingDown});
-    if(floorBed)bedding.fitFloor(field,wrap);
+    if(floorBed||fromRoutine===true)bedding.fitFloor(field,wrap);
     svg.classList.add("ao3-notap");
     if (!document.getElementById("ao3-notap-css")) { const st = document.createElement("style"); st.id = "ao3-notap-css"; st.textContent = ".ao3-notap [role=button]:focus:not(:focus-visible){outline:none}"; document.head.appendChild(st); }
     wrap.appendChild(svg); wrap.appendChild(ov); field.appendChild(wrap);
@@ -24611,7 +24663,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if(floorBed&&!asleep)say(floorBed.hint()+" Tap the lamp twice for lights out.");
     if(settling){
       if(!carried)say("They settle under the covers together. Tap the lamp for a soft glow, then again for lights out.");
-      if(!reduce&&sh.box.animate)sh.box.animate([{opacity:0},{opacity:1}],{duration:850,easing:"ease-in-out"});
+      bedding.pullBack(wrap,svg,reduce);
     }
   }
 
@@ -28323,6 +28375,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       glowStops.forEach((n, i) => n.setAttribute("stop-color", GLOW[key][i]));
       lights.forEach(n => n.setAttribute("display", off ? "none" : ""));
       darkEl.style.opacity = off ? 0.55 : 0;
+      floorBed?.lightsOut(off);
       lampAmb.setAttribute("fill", GLOW[key][0]); lampAmb.style.opacity = on ? 0.1 : 0;
     };
 
@@ -28699,8 +28752,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const floorArt=sv("g",{});svg.insertBefore(floorArt,darkEl);
       floorBed=bedding.floor(sv,floorArt,hg,carryNight.routine,say,reduce,
         {save:bits=>hkPj.rememberFloor(carryNight,bits),disabled:()=>scene||leaving||headingDown});
-      bedding.fitFloor(field,wrap);
     }
+    if(floorBed||fromRoutine===true)bedding.fitFloor(field,wrap);
     svg.classList.add("ao3-notap");
     if (!document.getElementById("ao3-notap-css")) { const st = document.createElement("style"); st.id = "ao3-notap-css"; st.textContent = ".ao3-notap [role=button]:focus:not(:focus-visible){outline:none}"; document.head.appendChild(st); }
     wrap.appendChild(svg); wrap.appendChild(ov); field.appendChild(wrap);
@@ -28733,7 +28786,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if(floorBed&&!asleep)say(floorBed.hint()+" Tap the lamp twice for lights out.");
     if(settling){
       if(!carried)say("They settle under the covers together. Tap the lamp for a soft glow, then again for lights out.");
-      if(!reduce&&sh.box.animate)sh.box.animate([{opacity:0},{opacity:1}],{duration:850,easing:"ease-in-out"});
+      bedding.pullBack(wrap,svg,reduce);
     }
   }
 
@@ -31277,6 +31330,337 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 };
 
 // ════════ hawkins-high.js ════════
+// All three rooms use the same school day, including visits via "Find them".
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["lib/school-day"] = function(ctx){
+  'use strict';
+  const {hkSchool,hkPrague,hkSleep,hkFindThem,bfFade}=ctx.lib["hawkins-kit"];
+  const routes={hall:"openHawkinsHighHall",classroom:"openHawkinsHighClassroom",dining:"openHawkinsHighDining"};
+  const places={hall:"in the main hall",classroom:"in Room 104",dining:"in the cafeteria"};
+  const names={hall:"Main hall",classroom:"Room 104",dining:"Cafeteria"};
+  const lunch=11*60+30,backToClass=12*60+30;
+  const memory=new Map();
+  const read=k=>{try{return localStorage.getItem(k)??memory.get(k);}catch{return memory.get(k);}};
+  const save=(k,v)=>{memory.set(k,v);try{localStorage.setItem(k,v);}catch{}};
+  const arrivalKey="ao3-hh-arrival-date";
+  let current=null,previewDate="";
+  // A preview never changes attendance or uses up the real morning scene.
+  const preview=()=>!!window.__ao3HhPreview&&!hkSchool.on();
+  const where=()=>{
+    const n=hkPrague(),demo=preview();
+    if(!demo&&(!hkSchool.on()||hkSleep.get()))return null;
+    if(n.min>=lunch&&n.min<backToClass)return "dining";
+    if(!demo&&n.min>=backToClass)return "classroom";
+    if(current?.arrival===n.date&&current.demo===demo)return "hall";
+    return (demo?previewDate:read(arrivalKey))===n.date?"classroom":"hall";
+  };
+  const open=room=>ctx.world[routes[room]]();
+  const follow=()=>open(where()||"hall");
+  function enter(sh,room){
+    // Close any earlier school view even if a shortcut opened this one directly.
+    if(current)current.sh.close();
+    const location=where(),demo=preview(),empty=location!==room;
+    const visit={sh,room,demo,location,empty,asleep:!demo&&hkSleep.get()};
+    current=visit;
+    if(!empty&&room==="hall"){
+      // Claim this one scene on entry. Leaving early or reloading counts as skipping it.
+      visit.arrival=hkPrague().date;
+      if(demo)previewDate=visit.arrival;
+      else save(arrivalKey,visit.arrival);
+    }
+    sh.back.addEventListener("ao3-hk-closed",()=>{if(current===visit)current=null;},{once:true});
+    return visit;
+  }
+  function clock(A,y){
+    const hands=[1.6,1.05].map(width=>A("line",{x1:180,y1:y,x2:180,y2:y-1,stroke:"#292433","stroke-width":width,"stroke-linecap":"round"}));
+    return min=>hands.forEach((hand,i)=>{
+      const a=min*2*Math.PI/(i?60:720),r=i?7.4:5.2;
+      hand.setAttribute("x2",180+r*Math.sin(a));hand.setAttribute("y2",y-r*Math.cos(a));
+    });
+  }
+  function mount(visit,{A,say,drawClock,pause,resume,story}){
+    const {sh,room,empty}=visit,{pill,kit:{sv,el}}=sh;
+    let leaving=false,modal=null;
+    const navigate=fn=>{
+      if(leaving||current!==visit)return;
+      leaving=true;pause();bfFade(sh,fn);
+    };
+    const showTime=()=>{
+      const min=hkPrague().min,hr=Math.floor(min/60);
+      drawClock(min);
+      sh.sub.textContent=names[room]+" · "+(hr%12||12)+":"+String(min%60).padStart(2,"0")+(hr<12?" am":" pm");
+    };
+    const bell=()=>{
+      if(leaving||current!==visit||!sh.back.isConnected)return;
+      showTime();
+      const target=where();
+      if(target===visit.location)return;
+      // Follow the pair when watching them. A visitor exploring an empty
+      // room stays there, with an updated view when they arrive or leave.
+      if(empty&&target!==room){
+        visit.location=target;
+        if(!modal)say(hint());
+        return;
+      }
+      navigate(()=>empty||!where()?open(room):follow());
+    };
+    const hint=()=>{
+      const now=where();
+      if(now)return "Will and Mike are "+places[now]+". "+(now==="dining"?"Lunch ends at 12:30.":now==="hall"?"They’ve just arrived.":hkPrague().min<lunch?"Lunch starts at 11:30.":"School lets out at 3.");
+      return visit.asleep?"The school is quiet. Will and Mike are asleep "+hkSleep.up()+".":"Will and Mike are out of school. You can still look around.";
+    };
+    const watch=()=>{
+      if(current!==visit||leaving||!sh.back.isConnected)return;
+      bell();
+      sh.later(watch,60050-Date.now()%60000);
+    };
+    document.addEventListener("visibilitychange",bell);
+    window.addEventListener("focus",bell);
+    window.addEventListener("storage",bell);
+    sh.back.addEventListener("ao3-hk-closed",()=>{
+      document.removeEventListener("visibilitychange",bell);
+      window.removeEventListener("focus",bell);
+      window.removeEventListener("storage",bell);
+      modal?.dismiss(false);
+    },{once:true});
+    showTime();
+    sh.later(watch,0);
+    const find=()=>{
+      if(leaving)return;
+      if(where())navigate(follow);
+      else{leaving=true;pause();hkFindThem(sh,say);}
+    };
+    const hotspot=(node,label,fn)=>{
+      node.style.cursor="pointer";
+      node.setAttribute("role","button");node.setAttribute("aria-label",label);node.setAttribute("tabindex",0);
+      node.addEventListener("click",fn);
+      node.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();fn();}};
+    };
+    const hit=(box,label,fn)=>{
+      const [x,y,width,height]=box;
+      hotspot(A("rect",{x,y,width,height,fill:"transparent","pointer-events":"all"}),label,fn);
+    };
+    // Small activities pause the room's dialogue. An accepted note or
+    // lunch choice takes its place using the existing poses and props.
+    const activity=(title,theme,build)=>{
+      if(leaving||modal||current!==visit)return;
+      pause();
+      const last=document.activeElement;
+      const add=(parent,tag,css,text)=>{
+        const n=el(tag,css,text);parent.appendChild(n);return n;
+      };
+      const shade=add(sh.back,"div","position:absolute;inset:0;z-index:45;background:#090e20bd;display:grid;place-items:center;padding:12px;box-sizing:border-box;overflow:auto;overscroll-behavior:contain");
+      sh.box.inert=true;
+      const paper=theme==="paper";
+      const card=add(shade,"section","position:relative;box-sizing:border-box;width:min(100%,358px);padding:16px;border:1px solid "+(paper?"#ebd3a5":"#a8c0ce70")+";border-radius:16px;background:"+
+        (paper?"repeating-linear-gradient(#fff5d9 0 25px,#dedfcf 25px 26px)":theme==="board"?"#214538":"#1c344f")+";color:"+(paper?"#293552":"#fff4d8")+";font:15px/1.4 Georgia,serif;box-shadow:0 12px 40px #0006;text-align:center");
+      card.setAttribute("role","dialog");card.setAttribute("aria-label",title);card.setAttribute("aria-modal","true");
+      const button=(parent,text,fn,css="")=>{
+        const b=add(parent,"button","cursor:pointer;min-height:42px;border-radius:9px;padding:8px 10px;font:inherit;color:inherit;line-height:1.25;border:1px solid "+(paper?"#927e5a80;background:#fff9e8":"#eff4ff45;background:#fff1")+";"+css,text);
+        b.type="button";b.onclick=fn;return b;
+      };
+      const dismiss=(resumeScene=true)=>{
+        if(!modal)return;
+        window.removeEventListener("keydown",escape,true);
+        shade.remove();sh.box.inert=false;modal=null;
+        if(current!==visit||leaving)return;
+        if(last?.isConnected)last.focus?.({preventScroll:true});
+        if(resumeScene)resume();
+      };
+      const escape=e=>{
+        if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();dismiss();return;}
+        if(e.key!=="Tab")return;
+        const buttons=Array.from(card.querySelectorAll("button")).filter(b=>!b.disabled);
+        const first=buttons[0],last=buttons[buttons.length-1];
+        if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+        else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+      };
+      window.addEventListener("keydown",escape,true);
+      modal={dismiss};
+      shade.onclick=e=>{if(e.target===shade)dismiss();};
+      const close=button(card,"×",()=>dismiss(),"position:absolute;top:7px;right:7px;width:42px;border:0;background:transparent;font-size:23px");
+      close.setAttribute("aria-label","Close "+title);
+      add(card,"div","font:600 10px/1.4 Arial,sans-serif;letter-spacing:1.8px;opacity:.76;margin:2px 24px","HAWKINS HIGH");
+      add(card,"div","font:bold 21px/1.25 Georgia,serif;margin:3px 25px 12px",title);
+      const text=(s,css="")=>add(card,"div","margin:8px 0;"+css,s);
+      const list=()=>add(card,"div","display:grid;gap:8px;margin-top:12px");
+      const choose=(choices,action)=>{
+        const row=list();
+        choices.forEach(([label,value])=>button(row,label,()=>action(value),"text-align:left;padding-left:14px"));
+      };
+      const play=beats=>{
+        if(where()!==room){dismiss();bell();return;}
+        dismiss(false);story(beats);
+      };
+      build({add,card,text,button,list,choose,play,dismiss});
+      close.focus({preventScroll:true});
+    };
+    const action=(label,title,box,fn)=>{
+      pill(label,title,fn);
+      if(box)hit(box,title,fn);
+    };
+    if(empty)pill("🔍 find them","Go to Will and Mike’s current location",find);
+    if(room==="hall"){
+      const stickerKey="ao3-hh-locker-sticker",icons=["★","☾","♥"],colors=["#ffdb75","#c6d6ff","#ffacac"];
+      const decal=A("text",{x:20,y:358,"font-size":18,"text-anchor":"middle",transform:"rotate(-9 20 358)","pointer-events":"none"});
+      const paint=()=>{
+        const i=Number(read(stickerKey));
+        decal.textContent=icons[i]||"";decal.setAttribute("fill",colors[i]||"none");
+      };
+      paint();
+      action("▤ locker","Open locker 104 and check the timetable",[0,250,30,216],()=>activity("Locker 104","blue",({add,card,text,button})=>{
+        text(hint(),"font-style:italic;color:#d9e8fc");
+        const sheet=add(card,"div","background:#fff0c8;color:#263752;padding:11px 14px;border-radius:4px;box-shadow:0 4px 0 #0002;margin:14px 0;transform:rotate(-1deg)");
+        for(const [label,hours] of [["Room 104","Morning"],["Cafeteria","11:30 – 12:30"],["Room 104","12:30 – 3:00"]]){
+          const row=add(sheet,"div","display:flex;justify-content:space-between;border-bottom:1px solid #63799050;padding:6px 0");
+          add(row,"b","",label);add(row,"span","",hours);
+        }
+        const msg=text("Pick a sticker for the locker door.");
+        msg.setAttribute("role","status");
+        const row=add(card,"div","display:flex;gap:7px");
+        const keys=[...icons,"Clear"].map((icon,i)=>{
+          const b=button(row,icon,()=>{
+            save(stickerKey,String(i));paint();sync();
+            msg.textContent=i===3?"The door is bare again.":"You smooth the sticker onto the blue paint.";
+          },"flex:1;min-width:0;padding:5px;color:"+(colors[i]||"#fff")+";font-size:"+(i===3?14:23)+"px");
+          b.setAttribute("aria-label",["Star","Moon","Heart","Clear sticker"][i]);return b;
+        });
+        function sync(){keys.forEach((k,i)=>{const selected=Number(read(stickerKey))===i;k.setAttribute("aria-pressed",selected);k.style.background=selected?"#486382":"#ffffff10";});}
+        sync();
+      }));
+    }
+    if(room==="classroom"){
+      const solvedKey="ao3-hh-circuit-date";
+      const bulb=A("circle",{cx:100,cy:281,r:4.2,fill:"#ffdf74","pointer-events":"none"});
+      const glow=A("circle",{cx:100,cy:281,r:10,fill:"#ffe57e",opacity:.22,"pointer-events":"none"});
+      const star=A("text",{x:249,y:295,"font-size":15,fill:"#ffdf74","pointer-events":"none"});
+      star.textContent="★";
+      const light=()=>{for(const n of [bulb,glow,star])n.style.display=read(solvedKey)===hkPrague().date?"":"none";};
+      light();
+      action("⚡ circuits","Complete the chalkboard circuit",[79,224,202,105],()=>activity("Light the bulb","board",ui=>circuit(ui,sv,()=>{
+        save(solvedKey,hkPrague().date);light();
+      })));
+      if(!empty)action("✉ pass a note","Pass a note between desks",[112,457,200,65],()=>activity("Pass a note","paper",({text,choose,play})=>{
+        text("Mike has folded a page into a tiny square. What should he write to Will?");
+        choose([
+          ["Draw a dragon in the margin",["A dragon is guarding the homework. Send help.","I gave him a pencil. He’s doing it for us.","Can he do fractions?"]],
+          ["A plan for after school",["Race you to the bike rack after school?","Winner picks the movie?","Deal. I’m hiding your shoes."]],
+          ["A secret signal",["Two taps means look over here.","What does one tap mean?","I forgot. I just wanted you to look over here."]]
+        ],([note,reply,last])=>play([
+          ["n","A folded note lands on Will’s desk. “"+note+"”",{prop:["noteA"],fly:"ba",a:{head:[0,4,0]}}],
+          ["n","Will hides a smile behind his hand and scribbles on the back.",{prop:["pencilA","sheetA"],a:{busy:true}}],
+          ["n","The note comes back. “"+reply+"”",{fly:"ab",prop:["noteB"],a:{busy:false,turn:1}}],
+          ["m",last,{hearts:2,b:{turn:-1}}]
+        ]));
+      }));
+    }
+    if(room==="dining"){
+      if(!empty)action("↔ lunch trade","Share something from their trays",[108,471,145,42],()=>activity("Lunch trade","blue",({text,choose,play})=>{
+        text("Two trays, four tots each, and a very serious negotiation.");
+        choose([
+          ["Slide Mike’s pudding to Will",[
+            ["n","Mike nudges his pudding cup over the crack between their trays.",{food:{a:{pudding:2},b:{pudding:0}}}],
+            ["w","Both of them? What do you want for it?",{a:{mood:"o"}}],
+            ["m","The corner of your sandwich. The one you cut into a triangle."],
+            ["n","Will cuts him the bigger half.",{food:{b:{sandwich:1}},hearts:2}]
+          ]],
+          ["Flick a tot to Mike",[
+            ["n","Will takes aim. A single tot sails neatly over Mike’s milk.",{toss:"ab",food:{a:{tots:3},b:{tots:5}}}],
+            ["m","Ten points. Do it again.",{b:{mood:"grin"}}],
+            ["w","You’re just trying to get all my tots.",{a:{mood:"smirk"},jig:true}]
+          ]],
+          ["Roll for the last tot",null]
+        ],beats=>{
+          if(beats){play(beats);return;}
+          const roll=1+Math.floor(Math.random()*20),win=roll>=11;
+          play([
+            ["w","Eleven or higher and the last one’s yours.",{table:["die"],food:{a:{tots:1},b:{tots:0}}}],
+            ["n","Mike rolls "+(roll===20?"a natural 20!":roll===1?"a 1. The die lands in the gravy.":"a "+roll+"."),{jig:true}],
+            [win?"m":"w",win?"Behold. My kingdom of one potato.":"Sorry. House rules.",win?{toss:"ab",food:{a:{tots:0},b:{tots:1}}}:{a:{mood:"grin"}}],
+            ["n","They split it down the middle anyway.",{table:[],food:{a:{tots:0},b:{tots:0}},hearts:2}]
+          ]);
+        });
+      }));
+      action("¢ lunch money","Count out exact change at the menu",[96,182,168,82],()=>activity("Lunch money","blue",change));
+    }
+    return {hint,navigate,hotspot};
+  }
+  function circuit({add,card,text,button},sv,complete){
+    text("Turn the six wire pieces to connect the battery to the bulb.");
+    const board=add(card,"div","position:relative;width:100%;aspect-ratio:300/205;margin:10px auto");
+    const art=sv("svg",{viewBox:"0 0 300 205",width:"100%",height:"100%","aria-hidden":"true",style:"display:block;position:absolute;inset:0"},board);
+    const wire=sv("path",{d:"M15 47H45 M255 117H282V186H163 M137 186H15V47",fill:"none",stroke:"#cee5da","stroke-width":4,"stroke-linejoin":"round"},art);
+    sv("path",{d:"M137 171V201 M149 178V194 M149 186H163",stroke:"#fff3ba","stroke-width":4},art);
+    sv("text",{x:119,y:180,fill:"#fff3ba","font-size":15},art).textContent="+";
+    const glow=sv("circle",{cx:282,cy:152,r:18,fill:"#ffe57c",opacity:0},art);
+    const lamp=sv("circle",{cx:282,cy:152,r:12,fill:"#214538",stroke:"#fff6cf","stroke-width":2.5},art);
+    sv("path",{d:"M274 144L290 160 M274 160L290 144",stroke:"#b39858","stroke-width":2.5},art);
+    const grid=add(board,"div","position:absolute;left:15%;top:5.85366%;width:70%;height:68.29268%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr)");
+    // Each elbow starts pointing up and right. Follow the wire from the
+    // left terminal, lighting only pieces connected to the battery.
+    const path=[0,3,4,1,2,5],goal=[2,1,2,0,3,0],turns=[],tiles=[];
+    const status=text("","min-height:2.8em;color:#ffdf91");
+    status.setAttribute("role","status");
+    let moves=0,won=false;
+    const paint=()=>{
+      let connected=0;
+      while(connected<6&&turns[path[connected]]===goal[path[connected]])connected++;
+      won=connected===6;
+      tiles.forEach(({b,g,line},i)=>{
+        const powered=path.indexOf(i)<connected;
+        b.setAttribute("aria-label",["Top","Bottom"][Math.floor(i/3)]+" wire "+(i%3+1)+", "+["up and right","right and down","down and left","left and up"][turns[i]]+(powered?", connected":""));
+        g.setAttribute("transform","rotate("+turns[i]*90+" 35 35)");
+        line.setAttribute("stroke",powered?"#ffdb6b":"#e7f2e5");
+        b.style.background=powered?"#ffdb6b22":"#ffffff08";
+        b.disabled=won;
+      });
+      wire.setAttribute("stroke",won?"#ffdb6b":"#cee5da");
+      lamp.setAttribute("fill",won?"#ffef9f":"#214538");glow.setAttribute("opacity",won ? .37 : 0);
+      status.textContent=won?"It lights up! You earned a gold star on the board.":connected+" of 6 connected · "+moves+(moves===1?" turn":" turns");
+      hint.disabled=won;hint.style.opacity=won?".5":"1";
+      if(won){complete();again.focus({preventScroll:true});}
+    };
+    const reset=()=>{
+      moves=0;
+      for(let i=0;i<6;i++)turns[i]=(goal[i]+1+Math.floor(Math.random()*3))%4;
+      paint();
+    };
+    for(let i=0;i<6;i++){
+      const b=button(grid,"",()=>{turns[i]=(turns[i]+1)%4;moves++;paint();},"padding:0;min-height:0;min-width:0;touch-action:manipulation;border:0;box-shadow:inset 0 0 0 1px #d1e4ce55");
+      const tile=sv("svg",{viewBox:"0 0 70 70",width:"100%",height:"100%",style:"display:block","aria-hidden":"true"},b);
+      const g=sv("g",{},tile);
+      const line=sv("path",{d:"M35 0V26Q35 35 44 35H70","stroke-width":6,fill:"none"},g);
+      tiles.push({b,g,line});
+    }
+    const row=add(card,"div","display:flex;gap:8px");
+    const hint=button(row,"Hint",()=>{
+      const i=path.find(j=>turns[j]!==goal[j]);
+      if(i==null)return;
+      status.textContent="Turn the highlighted wire until it points "+["up and right.","right and down.","down and left.","left and up."][goal[i]];
+      tiles[i].b.style.background="#df987757";tiles[i].b.focus({preventScroll:true});
+    },"flex:1");
+    const again=button(row,"New circuit",reset,"flex:1");
+    reset();
+  }
+  function change({card,add,text,button}){
+    text("The lunch special costs $1.25. Can you pay exactly with five coins?");
+    const status=text("","font-size:19px;color:#ffe098;min-height:2.8em");
+    status.setAttribute("role","status");
+    const row=add(card,"div","display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px auto;max-width:290px");
+    let total=0,count=0;
+    const coins=[50,25,10,5,50,10,25,5].map(v=>button(row,v+"¢",e=>{
+      const b=e.currentTarget;b.disabled=true;b.style.opacity=".32";total+=v;count++;paint();
+    },"color:#344256;background:linear-gradient(140deg,#fcf7e6,#b5c3c6);border:4px double #808b8e;border-radius:50%;aspect-ratio:1;padding:0;font-weight:bold;min-width:0"));
+    function paint(){
+      const done=count===5||total>125,win=count===5&&total===125;
+      status.textContent="$"+(total/100).toFixed(2)+" · "+count+"/5 coins"+(win?" — Exact change! Enjoy your lunch.":done?" — Try a different handful.":"");
+      if(done)coins.forEach(b=>b.disabled=true);
+    }
+    button(card,"Put the coins back",()=>{coins.forEach(b=>{b.disabled=false;b.style.opacity="1";});count=total=0;paint();},"width:100%");
+    paint();
+  }
+  return {enter,mount,clock,where,follow,places};
+};
+
 // hawkins-high.js — 🏫 Hawkins High, the school from the street (openHawkinsHigh).
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["hawkins-high"] = function (ctx) {
@@ -31801,11 +32185,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // the live values roll over by themselves if you stay (a new hour, or an override running out)
     hkEnvWatch(box, (t, w) => { if (t !== tI || w !== wxI) { const wc = w !== wxI; tI = t; wxI = w; if (wc) paintWeather(); applyTime(false); } });
 
-    // the main door: an invisible tap area over the glass doors (added last so nothing sits on top of it); it fades through black into the hallway
+    const day=ctx.lib["school-day"];
+    let entering=false;
+    const enterSchool=()=>{
+      if(entering||gone)return;
+      entering=true;
+      bfFade(sh,opts.arrival?day.follow:openHawkinsHighHall);
+    };
+    if(day.where()&&!opts.arrival)pill("🔍 find them","Go straight to Will and Mike",()=>{if(!entering){entering=true;bfFade(sh,day.follow);}});
+    // The main door always lets a visitor explore the hall.
     {
       const hit = R(146, 322, 68, 46, "transparent", { "pointer-events": "all" });
       hit.style.cursor = "pointer"; hit.setAttribute("role", "button"); hit.setAttribute("aria-label", "Go in through the main door");
-      hit.addEventListener("click", () => bfFade(sh, () => openHawkinsHighHall()));
+      hit.addEventListener("click",enterSchool);
     }
 
     field.appendChild(svg);
@@ -31815,6 +32207,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     // ── THE ARRIVAL (openHawkinsHigh({ arrival: true }), after the bike ride): Will and Mike roll up to the bike rack, leave their bikes, walk up the walkway and go in through the doors ──
     // Everything is drawn small, in this scene's own units, on top of the finished picture (dimmed with the hour), moved by the Web Animations API; the caption tells it, and at the doors the scene fades into the hall.
+    if(opts.arrival&&reduce)sh.later(enterSchool,300);
     if (opts.arrival && !reduce) {
       const dimK = { night: 0.55, dusk: 0.78, dawn: 0.85, day: 1 }[HK_TIMES[tI].name] || 1;
       const ag = A("g", { "pointer-events": "none" }); ag.style.filter = `brightness(${dimK})`;
@@ -31876,8 +32269,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }, 3900);
       sh.later(() => say("Up the walk to the front doors."), 7800);
       sh.later(() => { walkers.forEach(g => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: "forwards" })); say("The doors swing shut behind them."); }, 9400);
-      sh.later(() => bfFade(sh, () => openHawkinsHighHall()), 10300);
-      pill("\u23ED skip", "Go straight in", () => bfFade(sh, () => openHawkinsHighHall()));
+      sh.later(enterSchool,10300);
+      pill("\u23ED skip", "Go straight in",enterSchool);
     }
     document.body.appendChild(sh.back);
   }
@@ -31994,7 +32387,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const { sv, rnd, anim, el } = sh.kit;
     const { box, sub, field, caption, pill, close, later } = sh;
     const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const preview = !!window.__ao3HhPreview, asleep = !preview && hkSleep.get(), here = preview || (!asleep && hkWhere.school()), empty = !here;      // Will and Mike are in the hall only on a school day, between breakfast and three
+    const day=ctx.lib["school-day"], visit=day.enter(sh,"hall"), {empty,asleep}=visit;
+    let drawClock;
     const say = t => { caption.textContent = t; };
     let leaving = false, tid = 0;
     sub.textContent = "hawkins · the high school · main hall";
@@ -32208,10 +32602,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       A("rect", { x: 160, y: 252, width: 40, height: 11, fill: "#2a1416", rx: 1.5 });                           // the exit sign
       A("rect", { x: 161.5, y: 253.5, width: 37, height: 8, fill: "#ff4a3a", rx: 1, opacity: 0.9 });
       A("text", { x: 180, y: 260.4, "font-size": 6.4, "text-anchor": "middle", fill: "#fff2e8", "font-family": "Arial,sans-serif", "font-weight": 700, "letter-spacing": 0.8 }).textContent = "EXIT";
-      A("circle", { cx: 180, cy: 236, r: 11, fill: "#f4efe0", stroke: "#4a4636", "stroke-width": 1.6 });         // the round clock (ten past eight)
+      A("circle", { cx: 180, cy: 236, r: 11, fill: "#f4efe0", stroke: "#4a4636", "stroke-width": 1.6 });         // the round clock
       A("circle", { cx: 180, cy: 236, r: 14, fill: "none", stroke: "#8a8268", "stroke-width": 0.8, opacity: 0.5 });
-      line([180, 236], [180, 228.5], { stroke: "#2a2630", "stroke-width": 1.4 });
-      line([180, 236], [186, 238.4], { stroke: "#2a2630", "stroke-width": 1 });
+      drawClock=day.clock(A,236);
       for (let h = 0; h < 12; h++) { const a = h / 12 * Math.PI * 2; line([180 + Math.sin(a) * 9, 236 - Math.cos(a) * 9], [180 + Math.sin(a) * 10, 236 - Math.cos(a) * 10], { stroke: "#4a4636", "stroke-width": 0.7 }); }
       A("rect", { x: 128, y: 221, width: 104, height: 0, fill: "none" });
     }
@@ -32324,29 +32717,32 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if (patch.jig && !reduce) KEYS.forEach(k => [FIG[k].r1, FIG[k].r2].forEach(n => { try { n.animate([{ transform: "translateY(0)" }, { transform: "translateY(-4px)" }, { transform: "translateY(0)" }, { transform: "translateY(-2px)" }, { transform: "translateY(0)" }], { duration: 520, easing: "ease-out" }); } catch {} }));
       if (patch.hearts) puff(patch.hearts);
     };
-    let mi = 0, bi = 0, playing = false;
-    const readTime = t => 2600 + t.length * 48;
-    const start = () => { KEYS.forEach(k => { PS[k] = Object.assign({}, HH_BASE[k]); drawFig(k, PS[k]); }); };
-    const step = () => {
+    let mi=0,bi=0,departing=false;
+    const readTime=t=>Math.min(6200,1600+t.length*39);
+    const depart=()=>{
+      if(empty||leaving||departing)return;
+      departing=true;clearTimeout(tid);hideBubble();
+      say("The bell rings. Mike holds the door to Room 104 for Will.");
+      tid=setTimeout(()=>controls.navigate(day.follow),reduce?450:1550);
+    };
+    const next=()=>{
+      if(empty||departing||leaving)return;
       clearTimeout(tid);
-      const M = HH_MOMENTS[mi];
-      if (bi >= M.beats.length) { playing = false; hideBubble(); say("The moment settles. Tap either of them for another."); tid = setTimeout(another, reduce ? 6000 : 13000); return; }
-      const [who, text, patch0] = M.beats[bi++];
-      setPose(patch0 || {});
-      if (who === "n") { hideBubble(); say(text); } else speak(who, text);
-      tid = setTimeout(step, readTime(text));
+      const beats=HH_MOMENTS[mi].beats;
+      if(bi>=beats.length){depart();return;}
+      const [who,text,patch]=beats[bi++];
+      setPose(patch||{});
+      if(who==="n"){hideBubble();say(text);}else speak(who,text);
+      tid=setTimeout(next,readTime(text));
     };
-    const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(HH_KEY, String(mi)); } catch {} say("The main hall: Will and Mike in the aisle, in no hurry at all."); tid = setTimeout(step, reduce ? 300 : 1100); };
-    const NOBODY = asleep
-      ? ["The main hall. Nobody about: Will and Mike are fast asleep " + hkSleep.up() + ".", "Lockers, buzzing lights, and an empty corridor. Both boys are asleep."]
-      : ["The main hall. Lockers, buzzing lights, and nobody about.", "An empty corridor. Somewhere a locker door ticks as it cools down."];
-    let nEmpty = 0;
-    const another = () => {
-      if (empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; }
-      const n = HH_MOMENTS.length; let k = Math.floor(Math.random() * (n - 1)); if (k >= mi) k++; play(k);
+    const play=i=>{
+      mi=i;
+      KEYS.forEach(k=>{PS[k]={...HH_BASE[k]};drawFig(k,PS[k]);});
+      try{localStorage.setItem(HH_KEY,String(i));}catch{}
+      say("One last stop at the lockers before class.");
+      tid=setTimeout(next,reduce?300:1000);
     };
-    const next = () => { if (empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
-    sh.onClose = () => { clearTimeout(tid); hideBubble(); };
+    sh.onClose = () => { leaving=true; clearTimeout(tid); hideBubble(); };
     let first = Math.floor(Math.random() * HH_MOMENTS.length);
     try { const last = parseInt(localStorage.getItem(HH_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < HH_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (HH_MOMENTS.length - 1))) % HH_MOMENTS.length; } catch {}
     if (empty) [bodyL, armL, heartsG].forEach(n => n.setAttribute("display", "none"));
@@ -32362,18 +32758,29 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hhh-side)", "pointer-events": "none" });
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hhh-vig)", "pointer-events": "none" });
 
+    if(!empty){
+      pill("💬 next","Hear the next line sooner",next);
+      pill("→ class","Skip to class",depart);
+    }
+    const controls=day.mount(visit,{A,say,drawClock,
+      pause:()=>clearTimeout(tid),
+      resume:()=>{
+        if(empty){say(controls.hint());return;}
+        tid=setTimeout(departing?()=>controls.navigate(day.follow):next,departing?500:2500);
+      }
+    });
     // classroom door 104, the first one on the left wall, leads into the classroom: an invisible tap area over it (added last)
     {
       const hit = poly(wq(-1, 0.33 - 0.012, 0.44 + 0.012, -62, 300), { fill: "transparent" });
       hit.style.cursor = "pointer"; hit.setAttribute("role", "button"); hit.setAttribute("aria-label", "Go into the classroom");
-      hit.addEventListener("click", () => bfFade(sh, () => openHawkinsHighClassroom()));
+      controls.hotspot(hit,"Go into Room 104",()=>controls.navigate(openHawkinsHighClassroom));
     }
 
     // the double doors at the far end lead into the dining hall: an invisible tap area over them (added last)
     {
       const hit = A("rect", { x: 133, y: 264, width: 94, height: BK.bot - 264, fill: "transparent", "pointer-events": "all" });
       hit.style.cursor = "pointer"; hit.setAttribute("role", "button"); hit.setAttribute("aria-label", "Go into the dining hall");
-      hit.addEventListener("click", () => bfFade(sh, () => openHawkinsHighDining()));
+      controls.hotspot(hit,"Go into the cafeteria",()=>controls.navigate(openHawkinsHighDining));
     }
 
     // Will and Mike: tap either for the next line (invisible areas added after the doors' so they win where they overlap)
@@ -32385,12 +32792,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     });
 
     field.appendChild(svg); field.appendChild(ov);
-    if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", () => { if (empty) { next(); return; } another(); }); }
-    if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
+    pill("Room 104","Enter the classroom",()=>controls.navigate(openHawkinsHighClassroom));
+    pill("Cafeteria","Enter the cafeteria",()=>controls.navigate(openHawkinsHighDining));
     pill("\u{1F3EB} outside", "Back out through the front doors", () => { close(); openHawkinsHigh(); });
     pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
     document.body.appendChild(sh.back);
-    if (empty) say(asleep ? "The main hall. Lockers, buzzing lights, and nobody about: Will and Mike are fast asleep " + hkSleep.up() + "." : "The main hall. Lockers, buzzing lights, and nobody about." + hkWhere.hint());
+    if(empty)say(controls.hint());
     else play(first);
   }
 
@@ -32529,7 +32936,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const { sv, rnd, anim, el } = sh.kit;
     const { box, sub, field, caption, pill, close, later } = sh;
     const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const preview = !!window.__ao3HhPreview, asleep = !preview && hkSleep.get(), here = preview || (!asleep && hkWhere.school()), empty = !here;      // Will and Mike are in class only on a school day, between breakfast and three
+    const day=ctx.lib["school-day"], visit=day.enter(sh,"classroom"), {empty,asleep}=visit;
+    let drawClock;
     const say = t => { caption.textContent = t; };
     let leaving = false, tid = 0;
     sub.textContent = "hawkins · the high school · classroom";
@@ -32682,7 +33090,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       A("rect", { x: 236, y: 321, width: 22, height: 6, fill: "#3a3a42", rx: 1.5 });                           // the eraser
       A("rect", { x: 236, y: 321, width: 22, height: 2, fill: "#b8b4a0", opacity: 0.6 });
       A("circle", { cx: 180, cy: 207, r: 10, fill: "#f4efe0", stroke: "#4a4636", "stroke-width": 1.6 });         // the clock
-      line([180, 207], [180, 199.5], { stroke: "#2a2630", "stroke-width": 1.4 }); line([180, 207], [185, 210], { stroke: "#2a2630", "stroke-width": 1 });
+      drawClock=day.clock(A,207);
       for (let h = 0; h < 12; h++) { const a = h / 12 * Math.PI * 2; line([180 + Math.sin(a) * 8.2, 207 - Math.cos(a) * 8.2], [180 + Math.sin(a) * 9.2, 207 - Math.cos(a) * 9.2], { stroke: "#4a4636", "stroke-width": 0.6 }); }
       A("rect", { x: 92, y: 192, width: 176, height: 5, fill: "#efe6c8", rx: 2.5 });                            // the rolled-up map
       A("rect", { x: 88, y: 193, width: 4, height: 3, fill: "#6a5238" }); A("rect", { x: 268, y: 193, width: 4, height: 3, fill: "#6a5238" });
@@ -32760,7 +33168,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     let k = 0, seatG = null;
     const seatChairs = [];                                                                                    // the two seated boys' chairs, drawn into `seatG` once the boys are in it
     [0.78, 0.60, 0.42, 0.22].forEach(t => {
-      [-0.56, 0, 0.56].forEach(u => { const sit = t === SEAT_T && (u === SEAT_U.a || u === SEAT_U.b); deskAt(u, t, k++, sit ? () => shins(u) : null, sit ? seatChairs : null); });
+      [-0.56, 0, 0.56].forEach(u => { const sit = !empty && t === SEAT_T && (u === SEAT_U.a || u === SEAT_U.b); deskAt(u, t, k++, sit ? () => shins(u) : null, sit ? seatChairs : null); });
       if (t === SEAT_T) seatG = A("g", {});
     });
 
@@ -32884,12 +33292,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if (patch.jig && !reduce) KEYS.forEach(key => [FIG[key].r1].forEach(n => { try { n.animate([{ transform: "translateY(0)" }, { transform: "translateY(-3px)" }, { transform: "translateY(0)" }, { transform: "translateY(-1.5px)" }, { transform: "translateY(0)" }], { duration: 520, easing: "ease-out" }); } catch {} }));
       if (patch.hearts) puff(patch.hearts);
     };
-    let mi = 0, bi = 0, playing = false;
+    let mi = 0, bi = 0, playing = false, activityBeats=null;
     const readTime = t => 2600 + t.length * 48;
     const start = () => { PROPS = []; drawProps([]); KEYS.forEach(key => { PS[key] = Object.assign({}, BASE[key]); drawFig(key, PS[key]); }); };
     const step = () => {
+      if(leaving)return;
       clearTimeout(tid);
-      const M = HC_MOMENTS[mi];
+      const M = activityBeats||HC_MOMENTS[mi];
       if (bi >= M.beats.length) { playing = false; hideBubble(); say("The moment settles. Tap either of them for another."); tid = setTimeout(another, reduce ? 6000 : 13000); return; }
       const [who, t0, patch0] = M.beats[bi++], text = typeof t0 === "function" ? t0(kind) : t0;
       const patch = Object.assign({}, patch0 || {});
@@ -32902,7 +33311,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if (who === "n") { hideBubble(); say(text); } else speak(who, text);
       tid = setTimeout(step, readTime(text));
     };
-    const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(HC_KEY, String(mi)); } catch {} say("The classroom: Will and Mike in the second row, pencils out."); tid = setTimeout(step, reduce ? 300 : 1100); };
+    const play = (i,beats=null) => { activityBeats=beats?{beats}:null; if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); if(beats){step();return;} try { localStorage.setItem(HC_KEY, String(mi)); } catch {} say("The classroom: Will and Mike in the second row, pencils out."); tid = setTimeout(step, reduce ? 300 : 1100); };
     const NOBODY = asleep
       ? ["The classroom. Nobody here: Will and Mike are fast asleep " + hkSleep.up() + ".", "Chairs pushed in, chalk dust in the light. Both boys are asleep."]
       : ["A classroom. Chalk dust in the light, chairs pushed in, nobody here.", "An empty classroom. One of the tubes buzzes, and nobody minds."];
@@ -32912,7 +33321,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const n = HC_MOMENTS.length; let j = Math.floor(Math.random() * (n - 1)); if (j >= mi) j++; play(j);
     };
     const next = () => { if (empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
-    sh.onClose = () => { clearTimeout(tid); hideBubble(); };
+    sh.onClose = () => { leaving=true; clearTimeout(tid); hideBubble(); };
     let first = Math.floor(Math.random() * HC_MOMENTS.length);
     try { const last = parseInt(localStorage.getItem(HC_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < HC_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (HC_MOMENTS.length - 1))) % HC_MOMENTS.length; } catch {}
     if (empty) { seatG.setAttribute("display", "none"); heartsG.setAttribute("display", "none"); }
@@ -32927,11 +33336,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     field.appendChild(svg); field.appendChild(ov);
     if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", () => { if (empty) { next(); return; } another(); }); }
-    if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
+    const controls=day.mount(visit,{A,say,drawClock,
+      pause:()=>clearTimeout(tid),
+      resume:()=>{if(empty)say(controls.hint());else tid=setTimeout(playing?step:another,playing?2600:6000);},
+      story:beats=>play(mi,beats)
+    });
     pill("\u{1F6AA} hallway", "Back out to the hallway", () => { leaving = true; close(); openHawkinsHighHall(); });
     pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { leaving = true; close(); world.openHawkins(); });
     document.body.appendChild(sh.back);
-    if (empty) say(asleep ? "The classroom. Nobody here: Will and Mike are fast asleep " + hkSleep.up() + "." : "A classroom. Chalk dust in the light, chairs pushed in, nobody here." + hkWhere.hint());
+    if(empty)say(controls.hint());
     else play(first);
   }
 
@@ -33053,10 +33466,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const { sv, rnd, anim, el } = sh.kit;
     const { box, sub, field, caption, pill, close, later } = sh;
     const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const preview = !!window.__ao3HhPreview, asleep = !preview && hkSleep.get(), empty = !preview && (asleep || !hkWhere.school());
+    const day=ctx.lib["school-day"], visit=day.enter(sh,"dining"), {empty,asleep}=visit;
+    let drawClock;
     const say = t => { caption.textContent = t; };
     let leaving = false, tid = 0;
-    sub.textContent = "hawkins · the high school · dining hall";
+    sub.textContent = "hawkins · the high school · cafeteria";
     caption.textContent = "The dining hall. Long tables, tall windows, and room to spare.";
     caption.style.padding = "6px 12px"; caption.style.minHeight = "0"; caption.style.fontSize = "11.5px";
     hmSteadyCaption(sh);
@@ -33190,7 +33604,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // ── the far wall: menu board, clock, pass-through, serving counter ──
     {
       A("circle", { cx: 180, cy: 162, r: 11, fill: "#f4efe0", stroke: "#4a4636", "stroke-width": 1.8 });          // the round clock
-      line([180, 162], [180, 154], { stroke: "#2a2630", "stroke-width": 1.5 }); line([180, 162], [186, 165], { stroke: "#2a2630", "stroke-width": 1.1 });
+      drawClock=day.clock(A,162);
       for (let h = 0; h < 12; h++) { const a = h / 12 * Math.PI * 2; line([180 + Math.sin(a) * 9, 162 - Math.cos(a) * 9], [180 + Math.sin(a) * 10, 162 - Math.cos(a) * 10], { stroke: "#4a4636", "stroke-width": 0.7 }); }
       A("rect", { x: 98, y: 184, width: 164, height: 78, fill: "#6a5238", rx: 2 });
       A("rect", { x: 102, y: 188, width: 156, height: 70, fill: "#262b30" });
@@ -33312,7 +33726,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     let bodyL = null, armL = null, foodL = null, heartsG = null, kit = null;
     const FOOD0 = { a: { tots: 4, pudding: 1, milk: 1, sandwich: 0 }, b: { tots: 4, pudding: 1, milk: 1, sandwich: 0 } };
     let FOOD = null, ON = [];
-    if (!empty) {
+    if(empty)table(-0.5,0.5,0.11,1);
+    else {
       table(-0.5, 0.5, 0.11, 1, () => {
         bodyL = A("g", {});
         KEYS.forEach(k => {
@@ -33397,28 +33812,29 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if (patch.jig && !reduce) KEYS.forEach(k => [FIG[k].r1, FIG[k].r2].forEach(n => { try { n.animate([{ transform: "translateY(0)" }, { transform: "translateY(-3px)" }, { transform: "translateY(0)" }], { duration: 420, easing: "ease-out" }); } catch {} }));
       if (patch.hearts) puff(patch.hearts);
     };
-    let mi = 0, bi = 0, playing = false;
+    let mi = 0, bi = 0, playing = false, activityBeats=null;
     const readTime = t => 2600 + t.length * 48;
     const step = () => {
+      if(leaving)return;
       clearTimeout(tid);
-      const M = HD_MOMENTS[mi];
+      const M = activityBeats||HD_MOMENTS[mi];
       if (bi >= M.beats.length) { playing = false; hideBubble(); say("The moment settles. Tap either of them for another."); tid = setTimeout(another, reduce ? 6000 : 13000); return; }
       const [who, text, patch] = M.beats[bi++];
       setPose(patch || {});
       if (who === "n") { hideBubble(); say(text); } else speak(who, text);
       tid = setTimeout(step, readTime(text));
     };
-    const play = i => {
+    const play = (i,beats=null) => { activityBeats=beats?{beats}:null;
       clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble();
       FOOD = { a: Object.assign({}, FOOD0.a), b: Object.assign({}, FOOD0.b) }; ON = []; drawFood();
       KEYS.forEach(k => { PS[k] = Object.assign({}, BASE[k]); drawFig(k); });
-      try { localStorage.setItem(HD_KEY, String(mi)); } catch {}
+      if(beats){step();return;} try { localStorage.setItem(HD_KEY, String(mi)); } catch {}
       say("Lunch. Will and Mike have the table up front to themselves.");
       tid = setTimeout(step, reduce ? 300 : 1100);
     };
     const another = () => { let k = Math.floor(Math.random() * (HD_MOMENTS.length - 1)); if (k >= mi) k++; play(k); };
     const next = () => { if (playing) step(); else another(); };
-    sh.onClose = () => { clearTimeout(tid); hideBubble(); };
+    sh.onClose = () => { leaving=true; clearTimeout(tid); hideBubble(); };
 
     // ── a soft shade into the corners and down the walls ──
     A("rect", { x: 0, y: 51, width: VW, height: 548, fill: "url(#hhd-side)", "pointer-events": "none" });
@@ -33433,11 +33849,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     field.appendChild(svg); field.appendChild(ov);
     if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); }
-    else pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
+    const controls=day.mount(visit,{A,say,drawClock,
+      pause:()=>clearTimeout(tid),
+      resume:()=>{if(empty)say(controls.hint());else tid=setTimeout(playing?step:another,playing?2600:6000);},
+      story:beats=>play(mi,beats)
+    });
     pill("\u{1F6AA} hallway", "Back out to the hallway", () => { close(); openHawkinsHighHall(); });
     pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { close(); world.openHawkins(); });
     document.body.appendChild(sh.back);
-    if (empty) say(asleep ? "The dining hall is dark and quiet: Will and Mike are fast asleep " + hkSleep.up() + "." : "The dining hall. Long tables, tall windows, and room to spare." + hkWhere.hint());
+    if(empty)say(controls.hint());
     else {
       let first = Math.floor(Math.random() * HD_MOMENTS.length);
       try { const last = parseInt(localStorage.getItem(HD_KEY), 10); if (last >= 0 && last < HD_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (HD_MOMENTS.length - 1))) % HD_MOMENTS.length; } catch {}
