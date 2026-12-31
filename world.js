@@ -16730,7 +16730,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     // Bedtime care stays in this screen. The old single socks value still describes a completed pair.
     const closeUp = () => askingHug || tool === "towel" || tool === "cream" || tool === "balm" || act === "press" || act === "soft";
     const pinned = () => tool === "towel" || tool === "cream";
-    const lotionSpots = () => [[-8.8, -17.9], [8.8, -17.9], [0, spa?.band ? -26.9 : -31.4]];
+    const spots = [[-8.8, -17.9], [8.8, -17.9], [0, -31.4]];
     let cream = [0, 0, 0], balmStart = null, drag = null, carePointer = null, wiggle = 0, danced = false;
     // One independent roll when each activity is reached. The results travel
     // with this bedtime, so reopening the room or changing outfits can't reroll them.
@@ -16792,15 +16792,81 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const footBit = side => side < 0 ? 1 : 2;
     const footColour = side => st.sockMask == null ? st.socks || (st.showered ? 0 : 1)
       : st.sockMask & footBit(side) ? sockTint(side) : 0;
-    const careFace = (h, root) => {
-      if (pinned() && !spa?.wrap && !spa?.band) {
+    // The clips use Will’s usual hair. Only the fringe moves, as it does
+    // when his hair is pinned up for face washing.
+    const clipStyles={
+      "Pink bows":{base:"#ffb3cb",edge:"#973e62",line:"“Can you make the bows match?”"},
+      "Daisies":{base:"#90d6bb",edge:"#396c62",line:"“It’s like a tiny garden up there.”"},
+      "Stars":{base:"#9baef5",edge:"#48548d",line:"“I’ve got two wishes now.”"},
+      "Bunnies":{base:"#f7b2c0",edge:"#984d68",line:"“Look at their little ears.”"},
+      "Berries":{base:"#ffcbb9",edge:"#ae515b",line:"“Can we do the strawberry mask too?”"},
+      "Butterflies":{base:"#cbb1f6",edge:"#684589",line:"He tilts his head. “Did they move?”"}
+    };
+    const hairClips=(parent,name,preview=false)=>{
+      const {base,edge}=clipStyles[name];
+      const pair=sv("g",{class:"wr-clips spa-clips","data-hair-clips":name,"pointer-events":"none",
+        "stroke-linecap":"round","stroke-linejoin":"round"},parent);
+      for(const side of [-1,1]){
+        const half=sv("g",{transform:"scale("+side+" 1)"},pair);
+        const pin=sv("g",{transform:preview?"translate(8 0) rotate(19)":"translate(11.9 -35.2) rotate(29)"},half);
+        const line=(parent,d,stroke,w)=>sv("path",{d,fill:"none",stroke,"stroke-width":w},parent);
+        const bar="M-5.8 -.1Q-5.8 -1.65 -4 -1.75L4.1 -1.44Q6 -1.4 6 0Q6 1.5 4 1.55L-4 1.8Q-5.8 1.75 -5.8 -.1Z";
+        sv("path",{d:bar,fill:"#341722",opacity:.34,transform:"translate(0 .55)"},pin);
+        sv("path",{d:bar,fill:base,stroke:edge,"stroke-width":.44},pin);
+        line(pin,"M-4.45 -.7L.4 -.59","#fff9ed",.56);
+        line(pin,"M-3.85 .49L.2 .4",edge,.43).setAttribute("opacity",.65);
+        const charm=sv("g",{transform:preview?"translate(2.65 0) rotate(-13)":"translate(2.65 0) rotate(-20)"},pin);
+        const shape=(d,fill,stroke=edge,w=.38)=>sv("path",{d,fill,stroke,"stroke-width":w},charm);
+        const oval=(cx,cy,rx,ry,fill,stroke="none",w=.32)=>sv("ellipse",{cx,cy,rx,ry,fill,stroke,"stroke-width":w},charm);
+        if(name==="Pink bows"){
+          shape("M-.6 .3L-2.7 3.6L-1.1 3.2L-.4 3.9L.25 1L1.3 3.85L2.1 3L3.3 3.15L.6 0Z","#e76b97");
+          shape("M0 -.35C-4.6 -4.55 -5.5 -2.35 -4.2 .93Q-3.7 2.98 -.2 .88Q4.35 3.15 4.42 .3C5.25 -3.58 3.1 -3.2 0 -.35Z","#ff9cbd");
+          line(charm,"M-3.72 -1.65Q-2.8 -1.83 -1.65 -.96M1.7 -1.03Q2.62 -1.92 3.68 -1.68","#ffe6ed",.57);
+          line(charm,"M-2.6 .37L-.7 .14M.9 .1L2.57 .38",edge,.31);
+          oval(0,0,1.12,1.29,"#ffcedc",edge);
+        }else if(name==="Daisies"){
+          for(let i=0;i<7;i++)oval(0,-2.14,1.22,1.92,"#fff9e8","#b78959",.22).setAttribute("transform","rotate("+i*360/7+")");
+          oval(0,0,1.61,1.58,"#ffbf43","#cb7935",.31);
+          oval(-.45,-.5,.57,.45,"#fff2a3");
+        }else if(name==="Stars"){
+          shape("M-.54 -3.82Q-.12 -4.65 .44 -3.84L1.52 -1.66L3.98 -1.31Q4.9 -1.14 4.1 -.39L2.27 1.23L2.78 3.61Q2.92 4.43 2.07 4.05L0 2.86L-2.23 3.97Q-3.02 4.29 -2.83 3.37L-2.38 1.08L-4.14 -.63Q-4.8 -1.36 -3.81 -1.52L-1.49 -1.77Z","#ffcf5e","#ae6535");
+          line(charm,"M-2.63 -.71L-.87 -.98L-.15 -2.56","#fff4b1",.62);
+          oval(1.7,1.86,.39,.39,"#fff3ba");
+          shape("M-5.5 -3.9L-5.1 -2.8L-4 -2.4L-5.1 -2.02L-5.5 -.9L-5.9 -2.02L-7 -2.4L-5.9 -2.8Z","#fff1ac","none");
+        }else if(name==="Bunnies"){
+          shape("M-2.62 -.96C-5 -5.52 -1.75 -7.52 -.72 -2.13Q0 -2.38 .72 -2.13C1.4 -7.68 5.41 -5.68 2.62 -.96C5.35 2.77 1.53 3.88 0 3.8C-3.54 3.92 -4.57 1.27 -2.62 -.96Z","#fff5e3","#a86460");
+          line(charm,"M-2.33 -4.35L-1.81 -2.47M2.42 -4.31L1.82 -2.51","#f59eaa",.84);
+          for(const d of [-1,1]){
+            oval(1.45*d,.65,.36,.48,"#572937");oval(2.1*d,1.59,.67,.43,"#ffb1b8");
+          }
+          line(charm,"M-.43 1.4Q0 1.85 .43 1.4","#a45c5c",.35);
+        }else if(name==="Berries"){
+          shape("M0 -2.9C4.9 -4 4.3 1.22 1.03 4.02Q0 4.86 -1.1 3.89C-4.32 1.01 -4.83 -3.86 0 -2.9Z","#f3566d","#982e46");
+          shape("M0 -2.83Q-2 -4.59 -3.08 -3.26L-1.73 -2.56L-3.3 -1.31Q-1.6 -1.06 -.54 -1.96L.18 -.66L.85 -2Q1.91 -1.09 3.27 -1.28L1.85 -2.65L3.07 -3.17Q2.17 -4.42 .63 -3.2L1.13 -4.41L.22 -4.6Z","#91ce83","#417249",.27);
+          for(const [x,y] of [[-1.99,-.09],[1.84,.12],[0,.54],[-1.11,1.84],[.97,2.1]])oval(x,y,.23,.4,"#fff2ab");
+          line(charm,"M-2.58 -.64L-2.68 .14","#ffdcd5",.44);
+        }else{
+          for(const d of [-1,1]){
+            const wing=sv("g",{transform:"scale("+d+" 1)"},charm);
+            sv("path",{d:"M0 .19C1.3 -4.03 5.69 -5.11 4.26 -1.08Q4.03 -.35 2.82 .21C5.78 2.88 1.76 5.92 0 .76Z",fill:"#cf9af6",stroke:edge,"stroke-width":.4},wing);
+            sv("ellipse",{cx:2.59,cy:-1.6,rx:.86,ry:1.04,fill:"#ffe0f4"},wing);
+            sv("circle",{cx:2,cy:1.97,r:.71,fill:"#ffda89"},wing);
+            line(wing,"M0 -1Q.32 -2.4 1.11 -2.9","#ffda89",.31);
+          }
+          oval(0,.35,.64,2.05,"#ffdf97",edge);
+        }
+      }
+      return pair;
+    };
+    const pinFringe=(h,style)=>{
         // Sweep up the fringe, leaving his original hair texture at the crown and sides.
-        const pins = sv("g", { class: "wr-clips" }, h);
+        const pins = sv("g", { class: "wr-pinned-fringe" }, h);
         sv("path", { d: "M-12 -27 Q-11 -33 -7 -34 Q-4 -34 0 -36 Q4 -34 7 -34 Q11 -33 12 -27 L10 -28 Q0 -29 -10 -28 Z", fill: "#ecc6a6" }, pins);
         for (const side of [-1, 1]) {
           const s = sv("g", { transform: "scale(" + side + " 1)" }, pins);
           sv("path", { d: "M0 -36 Q7 -35 11 -39 Q10 -36 7 -35 L12 -36 Q11 -32 13 -28 Q8 -35 6 -33.7 Q2 -34 0 -36", fill: "#4a3127" }, s);
           sv("path", { d: "M2 -37 Q6 -36 10 -39 M7 -35 Q11 -35 14 -37", fill: "none", stroke: "#77513c", "stroke-width": .55 }, s);
+          if(style)continue;
           const clip = sv("g", { transform: "translate(12 -34.5) rotate(31)" }, s);
           sv("rect", { x: -5.7, y: -1.6, width: 11.6, height: 3.2, rx: 1.6, fill: "#f38fb1", stroke: "#813e55", "stroke-width": .55 }, clip);
           sv("path", { d: "M-4 -.35 H3", stroke: "#ffe5ea", "stroke-width": .8, "stroke-linecap": "round" }, clip);
@@ -16808,11 +16874,14 @@ window.__ao3WillClothes = (function clothesFor(key) {
           for (let i = 0; i < 5; i++) sv("ellipse", { cy: -1.9, rx: 1.55, ry: 1.9, transform: "rotate(" + i * 72 + ")", fill: "#ffbed3", stroke: "#c75d87", "stroke-width": .29 }, flower);
           sv("circle", { r: 1.38, fill: "#ffe599", stroke: "#cf865c", "stroke-width": .38 }, flower);
         }
-      }
+        if(style)hairClips(pins,style);
+    };
+    const careFace = (h, root) => {
+      if(pinned()&&!spa?.wrap&&!spa?.clips)pinFringe(h);
       if (tool === "cream") {
         const jar = sv("g", { transform: "translate(136 82) rotate(8)" }, root);
         jar.innerHTML = '<rect x="-10" y="-3" width="20" height="14" rx="4" fill="#ec9bb7" stroke="#783955" stroke-width=".8"/><rect x="-10" y="-5" width="20" height="5" rx="2" fill="#ffd7e0" stroke="#914266" stroke-width=".7"/><path d="M-9 -4 Q-9 -8 -4 -8 Q1 -8 2 -11 Q2 -9 6 -8 Q10 -7 9 -4Z" fill="#fffbed" stroke="#c9ab9d" stroke-width=".6"/><path d="M0 8 C-8 3 -3 0 0 3 C3 0 8 3 0 8" fill="#fff4dd"/>';
-        lotionSpots().forEach(([cx, cy], i) => {
+        spots.forEach(([cx, cy], i) => {
           const v = cream[i];
           if (!v) sv("circle", { cx, cy, r: 2.45, fill: "#fff6ee44", stroke: "#fff7eb", "stroke-width": .5, "stroke-dasharray": "1.1 .8" }, h);
           else {
@@ -17222,14 +17291,6 @@ window.__ao3WillClothes = (function clothesFor(key) {
       Rose:["#efa8bc","#a75372","#ffe0e8"], Mint:["#96cdbc","#447366","#d7f4df"],
       Lilac:["#b5a6df","#685688","#e9e0ff"], Cream:["#f5dfbd","#a17a63","#fff6de"]
     };
-    const bands = {
-      "Pink bow":["#efa6bd","#a75576","#ffe0e8","bow","“It’s got a little bow!”"],
-      "Bunny":["#fff0dd","#ac826f","#f2acbb","bunny","“The ears are so soft.”"],
-      "Teddy":["#c89a77","#946047","#f6dbbe","bear","“Oh, a little bear.”"],
-      "Kitten":["#bcb0e4","#76618f","#f8cfdf","cat","“I look like a sleepy cat.”"],
-      "Daisy":["#a3cdb3","#517f6a","#fff3d4","daisy","“Can I match my slippers?”"],
-      "Cloud":["#a8cbea","#567998","#e9f7ff","knot","“It feels like a little cloud.”"]
-    };
     const maskColours = {Strawberry:"#ef94af",Cucumber:"#9ace92",Honey:"#efb658",Lavender:"#b7a3df"};
     const teaColours = {Chamomile:["#efc378","#9dbf9c"],"Warm milk":["#fff4dd","#9cb6df"],"Honey milk":["#ffdea4","#eeaabb"]};
     const robeArms = (parent,r,cloth,pose) => {
@@ -17300,70 +17361,28 @@ window.__ao3WillClothes = (function clothesFor(key) {
         }
       }
     };
-    // A compact terry twist, with a tucked-in end and crossing folds.
-    // The same fabric artwork is used on the shelf and on Will's head.
     const hairWrap = (head,name) => {
       const [cloth,edge,light]=wrapColours[name];
-      const turban=sv("g",{class:"spa-turban","data-wrap":name,fill:cloth,stroke:edge,"stroke-width":.72,"stroke-linejoin":"round","stroke-linecap":"round"},head);
+      const turban=sv("g",{class:"spa-turban","data-wrap":name,transform:"translate(0 -1.3)",fill:cloth,stroke:edge,"stroke-width":.65,"stroke-linejoin":"round","stroke-linecap":"round"},head);
+      // The rolled end tucks behind the crown. Two soft hems cross above his brows.
       turban.innerHTML=`
-        <path d="M-19 -28C-22 -35 -20 -43 -15 -48Q-7 -55 5 -51C16 -52 22 -41 19 -29L15 -25Q11 -34 0 -35Q-11 -34 -15 -25Z"/>
-        <path d="M-19 -29Q-21 -38 -14 -45Q-13 -40 -5 -39L3 -36Q-8 -35 -15 -26Z" fill="${edge}" opacity=".21" stroke="none"/>
-        <path d="M-18 -29C-13 -36 -5 -37 1 -42Q6 -48 4 -52C13 -54 19 -48 20 -41Q21 -34 16 -26C10 -32 5 -34 0 -34Q-10 -34 -15 -26Z"/>
-        <path d="M-16 -29Q-8 -35 0 -34Q9 -34 16 -26Q20 -32 20 -38Q15 -32 12 -35Q7 -38 3 -37Q8 -42 8 -47Q4 -41 -1 -39Q-12 -35 -16 -29Z" fill="${edge}" opacity=".18" stroke="none"/>
-        <path d="M-19 -33C-17 -31 -15 -30 -13 -32C-7 -39 7 -39 10 -46" fill="none" stroke="${light}" stroke-width="1.25"/>
-        <path d="M-17 -40Q-14 -47 -7 -48M12 -49Q17 -46 17.8 -42M10 -36Q14 -34 15.5 -31" fill="none" stroke="${light}" stroke-width="1.7" opacity=".8"/>
-        <path d="M0 -43C-5 -43 -8 -47 -7 -51Q-6 -56 0 -55C5 -57 11 -53 10 -49Q8 -45 4 -43Z"/>
-        <path d="M-5 -51Q1 -54 6 -51Q8 -49 4 -47" fill="none" stroke="${light}" stroke-width="1.3"/>
-        <path d="M-6 -47Q-2 -45 2 -46" fill="none" stroke="${edge}" stroke-width=".58"/>
-        <path d="M-15 -39q.8 -1.3 1.5 -.2m1.3 -2q.8 -1.1 1.5 0M-8 -32q1 -1.3 1.8 -.2M12 -43q1 -.7 1.5 .4m1 1.6q.9 -.8 1.4 .3M11 -31q.8 -.8 1.5 .1" fill="none" stroke="${light}" stroke-width=".78"/>
-        <path d="M-14 -27Q-7 -32 0 -32Q9 -32 15 -27" fill="none" stroke="${edge}" stroke-width=".55" stroke-dasharray=".9 1.4" opacity=".65"/>`;
-      return turban;
-    };
-    // Keep every strand above or underneath the headband. His temples
-    // and ears stay bare; only the swept-back crown shows.
-    const spaSweptHair=hair=>{
-      hair.innerHTML=`<path d="M-17.5 -33.2C-21 -42 -15 -47 -10 -46Q-5 -51 1 -47Q9 -50 14 -44Q21 -40 17.5 -33.2Q0 -38 -17.5 -33.2Z" fill="#3c2821"/>
-        <path d="M-16 -35Q-17 -44 -7 -45Q-12 -41 -10 -37Q-4 -46 2 -46Q-3 -42 -2 -37Q4 -46 10 -44Q6 -40 8 -36Q13 -43 16 -38L16 -34.8Q0 -38 -16 -35Z" fill="#4a3127"/>
-        <path d="M-15 -39Q-12 -44 -8 -43M-7 -39Q-3 -45 1 -44M2 -38Q5 -44 9 -43M11 -38Q15 -42 16 -37" stroke="#674834" stroke-width=".8" fill="none" stroke-linecap="round"/>`;
-    };
-    const hairBand=(head,name)=>{
-      const [cloth,edge,light,kind]=bands[name];
-      const band=sv("g",{class:"spa-headband","data-headband":name,fill:cloth,stroke:edge,"stroke-width":.7,"stroke-linejoin":"round","stroke-linecap":"round"},head);
-      const path=(d,fill=cloth,stroke=edge,width=.7)=>sv("path",{d,fill,stroke,"stroke-width":width},band);
-      if(["bunny","bear","cat"].includes(kind))for(const side of [-1,1]){
-        const ear=sv("g",{transform:"translate("+(side*11)+" -38) rotate("+(side*(kind==="bunny"?17:10))+")"},band);
-        if(kind==="bunny"){
-          sv("path",{d:"M-4 2C-6 -3 -5 -17 -1 -18Q4 -19 5 -11Q6 -4 3 2Z"},ear);
-          sv("path",{d:"M-1.6 -.4Q-4 -8 -1.5 -14Q1.5 -16 2.4 -11Q3 -6 1.4 -.4Z",fill:light,stroke:"none"},ear);
-        }else if(kind==="bear"){
-          sv("circle",{cy:-3,r:5.7},ear);
-          sv("circle",{cy:-3,r:3.3,fill:light,stroke:"none"},ear);
-        }else{
-          sv("path",{d:"M-5 3L-2 -10Q-1 -12 1 -9L7 1Z"},ear);
-          sv("path",{d:"M-2.7 .8L-.5 -6.5L4 0Z",fill:light,stroke:"none"},ear);
-        }
-      }
-      // Curve the ends down to the tops of the ears, with a shallower
-      // drop over the brows so the full bow still clears his expression.
-      path("M-18 -35Q-2 -44 18 -35C19.55 -31.4 18.3 -25.5 15.65 -22.75Q14.35 -21.45 13.42 -22.1C12.85 -27.7 8.6 -31.12 0 -31.12C-8.6 -31.12 -12.85 -27.7 -13.42 -22.1Q-14.35 -21.45 -15.65 -22.75C-18.3 -25.5 -19.55 -31.4 -18 -35Z");
-      path("M-17.35 -25.5C-14.9 -31.1 -8.1 -34 0 -34C8.1 -34 14.9 -31.1 17.35 -25.5Q16.6 -23.75 15.65 -22.75Q14.35 -21.45 13.42 -22.1C12.85 -27.7 8.6 -31.12 0 -31.12C-8.6 -31.12 -12.85 -27.7 -13.42 -22.1Q-14.35 -21.45 -15.65 -22.75Q-16.6 -23.75 -17.35 -25.5Z",edge,"none").setAttribute("opacity",".19");
-      path("M-16 -32.85Q0 -41 16 -32.85","none",light,1.35).setAttribute("opacity",".8");
-      path("M-15.15 -27.85C-9.5 -35.6 9.5 -35.6 15.15 -27.85","none",light,.65).setAttribute("stroke-dasharray","1.2 1.5");
-      if(kind==="bow"||kind==="knot"){
-        const bow=sv("g",{transform:kind==="bow"?"translate(1 -36) rotate(-8)":"translate(0 -37) rotate(9)"},band);
-        const bowPath=(d,fill=cloth,stroke=edge,w=.7)=>sv("path",{d,fill,stroke,"stroke-width":w},bow);
-        bowPath(kind==="bow"?"M-2 -1Q-9 -8 -14 -6Q-16 -2 -13 5Q-10 7 -2 2L2 2Q10 7 13 5Q16 -1 13 -6Q8 -8 2 -1Z":"M-2 2Q-10 3 -12 -3Q-14 -11 -7 -10Q-1 -9 1 -3Q6 -10 12 -8Q16 -4 11 1Q5 5 2 2Z");
-        bowPath("M-3 0L-10 -3M-3 1L-10 3M3 0L10 -3M3 2L10 3","none",edge,.65);
-        bowPath("M-4 -2Q0 -4 4 -2L3 3Q0 5 -3 3Z");
-        bowPath("M-1 -2L1 3","none",light,.9);
-      }else if(kind==="daisy"){
-        for(const [x,y,size] of [[-8,-34,.82],[2,-37,1.12],[12,-34,.76]]){
-          const flower=sv("g",{transform:"translate("+x+" "+y+") scale("+size+")",stroke:edge,"stroke-width":.25},band);
-          for(let i=0;i<6;i++)sv("ellipse",{cy:-2.45,rx:1.55,ry:2.6,transform:"rotate("+i*60+")",fill:light},flower);
-          sv("circle",{r:1.9,fill:"#f1b753",stroke:"#b28245"},flower);
-        }
-      }else path("M-2 -35Q0 -36 2 -35","none",light,.9);
-      return band;
+        <path d="M-13 -44C-13 -50 -7 -53 -2 -52C2 -58 12 -57 14 -51Q16 -46 12 -42Z"/>
+        <path d="M-2 -52Q6 -51 8 -47Q4 -50 -4 -49Z" fill="${edge}" opacity=".28" stroke="none"/>
+        <path d="M2 -53Q6 -56 10 -53" fill="none" stroke="${light}" stroke-width="1.5"/>
+        <path d="M-17 -25C-21 -31 -20 -42 -14 -46C-10 -50 -1 -51 6 -47C15 -45 21 -37 17 -26Q15 -23 13 -27C9 -33 3 -35 0 -35C-6 -35 -11 -31 -14 -26Q-16 -23 -17 -25Z"/>
+        <path d="M-17 -26Q-22 -35 -15 -44Q-15 -39 -9 -38Q-2 -36 2 -35C-5 -35 -12 -30 -14 -26Q-16 -23 -17 -26" fill="${edge}" opacity=".19" stroke="none"/>
+        <path d="M-16 -29C-14 -34 -8 -34 -4 -36C3 -39 2 -48 9 -49C17 -50 22 -36 18 -28Q17 -24 15 -25C10 -32 6 -34 0 -34Q-10 -34 -15 -27Q-17 -25 -16 -29Z"/>
+        <path d="M-15 -28Q-8 -35 0 -34Q9 -35 15 -25Q18 -24 19 -33C17 -30 16 -31 14 -33Q9 -38 3 -37Q6 -40 6 -44Q3 -38 -3 -36Q-12 -34 -15 -28Z" fill="${edge}" opacity=".21" stroke="none"/>
+        <g fill="none" stroke="${light}" opacity=".72">
+          <path d="M-16 -36C-16 -43 -9 -48 -2 -47M6 -44Q10 -51 15 -42" stroke-width="2.1"/>
+          <path d="M-14 -31C-6 -36 1 -33 5 -42M9 -37Q13 -36 16 -32" stroke-width="1.15"/>
+          <path d="M-12 -39Q-10 -41 -8 -41M17 -39L17.4 -37" stroke-width=".85"/>
+        </g>
+        <path d="M-10 -46Q-2 -47 1 -42M-9 -43Q-6 -44 -3 -41" stroke-opacity=".48" fill="none" stroke-width=".55"/>
+        <path d="M-16 -33l.5 -.55m1.3 .25l.35 -.3M-7 -39l.6 -.35m1.4 1l.35 -.2M8 -42l.48 -.44m1.6 .8l.38 -.25M14 -30l.53 -.3m1.2 1l.4 -.22" fill="none" stroke="${light}" stroke-width=".58"/>`;
+      const flower=sv("g",{transform:"translate(12 -36) rotate(12)",stroke:edge,"stroke-width":.28},turban);
+      for(let i=0;i<6;i++)sv("ellipse",{cy:-1.7,rx:1.04,ry:1.65,transform:"rotate("+i*60+")",fill:"#fff9e9"},flower);
+      sv("circle",{r:1.18,fill:"#ffd683"},flower);
     };
     const bits=()=>st.nightBits||(st.nightBits={});
     const twinning=()=>!!(st.pj&&st.pj!==4&&!st.robe&&bits().match===st.pj);
@@ -17455,10 +17474,10 @@ window.__ao3WillClothes = (function clothesFor(key) {
         face:1,hair:3,fluffy:0,sockMask:worn?.routine?.feet?3:0};
     };
     const will = (pose=null,seated=false,st=onDash&&seated?demoLook():bedsideLook()) => {
-      const wrapped=pose?.wrap||spa?.wrap, banded=!wrapped&&(pose?.band||spa?.band);
+      const wrapped=pose?.wrap||spa?.wrap, clipStyle=!wrapped&&(pose?.clips||spa?.clips);
       const cut = tableOnly?0:exposedCut();
       const robe = !underWater && !st.towel && robes.find(r=>r.id===st.robe);
-      const hoodUp = robe && robe.ears && !wrapped && !banded && (!pose?.mode || pose.mode==="home" || pose.mode==="belt") && tool !== "dry" && tool !== "brush" && !closeUp() && !mike && !hugging && !blanket;
+      const hoodUp = robe && robe.ears && !wrapped && !clipStyle && (!pose?.mode || pose.mode==="home" || pose.mode==="belt") && tool !== "dry" && tool !== "brush" && !closeUp() && !mike && !hugging && !blanket;
       const pj = WPJ[st.pj], loose = !robe && st.pj >= 9, big = !robe && st.pj === 4, cocoa = act === "blow" || act === "sip" || act === "mug" || act === "nibble";      // nibble: the same raised arms, holding a cookie
       const root = sv("svg", {});
       const special=!pose&&!seated&&!underWater&&!st.towel&&(
@@ -17721,7 +17740,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       const faceGroup = hairBase?.parentNode.parentNode || head;
       const fluff = transform => { const c = hairBase.cloneNode(); const g2 = sv("g", { transform }, null); g2.appendChild(c); hairBase.parentNode.insertBefore(g2, hairBase); };
       const flick = d => sv("path", { d, fill: "none", stroke: "#4a3127", "stroke-width": 1.3, "stroke-linecap": "round" }, faceGroup);
-      if (hairBase && !wrapped && !banded && !st.wet && !underWater) {
+      if (hairBase && !wrapped && !clipStyle && !st.wet && !underWater) {
         if (st.fluffy) fluff("translate(0 -20) scale(1.05 1.065) translate(0 20)");          // towel-dried: even, soft volume
         else if (st.hair < 3) {                                                            // bedhead: a bit lopsided, with a stray or two the brush takes away
           fluff(`translate(0 -28) rotate(${[7, 5, 3][st.hair]}) scale(1.04) translate(0 28)`);
@@ -17741,13 +17760,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
           }
         }
         hairWrap(faceGroup,wrapped);
-      }else if(banded){
-        if(hairBase){
-          const hair=hairBase.parentNode;
-          hair.removeAttribute("transform");spaSweptHair(hair);
-        }
-        hairBand(faceGroup,banded).setAttribute("transform","translate(0 1.05)");
-      }
+      }else if(clipStyle)pinFringe(faceGroup,clipStyle);
       if (hoodUp) hoodFront(sv("g",{transform:"translate(100 80) scale(1.25)"},root),robe);
       if (tool === "brush" && st.springs > 0) {
         const tuft = sv("g", {class:"wr-cowlick",transform:"translate(4 -44)"}, faceGroup);
@@ -18058,7 +18071,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     // the shower: a curtain swishes across below his chin, the water runs, and he comes out wrapped in a towel
     const shower = () => {
       const fx = sv("g", { "pointer-events": "none" });
-      if(spa){spa.wrap=null;spa.band=null;spa.wrapSince=0;spa.wrapPats=0;spa.loose=false;}
+      if(spa){spa.wrap=null;spa.clips=null;spa.wrapSince=spa.wrapPats=spa.wrapWet=0;spa.loose=false;}
       showering = true; SFX.shower();
       sv("path", { d: "M100 -2 V2", stroke: "#c9ced8", "stroke-width": 3 }, fx);
       sv("path", { d: "M87 8 Q88 1 100 1 Q112 1 113 8 Z", fill: "#c9ced8", stroke: "#8a92a6", "stroke-width": 0.8 }, fx);
@@ -18533,7 +18546,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     };
     const dab = q => {
       if (cream.every(Boolean)) return;
-      const distances = lotionSpots().map(([x, y]) => Math.hypot(q.x - 100 - 1.25 * x, q.y - 80 - 1.25 * y));
+      const distances = spots.map(([x, y]) => Math.hypot(q.x - 100 - 1.25 * x, q.y - 80 - 1.25 * y));
       const i = distances.indexOf(Math.min(...distances));
       if (distances[i] > 10 || cream[i]) return;
       cream[i] = .01; SFX.button(); draw();
@@ -18543,7 +18556,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const blend = (q, distance) => {
       if (!cream.every(Boolean) || !distance) return;
       const dots = art.querySelectorAll(".wr-dab");
-      lotionSpots().forEach(([x, y], i) => {
+      spots.forEach(([x, y], i) => {
         if (cream[i] >= 1 || Math.hypot(q.x - 100 - 1.25 * x, q.y - 80 - 1.25 * y) > 11) return;
         cream[i] = Math.min(1, cream[i] + Math.min(distance, 8) / 25);
         dots[i].setAttribute("opacity", 1 - cream[i]);
@@ -18724,7 +18737,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
           st.face = 1; scrubbed = 0; hold("");
           if (surprise("sneeze")) moment = "sneeze";
           draw();
-          say.textContent = moment === "sneeze" ? "“Ah… achoo!” He sniffles. “Can I have a tissue?”" : "All clean. You slide out the clips. His bangs flop back down.";
+          say.textContent = moment === "sneeze" ? "“Ah… achoo!” He sniffles. “Can I have a tissue?”" : spa?.clips?"All clean. His clips are still in place.":spa?.wrap?"All clean. He pats the towel on his head.":"All clean. You slide out the clips. His bangs flop back down.";
         }
         else if (before < 110 && scrubbed >= 110) { draw(); say.textContent = bright ? "He sticks his tongue out again. The towel muffles a giggle." : "He scrunches up his nose. Nearly there."; }
         return;
@@ -18906,7 +18919,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       if(mike){clearTimeout(mikeT);mike="";callBeat=-1;}
       if(spa&&["brush","dryer"].includes(b.dataset.step)){
         if(spa.wrap)unwrap();
-        spa.band=null;
+        spa.clips=null;
       }
       if (brushing && b !== actions.get("teeth")) hold("");
       if (b !== shareButton) sharing = false;
@@ -19100,7 +19113,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     }, "tooth");
     const careButton = (id, label, name, prompt) => {
       const button = action(id, label, () => {
-        if (tool === name) { hold(""); return name === "towel" ? "You unclip his hair and put the towel down." : "You put it away for now."; }
+        if (tool === name) { hold(""); return name === "towel" ? (spa?.clips||spa?.wrap?"You put the towel down.":"You unclip his hair and put the towel down.") : "You put it away for now."; }
         hold(name);
         if (name === "balm" && st.milk) {
           st.milk = 0;
@@ -19108,6 +19121,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
         }
         if (bright && name === "towel") return "He winks and sticks out his tongue. Try washing his face now.";
         if (bright && name === "cream") return "He puffs out his cheeks. Tap both cheeks and his forehead.";
+        if(name==="towel"&&(spa?.clips||spa?.wrap))return "His hair is out of the way. Rub the towel over his face.";
         return prompt;
       }, name);
       button.dataset.care = name;
@@ -19309,7 +19323,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       mike=""; hugging=false;
       hold(""); clearTimeout(kissT); clearTimeout(handT); kissed=handIn=0;
 
-      spa={mode:"home",done:st.spaDone||{},wrap:null,band:null,wrapSince:0,wrapPats:0,wrapWet:0,relaxed:Object.values(st.spaDone||{}).some(Boolean),strokes:[],last:Date.now()};
+      spa={mode:"home",done:st.spaDone||{},wrap:null,clips:null,wrapSince:0,wrapPats:0,wrapWet:0,relaxed:Object.values(st.spaDone||{}).some(Boolean),strokes:[],last:Date.now()};
       if(playing)clearTimeout(tuneT);
       spaButton.setAttribute("aria-expanded","true");
       spaSound(); spaHome(difficult?"“Can we stay here a little while?”":bright?"“Can I pick the first one?”":"“It’s nice and warm in here.”");
@@ -19409,7 +19423,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       if(!spa||showering)return;
       if(tool)hold("");
       clearTimeout(actT);act="";dismissMoment();
-      unwrap();spa.band=null;spa=null;closeCare();spaSound();wardrobeOpen=false;
+      unwrap();spa.clips=null;spa=null;closeCare();spaSound();wardrobeOpen=false;
       spaBox.style.display="none";box.style.display="";spaStage.replaceChildren();
       spaButton.setAttribute("aria-expanded","false"); giveSpace(); draw(); fit();
       say.textContent=st.warming?"His pyjamas are on the radiator.":st.robe?"He snuggles back into his robe.":st.towel?"He’s ready for his pyjamas.":"“What’s next?”";
@@ -19475,18 +19489,18 @@ window.__ao3WillClothes = (function clothesFor(key) {
       spaReset("home","Spa time","");
       spaStage.replaceChildren();wardrobeOpen=false;
       homeBar();giveSpace();draw();fit();
-      say.textContent=line||(spa.wrap?(!st.wet?"He pats the cosy towel. Switch to a headband whenever you’re ready.":wrapRemaining()<=1?"The towel has soaked up the water. Time to unwrap or switch to a headband.":"The towel is soaking up the water while he relaxes."):spa.band?"His fringe is tucked back. Ready for skincare.":st.robe?"He settles into his robe. “What should we do next?”":"“What should we do next?”");
+      say.textContent=line||(spa.wrap?(!st.wet?"He pats the cosy towel. Switch to clips whenever you’re ready.":wrapRemaining()<=1?"The towel has soaked up the water. Time to unwrap or switch to hair clips.":"The towel is soaking up the water while he relaxes."):spa.clips?"His fringe is tucked back. Ready for skincare.":st.robe?"He settles into his robe. “What should we do next?”":"“What should we do next?”");
       leaveSpaButton.focus({preventScroll:true});
     };
     const initCare=()=>{
       hub.append(...careIds.map(id=>actions.get(id)));
-      const menu=[["wrap","hair wrap","☁️",wrapMenu],["band","headband","🐰",()=>bandMenu(false)],["mask","face mask","💗",maskMenu],["hands","hand cream","🤲",handsMenu],
+      const menu=[["wrap","hair wrap","☁️",wrapMenu],["clips","hair clips","🌸",()=>clipsMenu(false)],["mask","face mask","💗",maskMenu],["hands","hand cream","🤲",handsMenu],
         ["belt","tie robe","🎀",beltMenu],["mirror","mirror","🪞",mirrorMenu],["drink","warm drink","🍵",drinkMenu]];
       for(const [id,title,icon,fn] of menu){
         const b=spaKey(hub,id,"",()=>openTreat(id,fn),"flex-direction:column;gap:2px;padding:0 2px;font-size:12px");
         if(id==="wrap")actions.get("shower").after(b);
-        if(id==="band")actions.get("robe").after(b);
-        if(id==="mask")hub.querySelector('[data-spa="band"]').after(b);
+        if(id==="clips")actions.get("robe").after(b);
+        if(id==="mask")hub.querySelector('[data-spa="clips"]').after(b);
         el("span","font-size:16px;line-height:18px",icon,b).setAttribute("aria-hidden","true");
         el("span","line-height:15px;white-space:nowrap",title,b).className="wr-label";
         el("span","position:absolute;top:3px;right:4px;font:10px/1 sans-serif;color:#efbfd1;visibility:hidden","✓",b).setAttribute("aria-hidden","true");
@@ -19510,9 +19524,10 @@ window.__ao3WillClothes = (function clothesFor(key) {
       for(const b of hub.querySelectorAll(":scope > [data-spa]")){
         const id=b.dataset.spa;
         if(id==="wrap")b.children[1].textContent=spa.wrap?"unwrap":"hair wrap";
-        markSpaTile(b,!!spa.done[id],id==="belt"&&spa.loose||id==="wrap"&&!!spa.wrap||id==="band"&&!!spa.band);
+        markSpaTile(b,!!spa.done[id],id==="belt"&&spa.loose||id==="wrap"&&!!spa.wrap||id==="clips"&&!!spa.clips);
       }
       const warm=hub.querySelector('[data-spa="warm"]');
+      warm.parentNode.style.gridColumn=st.warming?"span 2":"auto";
       const label=warmLabel();
       if(warm.textContent!==label)warm.textContent=label;
       warm.nextElementSibling.style.display=st.warming?"flex":"none";
@@ -19578,7 +19593,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     };
     const spaDraw=()=>{
       const s=spa;
-      const views={mask:"54 -3 92 95",wrap:"48 -5 104 104",band:"48 -5 104 104",hands:"38 4 124 139",drink:"32 -5 136 148",belt:"31 45 138 166",mirror:"0 0 200 200"};
+      const views={mask:"54 -3 92 95",wrap:"48 -5 104 104",clips:"48 -5 104 104",hands:"38 4 124 139",drink:"32 -5 136 148",belt:"31 45 138 166",mirror:"0 0 200 200"};
       const view=views[s.mode]||"-45 -7 290 290";
       spaStage.replaceChildren();
       const pic=sv("svg",{viewBox:view,style:"width:100%;height:100%;display:block;overflow:visible","aria-hidden":"true"},spaStage);
@@ -19608,11 +19623,11 @@ window.__ao3WillClothes = (function clothesFor(key) {
       }
     };
     const maskMenu=()=>{
-      if(!spa.band){bandMenu(true);return;}
+      if(!spa.clips){clipsMenu(true);return;}
       maskChoices();
     };
     const maskChoices=()=>{
-      spaReset("mask","Face mask",spa.band?"His fringe is out of the way. Choose a mask.":"Choose a mask. He’s already asking if it smells good.");
+      spaReset("mask","Face mask",spa.clips?"His fringe is out of the way. Choose a mask.":"Choose a mask. He’s already asking if it smells good.");
       spa.mask=null;spa.patches=new Set();spa.slices=new Set();
       chooseSpa(maskColours,name=>{
         spa.mask=name;spa.phase="paint";spaMenu.replaceChildren();
@@ -19630,10 +19645,9 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const maskArt=pic=>{
       if(!spa.mask)return;
       const mask=sv("g",{fill:maskColours[spa.mask],"data-mask":spa.mask},pic);
-      if(spa.band){
-        // Keep the mask inside the lower seam at the temples.
-        const clip=sv("clipPath",{id:"wr-spa-mask-skin"},sv("defs",{},pic));
-        sv("path",{d:"M-13.42 -22.1C-12.85 -27.7 -8.6 -31.12 0 -31.12C8.6 -31.12 12.85 -27.7 13.42 -22.1V0H-13.42Z",transform:"translate(100 80) scale(1.25) translate(0 1.65)"},clip);
+      if(spa.clips){
+        const skin=sv("clipPath",{id:"wr-spa-mask-skin"},sv("defs",{},pic));
+        sv("path",{d:"M-13.25 -22C-12 -30 -8.5 -33 0 -33.4C8.5 -33 12 -30 13.25 -22Q12 -12 0 -8Q-12 -12 -13.25 -22Z",transform:"translate(100 80) scale(1.25)"},skin);
         mask.setAttribute("clip-path","url(#wr-spa-mask-skin)");
       }
       if(spa.patches.size===patches.length){
@@ -19666,10 +19680,10 @@ window.__ao3WillClothes = (function clothesFor(key) {
       if(wiping && !s.patches.size){
         st.face=1;s.mask=null;spaFooter.lastElementChild.remove();
         spaFinish(difficult?"He leans into the warm cloth. “Thank you.”":bright?"“Your turn. You’d look good in green.”":"“My cheeks feel so soft.”");
-        if(s.band){
-          spaLine.textContent+=" Leave the headband on for skincare, or take it off.";
-          spaKey(spaMenu,"band-off","Take off headband",()=>{
-            s.band=null;SFX.rustle();spaMenu.replaceChildren();
+        if(s.clips){
+          spaLine.textContent+=" Leave the clips in for skincare, or take them out.";
+          spaKey(spaMenu,"clips-off","Remove clips",()=>{
+            s.clips=null;SFX.rustle();spaMenu.replaceChildren();
             spaLine.textContent="His fringe falls back into place.";spaDraw();
           }).style.gridColumn="1/-1";
         }
@@ -19703,47 +19717,47 @@ window.__ao3WillClothes = (function clothesFor(key) {
       spaMenu.style.gridTemplateColumns="repeat("+cols+",minmax(0,1fr))";
       for(const name of Object.keys(items)){
         const key=spaKey(spaMenu,name,"",()=>choose(name),"flex-direction:column;gap:1px;padding:3px 1px;font-size:12px;min-height:48px");
-        const preview=sv("svg",{viewBox:"-23 -59 46 36",style:"display:block;width:100%;height:35px;overflow:visible","aria-hidden":"true"},key);
-        drawArt(preview,name);
+        const preview=sv("svg",{viewBox:drawArt===hairClips?"-17 -8 34 16":"-23 -59 46 36",style:"display:block;width:100%;height:35px;overflow:visible","aria-hidden":"true"},key);
+        drawArt(preview,name,true);
         el("span","line-height:14px",name,key);
         key.setAttribute("aria-pressed",String(name===selected));
         if(name===selected){key.style.borderColor="#ffcad8";key.style.background="#80516b";key.style.boxShadow="inset 0 0 0 1px #ffcad8";}
       }
     };
-    const bandMenu=(forMask=false)=>{
-      spaReset("band",forMask?"Mask prep":"Headbands",spa.wrap?"Let's take off the hair towel before skincare.":"Choose a soft headband to keep his fringe out of the way.");
+    const clipsMenu=(forMask=false)=>{
+      spaReset("clips",forMask?"Mask prep":"Hair clips",spa.wrap?"Unwrap his towel to clip back his fringe.":"Pick a pair to pin back his fringe.");
       if(spa.wrap){
         spa.phase="swap";
-        spaKey(spaFooter,"swap-band","Unwrap & choose",()=>{
-          unwrap();SFX.rustle();bandMenu(forMask);
+        spaKey(spaFooter,"swap-clips","Unwrap & choose",()=>{
+          unwrap();SFX.rustle();clipsMenu(forMask);
         },spaWide);
         spaDraw();return;
       }
       const show=(line)=>{
         spa.phase="choose";
-        spaLine.textContent=line||(spa.band?bands[spa.band][4]:"Choose a soft headband to keep his fringe out of the way.");
-        accessoryChoices(bands,hairBand,name=>{
-          spa.band=name;spa.done.band=true;st.spaDone=spa.done;spaSave();SFX.rustle();show();
-        },spa.band,3);
+        spaLine.textContent=line||(spa.clips?clipStyles[spa.clips].line:"Pick a pair to pin back his fringe.");
+        accessoryChoices(clipStyles,hairClips,name=>{
+          spa.clips=name;spa.done.clips=true;st.spaDone=spa.done;spaSave();SFX.rustle();show();
+        },spa.clips,3);
         while(spaFooter.children.length>1)spaFooter.lastElementChild.remove();
-        if(spa.band){
-          spaKey(spaFooter,"band-off","Take off",()=>{
-            spa.band=null;SFX.rustle();show("His fringe falls back into place. Choose another, or skip.");
+        if(spa.clips){
+          spaKey(spaFooter,"clips-off","Take out",()=>{
+            spa.clips=null;SFX.rustle();show("His fringe falls back into place.");
           },"flex:1");
-          spaKey(spaFooter,"band-mask","Face mask →",maskChoices,spaWide);
-        }else if(forMask)spaKey(spaFooter,"skip-band","Skip headband",maskChoices,spaWide);
+          spaKey(spaFooter,"clips-mask","Face mask",maskChoices,spaWide);
+        }else if(forMask)spaKey(spaFooter,"skip-clips","Skip hair clips",maskChoices,spaWide);
         spaDraw();
       };
       show();
     };
     const wrapMenu=()=>{
-      spaReset("wrap","Hair wrap",st.wet?"Pick a fluffy towel to absorb the water after his shower.":"His hair is dry. Pick a cosy wrap, or use a headband for skincare.");
+      spaReset("wrap","Hair wrap",st.wet?"Pick a fluffy towel to absorb the water after his shower.":"His hair is dry. Pick a cosy wrap, or use hair clips for skincare.");
       const remove=()=>{
         unwrap();SFX.rustle();spaMenu.replaceChildren();
         while(spaFooter.children.length>1)spaFooter.lastElementChild.remove();
         spaFooter.firstElementChild.textContent="‹ Spa time";
         spaFinish(st.wet>1?"His hair is still damp. Use the dryer or wrap it again.":st.wet?"Just a little dampness left for the dryer.":"His hair springs back into a soft, fluffy mess.");
-        spaKey(spaMenu,"to-band","Choose a headband",()=>bandMenu(false)).style.gridColumn="1/-1";
+        spaKey(spaMenu,"to-clips","Choose clips",()=>clipsMenu(false)).style.gridColumn="1/-1";
       };
       const wrapped=()=>{
         spa.phase="wrapped";spaMenu.replaceChildren();
@@ -19754,7 +19768,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
           if(!still)spaStage.querySelector(".spa-turban")?.animate?.([{opacity:1},{opacity:.78},{opacity:1}],{duration:280});
         };
         if(st.wet&&!ready)spaKey(spaMenu,"pat-wrap","Pat towel · "+(spa.wrapWet-wrapRemaining())+"/"+Math.max(1,spa.wrapWet-1),pat);
-        spaKey(spaMenu,"to-band","Switch to headband",()=>bandMenu(false));
+        spaKey(spaMenu,"to-clips","Switch to clips",()=>clipsMenu(false));
         spaMenu.style.gridTemplateColumns=st.wet&&!ready?"1fr 1fr":"1fr";
         while(spaFooter.children.length>1)spaFooter.lastElementChild.remove();
         spaFooter.firstElementChild.textContent="Keep on";
@@ -19764,10 +19778,10 @@ window.__ao3WillClothes = (function clothesFor(key) {
       if(spa.wrap)wrapped();
       else {
         accessoryChoices(wrapColours,hairWrap,name=>{
-          spa.band=null;spa.wrap=name;spa.wrapSince=Date.now();spa.wrapWet=st.wet||0;spa.wrapPats=0;
+          spa.clips=null;spa.wrap=name;spa.wrapSince=Date.now();spa.wrapWet=st.wet||0;spa.wrapPats=0;
           SFX.rustle();wrapped();
         },null,2);
-        spaKey(spaFooter,"to-band","Headbands",()=>bandMenu(false),spaWide);
+        spaKey(spaFooter,"to-clips","Hair clips",()=>clipsMenu(false),spaWide);
         spaDraw();
       }
     };
@@ -19936,8 +19950,8 @@ window.__ao3WillClothes = (function clothesFor(key) {
       }else if(first&&s.mode==="wrap"&&s.wrap&&s.phase==="wrapped"&&y<49&&x>75&&x<125){
         const pat=spaMenu.querySelector('[data-spa="pat-wrap"]');
         if(pat)pat.click();else spaFooter.querySelector('[data-spa="unwrap"]')?.click();
-      }else if(first&&s.mode==="band"&&s.phase==="swap"&&y<49&&x>75&&x<125){
-        spaFooter.querySelector('[data-spa="swap-band"]')?.click();
+      }else if(first&&s.mode==="clips"&&s.phase==="swap"&&y<49&&x>75&&x<125){
+        spaFooter.querySelector('[data-spa="swap-clips"]')?.click();
       }
       else if(first&&s.mode==="drink"&&s.drink&&Math.abs(x-100)<28&&Math.abs(y-108)<25)sipTea();
     };
@@ -19984,7 +19998,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       const hood=robes.find(r=>r.id===st.robe)?.ears;
       const pool=["sleeves","inspect","pockets","collar","stretch","stay"];
       if(st.wet&&!s?.wrap)pool.push("shiver");
-      if(hood&&!s?.wrap&&!s?.band)pool.push("snuggle");
+      if(hood&&!s?.wrap&&!s?.clips)pool.push("snuggle");
       if(!hood&&!s?.loose)pool.push("fidget");
       if(st.slippers==="bunny")pool.push("wiggle");
       const available=pool.filter(x=>x!==lastGesture);
@@ -23082,9 +23096,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       #wr-sock-drawer [data-pair] svg {max-height:100%}
       #wr-sock-drawer [data-pair="odd"],#wr-sock-drawer [data-pair="0"] {height:46px!important}
       #wr-spa .wr-detail svg {max-width:none}
-      #wr-spa[data-mode="band"] .wr-detail-menu button svg,
+      #wr-spa[data-mode="clips"] .wr-detail-menu button svg,
       #wr-spa[data-mode="wrap"] .wr-detail-menu button svg {flex:none}
-      :where(.wr-short) #wr-spa[data-mode="band"] .wr-detail-menu button svg,
+      :where(.wr-short) #wr-spa[data-mode="clips"] .wr-detail-menu button svg,
       :where(.wr-short) #wr-spa[data-mode="wrap"] .wr-detail-menu button svg {height:29px!important}
         :where(.wr-short) #wr-bed {padding:5px!important}
         :where(.wr-short) #wr-bed-controls,:where(.wr-short) #wr-spa-care {gap:3px!important}
