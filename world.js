@@ -1010,13 +1010,13 @@ window.__ao3WillClothes = (function clothesFor(key) {
   // scene is empty until you find them or call them over (the "call them here" pills). They move on by themselves every 12 to 40 minutes, never to the place
   // they just left (saved under "ao3-hk-where"). Asleep, they are in whichever bedroom they went to bed in (hkSleep.at()). A scene asks once, when it opens: hkWhere.here("basement").
   const WHERE_KEY = "ao3-hk-where";
-  // The daily house still alternates as before. Either house can lead to a trip to the lake, the arcade or Family Video.
+  // The daily house still alternates as before. Either house can lead to a trip to the backyard, the lake, the arcade or Family Video.
   const HK_HANGOUTS = {
     mike: ["room", "basement", "fort", "kitchen", "mom", "dining"],
     will: ["byers", "byerskitchen", "wills", "castle"]
   };
   // These outings are possible from either home, after dismissal and all weekend.
-  const HK_OUTINGS = ["lake", "arcade", "video"];
+  const HK_OUTINGS = ["lake", "arcade", "video", "backyard"];
   const HK_PLACES = [...Object.values(HK_HANGOUTS).flat(), ...HK_OUTINGS];
   // Today's hangout: random, never the same one more than HOUSE_STREAK days running (counted over the days you looked for them). Days turn at 2 am Prague time.
   // Saved as "ao3-hk-house" ([{ d, h }], newest last). null on a weekday between 2 am and 3 pm: that is before school, so anywhere goes.
@@ -1034,7 +1034,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     try { localStorage.setItem(HOUSE_KEY, JSON.stringify([...log, { d: day, h }].slice(-7))); } catch {}
     return h;
   }
-  const HK_HINTS = { video: "Two bikes are parked under the green awning at Family Video.", arcade: "Two bikes are leaning against the brick wall outside the Palace Arcade.", lake: "Down at Lover’s Lake, two pairs of sneakers swing over the water.", castle: "Out in the woods behind Will’s house, two voices are debating the password.", room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, the school bell rings." };
+  const HK_HINTS = { backyard: "Behind the Wheelers’ kitchen, a swing creaks and two voices count down from three.", video: "Two bikes are parked under the green awning at Family Video.", arcade: "Two bikes are leaning against the brick wall outside the Palace Arcade.", lake: "Down at Lover’s Lake, two pairs of sneakers swing over the water.", castle: "Out in the woods behind Will’s house, two voices are debating the password.", room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, the school bell rings." };
   let offlineVisit = null;
   const hkWhere = {
     set(p, lo, hi) {
@@ -1074,7 +1074,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     school: () => hkSchool.on(),                                                                                       // true while they are at school: the "call them here" pills hide
     canVisitShops: () => !hkSchool.open() && !hkSleep.get() && !hkPj.get(),
     call(place) {
-      if(hkSchool.on() || ((place==="video"||place==="arcade")&&!hkWhere.canVisitShops()))return;
+      if(hkSchool.on() || ((place==="video"||place==="arcade"||place==="backyard")&&!hkWhere.canVisitShops()))return;
       hkPj.move(place); hkWhere.set(place,20,45);
     },                                                                      // you called them over: they stay a good while
     hint() { const p = hkWhere.get();
@@ -1112,6 +1112,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
   // "Find them": the pill every room where the boys can be carries while they are somewhere else. Takes you to wherever they are right now
   // (asleep: whichever bedroom they are in; "mom": the kitchen, where Mike is). A scene calls hkFindThem(sh, say) from its pill; ctx.world is looked up at tap time.
   const HK_FIND = {
+    backyard: ["openMikesBackyard", "The screen door swings shut. You follow the laughter around the side of Mike’s house…"],
     video: ["openVideoShop", "A stack of tapes wobbles in the new releases aisle…"],
     arcade: ["openArcadeInside", "A quarter drops. Two voices argue over whose turn it is…"],
     lake: ["openLoversLake", "Two bikes lean against a pine. You follow the path to the dock…"],
@@ -6158,7 +6159,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
 
   // where they say they went (HK_PLACES in hawkins-kit)
   const PLACE = { room: "Mike’s room", basement: "the Wheelers’ basement", fort: "the blanket fort", kitchen: "the Wheelers’ kitchen", mom: "the Wheelers’ kitchen",
-    byers: "the Byers’ living room", byerskitchen: "the Byers’ kitchen", wills: "Will’s room", castle: "Castle Byers", video: "Family Video", arcade: "the Palace Arcade", lake: "Lover’s Lake", dining: "the Wheelers’ dining room" };
+    byers: "the Byers’ living room", byerskitchen: "the Byers’ kitchen", wills: "Will’s room", castle: "Castle Byers", video: "Family Video", arcade: "the Palace Arcade", lake: "Lover’s Lake", backyard: "Mike’s backyard", dining: "the Wheelers’ dining room" };
   // three goodbyes: Mike (m) and Will (w) each say a line; a = Will, b = Mike in the pose patches
   const BYE = [
     [["m", "Okay. We should get back before somebody starts looking for us.", { b: { mood: "smile" } }],
@@ -14734,7 +14735,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const { box, sub, field, caption, pill, close, later } = sh;
     const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const asleep = hkSleep.get();
-    let inRoom = !asleep && hkWhere.here("room"), downstairs = !asleep && !inRoom;                   // awake: in Mike's room (the window waves) or somewhere else in the house (the window is lit but empty; the radio is heard if they are down in the basement or the fort)                              // Will and Mike are in bed: Mike's window is dark, nobody waves, the basement is empty and silent
+    let inRoom = !asleep && hkWhere.here("room"), downstairs = !asleep && !inRoom && !hkWhere.here("backyard");                   // awake: in Mike's room (the window waves) or somewhere else in the house (the window is lit but empty; the radio is heard if they are down in the basement or the fort)                              // Will and Mike are in bed: Mike's window is dark, nobody waves, the basement is empty and silent
     const season = hkSeason();
     const say = t => { caption.textContent = t; };
     const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -14976,6 +14977,17 @@ window.__ao3WillClothes = (function clothesFor(key) {
 
     // tappable things (kept on top of the glows so they always answer)
     const hit = (x, y, w, h, label, fn) => hits.push([x, y, w, h, label, fn]);
+    // A little sign on the side path, just past the mailbox.
+    const goBackyard = () => {
+      if (entering) return;
+      entering = true;
+      say("Past the mailbox, around the hedge and through the side gate…");
+      ctx.lib["hawkins-kit"].bfFade(sh, () => world.openMikesBackyard());
+    };
+    sv("rect", { x: 331, y: 430, width: 3, height: 29, fill: "#534037" }, svg);
+    sv("path", { d: "M314 425H346L355 432L346 439H314Z", fill: "#935838", stroke: "#d49a64" }, svg);
+    sv("text", { x: 330, y: 435, "text-anchor":"middle", "font-family":"Georgia,serif", "font-size":9, fill:"#ffefbb" }, svg).textContent="Yard";
+    hit(313, 411, 47, 49, "Around the side to Mike’s backyard", goBackyard);
     const ASLEEP_WIN = ["Mike’s window is dark. Just a faint blue glow behind the curtains, and not a sound.", "Nobody at the glass tonight. Whoever’s up there is asleep."];
     const NOBODY_WIN = ["Mike’s window is lit, but nobody is at the glass.", "The fairy lights blink at an empty room. Whoever’s home is somewhere else.", "Nobody comes to the window. The house is just keeping its lights on."];
     const WIN_SAY = ["Mike\u2019s room. Fairy lights strung along the glass.", "Two shadows lean into the glass for a second, then slip back out of sight.", "The lights blink on, off, on. A code, maybe."];
@@ -15111,6 +15123,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const timeBtn = pill("", "Change the time of day (it goes back to the real time until you close the app)", () => { tI = hkTimeNext(tI); hkTimeSet(tI); applyTime(true); });
     const wxBtn = pill(HK_WX[wxI][1], "Change the weather (it goes back to the live weather until you close the app)", () => { wxI = hkWxNext(wxI); hkWxSet(wxI); paintWeather(); applyTime(false); say(wxLine()); });
     hkSoundPill(pill, amb);
+    pill("🌳 backyard", "Through the side gate to Mike’s backyard", goBackyard);
     const callBtn = !asleep && !inRoom && !hkWhere.school() ? pill("✦ call up", "Whistle up at Mike’s window to call them to his room", () => {
       if (entering || inRoom) return; hkWhere.call("room"); inRoom = true; downstairs = false; callBtn.style.display = "none";
       say("You whistle up at the window. A shape comes to the glass…"); later(wave, 700);
@@ -15195,6 +15208,724 @@ window.__ao3WillClothes = (function clothesFor(key) {
 
   return { openWheelers };
 };
+
+// ════════ mikes-backyard.js ════════
+(window.__ao3WorldModules = window.__ao3WorldModules || {})["mikes-backyard"] = function (ctx) {
+  "use strict";
+  const { hkShell, hkTimeGet, hkTimeSet, hkTimeNext, HK_TIMES, hkWxGet, hkWxSet, hkWxNext,
+    HK_WX, hkSeason, HK_SEASON_TAG, hkWxOverlay, hkAmbience, hkSoundPill, hkWhere,
+    hkFindThem, hkSleep, hkSchool, hkPj } = ctx.lib["hawkins-kit"];
+
+  // Each line can change the pose or leave something behind on the swing.
+  const always = [
+    ["How high?", [
+      ["m","Bet you can’t get your shoe higher than the kitchen window."],
+      ["w","The upstairs one?","up"],
+      ["m","I was thinking downstairs, but I like your attitude."],
+      ["n","They kick off together. The old branch gives one very loud, very specific creak.","swing"],
+      ["w","I think we just got grounded by a tree.","laugh"]
+    ]],
+    ["Hold hands", [
+      ["n","Mike walks two fingers across the slat between them. Will puts a finger in his way."],
+      ["m","Excuse me. This is a public sidewalk."],
+      ["w","Toll bridge. One hand, please.","hold"],
+      ["m","Do I get it back?","hold"],
+      ["w","I haven’t decided yet.","lean"]
+    ]],
+    ["Sketchbook portraits", [
+      ["w","New rule. Draw the other person without looking at the paper.","book"],
+      ["m","I’ve been practicing drawing you, actually.","book"],
+      ["w","You have?","shy"],
+      ["n","Mike turns the page. A dozen little Wills, all in the margins of his math homework.","book"],
+      ["m","I always get the part where you smile wrong. Hang on. Do that again.","hold"]
+    ]],
+    ["A kiss on the swing", [
+      ["m","I got the squeak out. Try it."],
+      ["n","The seat rocks once, perfectly quiet. Mike looks unbearably proud of himself.","swing"],
+      ["w","Come here a second.","hold"],
+      ["n","Will kisses his cheek. The swing squeaks.","lean"],
+      ["m","Okay. I’m gonna need you to help me test it again.","shy"]
+    ]]
+  ];
+  const seasons = {
+    spring: [
+      ["Daisy crowns", [
+        ["w","Your Majesty. Please stop moving your head."],
+        ["m","Is this a coronation or a haircut?"],
+        ["n","Will tucks the last daisy behind Mike’s ear. It stays there.","crown"],
+        ["m","I hereby declare tomorrow a holiday. You’re spending it with me.","hold"]
+      ]],
+      ["Petal wishes", [
+        ["m","Catch a petal before it hits the ground and you get a wish.","up"],
+        ["n","Will catches three. He drops two into Mike’s open palm.","petals"],
+        ["w","You’ll need the extra one. You still want that laser sword."],
+        ["m","I was gonna wish for this again tomorrow.","lean"]
+      ]]
+    ],
+    summer: [
+      ["The last ice pop", [
+        ["m","There’s one cherry left. We have to split it.","ice"],
+        ["n","The twin pop breaks spectacularly off center. Mike offers Will the big half.","ice"],
+        ["w","Mike. Yours is just a stick.","laugh"],
+        ["m","Fine. You take a bite, I take a bite. Hurry.","ice"]
+      ]],
+      ["Firefly lanterns", [
+        ["w","Look under the hedge. See the tiny lights?","up"],
+        ["n","One lands on Mike’s sleeve. Will cups his hands around it for a second.","bugs"],
+        ["m","It’s blinking at you.","bugs"],
+        ["w","I know. It said you should put your arm a little closer.","lean"]
+      ]]
+    ],
+    autumn: [
+      ["Leaf ambush", [
+        ["m","I spent forty minutes raking that pile."],
+        ["w","And I spent forty minutes waiting for you to come sit down."],
+        ["n","Will empties a whole pocket of maple leaves over Mike’s head.","leaves"],
+        ["m","You know what this means, Byers.","laugh"]
+      ]],
+      ["Press a maple leaf", [
+        ["w","This one’s the exact color of the sky the day we built the swing.","leaf"],
+        ["m","Put it in your sketchbook. Here, use the page with the plans.","book"],
+        ["w","You kept my plans?"],
+        ["m","Yeah. I liked how you drew us sitting on it before we even had the wood.","lean"]
+      ]]
+    ],
+    halloween: [
+      ["Pumpkin faces", [
+        ["w","I carved yours. You do mine.","pumpkin"],
+        ["m","Why does mine have fangs?","pumpkin"],
+        ["w","That’s what happens when you steal my candy."],
+        ["n","Mike slips two peanut butter cups into Will’s pocket. The fangs stay.","laugh"]
+      ]],
+      ["Haunted swing", [
+        ["m","Every October, the ghost on this swing reaches out for a hand…","up"],
+        ["w","Terrifying. Is this the hand?","hold"],
+        ["m","You’re supposed to scream."],
+        ["w","You’re supposed to keep holding it.","lean"]
+      ]]
+    ],
+    winter: [
+      ["A snow knight", [
+        ["w","He needs a sword. And maybe a little scarf.","snowman"],
+        ["m","He’s eight inches tall. What’s he defending?","snowman"],
+        ["w","Us. From your mom making us shovel the driveway."],
+        ["n","From the kitchen, very clearly, comes the word ‘Michael’.","laugh"]
+      ]],
+      ["Cocoa for two", [
+        ["m","I put extra marshmallows in yours.","cocoa"],
+        ["w","There’s a whole island in here.","cocoa"],
+        ["m","I had to cover up the part where I burned it.","shy"],
+        ["n","Will warms his fingers around the mug and rests his head against Mike’s.","lean"]
+      ]]
+    ]
+  };
+  const rain = ["Count the raindrops", [
+    ["w","Race you. That drop on the kitchen window against the one on the left.","up"],
+    ["m","Mine’s winning. Mine’s… wait."],
+    ["n","Halfway down the glass the drops run together.","hold"],
+    ["w","Tie. We both get to pick the movie.","lean"]
+  ]];
+  const stars = ["Their own constellation", [
+    ["m","Three stars over the chimney. What do you see?","up"],
+    ["w","A swing. Look, there’s the other rope.","stars"],
+    ["m","How do we get all the way up there?","stars"],
+    ["w","On three. One, two…","swing"]
+  ]];
+
+  function openMikesBackyard() {
+    const sh = hkShell("ao3-mikes-backyard","🌳 Mike’s backyard");
+    const { box, sub, field, caption, pill, close, later } = sh;
+    const { sv, anim, rnd, el } = sh.kit;
+    const reduce = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const amb = hkAmbience({ owner: sh.back }), cleanup = [];
+    sh.back.addEventListener("pointerdown", () => amb.poke(), { passive:true });
+    box.style.background = "#171329";
+    field.style.cssText += ";overflow:hidden;display:grid;grid-template:100% / 100%;place-items:center;container-type:size;";
+    const frame = el("div","position:relative;width:100%;width:min(100%,66.6667cqh);aspect-ratio:2/3;max-height:100%;overflow:hidden;");
+    field.appendChild(frame);
+    const svg = sv("svg",{viewBox:"0 0 360 540",width:"100%",height:"100%"},frame);
+    svg.style.cssText = "display:block;touch-action:manipulation";
+    const defs = sv("defs",{},svg);
+    const group = (p,transform="") => sv("g",transform?{transform}:{},p);
+    const at = (p,x,y,s=1) => group(p,`translate(${x} ${y}) scale(${s})`);
+    const path = (p,d,fill,opacity=1) => sv("path",{d,fill,opacity},p);
+    const line = (p,d,stroke,width=1,opacity=1) => sv("path",{d,stroke,"stroke-width":width,fill:"none","stroke-linecap":"round","stroke-linejoin":"round",opacity},p);
+    const oval = (p,cx,cy,rx,ry,fill,opacity=1) => sv("ellipse",{cx,cy,rx,ry,fill,opacity},p);
+    const rect = (p,x,y,width,height,fill,rx=0,opacity=1) => sv("rect",{x,y,width,height,fill,rx,opacity},p);
+    function gradient(id,colors,radial=false) {
+      const g=sv(radial?"radialGradient":"linearGradient",radial?{id}:{id,x2:0,y2:1},defs);
+      colors.forEach(([offset,color,alpha=1])=>sv("stop",{offset,"stop-color":color,"stop-opacity":alpha},g));
+      return "url(#"+id+")";
+    }
+    const glow=gradient("yard-honey",[[0,"#fff7b2",.95],[.28,"#ffca65",.54],[1,"#ff9b43",0]],true);
+    const shade=gradient("yard-edge",[[.57,"#140e29",0],[1,"#100a22",.43]],true);
+    const ink="#281d30", cream="#f4e3cd", snow="#edf3ff";
+    const maple=["#d9731f","#b5541a","#edae39","#a8441a"];
+    const blossom=["#f6b6cc","#fff0de","#f09ab8"];
+    const bulbs=["#ff7a7a","#ffd36b","#7ad6ff","#9be58f","#ffa6e8"];
+    const r=k=>rnd("yard-"+k);
+    const scenery=group(svg), swing=group(svg), seat=group(swing), actors=group(swing);
+    const foreground=group(svg), effects=group(svg), lights=group(svg), hits=group(svg);
+    let season, kind, tm, here, status, leaving=false, story=null, step=0, signal=null;
+    let choices=[], bulbsOn=[], rocking, blanketMugs, holdingMugs=false;
+    function flower(p,x,y,s=1,color=cream) {
+      const f=at(p,x,y,s);
+      for(let i=0;i<5;i++) oval(f,0,-2.8,1.6,2.4,color).setAttribute("transform","rotate("+i*72+")");
+      oval(f,0,0,1.9,1.9,"#fdb44b");
+    }
+    function bug(p,x,y,i) {
+      const g=at(p,x,y), b=group(g);
+      oval(b,0,0,10,10,glow,.65); oval(b,0,0,1.4,1.4,"#f5ff94");
+      if(!reduce) anim(b,`animation:hkFirefly ${4+r(i)*4}s ease-in-out -${i*.43}s infinite`);
+    }
+    function pumpkin(p,x,y,s) {
+      const g=at(p,x,y,s);
+      line(g,"M0 -7L2 -15","#616939",3);
+      for(const dx of [-5,5,0]) oval(g,dx,0,7,10,dx?"#cb5b22":"#f48b29");
+      path(g,"M-8 -1l3 -4 3 4M2 -1l3 -4 3 4M-7 2l4 2v-1l5 1v2l2 -3 3 -1Q0 11 -7 2","#ffef8a");
+      oval(g,0,0,21,21,glow,.38);
+    }
+    function knight(p,x,y,s) {
+      const g=at(p,x,y,s);
+      line(g,"M-14 -17L-23 -22M12 -18L21 -27","#614132",2);
+      line(g,"M21 -22L21 -42M17 -26H25","#a2b5cb",3);
+      oval(g,0,-11,15,12,"#c0d0e6"); oval(g,-2,-13,13,11,snow);
+      oval(g,0,-30,11,11,snow);
+      line(g,"M-10 -22Q0 -18 10 -22L12 -12","#bf4950",4);
+      for(const x of [-4,4]) oval(g,x,-31,1.3,1.3,ink);
+      path(g,"M0 -29L-9 -26H1Z","#e87734");
+      path(g,"M-12 -34L-8 -45 -3 -41 1 -47 5 -41 10 -45 11 -34Z","#e8b24e");
+    }
+
+    // The back wall uses the same brick courses, siding, shutters and light colours as the front.
+    function landscape() {
+      const p=scenery;
+      p.replaceChildren(); foreground.replaceChildren(); lights.replaceChildren();
+      frame.style.background=tm.sky;
+      const wet=kind==="rain"||kind==="storm", cold=season==="winter"||kind==="snow";
+      const fall=season==="autumn"||season==="halloween", spring=season==="spring";
+      const night=tm.name==="night", dim=wet||night||tm.name==="dusk";
+      const lit=wet ? .94 : tm.lit, cover=kind==="clear" ? 1 : kind==="fog" ? .36 : .18;
+      const leaves=fall?["#74382e","#a04c2c","#bf6932"]:spring?["#234437","#39634b","#6e954e"]:["#162d31","#25493d","#3d6950"];
+      for(let i=0;i<64;i++) oval(p,r("sx"+i)*360,r("sy"+i)*193,.45+r(i),.45+r(i),"#fff5ce",tm.stars*cover);
+      const sun=at(p,87,36+tm.dy);
+      oval(sun,0,0,48,48,glow,.54*cover);
+      oval(sun,0,0,15,15,tm.orb,cover);
+      if(night) for(const [x,y,z] of [[-7,-3,3],[3,8,2],[-2,5,1.5]]) oval(sun,x,y,z,z,"#c4ab90",.32*cover);
+      if(wet||kind==="fog"||kind==="snow") rect(p,0,0,360,247,kind==="fog"||kind==="snow"?"#aeb4d1":"#2a3252",0,kind==="storm" ? .67 : .35);
+      path(p,"M0 193Q80 125 170 183T360 167V305H0Z",dim?"#30273e":"#5f7383");
+      for(let i=0;i<14;i++){
+        const x=94+i*23,y=167+r(i)*45;
+        const pine=at(p,x,y,.6+r("p"+i)*.47);
+        path(pine,"M0 -46L-13 -13 -6 -16 -22 15 -11 11 -28 42H-3V68H3V42H28L13 12 22 17 7 -15 13 -11Z",i%2?"#1b3337":"#243e40");
+      }
+      // Little points of light across the fences.
+      for(const x of [154,236]){
+        rect(p,x,195,66,50,"#504059");
+        path(p,`M${x-6} 196l16 -21h47l15 21Z`,"#272036");
+        for(let i=0;i<3;i++) rect(p,x+7+i*19,202,9,13,i===1?"#251f39":"#ffc575",0,lit);
+      }
+      const lawn=cold?["#a9bdd4","#849abb","#425579"]:fall?["#6d613c","#534938","#24273a"]:["#4d754e","#335641","#192c33"];
+      const ground=defs.querySelector("#yard-grass"); if(ground) ground.remove();
+      rect(p,0,248,360,292,gradient("yard-grass",lawn.map((c,i)=>[i/2,c])));
+      for(let i=0;i<23;i++){
+        const x=90+i*13, y=219+r("f"+i)*5;
+        path(p,`M${x} 264V${y}l6 -5 6 5V264Z`,i%2?"#704d44":"#79544a");
+        line(p,`M${x+2} ${y}l4 -3 4 3`,cold?snow:"#b5835b",cold?3:1.2);
+      }
+      for(const y of [232,252]) rect(p,93,y,267,5,"#523a3a");
+      for(let i=0;i<21;i++) oval(p,106+12*i,261,10+r(i)*9,6+r(i)*12,leaves[i%2]);
+      for(let i=0;i<165;i++){
+        const x=r("x"+i)*360,y=275+r("y"+i)*266;
+        if(cold) oval(p,x,y,2+r(i)*16,1+r(i)*2,snow,.24);
+        else line(p,`M${x} ${y}l-2 -3m2 3 2 -5`,fall?"#ce954e":"#91bd6d",1.3,.38);
+        if((fall||spring)&&i%3===0) oval(p,x,y,3,1.6,spring?blossom[(i/3)%3]:maple[i%4],.85).setAttribute("transform",`rotate(${i*43} ${x} ${y})`);
+      }
+      if(wet) for(let i=0;i<11;i++){
+        const x=r("wet"+i)*360,y=331+r(i)*161;
+        oval(p,x,y,8+r(i)*23,3.8,"#9fbbf4",.23);
+        line(p,`M${x-5} ${y}h10`,"#ffe7a7",1,.6);
+      }
+      // Screen door, kitchen light and the stepping stones around to the side gate.
+      for(let i=0;i<6;i++) oval(p,49-1.6*i*i,315+16*i,22+i*1.6,6+i*.5,cold?snow:"#97857c",.7);
+      rect(p,0,128,112,80,"#cfc9dc");
+      for(let y=135;y<206;y+=7) line(p,`M0 ${y}H112`,"#a8a2bb",.9);
+      path(p,"M0 79H91L125 130H0Z","#35283f");
+      line(p,"M0 80H91L123 129H0",cold?snow:"#50415c",cold?4:2);
+      rect(p,0,204,112,94,"#7d3a33");
+      for(let y=210;y<298;y+=6){
+        line(p,`M0 ${y}H112`,"#5a2a26",.9);
+        for(let x=(y%12?8:0);x<112;x+=16) line(p,`M${x} ${y}v6`,"#5a2a26",.8);
+      }
+      rect(p,0,202,116,5,ink);
+      rect(p,108,131,5,167,"#c7bac7");
+      const pane=(x,y,w,h,light)=>{
+        rect(p,x-3,y-3,w+6,h+6,"#e6e0ef");
+        rect(p,x,y,w,h,"#29233d");
+        if(light){
+          rect(p,x,y,w,h,"#ffcb70",0,.58+.42*lit);
+          path(p,`M${x} ${y}h11q-8 18 -5 ${h}h-6Z M${x+w} ${y}h-10q6 20 5 ${h}h5Z`,"#b9772a",.8);
+          oval(p,x+w/2,y+h/2,w*1.5,h*1.5,glow,lit*.57);
+        }
+        line(p,`M${x+w/2} ${y}v${h}M${x} ${y+h/2}h${w}`,"#e6e0ef",1.6);
+      };
+      for(const x of [20,64]) rect(p,x,143,8,43,"#1d1b26");
+      pane(30,146,32,37,false);
+      rect(p,20,214,51,84,"#ede0d9"); rect(p,23,217,45,81,"#55363a");
+      pane(29,223,33,38,true); rect(p,28,270,35,22,"#774849",1);
+      oval(p,65,267,2.4,2.4,"#ffc467");
+      rect(p,10,296,73,6,"#a57c67"); rect(p,5,302,83,7,"#725153");
+      line(p,"M7 302H85",cold?snow:"#d2ac8f",2);
+      path(p,"M24 296H68L114 385H-18Z","#ffcb70",lit*.16);
+      rect(p,80,224,10,16,ink,2); rect(p,82,227,6,9,"#ffe690",1);
+      oval(p,85,231,32,34,glow,lit);
+      if(season==="halloween") for(let i=0;i<3;i++) pumpkin(p,81+i*14,305-i%2*4,.6+i*.13);
+
+      // Old maple, with a low limb over the two-seater.
+      path(p,"M281 395Q326 373 308 264L305 160Q301 111 255 104L168 94 87 101 58 89 107 92 158 81 130 51 84 21 135 42 184 79 246 83 208 44 179 -5 191 -5 219 35 304 83 322 1H346L334 86 360 52V88L344 136Q325 253 354 360L371 399 333 381Z","#462e33");
+      path(p,"M289 393Q327 362 316 271T311 139Q306 103 263 95L187 89 266 90Q314 91 325 133Q316 313 335 370Z","#735044");
+      line(p,"M340 366Q324 277 330 214M322 297Q320 215 322 169M282 92L246 68","#261c2b",2,.64);
+      if(!cold){
+        for(let i=0;i<38;i++){
+          const x=120+r("tx"+i)*280, y=r("ty"+i)*(x>290?101:55)-15,z=19+r(i)*31;
+          oval(p,x,y,z,z*.8,leaves[i%3]);
+          if(spring) for(let j=0;j<4;j++) flower(p,x+z*(r(i+j)-.5),y+z*(r("bud"+i+j)-.35),.52,blossom[j%3]);
+        }
+      } else {
+        line(p,"M92 92L160 82M184 79L240 83M220 35L275 65M345 72L360 53",snow,4);
+        line(p,"M138 47L143 17 131 5M211 39L224 12M291 78L279 20 249 0M280 24L298 3","#513644",3);
+      }
+      for(let i=0;i<23;i++){
+        const x=i%2?r("b"+i)*75:303+r(i)*61,y=387+r("by"+i)*28;
+        oval(p,x,y,12+r(i)*12,9+r(i)*8,leaves[i%3]);
+        if(cold) oval(p,x,y-10,15,4,snow);
+        else flower(p,x,y-5,.86,fall?"#ec9d48":i%2?"#f89894":"#ffdc7f");
+      }
+      oval(p,192,437,102,13,"#17152a",.34);
+      // A folded check blanket and the sketchbook, left at the foot of the swing.
+      const f=foreground;
+      const cloth=group(f,"matrix(1 .04 -.28 .68 77 456)");
+      rect(cloth,0,0,217,80,"#743545",5);
+      rect(cloth,0,0,217,75,"#bd5b52",5);
+      for(let x=6;x<217;x+=16) rect(cloth,x,0,6,75,"#ffdbab",0,.42);
+      for(let y=4;y<75;y+=16) rect(cloth,0,y,217,6,"#ffe0c0",0,.46);
+      for(let i=1;i<36;i++) line(cloth,`M${i*6} 76v7`,cream,1.6);
+      const journal=group(f,"translate(155 481) rotate(-8)");
+      book(journal,1.18);
+      line(journal,"M28 10L47 -8","#ffb33e",3); line(journal,"M46 -7L49 -10",ink,2);
+      const thermos=at(f,94,474);
+      rect(thermos,-10,-39,20,41,"#a14337",4);
+      rect(thermos,-10,-42,20,10,"#ddd9c7",3);
+      for(const y of [-27,-9]) rect(thermos,-10,y,20,4,"#ffe4a6");
+      line(thermos,"M-5 -30V-4","#ffd4ac",2,.44);
+      blanketMugs=group(f);
+      mug(blanketMugs,232,487,"#76abb5"); mug(blanketMugs,256,478,"#e6a650");
+      blanketMugs.style.display=holdingMugs?"none":"";
+      if(season==="winter") knight(f,305,455,1.3);
+      if(season==="halloween") pumpkin(f,310,445,1.65);
+      if(season==="autumn") for(let i=0;i<49;i++) oval(f,303+r("lx"+i)*54,457-r(i)*21,6,3,maple[i%4]);
+      for(let i=0;i<83;i++){
+        const x=r("gx"+i)*366,y=551-r(i)*19,h=(Math.abs(x-180)/180)**3*57+r(i)*16;
+        path(f,`M${x} ${y}q1 -14 -7 -${h}q12 ${h*.46} 12 ${h}Z`,cold?"#52647a":i%3?"#162831":"#234039");
+        if(!cold&&i%5===0) flower(f,x-7,y-h,1,fall?"#f2a136":"#ffcfba");
+      }
+      rect(p,0,0,360,540,tm.tint[0],0,tm.tint[1]);
+      if(dim) rect(p,0,0,360,540,"#0b1030",0,night ? .33 : wet ? .19 : .08);
+      // Lamplight shines through the evening tint.
+      oval(p,45,242,48,57,glow,lit*.48);
+      oval(p,85,231,23,26,glow,lit*.68);
+      oval(p,53,310,66,25,glow,lit*(cold ? .56 : .27));
+      if(reduce && (wet || kind==="snow")){
+        for(let i=0;i<80;i++){
+          const x=r("sx"+i)*360, y=r("wy"+i)*540;
+          if(wet) line(f,`M${x} ${y}l-2 8`,"#b6cbf9",1,.48);
+          else oval(f,x,y,1+r(i),1+r(i),snow,.8);
+        }
+      }
+      if(season==="summer"&&dim&&!wet&&!cold)
+        for(let i=0;i<20;i++) bug(f,14+r("fx"+i)*330,270+r(i)*215,i);
+      if((spring||fall)&&!cold&&!wet&&!reduce&&kind!=="leaves"){
+        for(let i=0;i<16;i++){
+          const cols=spring?blossom:maple;
+          anim(oval(p,r("dx"+i)*360,80+r(i)*311,2.6,1.45,cols[i%cols.length],.8),
+            `animation:hkFall ${6+r(i)*5}s linear -${i*.78}s infinite`);
+        }
+      }
+      rect(f,0,0,360,540,shade);
+      strand();
+      hkWxOverlay(frame,reduce && (wet||kind==="snow") ? "clear" : kind,reduce);
+    }
+
+
+    function book(p,s) {
+      const g=at(p,0,0,s);
+      rect(g,-26,-13,52,30,"#3d3752",2);
+      path(g,"M-24 -14Q-11 -18 0 -12Q11 -18 24 -14V12Q10 10 0 15Q-10 10 -24 12Z","#fff2cb");
+      line(g,"M0 -12V14","#c99976");
+      for(const x of [-12,12]){
+        const face=at(g,x,-2);
+        oval(face,0,0,6,6,"none").setAttribute("stroke","#746484");
+        line(face,"M-2 0v1M2 0v1M-2 3q2 2 4 0M-6 10Q0 3 6 10","#746484",.8);
+        line(face,x<0?"M-6 -2Q-4 -11 6 -3H-5":"M-7 0Q-9 -6 -5 -5Q-4 -10 0 -6Q4 -9 5 -5Q10 -5 7 0","#746484",1.5);
+      }
+    }
+    function mug(p,x,y,c) {
+      const m=at(p,x,y);
+      line(m,"M6 -11Q19 -12 14 -5L7 -3",c,3);
+      rect(m,-8,-14,17,15,c,3);
+      oval(m,.5,-14,8.5,2.7,"#ffdfb5"); oval(m,.5,-14,7,2,"#69352e");
+      for(let i=0;i<3;i++) oval(m,-4+4*i,-14+i%2,1.8,1.2,cream);
+      if(season==="winter"&&!reduce) anim(line(m,"M1 -17q-4 -4 0 -8t0 -7",cream,1.4,.62),"animation:hkSmoke 3s ease-out infinite");
+    }
+
+    // Three bigger bulbs in the strand carry the signal game.
+    const positions=[[149,153],[201,161],[253,153]];
+    const names=["1 Red","2 Gold","3 Blue"];
+    function strand() {
+      line(lights,"M76 111Q198 197 326 107","#211c2c",1.8);
+      for(let i=0;i<=20;i++){
+        const t=i/20, x=76+244*t+6*t*t, y=111+172*t-176*t*t;
+        if(positions.some(([px])=>Math.abs(x-px)<9))continue;
+        const col=bulbs[i%5];
+        line(lights,`M${x} ${y}v5`,ink,1.7);
+        oval(lights,x,y+7,13,13,glow,tm.lit*.56);
+        oval(lights,x,y+7,7,7,col,.18);
+        anim(oval(lights,x,y+7,2.2,3.2,col),`animation:hkTwinkle ${1.8+r(i)*2}s ease-in-out -${i*.64}s infinite`);
+      }
+      bulbsOn=positions.map(([x,y],i)=>{
+        const b=at(lights,x,y);
+        rect(b,-3,-12,6,8,ink,1);
+        oval(b,0,0,17,17,bulbs[i],.15);
+        oval(b,0,0,6,8,bulbs[i]); oval(b,-1,-2,2,3,cream,.86);
+        const halo=group(b);
+        oval(halo,0,0,25,25,glow);
+        oval(halo,0,0,11,11,"none").setAttribute("stroke","#fff8d2");
+        halo.style.opacity=0;
+        return halo;
+      });
+      mark(signal?.active??-1);
+    }
+    function mark(index) {
+      if(signal) signal.active=index;
+      bulbsOn.forEach((g,i)=>{
+        g.style.opacity=i===index||index===3?1:0;
+        const b=g.parentNode;
+        let number=b.querySelector("text");
+        if(signal&&!number){
+          number=sv("text",{x:0,y:23,"text-anchor":"middle",fill:cream,stroke:ink,"stroke-width":3,"paint-order":"stroke","font-size":13,"font-family":"system-ui"},b);
+          number.textContent=i+1;
+        }
+        if(!signal) number?.remove();
+      });
+    }
+    for(const x of [105,279]){
+      const top=x===105?87:90;
+      line(seat,`M${x} ${top}V364`,"#614338",4);
+      line(seat,`M${x-1} ${top}V363`,"#cfab79",1.7);
+      for(const y of [top,top+4,top+8,top+12,350,354,358,374,378])
+        rect(seat,x-4,y,8,4,"#be915e",2);
+    }
+    for(const x of [113,265]) rect(seat,x,297,8,70,"#593432",3);
+    for(let i=0;i<3;i++){
+      rect(seat,109,296+i*18,166,16,"#93573f",3);
+      line(seat,`M112 ${298+i*18}h160`,"#ce9060",2);
+      for(const x of [117,266]) oval(seat,x,303+i*18,1.6,1.6,ink);
+    }
+    path(seat,"M108 344H276L289 362H95Z","#bd7951");
+    rect(seat,94,361,196,13,"#754132",3);
+    line(seat,"M96 362H288","#e6a970",2);
+    line(seat,"M110 368q26 -4 40 1M205 370q40 -5 63 -1","#522c2a",1);
+    function rock(big=false) {
+      if(reduce||!swing.animate)return;
+      rocking?.cancel();
+      swing.style.transformOrigin="192px 90px";
+      const amplitude=big?6:1.15;
+      rocking=swing.animate([0,1,0,-1,0].map((v,i)=>({
+        transform:"rotate("+(v*amplitude)+"deg)", easing:i%2?"ease-in":"ease-out"
+      })),{duration:big?2570:4100,iterations:big?2:Infinity});
+      if(big) rocking.onfinish=()=>{if(!leaving)rock();};
+    }
+
+    const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);   // Will's striped sweater (bsKit asks for this id)
+    sv("rect", { width: 16, height: 16, fill: "#d8c9b0" }, plaid); sv("rect", { y: 0, width: 16, height: 1.1, fill: "#8a2c44" }, plaid); sv("rect", { y: 2.1, width: 16, height: 3, fill: "#2b3862" }, plaid); sv("rect", { y: 5.9, width: 16, height: 1, fill: "#8a2c44" }, plaid);
+    window.__ao3WillClothes.style(plaid);
+    const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
+    sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
+    sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+    const FIG={
+      a:{x:157,y:300,u:21,f:20,sl:[-21,5],sr:[21,5]},
+      b:{x:227,y:295,u:23,f:22,sl:[-24,5],sr:[24,5]}
+    };
+    const {torsoA,torsoB,headA,headB,drawArm}=ctx.lib.figures.bsKit(sv,anim,FIG);
+    function pose(who="n",cue="") {
+      actors.replaceChildren(); effects.replaceChildren();
+      holdingMugs=here&&cue==="cocoa";
+      blanketMugs.style.display=holdingMugs?"none":"";
+      if(!here) return;
+      const lean=cue==="lean", hold=lean||cue==="hold", laugh=cue==="laugh"||cue==="swing";
+      const up=["stars","up","petals","leaves","lights"].includes(cue);
+      const down=["book","leaf","pumpkin","snowman","cocoa"].includes(cue);
+      const bodies=group(actors), hands=group(actors), heads=group(actors);
+      for(const [key,f] of Object.entries(FIG)){
+        const will=key==="a", d=will?1:-1, speaking=who===(will?"w":"m");
+        const body=at(bodies,f.x,f.y,1.18), arms=at(hands,f.x,f.y,1.18), head=at(heads,f.x,f.y,1.18);
+        (will?torsoA:torsoB)(body);
+        for(const side of [-1,1]){
+          const leg=group(body,`translate(${side*(will?12:13)} ${will?48:52}) scale(${side} 1)`);
+          const knee=group(leg);
+          if(cue==="swing"&&!reduce&&knee.animate) knee.animate([0,14,0,-3,0].map(a=>({transform:"rotate("+(-a)+"deg)"})),{duration:1285,iterations:4});
+          path(knee,"M-11 7Q-12 -7 0 -7Q13 -8 12 6L10 44H-8Z",will?"#445d82":"#343a54");
+          line(knee,"M-7 0Q-3 -5 6 -3M-8 9L3 6M-5 38L9 37","#b2b4d2",1,.53);
+          const shoe=group(knee,side===d?"scale(.82 1)":"");
+          path(shoe,"M-7 43L9 42Q10 49 16 50Q22 54 18 58H-7Z",will?"#ededda":"#1a1b30");
+          path(shoe,"M-7 54Q9 56 19 54L18 58Q5 60 -7 58Z","#b6aab0");
+          line(shoe,"M1 47L9 46M4 50L12 49",will?"#8e7c7b":"#c7babb",1);
+        }
+        const lift=cue==="ice"||cue==="cocoa";
+        drawArm(arms,key,will,lift?[-d*29,21]:[-d*44,6],0,0,0,null,[-d*31,24]);
+        if(cue==="cocoa") mug(arms,-d*29,19,will?"#76abb5":"#e6a650");
+        if(cue==="ice"){
+          rect(arms,-d*29-1,4,2,15,"#f8cb82",1);
+          rect(arms,-d*29-5,will?-12:1,10,will?20:7,"#eb4a57",3);
+        }
+        drawArm(arms,key,!will,hold?[d*28,will?43:47]:[d*10,will?44:48],0,0,0,null,[d*(will?23:26),26]);
+        if(lean) path(group(head,"scale("+d+" 1)"),"M-4 -8L1 -17H10L4 -8Z",will?"#d9ae8e":"#dcb090");
+        (will?headA:headB)(head,{
+          head:[d*(lean?14:2),lean?(will?0:2):down?2:up?-2:0,d*(lean?20:speaking?5:2)],
+          turn:up||down||lean?0:d,turnAmt:.19,turnW:.93,
+          mood:laugh?"cheer":lean?"dream":speaking?"grin":"smile",
+          eyes:lean?"closed":laugh?"happy":"open",blush:hold||cue==="shy",
+          look:up||down?0:d,lookY:up?-1:down?2:0
+        });
+        if(!will&&cue==="crown") for(let i=-3;i<=3;i++) flower(head,i*5.7-2,-44+Math.abs(i)*1.8,.82);
+      }
+      if(hold) line(hands,"M189 350q4 -3 8 1m-6 2 3 2","#b4755e",.85);
+      if(lean||cue==="shy") anim(path(heads,"M192 225C174 214 187 207 192 215C198 206 209 215 192 225","#ffaea9"),"animation:hkBreathe 2.4s ease-in-out infinite");
+      if(cue==="swing") rock(true);
+      if(cue==="book") book(at(actors,192,344),1.25);
+      if(cue==="leaf") path(actors,"M192 351l-17 -8 5 -3 -4 -9 11 4 5 -14 5 14 12 -5 -5 10 6 4Z","#ee862e");
+      if(cue==="pumpkin") pumpkin(actors,192,341,1.8);
+      if(cue==="snowman") knight(actors,192,360,1.1);
+      if(cue==="bugs") for(let i=0;i<13;i++) bug(actors,200+r(i)*91,296+r("fly"+i)*48,i);
+      if(cue==="stars"){
+        line(effects,"M15 22L37 53L64 48L52 15M37 53L42 61L67 56L64 48",cream,1,.75);
+        for(const [x,y] of [[15,22],[37,53],[64,48],[52,15]]) {
+          oval(effects,x,y,10,10,glow); oval(effects,x,y,2,2,cream);
+        }
+      }
+      if(cue==="leaves"||cue==="petals"){
+        const colors=cue==="leaves"?maple:blossom;
+        for(let i=0;i<30;i++){
+          const flake=oval(effects,116+r(i)*168,212+r("drift"+i)*93,4,2.6,colors[i%colors.length]);
+          if(!reduce && flake.animate) flake.animate([
+            {transform:"translate(-10px,-70px)",opacity:0},
+            {transform:"translate(10px,0px)",opacity:1,offset:.35},
+            {transform:"translate(-5px,105px)",opacity:0}
+          ],{duration:2700,delay:-i*90,iterations:Infinity});
+        }
+      }
+    }
+
+
+    // Keep an active conversation independent of sky changes. The next menu always
+    // uses the current season, even if the date changed while the swing was open.
+    const action=pill("","Backyard activities",()=>{
+      if(leaving)return;
+      if(!here) invite(); else toggle(menu.hidden);
+    });
+    const find=pill("🔍 find them","Follow Will and Mike",()=>{
+      if(leaving)return;
+      refresh(); if(here)return;
+      leaving=true; hkFindThem(sh,t=>message("Hawkins",t,""));
+    });
+    const go=fn=>{if(!leaving){leaving=true; close(); fn();}};
+    const kitchen=()=>go(()=>ctx.world.openKitchen());
+    pill("Kitchen","Go in through the screen door",kitchen);
+    pill("Front lawn","Walk around to the front of the house",()=>go(()=>ctx.world.openWheelers()));
+    const time=pill("","Change the time throughout Hawkins",()=>hkTimeSet(hkTimeNext(hkTimeGet())));
+    const weather=pill("","Change the weather throughout Hawkins",()=>hkWxSet(hkWxNext(hkWxGet())));
+    hkSoundPill(pill,amb);
+    pill("Map","Back to Hawkins",()=>go(()=>ctx.world.openHawkins(false)));
+    const tools=action.parentElement;
+    tools.style.cssText+=";flex-wrap:wrap;justify-content:center;gap:5px;padding:7px;";
+    for(const b of tools.children) b.style.cssText+=";font:500 12px/1.25 system-ui,sans-serif;padding:6px 9px;";
+    action.style.cssText+=";color:#2e1d34;background:#ffda99;font-weight:650;";
+    caption.style.cssText+=";padding:0;background:#19142a;";
+    const next=el("button","max-width:620px;width:100%;min-height:94px;position:relative;text-align:left;background:none;border:0;padding:12px 39px 12px 18px;font:16px/1.32 Georgia,serif;color:#fff3dc;cursor:pointer;touch-action:manipulation;");
+    const label=el("span","display:block;font:600 10.5px/1.35 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.1em;color:#ffcb86;margin-bottom:5px;");
+    const words=el("span","display:block;");
+    const arrow=el("span","position:absolute;right:15px;top:50%;transform:translateY(-50%);font:26px Georgia;color:#ffcf95;");
+    arrow.setAttribute("aria-hidden","true"); next.type="button";
+    next.append(label,words,arrow); caption.appendChild(next);
+    caption.setAttribute("aria-live","polite"); caption.setAttribute("aria-atomic","true");
+    const menu=el("div","position:absolute;left:50%;transform:translateX(-50%);top:8px;max-height:calc(100% - 16px);overflow:auto;width:min(314px,94%);box-sizing:border-box;border-radius:14px;border:1px solid #eabb8480;background:#1a162dfc;padding:6px;box-shadow:0 12px 44px #120e27a6;z-index:4;");
+    menu.id="yard-activities"; menu.hidden=true; field.appendChild(menu);
+    action.setAttribute("aria-controls",menu.id); action.setAttribute("aria-expanded","false");
+    function toggle(open) {
+      menu.hidden=!open; action.setAttribute("aria-expanded",String(open));
+      if(open){ menu.scrollTop=0; menu.querySelector("button")?.focus({preventScroll:true}); }
+    }
+    function message(title,text,tip="Next line") {
+      label.textContent=title; words.textContent=text; next.title=tip;
+      arrow.textContent=tip?"›":""; next.disabled=!tip; next.style.cursor=tip?"pointer":"default";
+    }
+    function options() {
+      menu.replaceChildren();
+      function heading(text) {
+        menu.appendChild(el("div","padding:9px 12px 4px;color:#ffcd88;font:600 11px/1.3 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.12em;",text));
+      }
+      function item(text,fn) {
+        const b=el("button","display:block;padding:10px 12px;width:100%;border:0;border-bottom:1px solid #ffecd51c;color:#fff2dc;text-align:left;font:16px Georgia,serif;background:none;cursor:pointer;",text);
+        b.type="button"; b.onclick=()=>{toggle(false);fn();next.focus({preventScroll:true});}; menu.appendChild(b);
+      }
+      choices=seasons[season].slice();
+      if(kind==="rain"||kind==="storm") choices.push(rain);
+      if(kind==="clear"&&(tm.name==="night"||tm.name==="dusk")) choices.push(stars);
+      heading(HK_SEASON_TAG[season]+" · right now");
+      for(const scene of choices) item(scene[0],()=>start(scene));
+      heading("All year");
+      item("✦ Play secret signals",play);
+      for(const scene of always) item(scene[0],()=>start(scene));
+      item("Just sit together",idle);
+    }
+    function idle() {
+      signal=null; mark(-1); story=null; step=0;
+      pose(); rock(); toggle(false);
+      if(here) message("On the swing","Tap the three big lights to play, open the sketchbook, or choose an activity.","Choose an activity");
+      else if(status==="free") message("The side gate","The seat is just wide enough for two. Call Will and Mike out to the swing.","Call them here");
+      else message("The side gate",{
+        sleeping:"The swing rocks a little in the breeze. Will and Mike are asleep.",
+        school:"The swing is empty. They’re at Hawkins High until the last bell.",
+        pajamas:"They’ve changed for bed. The swing can wait until tomorrow.",
+        morning:"The screen door creaks. They can come out after school or on the weekend."
+      }[status],"");
+    }
+    function invite() {
+      refresh();
+      if(!here&&status==="free"){
+        hkWhere.call("backyard"); refresh();
+        if(here) message("The screen door","Two pairs of sneakers hit the steps at once. Mike saves Will the side by the kitchen.","Choose an activity");
+      }
+    }
+    function show() {
+      const [who,line,cue]=story[1][step], last=step===story[1].length-1;
+      pose(who,cue);
+      const speaker=who==="m"?"Mike":who==="w"?"Will":story[0];
+      message(speaker+" · "+(last?"more activities":(step+1)+" / "+story[1].length),line,last?"Choose another activity":"Next line");
+    }
+    function start(scene) {
+      if(!here||leaving)return;
+      signal=null; mark(-1); story=scene; step=0; show();
+    }
+    function advance() {
+      if(leaving)return;
+      if(!menu.hidden){toggle(false);return;}
+      if(!here){invite();return;}
+      if(signal){demonstrate();return;}
+      if(!story||step===story[1].length-1) toggle(true);
+      else {step++; show();}
+    }
+    next.onclick=advance;
+
+    // Replay the same sequence after a miss. Each demonstration owns its callbacks
+    // so switching activities or leaving can never restart an old round.
+    let wins=0;
+    function play() {
+      if(!here||leaving)return;
+      story=null;
+      const code=Array.from({length:Math.min(5,wins+3)},()=>Math.floor(Math.random()*3));
+      signal={code};
+      demonstrate();
+    }
+    function demonstrate() {
+      const code=signal.code;
+      const round=signal={code,pos:0,waiting:true,active:-1};
+      pose("m","lights"); mark(-1);
+      const hint=code.map(i=>names[i]).join(" · ");
+      const ready=()=>{
+        round.waiting=false; mark(-1);
+        message("Your turn · tap to replay",reduce?"Tap the big bulbs in this order. "+hint:"Tap the three big bulbs in Mike’s order. Tap here to see it again.","Replay the signal");
+      };
+      if(reduce){ready();return;}
+      message("Mike · watch the lights","Can you send that back to me?","");
+      code.forEach((v,i)=>{
+        later(()=>{if(signal===round){mark(v);message("Mike · light "+(i+1)+" of "+code.length,names[v],"");}},400+i*880);
+        later(()=>{if(signal===round)mark(-1);},1000+i*880);
+      });
+      later(()=>{if(signal===round)ready();},400+code.length*880);
+    }
+    function press(i) {
+      if(!signal){play();return;}
+      const round=signal;
+      if(round.waiting)return;
+      if(round.code[round.pos]!==i){
+        round.pos=0; mark(-1);
+        message("Will · try again","Here, I wrote it down. "+round.code.map(j=>names[j]).join(" · ")+".","Replay the signal");
+        return;
+      }
+      const n=++round.pos;
+      mark(i);
+      if(n===round.code.length){
+        wins++;
+        start(["Secret signals",[
+          ["w","Got it. What did that one mean?","up"],
+          ["m",["I saved you a seat.","Stay till the porch light comes on.","I love you. That’s why I made it the longest one."][Math.min(wins-1,2)],"hold"],
+          ["n","Will sends the same message back with little squeezes of Mike’s hand.","lean"]
+        ]]);
+        mark(3); later(()=>{if(!signal)mark(-1);},1100);
+      }else{
+        later(()=>{if(signal===round&&round.pos===n)mark(-1);},280);
+        message("Will · "+n+" / "+round.code.length,reduce?round.code.map(j=>names[j]).join(" · "):"That’s it. Keep going.","Replay the signal");
+      }
+    }
+    function hot(x,y,w,h,title,fn) {
+      const node=rect(hits,x,y,w,h,"transparent");
+      node.style.cursor="pointer"; node.setAttribute("role","button");node.setAttribute("tabindex",0);
+      node.setAttribute("aria-label",title); sv("title",{},node).textContent=title;
+      const use=()=>{if(!menu.hidden)toggle(false);else if(!leaving)fn();};
+      node.addEventListener("click",use);
+      node.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();use();}});
+    }
+    hot(13,208,65,101,"Go into the kitchen",kitchen);
+    hot(94,206,194,228,"Swing together or continue",()=>{
+      if(!here){rock(true);invite();}
+      else if(signal||story)advance(); else start(always[0]);
+    });
+    hot(118,450,79,63,"Open the sketchbook",()=>here?start(always[2]):invite());
+    hot(207,450,76,62,"Spend a moment together",()=>here?start(choices[1]):invite());
+    hot(285,408,71,68,"Seasonal activity",()=>here?start(choices[0]):invite());
+    positions.forEach(([x,y],i)=>hot(x-25,y-24,50,48,names[i]+" light · secret signals",()=>here?press(i):invite()));
+    function refresh() {
+      if(leaving)return;
+      const t=HK_TIMES[hkTimeGet()], [k,wx]=HK_WX[hkWxGet()], s=hkSeason();
+      if(t!==tm||k!==kind||s!==season){
+        tm=t; kind=k; season=s;
+        time.textContent=t.label; weather.textContent=k==="clear"&&t.name==="day"?"☀️ sunny":wx;
+        sub.textContent="hawkins · "+t.name+" · "+HK_SEASON_TAG[s];
+        landscape(); options(); amb.set(k,t.name);
+      }
+      const present=hkWhere.here("backyard");
+      const state=hkSleep.get()?"sleeping":hkSchool.on()?"school":hkPj.get()?"pajamas":hkSchool.open()?"morning":"free";
+      if(present===here&&state===status)return;
+      here=present; status=state;
+      action.style.display=here||state==="free"?"":"none";
+      action.textContent=here?"✦ Activities ▾":"✦ Call them here";
+      action.title=here?"Choose a backyard activity":"Call Will and Mike to the swing";
+      find.style.display=here?"none":"";
+      idle();
+    }
+    sh.onClose=()=>{
+      leaving=true; signal=null; rocking?.cancel();
+      for(const stop of cleanup) stop();
+      amb.stop();
+    };
+    document.body.appendChild(sh.back);
+    refresh();
+    ctx.lib["shop-life"].watch(sh,cleanup,refresh);
+  }
+  return {openMikesBackyard};
+};
+
 
 // ════════ basement.js ════════
 // basement.js — the Wheelers' basement (openBasement).
@@ -25575,6 +26306,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const ov = el("div", "position:absolute;inset:0;pointer-events:none;overflow:hidden;");
     wrap.appendChild(svg); wrap.appendChild(ov); field.appendChild(wrap);
     sub.textContent = "hawkins · the kitchen";
+    pill("🌳 backyard", "Out the kitchen door to Mike’s backyard", () => {
+      if (leaving) return;
+      leaving = true;
+      close(); world.openMikesBackyard();
+    });
     pill("▲ upstairs", "Back up the stairs to Mike’s room", () => { if (leaving) return; leaving = true; close(); openMikesRoom(); });
     pill("\u{1FA9C} basement", "Down the basement stairs", () => { if (leaving) return; leaving = true; close(); openBasement(); });
     pill("\u{1F37D}️ dining room", "Through to the dining room", goDining);
@@ -43241,7 +43977,7 @@ window.__ao3WorldInit = function (core) {
   function openStainedGlass() { return world.openChapel(); }
   world.openStainedGlass = openStainedGlass;
 
-  const PUBLIC = ["openHawkinsHighHall", "openGraveyard", "openGraveyardGrounds", "openCelebration", "openConstellation", "openEveningSky", "openAquarium", "openBookshelf", "openGarden", "openStainedGlass", "openHollowbrook", "openChapel", "openBellTower", "openHawkins", "openWheelers", "openBasement", "openBasementFort", "openFortInside", "openSoftLanding", "openHome"];
+  const PUBLIC = ["openHawkinsHighHall", "openGraveyard", "openGraveyardGrounds", "openCelebration", "openConstellation", "openEveningSky", "openAquarium", "openBookshelf", "openGarden", "openStainedGlass", "openHollowbrook", "openChapel", "openBellTower", "openHawkins", "openWheelers", "openMikesBackyard", "openBasement", "openBasementFort", "openFortInside", "openSoftLanding", "openHome"];
   const missing = PUBLIC.filter(n => typeof world[n] !== "function");
   if (missing.length) throw new Error("world: missing " + missing.join(", ") + ". Load every file listed in manifest.json before calling __ao3WorldInit.");
   try { window.__ao3WillReady.environment = ctx.lib["hawkins-kit"]; } catch (e) {}      // start the shared environment now so the real Rožnov weather is fetched before any scene opens
