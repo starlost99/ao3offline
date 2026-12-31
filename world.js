@@ -16730,7 +16730,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     // Bedtime care stays in this screen. The old single socks value still describes a completed pair.
     const closeUp = () => askingHug || tool === "towel" || tool === "cream" || tool === "balm" || act === "press" || act === "soft";
     const pinned = () => tool === "towel" || tool === "cream";
-    const spots = [[-8.8, -17.9], [8.8, -17.9], [0, -31.4]];
+    const lotionSpots = () => [[-8.8, -17.9], [8.8, -17.9], [0, spa?.band ? -26.9 : -31.4]];
     let cream = [0, 0, 0], balmStart = null, drag = null, carePointer = null, wiggle = 0, danced = false;
     // One independent roll when each activity is reached. The results travel
     // with this bedtime, so reopening the room or changing outfits can't reroll them.
@@ -16812,7 +16812,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       if (tool === "cream") {
         const jar = sv("g", { transform: "translate(136 82) rotate(8)" }, root);
         jar.innerHTML = '<rect x="-10" y="-3" width="20" height="14" rx="4" fill="#ec9bb7" stroke="#783955" stroke-width=".8"/><rect x="-10" y="-5" width="20" height="5" rx="2" fill="#ffd7e0" stroke="#914266" stroke-width=".7"/><path d="M-9 -4 Q-9 -8 -4 -8 Q1 -8 2 -11 Q2 -9 6 -8 Q10 -7 9 -4Z" fill="#fffbed" stroke="#c9ab9d" stroke-width=".6"/><path d="M0 8 C-8 3 -3 0 0 3 C3 0 8 3 0 8" fill="#fff4dd"/>';
-        spots.forEach(([cx, cy], i) => {
+        lotionSpots().forEach(([cx, cy], i) => {
           const v = cream[i];
           if (!v) sv("circle", { cx, cy, r: 2.45, fill: "#fff6ee44", stroke: "#fff7eb", "stroke-width": .5, "stroke-dasharray": "1.1 .8" }, h);
           else {
@@ -17322,8 +17322,8 @@ window.__ao3WillClothes = (function clothesFor(key) {
     // Keep every strand above or underneath the headband. His temples
     // and ears stay bare; only the swept-back crown shows.
     const spaSweptHair=hair=>{
-      hair.innerHTML=`<path d="M-15.6 -34.3C-19.8 -42 -15 -47 -10 -46Q-5 -51 1 -47Q9 -50 14 -44Q19.8 -40 15.6 -34.3Q0 -38 -15.6 -34.3Z" fill="#3c2821"/>
-        <path d="M-15.3 -35.6Q-17 -44 -7 -45Q-12 -41 -10 -37Q-4 -46 2 -46Q-3 -42 -2 -37Q4 -46 10 -44Q6 -40 8 -36Q13 -43 15.5 -38L15 -35.3Q0 -38 -15.3 -35.6Z" fill="#4a3127"/>
+      hair.innerHTML=`<path d="M-17.5 -33.2C-21 -42 -15 -47 -10 -46Q-5 -51 1 -47Q9 -50 14 -44Q21 -40 17.5 -33.2Q0 -38 -17.5 -33.2Z" fill="#3c2821"/>
+        <path d="M-16 -35Q-17 -44 -7 -45Q-12 -41 -10 -37Q-4 -46 2 -46Q-3 -42 -2 -37Q4 -46 10 -44Q6 -40 8 -36Q13 -43 16 -38L16 -34.8Q0 -38 -16 -35Z" fill="#4a3127"/>
         <path d="M-15 -39Q-12 -44 -8 -43M-7 -39Q-3 -45 1 -44M2 -38Q5 -44 9 -43M11 -38Q15 -42 16 -37" stroke="#674834" stroke-width=".8" fill="none" stroke-linecap="round"/>`;
     };
     const hairBand=(head,name)=>{
@@ -17343,12 +17343,12 @@ window.__ao3WillClothes = (function clothesFor(key) {
           sv("path",{d:"M-2.7 .8L-.5 -6.5L4 0Z",fill:light,stroke:"none"},ear);
         }
       }
-      // Taper the terry band from the crown to the actual cheek/temple contour.
-      // Its rounded ends meet the face ellipse (rx 13.6) without flaring.
-      path("M-16.4 -35.5Q0 -43 16.4 -35.5C16.8 -33.3 14.6 -30.3 13.15 -27.9Q12.8 -27.15 12.2 -27.7Q7 -31.4 0 -31.3Q-7 -31.4 -12.2 -27.7Q-12.8 -27.15 -13.15 -27.9C-14.6 -30.3 -16.8 -33.3 -16.4 -35.5Z");
-      path("M-15.1 -31.5Q-8 -36 0 -35Q8 -36 15.1 -31.5L13.15 -27.9Q12.8 -27.15 12.2 -27.7Q7 -31.4 0 -31.3Q-7 -31.4 -12.2 -27.7Q-12.8 -27.15 -13.15 -27.9Z",edge,"none").setAttribute("opacity",".19");
-      path("M-14.7 -34.55Q0 -41 14.7 -34.55","none",light,1.35).setAttribute("opacity",".8");
-      path("M-12.8 -31.4Q0 -37.7 12.8 -31.4","none",light,.65).setAttribute("stroke-dasharray","1.2 1.5");
+      // Curve the ends down to the tops of the ears, with a shallower
+      // drop over the brows so the full bow still clears his expression.
+      path("M-18 -35Q-2 -44 18 -35C19.55 -31.4 18.3 -25.5 15.65 -22.75Q14.35 -21.45 13.42 -22.1C12.85 -27.7 8.6 -31.12 0 -31.12C-8.6 -31.12 -12.85 -27.7 -13.42 -22.1Q-14.35 -21.45 -15.65 -22.75C-18.3 -25.5 -19.55 -31.4 -18 -35Z");
+      path("M-17.35 -25.5C-14.9 -31.1 -8.1 -34 0 -34C8.1 -34 14.9 -31.1 17.35 -25.5Q16.6 -23.75 15.65 -22.75Q14.35 -21.45 13.42 -22.1C12.85 -27.7 8.6 -31.12 0 -31.12C-8.6 -31.12 -12.85 -27.7 -13.42 -22.1Q-14.35 -21.45 -15.65 -22.75Q-16.6 -23.75 -17.35 -25.5Z",edge,"none").setAttribute("opacity",".19");
+      path("M-16 -32.85Q0 -41 16 -32.85","none",light,1.35).setAttribute("opacity",".8");
+      path("M-15.15 -27.85C-9.5 -35.6 9.5 -35.6 15.15 -27.85","none",light,.65).setAttribute("stroke-dasharray","1.2 1.5");
       if(kind==="bow"||kind==="knot"){
         const bow=sv("g",{transform:kind==="bow"?"translate(1 -36) rotate(-8)":"translate(0 -37) rotate(9)"},band);
         const bowPath=(d,fill=cloth,stroke=edge,w=.7)=>sv("path",{d,fill,stroke,"stroke-width":w},bow);
@@ -17746,7 +17746,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
           const hair=hairBase.parentNode;
           hair.removeAttribute("transform");spaSweptHair(hair);
         }
-        hairBand(faceGroup,banded);
+        hairBand(faceGroup,banded).setAttribute("transform","translate(0 1.05)");
       }
       if (hoodUp) hoodFront(sv("g",{transform:"translate(100 80) scale(1.25)"},root),robe);
       if (tool === "brush" && st.springs > 0) {
@@ -18533,7 +18533,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     };
     const dab = q => {
       if (cream.every(Boolean)) return;
-      const distances = spots.map(([x, y]) => Math.hypot(q.x - 100 - 1.25 * x, q.y - 80 - 1.25 * y));
+      const distances = lotionSpots().map(([x, y]) => Math.hypot(q.x - 100 - 1.25 * x, q.y - 80 - 1.25 * y));
       const i = distances.indexOf(Math.min(...distances));
       if (distances[i] > 10 || cream[i]) return;
       cream[i] = .01; SFX.button(); draw();
@@ -18543,7 +18543,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const blend = (q, distance) => {
       if (!cream.every(Boolean) || !distance) return;
       const dots = art.querySelectorAll(".wr-dab");
-      spots.forEach(([x, y], i) => {
+      lotionSpots().forEach(([x, y], i) => {
         if (cream[i] >= 1 || Math.hypot(q.x - 100 - 1.25 * x, q.y - 80 - 1.25 * y) > 11) return;
         cream[i] = Math.min(1, cream[i] + Math.min(distance, 8) / 25);
         dots[i].setAttribute("opacity", 1 - cream[i]);
@@ -19630,6 +19630,12 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const maskArt=pic=>{
       if(!spa.mask)return;
       const mask=sv("g",{fill:maskColours[spa.mask],"data-mask":spa.mask},pic);
+      if(spa.band){
+        // Keep the mask inside the lower seam at the temples.
+        const clip=sv("clipPath",{id:"wr-spa-mask-skin"},sv("defs",{},pic));
+        sv("path",{d:"M-13.42 -22.1C-12.85 -27.7 -8.6 -31.12 0 -31.12C8.6 -31.12 12.85 -27.7 13.42 -22.1V0H-13.42Z",transform:"translate(100 80) scale(1.25) translate(0 1.65)"},clip);
+        mask.setAttribute("clip-path","url(#wr-spa-mask-skin)");
+      }
       if(spa.patches.size===patches.length){
         // Smooth the brushed edges into one mask, leaving eyes and lips clear.
         sv("path",{d:"M83 47Q99 39 117 47C117 58 110 68 100 68S83 59 83 47Z M84.5 50C86 47 97 46 96 52C95 58 84.5 56 84.5 50Z M115.5 50C114 47 103 46 104 52C105 58 115.5 56 115.5 50Z M93 61C93 58 107 58 107 61C107 66.5 93 66.5 93 61Z","fill-rule":"evenodd"},mask);
