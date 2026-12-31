@@ -16902,7 +16902,6 @@ window.__ao3WillClothes = (function clothesFor(key) {
         const lips = sv("g", { class: "wr-press", transform: "translate(0 -13.1)" }, h);
         sv("ellipse", { rx: 3.8, ry: 1.65, fill: "#ecc6a6" }, lips);
         sv("path", { d: "M-2.4 0 Q0 -.45 2.4 0", fill: "none", stroke: "#9b474a", "stroke-width": 1.35, "stroke-linecap": "round" }, lips);
-        sv("path", { d: "M-.85 .8 H.55", stroke: "#fff0df", "stroke-width": .45, "stroke-linecap": "round" }, lips);
         if (!still) sv("animateTransform", { attributeName: "transform", type: "scale", additive: "sum", values: "1 1;.65 1.25;1 .74;.7 1.22;1 1", dur: ".82s" }, lips);
       }
     };
@@ -17361,28 +17360,23 @@ window.__ao3WillClothes = (function clothesFor(key) {
         }
       }
     };
+    // A compact terry twist, with a tucked-in end and crossing folds.
+    // The same fabric artwork is used on the shelf and on Will's head.
     const hairWrap = (head,name) => {
       const [cloth,edge,light]=wrapColours[name];
-      const turban=sv("g",{class:"spa-turban","data-wrap":name,transform:"translate(0 -1.3)",fill:cloth,stroke:edge,"stroke-width":.65,"stroke-linejoin":"round","stroke-linecap":"round"},head);
-      // The rolled end tucks behind the crown. Two soft hems cross above his brows.
+      const turban=sv("g",{class:"spa-turban","data-wrap":name,fill:cloth,stroke:edge,"stroke-width":.72,"stroke-linejoin":"round","stroke-linecap":"round"},head);
       turban.innerHTML=`
-        <path d="M-13 -44C-13 -50 -7 -53 -2 -52C2 -58 12 -57 14 -51Q16 -46 12 -42Z"/>
-        <path d="M-2 -52Q6 -51 8 -47Q4 -50 -4 -49Z" fill="${edge}" opacity=".28" stroke="none"/>
-        <path d="M2 -53Q6 -56 10 -53" fill="none" stroke="${light}" stroke-width="1.5"/>
-        <path d="M-17 -25C-21 -31 -20 -42 -14 -46C-10 -50 -1 -51 6 -47C15 -45 21 -37 17 -26Q15 -23 13 -27C9 -33 3 -35 0 -35C-6 -35 -11 -31 -14 -26Q-16 -23 -17 -25Z"/>
-        <path d="M-17 -26Q-22 -35 -15 -44Q-15 -39 -9 -38Q-2 -36 2 -35C-5 -35 -12 -30 -14 -26Q-16 -23 -17 -26" fill="${edge}" opacity=".19" stroke="none"/>
-        <path d="M-16 -29C-14 -34 -8 -34 -4 -36C3 -39 2 -48 9 -49C17 -50 22 -36 18 -28Q17 -24 15 -25C10 -32 6 -34 0 -34Q-10 -34 -15 -27Q-17 -25 -16 -29Z"/>
-        <path d="M-15 -28Q-8 -35 0 -34Q9 -35 15 -25Q18 -24 19 -33C17 -30 16 -31 14 -33Q9 -38 3 -37Q6 -40 6 -44Q3 -38 -3 -36Q-12 -34 -15 -28Z" fill="${edge}" opacity=".21" stroke="none"/>
-        <g fill="none" stroke="${light}" opacity=".72">
-          <path d="M-16 -36C-16 -43 -9 -48 -2 -47M6 -44Q10 -51 15 -42" stroke-width="2.1"/>
-          <path d="M-14 -31C-6 -36 1 -33 5 -42M9 -37Q13 -36 16 -32" stroke-width="1.15"/>
-          <path d="M-12 -39Q-10 -41 -8 -41M17 -39L17.4 -37" stroke-width=".85"/>
-        </g>
-        <path d="M-10 -46Q-2 -47 1 -42M-9 -43Q-6 -44 -3 -41" stroke-opacity=".48" fill="none" stroke-width=".55"/>
-        <path d="M-16 -33l.5 -.55m1.3 .25l.35 -.3M-7 -39l.6 -.35m1.4 1l.35 -.2M8 -42l.48 -.44m1.6 .8l.38 -.25M14 -30l.53 -.3m1.2 1l.4 -.22" fill="none" stroke="${light}" stroke-width=".58"/>`;
-      const flower=sv("g",{transform:"translate(12 -36) rotate(12)",stroke:edge,"stroke-width":.28},turban);
-      for(let i=0;i<6;i++)sv("ellipse",{cy:-1.7,rx:1.04,ry:1.65,transform:"rotate("+i*60+")",fill:"#fff9e9"},flower);
-      sv("circle",{r:1.18,fill:"#ffd683"},flower);
+        <path d="M-19 -28C-22 -35 -20 -43 -15 -48Q-7 -55 5 -51C16 -52 22 -41 19 -29L15 -25Q11 -34 0 -35Q-11 -34 -15 -25Z"/>
+        <path d="M-19 -29Q-21 -38 -14 -45Q-13 -40 -5 -39L3 -36Q-8 -35 -15 -26Z" fill="${edge}" opacity=".21" stroke="none"/>
+        <path d="M-18 -29C-13 -36 -5 -37 1 -42Q6 -48 4 -52C13 -54 19 -48 20 -41Q21 -34 16 -26C10 -32 5 -34 0 -34Q-10 -34 -15 -26Z"/>
+        <path d="M-16 -29Q-8 -35 0 -34Q9 -34 16 -26Q20 -32 20 -38Q15 -32 12 -35Q7 -38 3 -37Q8 -42 8 -47Q4 -41 -1 -39Q-12 -35 -16 -29Z" fill="${edge}" opacity=".18" stroke="none"/>
+        <path d="M-19 -33C-17 -31 -15 -30 -13 -32C-7 -39 7 -39 10 -46" fill="none" stroke="${light}" stroke-width="1.25"/>
+        <path d="M-17 -40Q-14 -47 -7 -48M12 -49Q17 -46 17.8 -42M10 -36Q14 -34 15.5 -31" fill="none" stroke="${light}" stroke-width="1.7" opacity=".8"/>
+        <path d="M0 -43C-5 -43 -8 -47 -7 -51Q-6 -56 0 -55C5 -57 11 -53 10 -49Q8 -45 4 -43Z"/>
+        <path d="M-5 -51Q1 -54 6 -51Q8 -49 4 -47" fill="none" stroke="${light}" stroke-width="1.3"/>
+        <path d="M-6 -47Q-2 -45 2 -46" fill="none" stroke="${edge}" stroke-width=".58"/>
+        <path d="M-15 -39q.8 -1.3 1.5 -.2m1.3 -2q.8 -1.1 1.5 0M-8 -32q1 -1.3 1.8 -.2M12 -43q1 -.7 1.5 .4m1 1.6q.9 -.8 1.4 .3M11 -31q.8 -.8 1.5 .1" fill="none" stroke="${light}" stroke-width=".78"/>`;
+      return turban;
     };
     const bits=()=>st.nightBits||(st.nightBits={});
     const twinning=()=>!!(st.pj&&st.pj!==4&&!st.robe&&bits().match===st.pj);
@@ -17775,12 +17769,16 @@ window.__ao3WillClothes = (function clothesFor(key) {
         const done = st.bedtimeDone || {};
         const add = (tag, a, parent = faceGroup) => sv(tag, { "pointer-events": "none", ...a }, parent);
         const line = (d, width, opacity, colour = "#fffdf6") => add("path", { d, fill: "none", stroke: colour, "stroke-width": width, "stroke-linecap": "round", opacity });
-        if (st.showered) [-8.6, 8.6].forEach(cx => add("ellipse", { cx, cy: -15.6, rx: 4.2, ry: 2.7, fill: "#f07f8a", opacity: .26 }));      // warm from the shower
-        if (st.face) { line("M-10.6 -17.4q1.3 -1.2 2.9 -1", .6, .65); line("M7.7 -18.4q1.6 -.2 2.9 1", .6, .65); }      // fresh-washed cheeks
-        if (done.lotion) { line("M-.5 -19q.3 -.7 1.1 -.7", .7, .9); [[-6.4, -14.4], [6.4, -14.4]].forEach(([cx, cy]) => add("circle", { cx, cy, r: .65, fill: "#fffdf6", opacity: .9 })); }      // dewy
-        if (done.balm) line("M.2 -11.9q1.1 .1 1.9 -.6", .65, .95);      // glossy lips
-        if (st.hair === 3 && !st.wet && !wrapped && !clipStyle) { line("M-12 -36q2 -3 5 -4", .8, .4, "#d9a273"); line("M3 -43q5 .4 9 3.6", .6, .35, "#d9a273"); }      // brushed shine
         const count = [st.face, st.showered, st.hair === 3, st.teeth, done.lotion, done.balm].filter(Boolean).length;
+        // matte, no highlights: the rosiness just builds a little with every step
+        const rosy = (cx, cy, rx, ry, opacity) => add("ellipse", { cx, cy, rx, ry, fill: "url(#wr-rosy)", opacity });
+        if (count || done.lotion) {
+          const grad = add("radialGradient", { id: "wr-rosy" }, add("defs", {}));
+          [[0, 1], [.55, .7], [1, 0]].forEach(([offset, o]) => add("stop", { offset, "stop-color": "#ee6f7e", "stop-opacity": o }, grad));
+          [-8.2, 8.2].forEach(cx => rosy(cx, -16, 3.5 + count * .12, 2.3 + count * .08, .05 + count * .03));      // cheeks
+          if (count >= 3) rosy(0, -19, 2.2, 1.4, .03 + count * .01);      // a touch on the nose
+        }
+        if (st.hair === 3 && !st.wet && !wrapped && !clipStyle) { line("M-12 -36q2 -3 5 -4", .8, .4, "#d9a273"); line("M3 -43q5 .4 9 3.6", .6, .35, "#d9a273"); }      // brushed shine
         [[-24, -36, 3.4], [24, -27, 2.7], [19, -48, 2.2]].slice(0, Math.floor(count / 2)).forEach(([x, y, r], i) => {
           const star = add("path", { d: `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`, fill: "#ffe9ad" });
           if (!still) add("animate", { attributeName: "opacity", values: ".3;1;.3", dur: 2.8 + i * .7 + "s", repeatCount: "indefinite" }, star);
@@ -19733,7 +19731,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       spaMenu.style.gridTemplateColumns="repeat("+cols+",minmax(0,1fr))";
       for(const name of Object.keys(items)){
         const key=spaKey(spaMenu,name,"",()=>choose(name),"flex-direction:column;gap:1px;padding:3px 1px;font-size:12px;min-height:48px");
-        const preview=sv("svg",{viewBox:drawArt===hairClips?"-17 -8 34 16":"-23 -59 46 36",style:"display:block;width:100%;height:35px;overflow:visible","aria-hidden":"true"},key);
+        const preview=sv("svg",{viewBox:drawArt===hairClips?"-17 -8 34 16":drawArt===hairWrap?"-23 -65 46 42":"-23 -59 46 36",style:"display:block;width:100%;height:35px;overflow:visible","aria-hidden":"true"},key);
         drawArt(preview,name,true);
         el("span","line-height:14px",name,key);
         key.setAttribute("aria-pressed",String(name===selected));
