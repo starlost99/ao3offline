@@ -15673,11 +15673,18 @@ window.__ao3WillClothes = (function clothesFor(key) {
       const lean=cue==="lean", hold=lean||cue==="hold", laugh=cue==="laugh"||cue==="swing";
       const up=["stars","up","petals","leaves","lights"].includes(cue);
       const down=["book","leaf","pumpkin","snowman","cocoa"].includes(cue);
-      const bodies=group(actors), hands=group(actors), heads=group(actors);
+      const bodies=group(actors), hands=group(actors), palms=group(actors), heads=group(actors);
       for(const [key,f] of Object.entries(FIG)){
         const will=key==="a", d=will?1:-1, speaking=who===(will?"w":"m");
-        const body=at(bodies,f.x,f.y,1.18), arms=at(hands,f.x,f.y,1.18), head=at(heads,f.x,f.y,1.18);
-        (will?torsoA:torsoB)(body);
+        const body=at(bodies,f.x,f.y,1.18);
+        // Lean from the hips, keeping the sweater, sleeves and head together.
+        // Convert the fixed hand and elbow positions back into this tilted frame.
+        const hip=will?48:52, tilt=lean?d*5:0, angle=tilt*Math.PI/180;
+        const upper=g=>lean?group(g,`rotate(${tilt} 0 ${hip})`):g;
+        const head=upper(at(heads,f.x,f.y,1.18)), arms=upper(at(hands,f.x,f.y,1.18));
+        const anchor=(x,y)=>[x*Math.cos(angle)+(y-hip)*Math.sin(angle),
+          hip-x*Math.sin(angle)+(y-hip)*Math.cos(angle)];
+        (will?torsoA:torsoB)(upper(body));
         for(const side of [-1,1]){
           const leg=group(body,`translate(${side*(will?12:13)} ${will?48:52}) scale(${side} 1)`);
           const knee=group(leg);
@@ -15690,16 +15697,17 @@ window.__ao3WillClothes = (function clothesFor(key) {
           line(shoe,"M1 47L9 46M4 50L12 49",will?"#8e7c7b":"#c7babb",1);
         }
         const lift=cue==="ice"||cue==="cocoa";
-        drawArm(arms,key,will,lift?[-d*29,21]:[-d*44,6],0,0,0,null,[-d*31,24]);
+        drawArm(arms,key,will,lift?[-d*29,21]:anchor(-d*44,6),0,0,0,null,anchor(-d*31,24));
         if(cue==="cocoa") mug(arms,-d*29,19,will?"#76abb5":"#e6a650");
         if(cue==="ice"){
           rect(arms,-d*29-1,4,2,15,"#f8cb82",1);
           rect(arms,-d*29-5,will?-12:1,10,will?20:7,"#eb4a57",3);
         }
-        drawArm(arms,key,!will,hold?[d*28,will?43:47]:[d*10,will?44:48],0,0,0,null,[d*(will?23:26),26]);
-        if(lean) path(group(head,"scale("+d+" 1)"),"M-4 -8L1 -17H10L4 -8Z",will?"#d9ae8e":"#dcb090");
+        drawArm(arms,key,!will,hold?anchor(d*25.55,will?43:47):[d*10,will?44:48],0,0,0,null,anchor(d*(will?23:26),26));
+        // Both round hands sit above both cuffs, even where the sleeves overlap.
+        if(hold) upper(at(palms,f.x,f.y,1.18)).appendChild(arms.lastChild);
         (will?headA:headB)(head,{
-          head:[d*(lean?14:2),lean?(will?0:2):down?2:up?-2:0,d*(lean?20:speaking?5:2)],
+          head:[up?0:d,lean?(will?0:2):down?2:up?-0.6:0,d*(lean?14:up?0:speaking?5:2)],
           turn:up||down||lean?0:d,turnAmt:.19,turnW:.93,
           mood:laugh?"cheer":lean?"dream":speaking?"grin":"smile",
           eyes:lean?"closed":laugh?"happy":"open",blush:hold||cue==="shy",
@@ -15707,7 +15715,6 @@ window.__ao3WillClothes = (function clothesFor(key) {
         });
         if(!will&&cue==="crown") for(let i=-3;i<=3;i++) flower(head,i*5.7-2,-44+Math.abs(i)*1.8,.82);
       }
-      if(hold) line(hands,"M189 350q4 -3 8 1m-6 2 3 2","#b4755e",.85);
       if(lean||cue==="shy") anim(path(heads,"M192 225C174 214 187 207 192 215C198 206 209 215 192 225","#ffaea9"),"animation:hkBreathe 2.4s ease-in-out infinite");
       if(cue==="swing") rock(true);
       if(cue==="book") book(at(actors,192,344),1.25);
@@ -33438,16 +33445,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 };
 
 // ════════ lovers-lake.js ════════
-// One evening on the dock. Replaying a memory never changes the boys' whereabouts.
+// The dock and the beach share one lake visit. Replaying a memory never changes the boys' whereabouts.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["lovers-lake"] = function (ctx) {
   'use strict';
   const { hkShell, hkWhere, hkSleep, hkSchool, hkPj, hkFindThem, hkAmbience, hkSoundPill,
     hkPrague, hkTimeGet, hkTimeSet, hkTimeNext, HK_TIMES, hkWxGet, hkWxSet, hkWxNext, HK_WX,
-    hkWxOverlay, hkEnvWatch } = ctx.lib["hawkins-kit"];
+    hkWxOverlay, hkEnvWatch, hkSeason, HK_SEASON_TAG } = ctx.lib["hawkins-kit"];
   const { bsKit } = ctx.lib.figures;
 
   // [speaker, line, expression, action]. Props linger until the next moment.
-  const moments = [
+  const dockMoments = [
     { name: "Best of three", beats: [
       ["m", "Okay. Flat side down. And you gotta flick your wrist."],
       ["w", "Mike, I taught you how to do this.", "smirk"],
@@ -33510,6 +33517,98 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     ] }
   ];
 
+  const dockIntros=[
+    "Will tests a flat stone in his palm. Mike leans over to inspect it.",
+    "A corner of graph paper peeks out from under the dock.",
+    "A tiny green light has hitched a ride on Mike’s cuff.",
+    "Will traces a shape in the sky with the tip of his finger.",
+    "Their sneakers swing in time just above the water."
+  ];
+  // Stable ids keep a new season from opening the wrong saved story.
+  const shoreStories=[
+    {id:"fort",name:"Castle on the sand",intro:"Will turns a bucket upside down. Mike holds his breath.",beats:[
+      ["w","Okay. Slowly. Lift straight up.","down"],
+      ["n","A turret comes out in one piece. Two more follow.","grin","castle"],
+      ["m","The royal architect gets first pick of the rooms."],
+      ["w","The one with the window facing the lake."],
+      ["m","Good choice. That’s my room, too.","shy"],
+      ["n","Will draws a second little bed in the floor plan.","shy","hold"]
+    ]},
+    {id:"glass",name:"A pocketful of blue",intro:"They compare the bits of lake glass they found along the waterline.",beats:[
+      ["w","Trade you three greens for that blue one.","down","glass"],
+      ["m","You already have a blue one."],
+      ["w","I need two. Give me your wrist."],
+      ["n","Will knots two lengths of cord. Each holds a smooth piece of blue glass.","down","bands"],
+      ["m","We match.","shy"],
+      ["w","That was sort of the idea.","shy","lean"]
+    ]},
+    {id:"hearts",name:"Before the next wave",intro:"A long stick and a patch of smooth sand make a pretty good sketchbook.",beats:[
+      ["m","I’ll draw something. You guess what it is."],
+      ["n","Mike scratches two crooked letters into the wet sand.","down","letters"],
+      ["w","An M and a W. You just turned the stick upside down.","smirk"],
+      ["m","I wasn’t finished."],
+      ["n","He draws a heart around them. A ripple stops an inch short.","shy","heart"],
+      ["w","Quick, before the next wave. Come here.","shy","lean"]
+    ]},
+    {id:"picnic",name:"The picnic deal",intro:"There’s a paper bag between them and an important decision to make.",beats:[
+      ["m","We have one sandwich and two pieces of pie.","down","picnic"],
+      ["w","So we split the sandwich."],
+      ["m","Right. But one of the pies is cherry."],
+      ["w","Mike. They’re both cherry."],
+      ["n","Mike turns the bag over. Two red stains spread across the bottom.","laugh"],
+      ["m","I had a whole speech ready about how much I like you."],
+      ["w","I’d still like to hear it.","shy","hold"]
+    ]},
+    {id:"kite",season:"spring",name:"The kite test",intro:"A spring breeze tugs at the thread around Will’s wrist.",beats:[
+      ["w","You sure you put enough tail on it?","up"],
+      ["m","That’s the entire bottom of my old shirt."],
+      ["n","A red kite climbs over the pines, trailing a row of crooked bows.","up","kite"],
+      ["w","Look at it go!","grin"],
+      ["m","You drew the wings. I knew it would fly.","shy","hold"]
+    ]},
+    {id:"swim",season:"summer",name:"Swimming",intro:"They push off together, keeping the shallows under their feet.",beats:[
+      ["m","Race you to the red float and back!","grin"],
+      ["w","You started on two!"],
+      ["n","Will catches up with three quick strokes and a very deliberate splash.","laugh","splash"],
+      ["m","Hey! That went in my ear!","o"],
+      ["w","Want a head start on the way back?","smirk"],
+      ["n","Mike grins. This time they both go on two.","laugh","race"]
+    ]},
+    {id:"sun",season:"summer",name:"Sunbathing",intro:"Two striped towels lie side by side. Mike has already lost his place in the book.",beats:[
+      ["w","Are you asleep?","rest"],
+      ["m","No. I’m reading.","rest"],
+      ["w","With your eyes closed?","smirk"],
+      ["n","Mike nudges the paperback toward Will and settles back on his towel.","shy","book"],
+      ["m","I like it better when you do the voices."],
+      ["w","Even the wizard?"],
+      ["m","Especially the wizard.","grin"],
+      ["n","Will starts again on page one. Neither of them minds.","rest","read"]
+    ]},
+    {id:"leaves",season:"autumn",name:"Maple leaf regatta",intro:"Two maple leaves wait at the starting line in the shallows.",beats:[
+      ["m","Red’s mine. Winner gets the last donut."],
+      ["w","On your mark. Get set. Go!","grin"],
+      ["n","A gust sends both leaves spinning. The yellow one slips ahead.","watch","regatta"],
+      ["m","I demand a rematch."],
+      ["w","Or I could give you half the donut.","shy","hold"]
+    ]},
+    {id:"ghost",season:"halloween",name:"The ghost of the inlet",intro:"A pumpkin lantern lights the shore. Beyond it something white bobs on the water.",beats:[
+      ["m","If it gets any closer, we run.","watch"],
+      ["w","That’s your plan?"],
+      ["n","The ghost drifts past. It’s a tiny sailboat with a bedsheet for a sail.","laugh","ghost"],
+      ["m","You grabbed my hand first."],
+      ["w","Yeah. I saw the boat ten minutes ago.","shy","hold"]
+    ]},
+    {id:"snow",season:"winter",name:"Snow ducks",intro:"They scoop up handfuls of snow from the log and roll them into little balls.",beats:[
+      ["w","Mine needs a beak. Do you have any more carrot?","down"],
+      ["m","I ate it. Hang on, I have an orange peel."],
+      ["n","Two small snow ducks sit on the shore, beaks almost touching.","grin","ducks"],
+      ["m","They look familiar."],
+      ["w","That one’s got your hair.","laugh"],
+      ["n","Mike rests his head against Will’s. Now they match the ducks.","rest","lean"]
+    ]}
+  ];
+
+
   function openLoversLake() {
     const sh = hkShell("ao3-lovers-lake", "🌲 Lover’s Lake");
     const { box, sub, field, caption, pill, close } = sh;
@@ -33524,12 +33623,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const svg = sv("svg", { viewBox: "0 0 360 640", preserveAspectRatio: "xMidYMid meet", "aria-hidden": "true" });
     svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation";
     field.appendChild(svg);
+    let beach=false, season=hkSeason(), mode="sit";
+    const beachList=()=>shoreStories.filter(s=>!s.season||s.season===season);
+    let moments=dockMoments;
     const fit = () => {
       const ratio = field.clientWidth / field.clientHeight;
       if (!(ratio > 0) || !isFinite(ratio)) return;
       const h = Math.max(466, Math.min(720, 360 / ratio));
       const w = Math.max(332, Math.min(1460, ratio * h));
       svg.setAttribute("viewBox", [180-w/2, 320-h/2, w, h].join(" "));
+      positionSpeech();
     };
     const observer = window.ResizeObserver && new ResizeObserver(fit);
     observer?.observe(field);
@@ -33673,7 +33776,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     line("M-24 -11L31 -20","#bca076",2,hull);
     path("M22 -20L39 -25L43 -20L22 -18Z","#e0b580",hull);
     line("M-46 17q31 5 71 1m-28 4h26","#cd95a0",1,boat,.55);
-    line("M266 389Q267 418 250 442","#dba27a",1.3);
+    const rope=line("M266 389Q267 418 250 442","#dba27a",1.3);
 
     // Dock, plank grain, nail heads and the lantern.
     const dock = group();
@@ -33712,7 +33815,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const lampGlow=group(lamp), lampTrail=group();
     anim(oval(0,0,66,66,glow,lampGlow),"animation:hkFlicker 4s ease-in-out infinite");
     shimmer(66,494,61,44,32,"#ffa756",lampTrail);
-    const props = group();
+    const props = group(), beachLand = group();
 
     // Use the shared day clothes, faces and articulated arms. The knees sit
     // above the edge of the boards, with the shoes free below them.
@@ -33727,13 +33830,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
-    const boys = group(), hands = group(), faces = group();
+    const boys = group(), hands = group(), faces = group(), sweaters={};
     const scale = 1.18;
     const at = f => `translate(${f.x} ${f.y}) scale(${scale})`;
     oval(175,450,96,10,"#211328",boys,.62);
     for(const [key,f] of Object.entries(FIG)){
       const will=key==="a", body=group(boys,at(f));
-      (will ? torsoA : torsoB)(body);
+      sweaters[key]=group(body);
+      (will ? torsoA : torsoB)(sweaters[key]);
       const jeans=will?"#445d82":"#343a54", seam=will?"#283854":"#1c2036";
       for(const side of [-1,1]){
         const inside=will ? side===1 : side===-1;
@@ -33756,6 +33860,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     function pose(who, expression, action) {
       hands.replaceChildren();
       faces.replaceChildren();
+      const palms=group(hands);
       const together = action==="hold" || action==="lean";
       const lean = action==="lean", laugh=expression==="laugh";
       const up=expression==="up", down=expression==="down", watching=expression==="watch";
@@ -33765,21 +33870,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const mood = laugh ? "cheer" : speaking && ["grin","smirk","o"].includes(expression) ? expression :
           lean ? "dream" : shy || up || down ? "calm" : speaking ? "grin" : "smile";
         const look=up?-.5:down?0:watching?(action==="skip"?-1.6:1.6):dir;
-        const head=group(faces,at(f));
-        if(lean) path("M-4.5 -8L-1 -17H10L4.5 -8Z",will?"#d9ae8e":"#dcb090",group(head,"scale("+dir+" 1)"));
+        // The lean starts at the hips and carries the collar along with the head.
+        const tilt=lean?dir*5:0, hip=will?48:52, angle=tilt*Math.PI/180;
+        const upper=`rotate(${tilt} 0 ${hip})`;
+        const anchor=([x,y])=>[x*Math.cos(angle)+(y-hip)*Math.sin(angle),
+          hip-x*Math.sin(angle)+(y-hip)*Math.cos(angle)];
+        sweaters[key].setAttribute("transform",upper);
+        const head=group(faces,at(f)+" "+upper);
         (will ? headA : headB)(head,{
-          head:[dir*(lean?14:2),lean?(will?0:2):down?2:up?-2:0,dir*(lean?20:speaking?5:2)],
+          head:[up?0:dir,lean?(will?0:2):down?2:up?-.6:0,dir*(lean?14:up?0:speaking?5:2)],
           turn:up || down || watching || lean ? 0 : dir, turnAmt:.19,turnW:.93,
           mood, blush:shy || together, eyes:lean?"closed":laugh?"happy":"open",
           look,lookY:up?-1:down || shy ? 2 : 0
         });
-        const arms=group(hands,at(f));
+        const arms=group(hands,at(f)+" "+upper);
         const outer=will && action==="skip" ? [-46,-19] : !will && action==="lift" ? [47,-13] : [will?-15:16,will?44:47];
-        drawArm(arms,key,will,outer,0,0,0,null,
-          will && action==="skip" ? [-40,1] : !will && action==="lift" ? [43,12] : [will?-28:30,26]);
-        const inner = together || action==="tap" ? [dir*28,will?43:47] : [dir*9,will?44:47];
+        drawArm(arms,key,will,anchor(outer),0,0,0,null,anchor(
+          will && action==="skip" ? [-40,1] : !will && action==="lift" ? [43,12] : [will?-28:30,26]));
+        const inner = together || action==="tap" ? [dir*25.55,will?43:47] : [dir*9,will?44:47];
         const sleeve=group(arms);
-        drawArm(sleeve,key,!will,inner,0,0,0,null,[dir*(will?23:26),26]);
+        drawArm(sleeve,key,!will,anchor(inner),0,0,0,null,anchor([dir*(will?23:26),26]));
+        if(together) group(palms,at(f)+" "+upper).appendChild(sleeve.lastChild);
         if(action==="tap" && who==="n") {
           sleeve.style.transformOrigin=(dir*22)+"px 5px";
           motion(sleeve,[0,1,0,1,0].map(t=>({transform:"rotate("+(dir*t*7)+"deg)"})),740,will?880:0);
@@ -33788,7 +33899,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           firefly(outer[0]+1,outer[1]-5,arms,1.3);
       }
       if(together) {
-        line("M172 436q4 -3 8 1m-6 2 3 2","#b4755e",.85,hands);
+        hands.appendChild(palms);
         if(lean) path("M175 311C158 301 171 295 175 302C180 294 191 302 175 311","#ffc1ad",faces);
       }
     }
@@ -33811,6 +33922,257 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     for(let i=0;i<34;i++){
       const x=180+(i%2?1:-1)*(115+155*r("bugX"+i)), y=314+255*r("bugY"+i);
       firefly(x,y,anim(group(bugs),`animation:hkFirefly ${5+r("bug"+i)*6}s ease-in-out -${r(i)*8}s infinite`),.46+r("sizeB"+i)*.62);
+    }
+
+    // The beach looks across the same water, with a shallower bank near the log.
+    const beachProps=group(), beachCast=group();
+    const beachDusk=gradient("ll-shore-dusk",[[0,"#542345",0],[.24,"#542345"]]);
+    const beachNight=gradient("ll-shore-night",[[0,"#162044",0],[.24,"#162044"]]);
+    const beachFront=group();
+    const sand=gradient("ll-sand",[[0,"#ffd9a1"],[.56,"#e7aa7a"],[1,"#b86e59"]]);
+    const snow=gradient("ll-snow",[[0,"#fdfaff"],[.65,"#c0d2ee"],[1,"#8498bd"]]);
+    const ink="#29233a", cream="#fff2d6", red="#cf5046", teal="#277b89";
+    const place=(g,x,y,s=1,a=0)=>group(g,`translate(${x} ${y}) rotate(${a}) scale(${s})`);
+    const loop=(g,frames,duration,delay=0)=>{
+      if(!reduce) g.animate?.(frames,{duration,delay,iterations:Infinity,easing:"ease-in-out"});
+    };
+    const diamond=(g,x,y,size,color)=>{
+      path("M0 -7L2 -2 6 0 2 2 0 7 -2 2 -6 0 -2 -2Z",color,place(g,x,y,size));
+    };
+    function towel(parent,x,y,a,color) {
+      const g=place(parent,x,y,1,a);
+      rect(-42,-61,86,209,"#5c394a",g,6).setAttribute("opacity",.26);
+      rect(-44,-65,86,208,cream,g,4);
+      for(let j=0;j<13;j++)rect(-44,j*16-60,86,8,color,g);
+      for(let i=0;i<17;i++)line(`M${-41+5*i} -65v-4m0 212v5`,cream,1.9,g);
+    }
+    function drawBeach(){
+      beachLand.replaceChildren(); beachFront.replaceChildren();
+      if(!beach)return;
+      const t=timeIndex, kind=HK_WX[weatherIndex][0];
+      const winter=season==="winter"||kind==="snow", fall=season==="autumn"||season==="halloween";
+      const summer=season==="summer", swimming=mode==="swim", resting=mode==="sun";
+      const g=beachLand, fg=beachFront;
+      boat.setAttribute("transform",fall?"translate(289 303) scale(.46) rotate(-5)":"translate(65 304) scale(.46) rotate(-5)");
+      const wash=[.55,.18,.13,0][t]+(kind==="storm"?.19:kind==="rain"?.1:0);
+      // A sloping foreshore with two moving ribbons of foam.
+      const beachY=swimming?446:resting?337:372;
+      const tide=place(g,0,beachY);
+      const edge="M-560 -46Q-137 -78 4 -14Q68 15 163 4T340 1Q460 27 573 -42T920 -30";
+      path(edge+"V432H-560Z",winter?snow:sand,tide);
+      const foam=group(tide);
+      loop(foam,[{transform:"translateY(-3px)"},{transform:"translateY(4px)"},{transform:"translateY(-3px)"}],4600);
+      line(edge,winter?"#bcdde5":"#ab796f",17,foam,.56);
+      line(edge,"#fff8df",3.7,foam,.88);
+      line(edge,"#83c8d6",1.3,foam);
+      for(let i=0;i<115;i++){
+        const x=r("foam"+i)*600-120,y=4+Math.sin(x/54)*6-r("wavelet"+i)*18;
+        oval(x,y,1+r("surf"+i)*7,.6,cream,foam,.5);
+      }
+      for(let i=0;i<320;i++){
+        const x=r("sandx"+i)*830-236,y=beachY+28+r("sandy"+i)*300;
+        oval(x,y,1+r("grainy"+i)*4,.65,i%3?"#a36556":cream,g,.36);
+      }
+      // Pine boughs and pebbles frame the open water.
+      for(const side of [-1,1]){
+        const bank=group(g,`translate(${side<0?-8:368} 0) scale(${side<0?1:-1} 1)`);
+        const shade=fall?"#8b4534":winter?"#334960":"#184940";
+        path("M-570 316Q-106 253 -22 304L19 347 -35 369H-570Z","#374453",bank);
+        for(let i=0;i<17;i++){
+          const x=-9-33*i,h=66+r("fir"+i)*150;
+          path(pine(x,328,h,.21,10),i%2?shade:"#193445",bank);
+          if(winter) line(`M${x-7} ${343-h}l7 -13 7 13`,cream,2.4,bank);
+        }
+        for(let i=0;i<25;i++){
+          const x=17-r("rock"+i)*141,y=332+r("gravel"+i)*28;
+          oval(x,y,10+r("size"+i)*12,6+r(i)*7,i%2?"#5b5361":"#706879",bank);
+          oval(x,y-6,9,2.7,winter?cream:"#b7978c",bank,.85);
+        }
+        for(let i=0;i<68;i++){
+          const x=42-r("grass"+i)*216,y=549+r("edge"+i)*153,h=21+r("stalk"+i)*82;
+          path(`M${x} ${y}q-5 -24 9 -${h}q-6 ${h*.7} -3 ${h}Z`,winter?"#688099":i%2?shade:"#53764d",bank);
+          if(i%4===0){
+            if(season==="spring"){
+              for(let k=0;k<5;k++) oval(0,-3,2,3,"#fff0ea",place(bank,x+9,y-h,1,k*72));
+              oval(x+9,y-h,2,2,"#f7b348",bank);
+            }else line(`M${x+9} ${y-h}l2 -10`,fall?"#bb6533":"#7b4635",3,bank);
+          }
+        }
+      }
+      if(!resting&&!swimming){
+        // A sun-bleached log seats both of them at the edge of the blanket.
+        path("M36 451H292L321 508H21Z",summer?"#4a95a5":"#954658",g);
+        for(let i=0;i<5;i++)line(`M${24+i} ${505-3*i}H${318-i*2}`,i%2?cream:"#e7ac74",1.6,g);
+        oval(174,480,134,13,"#563346",g,.42);
+        rect(64,429,216,52,"#603b3a",g,13);
+        rect(61,430,208,14,"#a27558",g,7);
+        for(let i=0;i<8;i++)line(`M${68+r(i)*44} ${437+5*i}h${96+38*r(i)}m4 0h34`,"#d49768",1,g,.6);
+        for(let i=0;i<4;i++)oval(267,455,16-i*4,25-i*5,i%2?"#b37756":"#d6a373",g);
+      }
+      if(resting){
+        towel(g,125,394,-6,teal); towel(g,234,390,6,red);
+      }
+      if(summer&&!winter){
+        // Striped beach umbrella, folded sandals and the buoy line.
+        const umbrella=place(g,315,swimming?515:473,swimming?.73:.88,12);
+        oval(0,0,64,8,"#60435a",umbrella,.24);
+        line("M0 0V-153","#543749",4,umbrella);
+        line("M-1 0V-150","#f5c27b",2,umbrella);
+        for(let i=0;i<6;i++){
+          const x=-79+i*26.5;
+          path(`M0 -150Q${x*.88} -149 ${x} -105q13 13 26.5 0Q${(x+26.5)*.88} -149 0 -150Z`,i%2?"#ffe09c":red,umbrella);
+        }
+        oval(0,-151,3,3,cream,umbrella);
+        const buoy=place(g,swimming?284:211,swimming?330:302,swimming?1:.6);
+        line("M-47 4Q-14 9 23 3M-14 7H11",cream,.9,buoy,.78);
+        oval(0,0,8,7,red,buoy); rect(-8,-2,16,3,cream,buoy,1);
+        for(let j=0;j<2;j++){
+          const sandal=place(g,58+j*16,510+j*4,1,-29);
+          rect(-6,-13,12,26,ink,sandal,6);
+          line("M-5 1L0 -6 5 1","#ed7e56",2,sandal);
+        }
+      }
+      if(fall) for(let i=0;i<38;i++){
+        const leaf=place(g,15+r("fall"+i)*330,beachY+31+r("leaf"+i)*209,.55+r(i)*.45,i*56);
+        path("M0 6L-7 0 -4 -1 -6 -6 -2 -4 0 -9 3 -3 7 -5 5 0 8 1Z",i%2?"#cf6735":"#f2b348",leaf);
+      }
+      const lamp=place(g,52,swimming?483:450);
+      line("M-9 -22Q0 -48 9 -22",ink,2,lamp);
+      rect(-12,-27,24,31,ink,lamp,4);
+      rect(-9,-22,18,21,"#ffbf6c",lamp,2);
+      line("M-9 -21L9 -2M9 -21L-9 -2",ink,1,lamp);
+      if(season==="halloween"){
+        for(const x of [-7,6,0]) oval(x,-11,11,14,"#e16d2a",lamp);
+        path("M-11 -12l4 -6 4 6M3 -12l4 -6 4 6M-10 -8L0 -5 10 -8Q0 3 -10 -8",cream,lamp);
+      }
+      rect(-560,245,1480,486,t===1?beachDusk:beachNight,g).setAttribute("opacity",Math.min(.73,wash));
+      oval(0,0,62,54,glow,place(g,52,swimming?470:437),HK_TIMES[t].lit);
+      for(let i=0;i<25;i++){
+        const x=26+r("shell"+i)*309,y=566+r("pebble"+i)*95;
+        oval(x,y,3+r(i)*4,2+r(i)*2,["#805660","#896f79","#ffa97f","#ffe5c0"][i%4],fg,.76);
+      }
+      if(summer && (t===0||t===1)&&kind==="clear") for(let i=0;i<12;i++)
+        firefly(r("beachlight"+i)*350,415+r(i)*185,anim(group(fg),`animation:hkFirefly ${4+r(i)*3}s ease-in-out infinite`),.83);
+    }
+
+    // Summer poses share the lake faces. Both wear short-sleeved swim shirts.
+    const beachHeads={};
+    function summerPose(who,expression,cue) {
+      beachCast.replaceChildren();
+      const swim=mode==="swim", fast=cue==="race"||cue==="splash";
+      for(const will of [true,false]){
+        const d=will?1:-1, key=will?"w":"m", color=will?teal:"#a43e49", trim=will?"#6bc6bd":"#ff9569";
+        const x=swim?(will?124:232):(will?125:234), y=swim?(will?365:357):(will?394:390);
+        beachHeads[key]=[x,y-61];
+        const anchor=place(beachCast,x,y,1,swim?0:will?-6:6);
+        if(swim){
+          for(let j=0;j<4;j++)oval(0,30+j*3,45-j*6,7,"#275574",anchor,.37);
+
+        }
+        const body=group(anchor);
+        if(swim){
+          const drift=fast?17:5;
+          loop(body,[{transform:`translate(${-drift}px,1px)`},{transform:"translate(0,-4px)"},{transform:`translate(${drift}px,2px)`},{transform:"translate(0,-3px)"},{transform:`translate(${-drift}px,1px)`}],fast?1900:4100,will?0:-630);
+        } else {
+          rect(-31,-49,62,47,will?"#ffdea4":"#b3dce2",body,14);
+          for(const side of [-1,1]){
+            const leg=place(body,side*13,57,1,side*-3);
+            line("M0 15L0 71","#edbd99",15,leg);
+            oval(side*1.5,73,8,11,"#efc4a4",leg);
+            line("M0 0V27",will?"#294265":"#36324d",23,leg);
+            line("M-11 32H11",trim,3,leg);
+          }
+        }
+        const reading=!swim&&((cue==="book"||cue==="read")===will);
+        const skin=will?"#ecc6a6":"#eec4a2";
+        for(const side of [-1,1]){
+          const pivot=place(body,side*18,6), arm=group(pivot);
+          const handX=side*(swim?31:reading?4:12), handY=swim?19:reading?34:45;
+          if(swim) {
+            const high=fast?31:13;
+            loop(arm,[{transform:`rotate(${-side*high}deg)`},{transform:`rotate(${side*9}deg)`},{transform:`rotate(${-side*high}deg)`}],fast?850:1560,(will?0:-305)+(side<0?-450:0));
+          }
+          line(`M0 0L${side*(swim?17:14)} ${swim?10:21}L${handX} ${handY}`,skin,9,arm);
+          oval(handX,handY,5.1,5.1,skin,arm);
+          line(`M0 0L${side*(swim?12:9)} ${swim?7:14}`,color,14,arm);
+        }
+        path(swim?"M-23 6Q-23 -7 0 -6Q23 -7 23 6V27Q0 35 -23 27Z":
+          "M-23 6Q-23 -7 0 -6Q23 -7 23 6L25 61Q0 66 -25 61Z",color,body);
+        for(const yy of [9,15]) rect(-23,yy,46,3,trim,body);
+        rect(-4.6,-14,9.2,11,will?"#d9ae8e":"#dcb090",body,2);
+        line("M-9 -6Q0 2 9 -6",cream,2.4,body);
+        const happy=expression==="laugh", rest=expression==="rest";
+        (will?headA:headB)(body,{head:[0,0,d*(swim?4:2)],turn:rest?0:d,turnAmt:.15,turnW:.94,
+          mood:rest?"dream":happy?"cheer":who===key?expression||"grin":"smile",
+          eyes:rest?"closed":happy?"happy":"open",blush:true,look:d});
+        if(swim){
+          const water=group(body);
+          path("M-33 25Q-23 21 -10 26T12 25T35 25Q32 37 15 36Q-12 42 -33 32Z",["#303e67","#625886","#8992bc","#76adc5"][timeIndex],water,.95);
+          for(let j=0;j<5;j++)line(`M${-48+j*16} ${25+j%3*4}q14 5 27 0`,"#fff4d8",1.3,water,.85);
+          for(let i=0;i<(fast?22:8);i++){
+            const x=(i%2?1:-1)*(29+r(i)*21);
+            const drop=oval(x,23-r(i)*9,1.3,1.9,"#dff5ff",water,.82);
+            loop(drop,[{transform:"translateY(4px)",opacity:0},{transform:`translateY(-${r(i)*(fast?34:14)}px)`,opacity:1},{transform:"translateY(7px)",opacity:0}],890,-i*124);
+          }
+        } else if(reading){
+          const book=place(body,0,38,.85,d*4);
+          path("M-26 -14Q-14 -17 0 -11Q14 -17 26 -14V14Q12 11 0 17Q-12 11 -26 14Z",cream,book);
+          line("M0 -11V17","#aa765e",1,book);
+          for(const d of [-1,1]) oval(d*26,3,5.7,5.7,skin,book);
+          for(let j=0;j<5;j++)line(`M-21 ${-8+j*4}l17 2m8 0 17 -2`,"#9d7873",.9,book);
+        }
+      }
+    }
+
+    function shoreDetail(cue){
+      const p=beachProps;
+      if(["castle","glass","bands","letters","heart","picnic","ducks","regatta","ghost","kite"].includes(cue)) p.replaceChildren();
+      if(cue==="castle"){
+        const fort=place(p,286,530);
+        oval(0,3,41,7,"#733d42",fort,.4);
+        for(const [x,y] of [[0,-26],[-23,-15],[23,-15]]){
+          const g=place(fort,x,y);
+          path("M-14 17L-11 -7H11L14 17Z","#c9834c",g);
+          rect(-12,-10,24,7,"#ffc87a",g);
+          for(let i=-1;i<=1;i++)rect(i*9-3,-14,6,6,"#ffdf95",g);
+          rect(-3,1,6,10,"#6e4643",g,3);
+        }
+        line("M0 -35V-61","#623945",1.5,fort);
+        path("M0 -61L18 -56 0 -51Z",red,fort);
+      }else if(cue==="glass"||cue==="bands"){
+        for(let i=0;i<2;i++){
+          const x=cue==="bands"?121+108*i:155+40*i,y=cue==="bands"?433:522;
+          if(cue==="bands") line(`M${x-6} ${y-3}l12 5`,cream,2,p);
+          diamond(p,x,y,.81,"#83efff"); oval(x,y,11,11,pearl,p,.55);
+        }
+      }else if(cue==="letters"||cue==="heart"){
+        const g=place(p,179,534,.93,-4);
+        line("M-18 3V-5L-13 1 -8 -5V3M-4 -1H3M-.5 -4V2M7 -5L10 3 14 -3 18 3 21 -5","#613638",1.8,g);
+        if(cue==="heart") line("M0 19C-60 -3 -20 -27 0 -12C20 -27 60 -3 0 19Z","#8b3e40",2,g);
+      }else if(cue==="picnic"){
+        const bag=place(p,279,503,1,-7);
+        path("M-19 0L-16 -35 19 -31 17 2Z","#e6ac64",bag);
+        rect(-20,-34,40,6,"#fbd794",bag);
+        for(const x of [-7,6]) oval(x,-7,6,5,"#ac4146",bag,.72);
+      }else if(cue==="ducks"){
+        for(const d of [-1,1]){
+          const g=group(p,`translate(${284+d*15} 516) scale(${-d} 1)`);
+          oval(0,0,15,4,"#7184b5",g,.6);oval(0,-8,14,9,"#fcfdff",g);oval(5,-19,8,8,"#fcfdff",g);
+          path("M10 -20H20L10 -16Z","#ff963f",g);oval(7,-21,1,1,ink,g);
+        }
+      }else if(cue==="kite"){
+        const k=place(p,83,133,1,-15);
+        line("M89 156C130 235 62 378 121 434",cream,1,p);
+        path("M0 -22L19 0 0 28 -19 0Z",red,k);path("M0 -22L19 0H0L-19 0 0 28Z","#ffb456",k);
+        for(let j=0;j<5;j++) path("M-6 -3L6 3V-3L-6 3Z",cream,place(k,6+j*3,33+j*10));
+      }else if(cue==="regatta"||cue==="ghost"){
+        for(let j=0;j<(cue==="ghost"?1:2);j++){
+          const g=place(p,51,316+j*13), sail=group(g);
+          path(cue==="ghost"?"M-14 0H14L10 6H-7ZM0 -25L12 -3H0Z":"M-10 3L-14 -4 -6 -2 -5 -8 3 -3 13 -7 8 4Z",cue==="ghost"?cream:j?"#ffc645":red,sail);
+          line("M-17 8h30",cream,1,sail,.69);
+          motion(sail,[{transform:"translateX(-22px)"},{transform:`translateX(${j?58:36}px)`}],3900);
+        }
+      }
     }
 
     // Short, self-contained actions. Removing a prop ends its animation.
@@ -33846,7 +34208,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       } else if(action==="eyes" || action==="dragon"){
         const points=[[104,166],[112,164],[100,176],[124,177],[150,144],[178,160],[191,128],[211,173],[182,198],[123,198],[102,188],[118,184]];
         skyAction.replaceChildren();
-        const trace=group(skyAction);
+        const trace=group(skyAction,"translate(31 -16) scale(.8)");
         if(action==="dragon"){
           const outline=line("M"+points.join("L")+"M150 144L171 182L211 173M124 177L171 182L182 198","#ffe1ac",1,trace,.84);
           outline.setAttribute("pathLength",1);
@@ -33872,8 +34234,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         beat=p.beat;
       }
     } catch {}
+    const beachKey="ao3-lake-beach-progress";
+    function beachProgress(){
+      try{
+        const p=JSON.parse(localStorage.getItem(beachKey)), list=beachList();
+        const i=list.findIndex(scene=>scene.id===p?.id);
+        if(i>=0&&Number.isInteger(p.beat)&&list[i].beats[p.beat])return {moment:i,beat:p.beat};
+      }catch{}
+      return {moment:0,beat:0};
+    }
+    const positions=[{moment,beat},beachProgress()];
     const canCall = () => !hkSleep.get() && !hkSchool.open() && !hkPj.get();
     const say = text => { words.textContent=text; };
+    const bankBtn=pill("🏖 Beach","Follow the path to the beach",switchBank);
     const primary=pill("", "Join Will and Mike at the lake", () => {
       if(!menu.hidden) toggleMenu(false);
       if(playing) { auto=!auto; controls(); schedule(); }
@@ -33900,15 +34273,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const tools=primary.parentElement;
     // Play on the same dock. Keep the current line and location untouched.
     let game=null;
-    const playBtn=pill("✦ Play","Play at the lake",()=>game ? finishGames() : startGame(0));
+    const playBtn=pill("✦ Play","Play at the lake",()=>game ? finishGames() : startGame(beach?3:0));
     const gameNames=["Skip stones","Fireflies","Stars"];
     const tabs=gameNames.map((name,i)=>pill(name,name,()=>startGame(i)));
     const layer=group(svg);
     const skyPad=group(layer), effects=group(layer);
-    const usual=[primary,picker,find];
+    const usual=[bankBtn,primary,picker,find];
     const visible=(nodes,on)=>nodes.forEach(n=>n.style.display=on?"":"none");
     visible(tabs,false);
-    tools.prepend(playBtn);
+    tools.prepend(bankBtn,primary,picker,playBtn);
     const readGame=(key,fallback)=>{
       try { return JSON.parse(localStorage.getItem("ao3-lake-"+key)) ?? fallback; } catch { return fallback; }
     };
@@ -33924,7 +34297,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       clearGame();
       game=null;
       svg.setAttribute("aria-hidden","true");
-      tools.prepend(playBtn,...usual);
+      tools.prepend(bankBtn,primary,picker,playBtn,find);
+      tools.scrollLeft=0;
       visible(tabs,false);
       visible(usual,true);
       playBtn.textContent="✦ Play";
@@ -33939,25 +34313,29 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       clearGame();
       auto=false;
       clearProps();
+      scenery("sit");
+      controls();
+      byline.style.display="block";
       if(playing) pose("n",i===2?"up":"watch","");
       game={i};
       svg.setAttribute("aria-hidden","false");
       visible(usual,false);
-      visible(tabs,true);
+      visible(tabs,!beach);
       playBtn.textContent="‹ Back";
-      playBtn.title="Return to the dock";
+      playBtn.title=beach?"Return to the beach":"Return to the dock";
       tools.prepend(playBtn,...tabs);
       tabs.forEach((b,k)=>{
         b.style.background=k===i?"#785269":"#29253f";
         b.setAttribute("aria-pressed",String(k===i));
       });
-      tabs[i].focus();
-      label("lake games · "+gameNames[i]);
+      tools.scrollLeft=0;
+      (tabs[i]||playBtn).focus();
+      label(beach?"beach · lake glass":"lake games · "+gameNames[i]);
       words.style.fontStyle="normal";
       arrow.style.display="none";
 
       rect(22,99,316,166,"#101334",skyPad,22).setAttribute("opacity",.73);
-      [skipGame,flyGame,starGame][i]();
+      [skipGame,flyGame,starGame,pairsGame][i]();
     }
     function target(parent,x,y,label,fn){
       const g=group(parent,`translate(${x} ${y})`);
@@ -34066,6 +34444,70 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       draw();
     }
 
+    // Each pair has a different shape as well as a colour.
+    function pairsGame(){
+      const round=game, deck=[0,1,2,3,0,1,2,3], pieces=[];
+      for(let i=deck.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [deck[i],deck[j]]=[deck[j],deck[i]];
+      }
+      const colors=["#9ae5d4","#ffb5a6","#ffe29b","#bfacff"];
+      const names=["teardrop","heart","diamond","moon"];
+      const shapes=["M0 -16Q19 5 7 12Q0 17 -7 12Q-19 5 0 -16","M0 13C-31 -5 -11 -19 0 -7C11 -19 31 -5 0 13","M0 -16L13 0 0 16 -13 0Z","M5 -15A15 15 0 1 0 13 9A14 14 0 0 1 5 -15"];
+      let first=null, pairs=0, busy=false;
+      byline.textContent="Lake glass · 0 / 4";
+      next.title="Turn over two shells";
+      say("Tap two shells to look underneath. Find all four pairs of lake glass.");
+      game.press=()=>{};
+      function reveal(i,up){
+        const {cover,tile,button}=pieces[i];
+        cover.style.display=up?"none":"";
+        tile.style.display=up?"":"none";
+        button.setAttribute("aria-label","Shell "+(i+1)+(up?", "+names[deck[i]]:""));
+      }
+      function choose(i){
+        if(busy||i===first||pieces[i].done)return;
+        reveal(i,true);
+        if(first===null){first=i;return;}
+        const a=first;first=null;
+        if(deck[a]!==deck[i]){
+          busy=true;
+          say("A ripple runs over the sand. Try another pair.");
+          sh.later(()=>{
+            if(game!==round)return;
+            reveal(i,false);reveal(a,false);busy=false;
+          },980);
+          return;
+        }
+        for(const j of [a,i]){
+          pieces[j].done=true;
+          pieces[j].button.setAttribute("aria-disabled","true");
+          pieces[j].button.setAttribute("tabindex","-1");
+          diamond(pieces[j].tile,15,-14,.6,cream);
+        }
+        byline.textContent="Lake glass · "+(++pairs)+" / 4";
+        say("A matching pair. The two pieces catch the light.");
+        if(pairs===4){
+          say(playing?"Mike picks out the two hearts. Will pockets one and gives the other back. Tap to play again.":"Eight little treasures, four perfect pairs. Tap to play again.");
+          if(playing)pose("n","shy","lean");
+          next.title="Play again";game.press=()=>startGame(3);
+        }
+      }
+      deck.forEach((value,i)=>{
+        const button=target(skyPad,67+i%4*75,144+Math.floor(i/4)*75,"Shell "+(i+1),()=>choose(i));
+        const cover=group(button),tile=group(button);
+        oval(0,7,23,17,ink,cover);
+        path("M-7 16Q-24 0 -19 -10Q-16 -16 -11 -14Q-7 -20 0 -17Q7 -20 11 -14Q16 -16 19 -10Q24 0 7 16Z","#ffdbad",cover);
+        for(let k=-2;k<=2;k++)line(`M${k*2} 13L${k*7} ${-14+Math.abs(k)*2}`,"#bc7966",1.3,cover);
+        rect(-8,13,16,5,"#de9878",cover,2);
+        oval(0,0,27,27,pearl,tile,.76);
+        path(shapes[value],colors[value],tile);
+        oval(-4,-5,2,2,cream,tile);
+        pieces.push({button,cover,tile,done:false});
+        reveal(i,false);
+      });
+    }
+
     // Keep weather separate from the interactive SVG so a refresh never
     // replaces the active game, dialogue, or drawing.
     let timeIndex=-1, weatherIndex=-1;
@@ -34086,7 +34528,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     function environment(t,w){
       label();
-      if(t===timeIndex && w===weatherIndex) return;
+      const newSeason=hkSeason(), changed=newSeason!==season;
+      if(t===timeIndex && w===weatherIndex && !changed) return;
       const tm=HK_TIMES[t], [kind,weather]=HK_WX[w];
       const cover=[0,.53,.42,.32,.06,.79][w];
       const light=kind==="storm" ? .95 : tm.lit;
@@ -34118,13 +34561,34 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       amb.set(kind,tm.name);
       timeIndex=t;
       weatherIndex=w;
+      if(changed){
+        season=newSeason;
+        positions[1]=beachProgress();
+        if(beach){
+          const id=moments[moment].id;
+          moments=beachList();
+          const i=moments.findIndex(scene=>scene.id===id);
+          moment=Math.max(0,i);
+          if(i<0){
+            beat=0;mode="sit";
+            if(playing&&!game)play(0);
+          }
+          buildMenu();
+        }
+      }
+      if(beach){
+        drawBeach();
+        if(!game&&playing&&(mode==="sun"||mode==="swim")){
+          const [who,,expression]=moments[moment].beats[beat];
+          summerPose(who,expression,action);
+        }
+      }
     }
 
-    tools.style.cssText+=";padding:7px 5px;gap:4px;flex-wrap:wrap;justify-content:center;";
-    for(const b of tools.children) b.style.cssText+=";padding:7px 8px;font:500 12px/1.2 system-ui,sans-serif;";
+    // The shared toolbar scrolls as one row, just like the house.
     primary.style.cssText+=";background:#f8d19b;color:#2b1c35;font-weight:650;border-color:#ffe8bc;";
     caption.style.cssText+=";padding:0;background:#141329;";
-    const next=el("button","box-sizing:border-box;width:100%;max-width:660px;min-height:108px;padding:12px 40px 12px 18px;position:relative;text-align:left;background:none;border:0;color:#fff4df;cursor:pointer;font:16px/1.32 Georgia,serif;touch-action:manipulation;");
+    const next=el("button","box-sizing:border-box;width:100%;max-width:660px;min-height:64px;padding:10px 34px 10px 18px;position:relative;text-align:center;background:none;border:0;color:#fff4df;cursor:pointer;font:14px/1.32 Georgia,serif;touch-action:manipulation;");
     next.type="button";
     const byline=el("span","display:block;font:600 10.5px/1.35 system-ui,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:#ffcf95;margin-bottom:5px;");
     const words=el("span","display:block;");
@@ -34135,45 +34599,111 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     caption.setAttribute("aria-live","polite");
     caption.setAttribute("aria-atomic","true");
     const menu=el("div","position:absolute;top:8px;left:50%;transform:translateX(-50%);width:min(310px,94%);max-height:calc(100% - 16px);box-sizing:border-box;overflow:auto;background:#18172cf7;border:1px solid #dbb58a80;border-radius:14px;padding:6px;box-shadow:0 12px 44px #100f2999;z-index:2;");
-    menu.style.zIndex="3";
+    menu.style.zIndex="6";
     menu.id="ll-moments";
     menu.hidden=true;
     picker.setAttribute("aria-controls",menu.id);
     picker.setAttribute("aria-expanded","false");
     field.appendChild(menu);
-    [...moments.map(m=>m.name),"Quiet lake"].forEach((name,i)=>{
-      const b=el("button","display:block;width:100%;border:0;border-bottom:1px solid #dcc9fe22;background:none;padding:12px 14px;text-align:left;color:#fff0d6;cursor:pointer;font:16px Georgia,serif;",(i<moments.length?"0"+(i+1)+"　":"☾　")+name);
-      b.type="button";
-      b.onclick=()=>{
-        toggleMenu(false);
-        if(i===moments.length) quiet(); else play(i);
-        next.focus({preventScroll:true});
-      };
-      menu.appendChild(b);
-    });
+    // Speech follows the speaker on screen. Only narration goes in the footer.
+    const bubble=el("div","position:absolute;pointer-events:none;z-index:3;transform:translate(-50%,-100%);width:max-content;max-width:min(64%,295px);box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,'Times New Roman',serif;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,.35);overflow-wrap:anywhere;");
+    const speech=el("span"), tail=el("span","position:absolute;bottom:-5px;width:10px;height:10px;margin-left:-5px;background:#fff6e0;transform:rotate(45deg);");
+    tail.setAttribute("aria-hidden","true");
+    bubble.append(speech,tail);
+    bubble.hidden=true;
+    bubble.setAttribute("aria-live","polite");bubble.setAttribute("aria-atomic","true");
+    field.appendChild(bubble);
+    let speaker="";
+    function positionSpeech(){
+      bubble.hidden=!speaker||!menu.hidden||!!game;
+      if(bubble.hidden)return;
+      const who=speaker==="w"?"a":"b", f=FIG[who];
+      const [x,y]=mode==="swim"||mode==="sun"?beachHeads[speaker]:
+        [f.x+(action==="lean"?(who==="a"?11:-11):0),f.y-(action==="lean"?86:73)];
+      const m=svg.getScreenCTM?.(), bounds=field.getBoundingClientRect();
+      if(!m||!bounds.width)return;
+      const raw=m.a*x+m.c*y+m.e-bounds.left, top=m.b*x+m.d*y+m.f-bounds.top;
+      bubble.style.maxWidth=top<115?"min(90%,420px)":"min(64%,295px)";
+      const half=bubble.offsetWidth/2, cx=Math.min(bounds.width-half-8,Math.max(half+8,raw));
+      bubble.style.left=cx+"px";
+      bubble.style.top=Math.max(bubble.offsetHeight+7,top)+"px";
+      tail.style.left=Math.max(14,Math.min(half*2-14,half+raw-cx))+"px";
+    }
+    function speak(who="",text=""){
+      speaker=who;
+      bubble.setAttribute("aria-label",who==="m"?"Mike":who==="w"?"Will":"");
+      speech.textContent=text;
+      positionSpeech();
+    }
+    function buildMenu(){
+      menu.replaceChildren();
+      [...moments.map(m=>m.name),beach?"Quiet beach":"Quiet lake"].forEach((name,i)=>{
+        const b=el("button","display:block;width:100%;border:0;border-bottom:1px solid #dcc9fe22;background:none;padding:12px 14px;text-align:left;color:#fff0d6;cursor:pointer;font:16px Georgia,serif;",
+          (i===moments.length?"☾":moments[i].season?HK_SEASON_TAG[season].split(" ")[0]:String(i+1).padStart(2,"0"))+"　"+name);
+        b.type="button";
+        b.onclick=()=>{
+          toggleMenu(false);
+          if(i===moments.length) quiet(); else play(i);
+          next.focus({preventScroll:true});
+        };
+        menu.appendChild(b);
+      });
+    }
     function toggleMenu(open){
       menu.hidden=!open;
       picker.setAttribute("aria-expanded",String(open));
       if(open){
+        const selected=playing?moment:moments.length;
         for(const [i,b] of Array.from(menu.children).entries())
-          b.style.background=i===(playing?moment:moments.length)?"#ffeac218":"none";
-        menu.children[moment].focus({preventScroll:true});
+          b.style.background=i===selected?"#ffeac218":"none";
+        menu.children[selected].focus({preventScroll:true});
+        menu.scrollTop=Math.max(0,menu.children[selected].offsetTop-menu.clientHeight/2);
       }
+      positionSpeech();
       schedule();
     }
     function controls(){
       const invite=!playing && !here && canCall();
       primary.dataset.intent=invite?"call":"play";
       primary.textContent=playing?(auto?"Ⅱ Pause":"▷ Auto"):here?"Join them":invite?"Call them here":"Memories";
-      primary.title=playing?(auto?"Pause the conversation":"Advance the lines automatically"):here?"Sit on the dock with Will and Mike":invite?"Invite Will and Mike to the lake":"Remember an evening with Will and Mike";
-      picker.textContent=invite?"Memories ▾":"Moments ▾";
-      find.style.display=here || playing?"none":"";
-      for(const layer of [boys,hands,faces]) layer.style.display=playing?"":"none";
-
+      primary.title=playing?(auto?"Pause the conversation":"Advance the lines automatically"):here?"Join Will and Mike":invite?"Invite Will and Mike to the lake":"Remember a visit with Will and Mike";
+      picker.textContent=beach?(invite?"Beach memories ▾":"Activities ▾"):(invite?"Memories ▾":"Moments ▾");
+      find.style.display=here||playing?"none":"";
+      byline.style.display=playing?"none":"block";
+      playBtn.textContent=beach?"✦ Pairs":"✦ Play";
+      playBtn.title=beach?"Match pairs of lake glass":"Play at the lake";
+      const summer=mode==="swim"||mode==="sun";
+      for(const layer of [boys,hands,faces]) layer.style.display=playing&&!summer?"":"none";
+      beachCast.style.display=playing&&summer?"":"none";
+      if(!summer) beachCast.replaceChildren();
     }
     function clearProps(){
       action="";
-      for(const layer of [props,waterAction,skyAction]) layer.replaceChildren();
+      for(const layer of [props,waterAction,skyAction,beachProps]) layer.replaceChildren();
+      speak();
+    }
+    function scenery(newMode){
+      if(mode===newMode)return;
+      mode=newMode;
+      drawBeach();
+    }
+    function switchBank(){
+      if(game||leaving)return;
+      toggleMenu(false);
+      clearTimeout(timer);
+      const resume=playing;
+      positions[beach?1:0]={moment,beat};
+      beach=!beach;
+      const saved=positions[beach?1:0];
+      moments=beach?beachList():dockMoments;
+      moment=saved.moment; beat=saved.beat;
+      bankBtn.textContent=beach?"← Dock":"🏖 Beach";
+      bankBtn.title=beach?"Return to the dock":"Follow the path to the beach";
+      for(const node of [dock,rope,lampTrail,foreground])node.style.display=beach?"none":"";
+      if(!beach)boat.setAttribute("transform","translate(317 392) rotate(-5)");
+      auto=false;
+      mode=null;buildMenu();
+      if(resume) play(moment,beat); else quiet();
     }
     function quiet(){
       clearTimeout(timer);
@@ -34182,50 +34712,61 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         beat=0;
       }
       playing=auto=false;
-      clearProps();
-      controls();
-      label("hawkins · the dock");
+      clearProps();scenery("sit");controls();
+      const place=beach?"the beach":"the dock";
+      label("hawkins · "+place);
       byline.textContent=here?"Join Will & Mike":"Will & Mike · Lake memories";
-      next.title=here?"Join them on the dock":"Play a lake memory";
+      next.title=here?"Join them on "+place:"Play a lake memory";
       words.style.fontStyle="italic";
-      say(here?"Will and Mike are just down the dock. Tap to join them.":
-        hkSleep.get()?"They’re asleep "+hkSleep.up()+". Tap to remember a visit on the dock.":
+      say(here?"Will and Mike are on "+place+". Tap to join them.":
+        hkSleep.get()?"They’re asleep "+hkSleep.up()+". Tap to remember a visit together.":
         hkSchool.on()?"They’re at school. Tap to remember a visit together.":
+        beach?"Two sets of footprints lead to the water. Tap to remember a visit.":
         "Two sets of initials in the wood. Tap to remember a visit with Will and Mike.");
     }
     function schedule(){
       clearTimeout(timer);
       if(!game && !leaving && playing && auto && menu.hidden && !document.hidden)
-        timer=setTimeout(advance,2600+words.textContent.length*49);
+        timer=setTimeout(advance,2200+moments[moment].beats[beat][1].length*46);
     }
     function show(){
       const scene=moments[moment], [who,text,expression,cue]=scene.beats[beat];
       const last=beat===scene.beats.length-1;
-      if(cue) { action=cue; act(cue); }
-      pose(who,expression,action==="skip" && !cue ? "" : action);
-      label((here?"on the dock":"lake memory")+" · "+scene.name);
-      byline.textContent=(who==="w"?"Will":who==="m"?"Mike":scene.name)+"  ·  "+(last?"next moment":(beat+1)+" / "+scene.beats.length);
+      if(cue) { action=cue; if(beach) shoreDetail(cue); else act(cue); }
+      if(mode==="swim"||mode==="sun")summerPose(who,expression,action);
+      else pose(who,expression,action==="skip" && !cue ? "" : action);
+      label((here?(beach?"beach":"dock"):(beach?"beach memory":"lake memory"))+" · "+scene.name);
       next.title=last?"Start the next moment":"Next line";
-      words.style.fontStyle=who==="n"?"italic":"normal";
-      say(text);
-      const progress=last?{moment:(moment+1)%moments.length,beat:0}:{moment,beat};
-      try { localStorage.setItem(storyKey,JSON.stringify(progress)); } catch {}
+      words.style.fontStyle="italic";
+      byline.textContent="";
+      const narration=scene.beats.slice(0,beat+1).reverse().find(line=>line[0]==="n");
+      say(narration?narration[1]:beach?scene.intro:dockIntros[moment]);
+      if(who==="n")speak();else speak(who,text);
+      const saved=last?(moment+1)%moments.length:moment;
+      const progress={moment:saved,beat:last?0:beat};
+      if(beach)progress.id=moments[saved].id;
+      try { localStorage.setItem(beach?beachKey:storyKey,JSON.stringify(progress)); } catch {}
       if(last && auto){auto=false; controls();}
       schedule();
     }
     function play(index,start=0){
       clearProps();
       playing=true;
-      moment=index;
-      beat=start;
-      // Restore persistent props and posture after leaving in mid-conversation.
-      for(const line of moments[index].beats.slice(0,start)){
-        if(line[3]) action=line[3];
+      moment=index; beat=start;
+      const scene=moments[index];
+      scenery(beach&&["swim","sun"].includes(scene.id)?scene.id:"sit");
+      for(const line of scene.beats.slice(0,start)){
+        if(line[3]){
+          action=line[3];
+          if(beach)shoreDetail(action);
+        }
       }
-      if(["boat","eyes","dragon"].includes(action)) act(action);
+      if(!beach&&["boat","eyes","dragon"].includes(action))act(action);
       controls();
       show();
     }
+
+    buildMenu();
     function advance(event){
       if(game){ if(game.i!==2 || event?.currentTarget===next) game.press(); return; }
       if(leaving) return;
@@ -34250,6 +34791,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     document.body.appendChild(sh.back);
     environment(hkTimeGet(),hkWxGet());
     hkEnvWatch(box,environment);
+    const sync=()=>environment(hkTimeGet(),hkWxGet());
+    window.addEventListener("ao3-hawkins-sky",sync);
+    const cleanup=sh.onClose;
+    sh.onClose=()=>{window.removeEventListener("ao3-hawkins-sky",sync);cleanup();};
     if(here) play(moment,beat); else quiet();
     fit();
   }
