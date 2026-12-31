@@ -546,7 +546,21 @@ window.__ao3WillClothes = (function clothesFor(key) {
   const hkWxSet = i => hkEnvWrite({ wx: i, wxUntil: Infinity });
   const hkWxNext = i => { let n = (i + 1) % HK_WX.length; if (hkWxOk(n) !== n) n = (n + 1) % HK_WX.length; return n; };     // the weather button: skips "leaves" out of season
   const HK_SEASON_TAG = { halloween: "\u{1F383} spooky season", winter: "\u2744\uFE0F winter", spring: "\u{1F338} spring", summer: "\u2600\uFE0F summer", autumn: "\u{1F342} autumn" };
+  // Keep the preview in the same in-memory environment as the weather buttons.
+  // Never write a pretend date to the calendar, the live forecast or the user's settings.
+  const hkSeasonChoice = () => envMem.season || null;
+  function hkChooseSeason(season) {
+    const weather = { spring: 0, summer: 0, autumn: 4, halloween: 2, winter: 3 };
+    if (season === null) hkEnvWrite({ season: null, wx: null, wxUntil: 0 });
+    else if (Object.prototype.hasOwnProperty.call(weather, season))
+      hkEnvWrite({ season, wx: weather[season], wxUntil: Infinity });
+  }
+  // An iPhone can revive the old document from the back-forward cache.
+  window.addEventListener("pageshow", e => {
+    if (e.persisted && (hkSeasonChoice() || envMem.wxUntil)) hkChooseSeason(null);
+  });
   function hkSeason() {
+    if (hkSeasonChoice()) return hkSeasonChoice();
     const m = hkPrague().month, p = hkPrefs();
     const hw = p.hw === true ? true : p.hw === false ? false : m === 9;
     return hw ? "halloween" : (m === 11 || m <= 1) ? "winter" : m <= 4 ? "spring" : m <= 7 ? "summer" : "autumn";
@@ -1185,7 +1199,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
   }
   hkLiveRefresh();                                                                  // warm the cache as soon as the world loads
 
-  return { hkForecast, hkWxOverlay, hkEnvWatch, hkPrague, hkShell, hkTimeGet, HK_TIMES, hkTimeSet, hkTimeNext, hkSeason, hkWxGet, hkWxNext, hkKnock, hkVoice, HK_WX, HK_SEASON_TAG, hkWxSet, hkCrackle, bfFade, hkWindowSky, hkThunder, hkAmbience, hkBike, hkSoundPill, hkPj, hkSleep, hkSleepSound, hkWhere, hkSchool, hkVisit, hkFindThem, hkArrow };
+  return { hkForecast, hkWxOverlay, hkEnvWatch, hkPrague, hkShell, hkTimeGet, HK_TIMES, hkTimeSet, hkTimeNext, hkSeason, hkSeasonChoice, hkChooseSeason, hkWxGet, hkWxNext, hkKnock, hkVoice, HK_WX, HK_SEASON_TAG, hkWxSet, hkCrackle, bfFade, hkWindowSky, hkThunder, hkAmbience, hkBike, hkSoundPill, hkPj, hkSleep, hkSleepSound, hkWhere, hkSchool, hkVisit, hkFindThem, hkArrow };
 };
 
 // ════════ lib/figures.js ════════
@@ -14427,8 +14441,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
   //  · openHawkins(arrive)  the map. arrive = true plays the short bus ride in first (tap to skip).
   //  · openWheelers()       the front of the house: Mike's lit window, the glowing basement window (the way in), weather and season.
   //  · openBasement()       through the window well: a D&D table (campaign map, dice, minis) with two small figures sitting close, in a different pose each visit; the stairs up.
-  // Same night / dusk / dawn switch as the village and the grounds (the "tm" value in ao3-gg-prefs).
-  // Nothing in here saves anything except that one time-of-day value.
+  const { hkSeason, hkSeasonChoice, hkChooseSeason, HK_SEASON_TAG } = ctx.lib["hawkins-kit"];
 
   // ── the map ──
   function openHawkins(arrive) {
@@ -14627,15 +14640,24 @@ window.__ao3WillClothes = (function clothesFor(key) {
     bh.style.cursor = "pointer"; bh.setAttribute("role", "button"); bh.setAttribute("aria-label", "Take the bus back to Hollowbrook");
     bh.addEventListener("click", () => { close(); openHollowbrook(); });
 
-    // trees, kept off the roads and buildings
+    // Paint the tree crowns in place when the season changes.
+    const treeColors = {
+      spring: ["#30554e","#436853","#ecafc5"],
+      summer: ["#1f3a37","#27483f","#39735b"],
+      autumn: ["#764039","#955436","#e9a053"],
+      halloween: ["#553344","#713d3d","#de7b43"],
+      winter: ["#3c5068","#4c647e","#cee1ef"]
+    };
+    const trees = [];
     const nearRoad = (x, y) => Math.abs(x - 173) < 14 || Math.abs(y - 178) < 12 || Math.abs(y - 238) < 12 || Math.abs(x - 300) < 12 && y < 340 || Math.abs(x - 75) < 12 && y > 140 && y < 425 || Math.abs(x - 215) < 12 && y > 232 && y < 340 || Math.abs(y - 305) < 12 && x > 208;
     for (let i = 0, n = 0; i < 160 && n < 34; i++) {
       const tx = 10 + rnd("htx" + i) * (W - 20), ty = 20 + rnd("hty" + i) * (H - 40);
       if (nearRoad(tx, ty) || solids.some(([sx, sy, sw, sh2]) => tx > sx - 8 && tx < sx + sw + 8 && ty > sy - 8 && ty < sy + sh2 + 8)) continue;
       n++;
       const r = 6 + rnd("htr" + i) * 6;
-      sv("circle", { cx: tx.toFixed(1), cy: ty.toFixed(1), r: r.toFixed(1), fill: rnd("htc" + i) > 0.5 ? "#1f3a37" : "#27483f" }, svg);
-      sv("circle", { cx: (tx - r * 0.3).toFixed(1), cy: (ty - r * 0.3).toFixed(1), r: (r * 0.55).toFixed(1), fill: "#2d5547", opacity: 0.7 }, svg);
+      const crown = sv("circle", { cx: tx.toFixed(1), cy: ty.toFixed(1), r: r.toFixed(1) }, svg);
+      const light = sv("circle", { cx: (tx - r * 0.3).toFixed(1), cy: (ty - r * 0.3).toFixed(1), r: (r * 0.55).toFixed(1), opacity: 0.7 }, svg);
+      trees.push([crown, light, rnd("htc" + i) > .5 ? 0 : 1]);
     }
     // streetlamps at the crossings
     [[188, 168], [188, 228], [204, 296], [288, 168], [88, 228]].forEach(([lx, ly], i) => {
@@ -14662,11 +14684,97 @@ window.__ao3WillClothes = (function clothesFor(key) {
       sub.textContent = "indiana \u00B7 " + t.name;
       if (announce) caption.textContent = t.say.map;
     };
-    const timeBtn = pill("", "Change the time of day (it goes back to the real time until you close the app)", () => { tI = hkTimeNext(tI); hkTimeSet(tI); applyTime(true); });
+    const timeBtn = pill("", "Change the time of day in Hawkins", () => { hkTimeSet(hkTimeNext(tI)); applyTime(true); });
     const paintWx = () => { wxBtn.textContent = HK_WX[wxI][1]; hkWxOverlay(box, HK_WX[wxI][0], reduce); };
-    const wxBtn = pill("", "Change the weather (it goes back to the real Rožnov weather until you close the app)", () => { wxI = hkWxNext(wxI); hkWxSet(wxI); paintWx(); });
+    const wxBtn = pill("", "Change the weather in Hawkins", () => hkWxSet(hkWxNext(wxI)));
+    const seasonBtn = pill("", "Choose a season until you reopen the app", openSeasons);
+    seasonBtn.setAttribute("aria-haspopup","dialog");
+    seasonBtn.setAttribute("aria-expanded","false");
+    let lastSeason, picker;
+    const paintSeason = () => {
+      const current = hkSeason(), chosen = hkSeasonChoice();
+      const tag = HK_SEASON_TAG[current];
+      seasonBtn.textContent = tag + " ▾";
+      seasonBtn.setAttribute("aria-label", "Change season, " + tag + (chosen ? ", temporary" : ""));
+      seasonBtn.style.background = chosen ? "#f8d19b" : "rgba(255,255,255,.06)";
+      seasonBtn.style.color = chosen ? "#301f35" : "#e6dcf5";
+      if (lastSeason === current) return;
+      lastSeason = current;
+      const palette = treeColors[current];
+      for (const [crown, light, k] of trees) {
+        crown.setAttribute("fill",palette[k]);
+        light.setAttribute("fill",palette[2]);
+      }
+    };
+    function dismissSeasons() {
+      if (!picker) return;
+      picker.remove();
+      picker = null;
+      seasonBtn.setAttribute("aria-expanded","false");
+      seasonBtn.focus({preventScroll:true});
+    }
+    function openSeasons() {
+      if (picker) return dismissSeasons();
+      picker = el("div","position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;background:#070515aa;");
+      const panel = el("div","box-sizing:border-box;width:min(322px,94%);max-height:94%;overflow:auto;overscroll-behavior:contain;border:1px solid #856989;border-radius:18px;background:#1a162f;color:#fff4db;padding:14px;box-shadow:0 12px 48px #070416ac;");
+      panel.setAttribute("role","dialog");
+      panel.setAttribute("aria-modal","true");
+      panel.setAttribute("aria-label","Seasons in Hawkins");
+      const heading = el("div","display:flex;align-items:center;justify-content:space-between;font:bold 19px Georgia,serif;padding-left:4px;","Seasons in Hawkins");
+      const cancel = el("button","font:20px/1 system-ui;color:#ded6f0;background:none;border:0;width:38px;height:38px;cursor:pointer;","×");
+      cancel.type = "button";
+      cancel.setAttribute("aria-label","Close seasons");
+      cancel.onclick = dismissSeasons;
+      heading.appendChild(cancel);
+      panel.append(heading,el("div","margin:3px 4px 12px;font:13px/1.4 system-ui;color:#cec4e4;","Choose a season for this visit. The real season and weather return when you reopen the app."));
+      const options = [["spring","🌸 Spring"],["summer","☀️ Summer"],["autumn","🍂 Autumn"],["halloween","🎃 Halloween"],["winter","❄️ Winter"],[null,"↺ Back to live"]];
+      const focused = [cancel];
+      let selected;
+      for (const [id,name] of options) {
+        const active = id === hkSeasonChoice();
+        const b = el("button","display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;margin-top:5px;border:1px solid #e8d5ff33;border-radius:11px;padding:8px 13px;font:16px Georgia,serif;cursor:pointer;" +
+          (active ? "background:#ffda9d;color:#302037;" : "background:#29243f;color:#fff2df;"), name);
+        b.type = "button";
+        b.setAttribute("aria-pressed",String(active));
+        if (active) { selected = b; b.appendChild(el("span","font:16px system-ui;","✓")); }
+        b.onclick = () => {
+          dismissSeasons();
+          hkChooseSeason(id);
+          say(id ? "Hawkins for this visit · " + HK_SEASON_TAG[id] + ". You can still change the weather." : "Hawkins is following the real season and weather again.");
+        };
+        panel.appendChild(b);
+        focused.push(b);
+      }
+      picker.appendChild(panel);
+      picker.addEventListener("click", e => { if (e.target === picker) dismissSeasons(); });
+      picker.addEventListener("keydown", e => {
+        if (e.key !== "Tab") return;
+        const first = focused[0], last = focused[focused.length-1];
+        if (e.shiftKey && e.target === first) { e.preventDefault(); last.focus(); }
+        if (!e.shiftKey && e.target === last) { e.preventDefault(); first.focus(); }
+      });
+      box.appendChild(picker);
+      seasonBtn.setAttribute("aria-expanded","true");
+      selected.focus();
+    }
+    const escapePicker = e => {
+      if (picker && e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); dismissSeasons(); }
+    };
+    const updateSky = (t,w) => {
+      if (t !== tI) { tI = t; applyTime(false); }
+      if (w !== wxI) { wxI = w; paintWx(); }
+      paintSeason();
+    };
+    const syncSky = () => updateSky(hkTimeGet(),hkWxGet());
+    window.addEventListener("keydown",escapePicker,true);
+    window.addEventListener("ao3-hawkins-sky",syncSky);
+    sh.back.addEventListener("ao3-hk-closed", () => {
+      window.removeEventListener("keydown",escapePicker,true);
+      window.removeEventListener("ao3-hawkins-sky",syncSky);
+    });
     paintWx();
-    hkEnvWatch(box, (t, w) => { if (t !== tI) { tI = t; applyTime(false); } if (w !== wxI) { wxI = w; paintWx(); } });
+    paintSeason();
+    hkEnvWatch(box, updateSky);
     pill("\u{1F3E1} Wheelers\u2019", "Walk up to the Wheelers\u2019 house", () => { close(); openWheelers(); });
     pill("\u{1F3E0} Will\u2019s", "Walk up to Will\u2019s house", () => { close(); openWillsHouse(); });
     pill("📼 Family Video", "Browse the video store on Water Street", () => { close(); world.openFamilyVideo(); });
@@ -33833,7 +33941,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const boys = group(), hands = group(), faces = group(), sweaters={};
     const scale = 1.18;
     const at = f => `translate(${f.x} ${f.y}) scale(${scale})`;
-    oval(175,450,96,10,"#211328",boys,.62);
+    // The dock shadow spans the planks. The rounded log needs two soft contact
+    // shadows on its top, leaving the exposed end grain and bark unobscured.
+    const dockShadow=oval(175,450,96,10,"#211328",boys,.62);
+    const logShadows=group(boys);
+    const contact=gradient("ll-contact",[[0,"#241525",.65],[.54,"#2b1727",.38],[1,"#311929",0]],true);
+    for(const f of Object.values(FIG)){
+      oval(f.x,439,39,9,contact,logShadows);
+      for(const side of [-1,1]) oval(f.x+side*15,509,21,4.4,contact,logShadows,.66);
+    }
     for(const [key,f] of Object.entries(FIG)){
       const will=key==="a", body=group(boys,at(f));
       sweaters[key]=group(body);
@@ -34003,7 +34119,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         // A sun-bleached log seats both of them at the edge of the blanket.
         path("M36 451H292L321 508H21Z",summer?"#4a95a5":"#954658",g);
         for(let i=0;i<5;i++)line(`M${24+i} ${505-3*i}H${318-i*2}`,i%2?cream:"#e7ac74",1.6,g);
-        oval(174,480,134,13,"#563346",g,.42);
+        oval(174,480,132,11,contact,g,.88);
         rect(64,429,216,52,"#603b3a",g,13);
         rect(61,430,208,14,"#a27558",g,7);
         for(let i=0;i<8;i++)line(`M${68+r(i)*44} ${437+5*i}h${96+38*r(i)}m4 0h34`,"#d49768",1,g,.6);
@@ -34015,7 +34131,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(summer&&!winter){
         // Striped beach umbrella, folded sandals and the buoy line.
         const umbrella=place(g,315,swimming?515:473,swimming?.73:.88,12);
-        oval(0,0,64,8,"#60435a",umbrella,.24);
+        oval(44,0,55,9,contact,umbrella,.5);
         line("M0 0V-153","#543749",4,umbrella);
         line("M-1 0V-150","#f5c27b",2,umbrella);
         for(let i=0;i<6;i++){
@@ -34674,6 +34790,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       playBtn.title=beach?"Match pairs of lake glass":"Play at the lake";
       const summer=mode==="swim"||mode==="sun";
       for(const layer of [boys,hands,faces]) layer.style.display=playing&&!summer?"":"none";
+      dockShadow.style.display=beach?"none":"";
+      logShadows.style.display=beach?"":"none";
       beachCast.style.display=playing&&summer?"":"none";
       if(!summer) beachCast.replaceChildren();
     }
