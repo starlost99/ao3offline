@@ -17319,10 +17319,12 @@ window.__ao3WillClothes = (function clothesFor(key) {
         <path d="M-14 -27Q-7 -32 0 -32Q9 -32 15 -27" fill="none" stroke="${edge}" stroke-width=".55" stroke-dasharray=".9 1.4" opacity=".65"/>`;
       return turban;
     };
+    // Keep every strand above or underneath the headband. His temples
+    // and ears stay bare; only the swept-back crown shows.
     const spaSweptHair=hair=>{
-      hair.innerHTML=`<path d="M-17 -22Q-20 -26 -19 -34C-21 -42 -15 -47 -10 -46Q-5 -51 1 -47Q9 -50 14 -44Q21 -40 19 -33L17 -22L14 -25L12 -28Q8 -35 0 -33Q-9 -35 -13 -28L-14 -24L-16 -26Z" fill="#3c2821"/>
-        <path d="M-16 -35Q-17 -44 -7 -45Q-12 -41 -10 -37Q-4 -46 2 -46Q-3 -42 -2 -37Q4 -46 10 -44Q6 -40 8 -36Q13 -43 16 -38L16 -32Z" fill="#4a3127"/>
-        <path d="M-15 -39Q-12 -44 -8 -43M-7 -39Q-3 -45 1 -44M2 -38Q5 -44 9 -43M11 -38Q15 -42 16 -37M-16 -27L-17 -31M16 -27L17 -31" stroke="#674834" stroke-width=".8" fill="none" stroke-linecap="round"/>`;
+      hair.innerHTML=`<path d="M-17.5 -33.2C-21 -42 -15 -47 -10 -46Q-5 -51 1 -47Q9 -50 14 -44Q21 -40 17.5 -33.2Q0 -38 -17.5 -33.2Z" fill="#3c2821"/>
+        <path d="M-16 -35Q-17 -44 -7 -45Q-12 -41 -10 -37Q-4 -46 2 -46Q-3 -42 -2 -37Q4 -46 10 -44Q6 -40 8 -36Q13 -43 16 -38L16 -34.8Q0 -38 -16 -35Z" fill="#4a3127"/>
+        <path d="M-15 -39Q-12 -44 -8 -43M-7 -39Q-3 -45 1 -44M2 -38Q5 -44 9 -43M11 -38Q15 -42 16 -37" stroke="#674834" stroke-width=".8" fill="none" stroke-linecap="round"/>`;
     };
     const hairBand=(head,name)=>{
       const [cloth,edge,light,kind]=bands[name];
@@ -19476,7 +19478,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     };
     const initCare=()=>{
       hub.append(...careIds.map(id=>actions.get(id)));
-      const menu=[["wrap","hair wrap","☁️",wrapMenu],["band","headband","🎀",()=>bandMenu(false)],["mask","face mask","💗",maskMenu],["hands","hand cream","🤲",handsMenu],
+      const menu=[["wrap","hair wrap","☁️",wrapMenu],["band","headband","🐰",()=>bandMenu(false)],["mask","face mask","💗",maskMenu],["hands","hand cream","🤲",handsMenu],
         ["belt","tie robe","🎀",beltMenu],["mirror","mirror","🪞",mirrorMenu],["drink","warm drink","🍵",drinkMenu]];
       for(const [id,title,icon,fn] of menu){
         const b=spaKey(hub,id,"",()=>openTreat(id,fn),"flex-direction:column;gap:2px;padding:0 2px;font-size:12px");
