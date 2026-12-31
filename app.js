@@ -16,6 +16,8 @@
 // cycleShifts) sit side by side, so older single-script backups still import.
 // ────────────────────────────────────────────────────────────────────
 
+window.__ao3AppSrc = (document.currentScript && document.currentScript.src) || "app.js";   // for the update indicator
+
 // ═════════ PART 0: SHARED BACKUP BRIDGE ═════════
 (function () {
   'use strict';
@@ -25410,6 +25412,39 @@ try {
       bedtimeNavBtn.onclick = () => { try { window.__ao3Extras && window.__ao3Extras.openWillReady(); } catch (e) { console.error(e); } };
       bedtimeLi.appendChild(bedtimeNavBtn);
       tonightLi.after(bedtimeLi);
+
+      // is the newest upload running? compares the copy this page loaded with the one on the server
+      const verLi = document.createElement("li");
+      const verBtn = document.createElement("a");
+      verBtn.href = "javascript:void(0)";
+      verBtn.style.cssText = "cursor:pointer;font-size:13px";
+      verBtn.textContent = "checking version\u2026";
+      verLi.appendChild(verBtn);
+      bedtimeLi.after(verLi);
+      const files = [window.__ao3AppSrc, new URL("world.js", new URL(window.__ao3AppSrc, location.href)).href];
+      const stamp = (url, opts) => fetch(url, opts).then(r => { if (!r.ok) throw new Error(r.status); return r.headers.get("last-modified"); });
+      let running = null, stale = false;
+      const check = async () => {
+        try {
+          // force-cache = the copy this page is using; no-store + HEAD = what is live right now
+          if (!running) running = await Promise.all(files.map(f => stamp(f, { cache: "force-cache" })));
+          const live = await Promise.all(files.map(f => stamp(f, { method: "HEAD", cache: "no-store" })));
+          stale = live.some((t, i) => t !== running[i]);
+          const when = new Date(running[0]).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+          verBtn.textContent = stale ? "\u2728 new version \u00b7 tap to update" : "\u2713 latest \u00b7 " + when;
+        } catch { verBtn.textContent = "couldn\u2019t check version"; }
+      };
+      verBtn.onclick = async () => {
+        if (!stale) { verBtn.textContent = "checking version\u2026"; return check(); }
+        verBtn.textContent = "updating\u2026";
+        try {
+          await Promise.all(files.map(f => fetch(f, { cache: "reload" }).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })));
+          location.reload();
+        } catch { verBtn.textContent = "update failed \u00b7 tap to retry"; }
+      };
+      setTimeout(check, 3000);      // after first paint
+      setInterval(() => { if (!document.hidden) check(); }, 60000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
     }
   }
   periodCloseBtn.onclick  = closePeriodTracker;

@@ -17769,7 +17769,23 @@ window.__ao3WillClothes = (function clothesFor(key) {
           <path d="M-10 -10l-3 -3M11 -12l2 -3M12 -7l4 -1" stroke="#ffe8ab" stroke-width="1.1" stroke-linecap="round"/>`;
         if (!still) sv("animateTransform",{attributeName:"transform",additive:"sum",type:"scale",values:"1 .12;1 1.15;1 .85;1 1",dur:".5s"},tuft);
       }
-      if (!st.face && pose?.mode!=="mask") [[8, -17, 2.4], [11, -19, 1.3]].forEach(([cx, cy, r]) => sv("circle", { cx, cy, r, fill: "#6a5a4a", opacity: scrubbed >= 110 ? 0.22 : 0.5 }, faceGroup));
+      if (!st.face && pose?.mode!=="mask") [[8, -17, 2.4], [11, -19, 1.3]].forEach(([cx, cy, r]) => sv("circle", { cx, cy, r, fill: "#6a5a4a", opacity: scrubbed >= 110 ? 0.16 : 0.3 }, faceGroup));
+      // pampered glow: each bit of care adds one small, lasting touch for the rest of the night
+      if (!underWater && pose?.mode !== "mask") {
+        const done = st.bedtimeDone || {};
+        const add = (tag, a, parent = faceGroup) => sv(tag, { "pointer-events": "none", ...a }, parent);
+        const line = (d, width, opacity, colour = "#fffdf6") => add("path", { d, fill: "none", stroke: colour, "stroke-width": width, "stroke-linecap": "round", opacity });
+        if (st.showered) [-8.6, 8.6].forEach(cx => add("ellipse", { cx, cy: -15.6, rx: 4.2, ry: 2.7, fill: "#f07f8a", opacity: .26 }));      // warm from the shower
+        if (st.face) { line("M-10.6 -17.4q1.3 -1.2 2.9 -1", .6, .65); line("M7.7 -18.4q1.6 -.2 2.9 1", .6, .65); }      // fresh-washed cheeks
+        if (done.lotion) { line("M-.5 -19q.3 -.7 1.1 -.7", .7, .9); [[-6.4, -14.4], [6.4, -14.4]].forEach(([cx, cy]) => add("circle", { cx, cy, r: .65, fill: "#fffdf6", opacity: .9 })); }      // dewy
+        if (done.balm) line("M.2 -11.9q1.1 .1 1.9 -.6", .65, .95);      // glossy lips
+        if (st.hair === 3 && !st.wet && !wrapped && !clipStyle) { line("M-12 -36q2 -3 5 -4", .8, .4, "#d9a273"); line("M3 -43q5 .4 9 3.6", .6, .35, "#d9a273"); }      // brushed shine
+        const count = [st.face, st.showered, st.hair === 3, st.teeth, done.lotion, done.balm].filter(Boolean).length;
+        [[-24, -36, 3.4], [24, -27, 2.7], [19, -48, 2.2]].slice(0, Math.floor(count / 2)).forEach(([x, y, r], i) => {
+          const star = add("path", { d: `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`, fill: "#ffe9ad" });
+          if (!still) add("animate", { attributeName: "opacity", values: ".3;1;.3", dur: 2.8 + i * .7 + "s", repeatCount: "indefinite" }, star);
+        });
+      }
       if (closeUp()) careFace(head, root);
       if (tears || bright) moodFace(faceGroup, root);
       if (kissed)          // your kiss, left on the cheek you tapped for a moment
