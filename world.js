@@ -15340,11 +15340,16 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const amb = hkAmbience({ owner: sh.back }), cleanup = [];
     sh.back.addEventListener("pointerdown", () => amb.poke(), { passive:true });
     box.style.background = "#171329";
-    field.style.cssText += ";overflow:hidden;display:grid;grid-template:100% / 100%;place-items:center;container-type:size;";
-    const frame = el("div","position:relative;width:100%;width:min(100%,66.6667cqh);aspect-ratio:2/3;max-height:100%;overflow:hidden;");
+    // Fill the phone's entire play area. The extra 60 units on either side
+    // let shorter screens show more yard without stretching the swing.
+    field.style.overflow="hidden";
+    const frame=el("div","position:absolute;inset:0;overflow:hidden;margin:auto;");
+    frame.className="yard-frame";
     field.appendChild(frame);
-    const svg = sv("svg",{viewBox:"0 0 360 540",width:"100%",height:"100%"},frame);
-    svg.style.cssText = "display:block;touch-action:manipulation";
+    // Keep the full composition on tablets and in landscape.
+    field.appendChild(el("style","","@media (min-width:600px), (orientation:landscape) { #ao3-mikes-backyard .yard-frame { height:100%; width:auto; aspect-ratio:8/9; max-width:100%; } }"));
+    const svg=sv("svg",{viewBox:"-60 0 480 540",preserveAspectRatio:"xMidYMid slice"},frame);
+    svg.style.cssText="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation;";
     const defs = sv("defs",{},svg);
     const group = (p,transform="") => sv("g",transform?{transform}:{},p);
     const at = (p,x,y,s=1) => group(p,`translate(${x} ${y}) scale(${s})`);
@@ -15407,14 +15412,14 @@ window.__ao3WillClothes = (function clothesFor(key) {
       const night=tm.name==="night", dim=wet||night||tm.name==="dusk";
       const lit=wet ? .94 : tm.lit, cover=kind==="clear" ? 1 : kind==="fog" ? .36 : .18;
       const leaves=fall?["#74382e","#a04c2c","#bf6932"]:spring?["#234437","#39634b","#6e954e"]:["#162d31","#25493d","#3d6950"];
-      for(let i=0;i<64;i++) oval(p,r("sx"+i)*360,r("sy"+i)*193,.45+r(i),.45+r(i),"#fff5ce",tm.stars*cover);
+      for(let i=0;i<86;i++) oval(p,r("sx"+i)*480-60,r("sy"+i)*193,.45+r(i),.45+r(i),"#fff5ce",tm.stars*cover);
       const sun=at(p,87,36+tm.dy);
       oval(sun,0,0,48,48,glow,.54*cover);
       oval(sun,0,0,15,15,tm.orb,cover);
       if(night) for(const [x,y,z] of [[-7,-3,3],[3,8,2],[-2,5,1.5]]) oval(sun,x,y,z,z,"#c4ab90",.32*cover);
-      if(wet||kind==="fog"||kind==="snow") rect(p,0,0,360,247,kind==="fog"||kind==="snow"?"#aeb4d1":"#2a3252",0,kind==="storm" ? .67 : .35);
-      path(p,"M0 193Q80 125 170 183T360 167V305H0Z",dim?"#30273e":"#5f7383");
-      for(let i=0;i<14;i++){
+      if(wet||kind==="fog"||kind==="snow") rect(p,-60,0,480,247,kind==="fog"||kind==="snow"?"#aeb4d1":"#2a3252",0,kind==="storm" ? .67 : .35);
+      path(p,"M-60 193Q80 125 170 183T360 167Q390 153 420 166V305H-60Z",dim?"#30273e":"#5f7383");
+      for(let i=0;i<16;i++){
         const x=94+i*23,y=167+r(i)*45;
         const pine=at(p,x,y,.6+r("p"+i)*.47);
         path(pine,"M0 -46L-13 -13 -6 -16 -22 15 -11 11 -28 42H-3V68H3V42H28L13 12 22 17 7 -15 13 -11Z",i%2?"#1b3337":"#243e40");
@@ -15427,37 +15432,37 @@ window.__ao3WillClothes = (function clothesFor(key) {
       }
       const lawn=cold?["#a9bdd4","#849abb","#425579"]:fall?["#6d613c","#534938","#24273a"]:["#4d754e","#335641","#192c33"];
       const ground=defs.querySelector("#yard-grass"); if(ground) ground.remove();
-      rect(p,0,248,360,292,gradient("yard-grass",lawn.map((c,i)=>[i/2,c])));
-      for(let i=0;i<23;i++){
+      rect(p,-60,248,480,292,gradient("yard-grass",lawn.map((c,i)=>[i/2,c])));
+      for(let i=0;i<26;i++){
         const x=90+i*13, y=219+r("f"+i)*5;
         path(p,`M${x} 264V${y}l6 -5 6 5V264Z`,i%2?"#704d44":"#79544a");
         line(p,`M${x+2} ${y}l4 -3 4 3`,cold?snow:"#b5835b",cold?3:1.2);
       }
-      for(const y of [232,252]) rect(p,93,y,267,5,"#523a3a");
-      for(let i=0;i<21;i++) oval(p,106+12*i,261,10+r(i)*9,6+r(i)*12,leaves[i%2]);
-      for(let i=0;i<165;i++){
-        const x=r("x"+i)*360,y=275+r("y"+i)*266;
+      for(const y of [232,252]) rect(p,93,y,327,5,"#523a3a");
+      for(let i=0;i<28;i++) oval(p,106+12*i,261,10+r(i)*9,6+r(i)*12,leaves[i%2]);
+      for(let i=0;i<220;i++){
+        const x=r("x"+i)*480-60,y=275+r("y"+i)*266;
         if(cold) oval(p,x,y,2+r(i)*16,1+r(i)*2,snow,.24);
         else line(p,`M${x} ${y}l-2 -3m2 3 2 -5`,fall?"#ce954e":"#91bd6d",1.3,.38);
         if((fall||spring)&&i%3===0) oval(p,x,y,3,1.6,spring?blossom[(i/3)%3]:maple[i%4],.85).setAttribute("transform",`rotate(${i*43} ${x} ${y})`);
       }
-      if(wet) for(let i=0;i<11;i++){
-        const x=r("wet"+i)*360,y=331+r(i)*161;
+      if(wet) for(let i=0;i<15;i++){
+        const x=r("wet"+i)*480-60,y=331+r(i)*161;
         oval(p,x,y,8+r(i)*23,3.8,"#9fbbf4",.23);
         line(p,`M${x-5} ${y}h10`,"#ffe7a7",1,.6);
       }
       // Screen door, kitchen light and the stepping stones around to the side gate.
-      for(let i=0;i<6;i++) oval(p,49-1.6*i*i,315+16*i,22+i*1.6,6+i*.5,cold?snow:"#97857c",.7);
-      rect(p,0,128,112,80,"#cfc9dc");
-      for(let y=135;y<206;y+=7) line(p,`M0 ${y}H112`,"#a8a2bb",.9);
-      path(p,"M0 79H91L125 130H0Z","#35283f");
-      line(p,"M0 80H91L123 129H0",cold?snow:"#50415c",cold?4:2);
-      rect(p,0,204,112,94,"#7d3a33");
+      for(let i=0;i<10;i++) oval(p,49-1.6*i*i,315+16*i,22+i*1.6,6+i*.5,cold?snow:"#97857c",.7);
+      rect(p,-60,128,172,80,"#cfc9dc");
+      for(let y=135;y<206;y+=7) line(p,`M-60 ${y}H112`,"#a8a2bb",.9);
+      path(p,"M-60 79H91L125 130H-60Z","#35283f");
+      line(p,"M-60 80H91L123 129H-60",cold?snow:"#50415c",cold?4:2);
+      rect(p,-60,204,172,94,"#7d3a33");
       for(let y=210;y<298;y+=6){
-        line(p,`M0 ${y}H112`,"#5a2a26",.9);
-        for(let x=(y%12?8:0);x<112;x+=16) line(p,`M${x} ${y}v6`,"#5a2a26",.8);
+        line(p,`M-60 ${y}H112`,"#5a2a26",.9);
+        for(let x=-64+(y%12?8:0);x<112;x+=16) line(p,`M${x} ${y}v6`,"#5a2a26",.8);
       }
-      rect(p,0,202,116,5,ink);
+      rect(p,-60,202,176,5,ink);
       rect(p,108,131,5,167,"#c7bac7");
       const pane=(x,y,w,h,light)=>{
         rect(p,x-3,y-3,w+6,h+6,"#e6e0ef");
@@ -15469,6 +15474,9 @@ window.__ao3WillClothes = (function clothesFor(key) {
         }
         line(p,`M${x+w/2} ${y}v${h}M${x} ${y+h/2}h${w}`,"#e6e0ef",1.6);
       };
+      pane(-46,227,35,36,true);
+      rect(p,-51,265,45,4,"#e6e0ef");
+      if(cold) line(p,"M-51 264H-6",snow,3);
       for(const x of [20,64]) rect(p,x,143,8,43,"#1d1b26");
       pane(30,146,32,37,false);
       rect(p,20,214,51,84,"#ede0d9"); rect(p,23,217,45,81,"#55363a");
@@ -15482,7 +15490,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       if(season==="halloween") for(let i=0;i<3;i++) pumpkin(p,81+i*14,305-i%2*4,.6+i*.13);
 
       // Old maple, with a low limb over the two-seater.
-      path(p,"M281 395Q326 373 308 264L305 160Q301 111 255 104L168 94 87 101 58 89 107 92 158 81 130 51 84 21 135 42 184 79 246 83 208 44 179 -5 191 -5 219 35 304 83 322 1H346L334 86 360 52V88L344 136Q325 253 354 360L371 399 333 381Z","#462e33");
+      path(p,"M281 395Q326 373 308 264L305 160Q301 111 255 104L168 94 87 101 58 89 107 92 158 81 130 51 84 21 135 42 184 79 246 83 208 44 179 -5 191 -5 219 35 304 83 322 -4H346L334 86 360 52 388 33 404 -4H414L398 42 423 33V43L384 56 360 88 344 136Q325 253 354 360L371 399 333 381Z","#462e33");
       path(p,"M289 393Q327 362 316 271T311 139Q306 103 263 95L187 89 266 90Q314 91 325 133Q316 313 335 370Z","#735044");
       line(p,"M340 366Q324 277 330 214M322 297Q320 215 322 169M282 92L246 68","#261c2b",2,.64);
       if(!cold){
@@ -15492,11 +15500,11 @@ window.__ao3WillClothes = (function clothesFor(key) {
           if(spring) for(let j=0;j<4;j++) flower(p,x+z*(r(i+j)-.5),y+z*(r("bud"+i+j)-.35),.52,blossom[j%3]);
         }
       } else {
-        line(p,"M92 92L160 82M184 79L240 83M220 35L275 65M345 72L360 53",snow,4);
+        line(p,"M92 92L160 82M184 79L240 83M220 35L275 65M345 72L360 53 388 33M399 42L421 34",snow,4);
         line(p,"M138 47L143 17 131 5M211 39L224 12M291 78L279 20 249 0M280 24L298 3","#513644",3);
       }
-      for(let i=0;i<23;i++){
-        const x=i%2?r("b"+i)*75:303+r(i)*61,y=387+r("by"+i)*28;
+      for(let i=0;i<43;i++){
+        const x=i%2?r("b"+i)*135-60:303+r(i)*117,y=387+r("by"+i)*28;
         oval(p,x,y,12+r(i)*12,9+r(i)*8,leaves[i%3]);
         if(cold) oval(p,x,y-10,15,4,snow);
         else flower(p,x,y-5,.86,fall?"#ec9d48":i%2?"#f89894":"#ffdc7f");
@@ -15524,34 +15532,34 @@ window.__ao3WillClothes = (function clothesFor(key) {
       if(season==="winter") knight(f,305,455,1.3);
       if(season==="halloween") pumpkin(f,310,445,1.65);
       if(season==="autumn") for(let i=0;i<49;i++) oval(f,303+r("lx"+i)*54,457-r(i)*21,6,3,maple[i%4]);
-      for(let i=0;i<83;i++){
-        const x=r("gx"+i)*366,y=551-r(i)*19,h=(Math.abs(x-180)/180)**3*57+r(i)*16;
+      for(let i=0;i<112;i++){
+        const x=r("gx"+i)*486-60,y=551-r(i)*19,h=Math.min(1,Math.abs(x-180)/180)**3*57+r(i)*16;
         path(f,`M${x} ${y}q1 -14 -7 -${h}q12 ${h*.46} 12 ${h}Z`,cold?"#52647a":i%3?"#162831":"#234039");
         if(!cold&&i%5===0) flower(f,x-7,y-h,1,fall?"#f2a136":"#ffcfba");
       }
-      rect(p,0,0,360,540,tm.tint[0],0,tm.tint[1]);
-      if(dim) rect(p,0,0,360,540,"#0b1030",0,night ? .33 : wet ? .19 : .08);
+      rect(p,-60,0,480,540,tm.tint[0],0,tm.tint[1]);
+      if(dim) rect(p,-60,0,480,540,"#0b1030",0,night ? .33 : wet ? .19 : .08);
       // Lamplight shines through the evening tint.
       oval(p,45,242,48,57,glow,lit*.48);
       oval(p,85,231,23,26,glow,lit*.68);
       oval(p,53,310,66,25,glow,lit*(cold ? .56 : .27));
       if(reduce && (wet || kind==="snow")){
-        for(let i=0;i<80;i++){
-          const x=r("sx"+i)*360, y=r("wy"+i)*540;
+        for(let i=0;i<107;i++){
+          const x=r("sx"+i)*480-60, y=r("wy"+i)*540;
           if(wet) line(f,`M${x} ${y}l-2 8`,"#b6cbf9",1,.48);
           else oval(f,x,y,1+r(i),1+r(i),snow,.8);
         }
       }
       if(season==="summer"&&dim&&!wet&&!cold)
-        for(let i=0;i<20;i++) bug(f,14+r("fx"+i)*330,270+r(i)*215,i);
+        for(let i=0;i<27;i++) bug(f,-46+r("fx"+i)*450,270+r(i)*215,i);
       if((spring||fall)&&!cold&&!wet&&!reduce&&kind!=="leaves"){
         for(let i=0;i<16;i++){
           const cols=spring?blossom:maple;
-          anim(oval(p,r("dx"+i)*360,80+r(i)*311,2.6,1.45,cols[i%cols.length],.8),
+          anim(oval(p,r("dx"+i)*480-60,80+r(i)*311,2.6,1.45,cols[i%cols.length],.8),
             `animation:hkFall ${6+r(i)*5}s linear -${i*.78}s infinite`);
         }
       }
-      rect(f,0,0,360,540,shade);
+      rect(f,-60,0,480,540,shade);
       strand();
       hkWxOverlay(frame,reduce && (wet||kind==="snow") ? "clear" : kind,reduce);
     }
@@ -15746,9 +15754,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const weather=pill("","Change the weather throughout Hawkins",()=>hkWxSet(hkWxNext(hkWxGet())));
     hkSoundPill(pill,amb);
     pill("Map","Back to Hawkins",()=>go(()=>ctx.world.openHawkins(false)));
-    const tools=action.parentElement;
-    tools.style.cssText+=";flex-wrap:wrap;justify-content:center;gap:5px;padding:7px;";
-    for(const b of tools.children) b.style.cssText+=";font:500 12px/1.25 system-ui,sans-serif;padding:6px 9px;";
+    // Use hkShell's single horizontally scrolling row, like the kitchen.
     action.style.cssText+=";color:#2e1d34;background:#ffda99;font-weight:650;";
     caption.style.cssText+=";padding:0;background:#19142a;";
     const next=el("button","max-width:620px;width:100%;min-height:94px;position:relative;text-align:left;background:none;border:0;padding:12px 39px 12px 18px;font:16px/1.32 Georgia,serif;color:#fff3dc;cursor:pointer;touch-action:manipulation;");
