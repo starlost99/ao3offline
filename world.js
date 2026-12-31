@@ -1211,6 +1211,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
   // ── the two figures: Will (left, bowl cut + flannel) and Mike (right, curls + teal pullover) ──
   // Drawn from scratch, shared by the basement table and the fort's inside. FIG gives each one's size and shoulder points;
   // the plaid pattern "bs-plaid" must exist in the calling scene's <defs>. A pose's blush:true deepens the cheeks.
+  let turnedHairId = 0;
   function bsKit(sv, anim, FIG, dayClothes=window.__ao3WillClothes) {
     const SKIN_C = "#f3caa6", NECK_C = "#dfb391", KB_SLEEVE = "#f3d88f", KB_CUFF = "#e9c46f", SKIN_A = "#ecc6a6", SKIN_B = "#eec4a2", NECK_A = "#d9ae8e", NECK_B = "#dcb090", TEAL = "#2c8aa6", TEAL_D = "#1f6a82", GREY = "#5e6770", THERMAL = "#aab0bb";
     // pajamas (Mike's room, after the lamp goes off): Will in pale blue pinstripe flannel with white piping, Mike in a grey sleep tee with a maroon ringer neck and its tag showing (it is on backwards).
@@ -1303,7 +1304,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       sv("circle", { cx: Hd[0].toFixed(1), cy: Hd[1].toFixed(1), r: 4.4, fill: isA ? SKIN_A : isC ? SKIN_C : SKIN_B, stroke: "#b98f72", "stroke-width": 0.6 }, g);
       return Hd;
     };
-    const face = (g, p, o) => {
+    const face = (g, p, o, turnedFace) => {
       const lk = Math.max(-1.6, Math.min(1.6, p.look || 0)) * 0.9, lky = Math.max(-1, Math.min(2, p.lookY || 0)) * 0.7, mood = p.mood || "neutral", ek = p.eyes || "open";
       const eyes = sv("g", {}, g);
       [-1, 1].forEach(sd => {
@@ -1336,7 +1337,12 @@ window.__ao3WillClothes = (function clothesFor(key) {
       else if (mood === "sad") sv("path", Object.assign({ d: `M-2.8 ${m + 1.5} Q0 ${m - 1.1} 2.8 ${m + 1.5}` }, MS), g);
       else if (mood === "kiss") { /* lips are drawn by drawHead, at the edge where the two faces meet */ }
       else sv("path", Object.assign({ d: `M-2.8 ${m + 0.4} Q0 ${m + 0.9} 2.8 ${m + 0.4}` }, MS), g);
-      if (p.blush || o.cheek || mood === "smile" || mood === "grin" || mood === "cheer") [-1, 1].forEach(sd => sv("ellipse", { cx: sd * (o.ex + 2.6), cy: m - 2.4, rx: p.blush ? 3.2 : o.cheek ? 3.1 : 2.4, ry: p.blush ? 2 : o.cheek ? 2 : 1.4, fill: p.blush ? "#e86a7a" : o.cheek ? "#ea8f8f" : "#e8908a", opacity: p.blush ? 0.6 : o.cheek ? 0.62 : 0.3 }, g));
+      if (p.blush || o.cheek || mood === "smile" || mood === "grin" || mood === "cheer") [-1, 1].forEach(sd => {
+        // Foreshorten the far cheek along with the face so the blush stays on the skin.
+        const far = turnedFace && sd === p.turn, w = p.turnW || .8;
+        const x = far ? (9.1 - turnedFace.rx * (p.turnAmt || .34)) / w : o.ex + 2.6;
+        sv("ellipse", { cx: sd * x, cy: m - (far ? 3.35 : 2.4), rx: far ? 2.24 / w : p.blush ? 3.2 : o.cheek ? 3.1 : 2.4, ry: far ? 1.8 : p.blush || o.cheek ? 2 : 1.4, fill: p.blush ? "#e86a7a" : o.cheek ? "#ea8f8f" : "#e8908a", opacity: p.blush ? 0.6 : o.cheek ? 0.62 : 0.3 }, g);
+      });
     };
     const softNeck = (g, fill, y, n = 4.23) => sv("path", { d: `M${-n} -13 V-7 L-6 -5 L0 ${y} L6 -5 L${n} -7 V-13 Z`, fill }, g);   // neck and open collar in one piece, no edges under the chin
     const pjTorsoA = g => {                                 // pale blue pinstripe flannel, white collar and placket, buttons, a breast pocket
@@ -1493,6 +1499,21 @@ window.__ao3WillClothes = (function clothesFor(key) {
       ["out", "base", "mid", "light"].forEach((tone, i) => sv("path", { d: KAREN_HAIR[tone], fill: KAREN_HAIR_FILL[i], "fill-rule": "evenodd", stroke: KAREN_HAIR_FILL[i], "stroke-width": 0.25, "stroke-linejoin": "round" }, hair));
       return hair;
     };
+    // The front hair has a notch for each ear. On a turn the hidden ear
+    // becomes a continuous temple lock behind the cheek. Mirror just this
+    // lock so the parting, fringe and texture keep their original direction.
+    const templeLocks = {
+      a: {
+        edge: "M6 -31L17 -30Q19 -26 18.3 -23.6L18.9 -24.1Q18.8 -22.1 17.1 -20.7L17.4 -21Q17.8 -19.4 15.7 -18.4L16.3 -18.4Q16.1 -17.1 14.5 -16L14.9 -16.1Q14.3 -14.9 12.8 -14.2L13.1 -14.1Q12.1 -12.9 8.3 -11.7L5 -15Z",
+        strand: "M17.9 -23.9Q17.7 -20.8 14.2 -18.6L15.2 -18.8Q14.9 -17.1 12 -15.4Q16.2 -16.8 16.7 -20L16.1 -19.8Q18 -21.7 17.9 -23.9",
+        fringe: "M-45 8V-70H45V-25L19 -24Q16 -22 12 -21.6L2 -21V8Z"
+      },
+      b: {
+        edge: "M5 -36L18 -34Q21.7 -31 21 -27.6L22 -28.1Q21.9 -25.9 19.4 -24.7Q19.1 -23 20.8 -23.2Q20.1 -21.7 18.6 -22Q18.8 -20.4 17.2 -20L17.9 -19.7Q17.4 -18.8 16 -18.8Q16.1 -17.4 17 -17.6Q16 -16.6 14.4 -17.1Q14.5 -15.8 12.3 -15.4L12.9 -15.2Q11.4 -13.7 7 -13.1L5 -16Z",
+        strand: "M19.2 -27.7Q20.3 -24.6 16.4 -23.3L17.5 -23.2Q17.4 -21.2 14.6 -20.2Q18.2 -20.3 18.8 -23.2Q20.9 -25.3 19.2 -27.7M15.9 -18.9Q14.5 -16.7 11.6 -16.3Q13.9 -15.2 15.9 -18.9",
+        fringe: "M-45 8V-70H45V-30L22 -28Q17 -25 11.8 -25.6L2 -24V8Z"
+      }
+    };
     const drawHead = (g, p, who) => {
       const H = HEADS[who], [dx, dy] = headShift(p);
       const tf = `translate(${dx} ${dy}) rotate(${p.head[2]} 0 ${PIVOT_Y})`;
@@ -1503,13 +1524,25 @@ window.__ao3WillClothes = (function clothesFor(key) {
       }
       neckTo(g, p, H);
       const h = sv("g", { transform: tf }, g);
+      const lock = p.turn && !p.hairFn && !p.sideHair && templeLocks[who];
+      if (lock) {
+        const back = sv("g", { transform: `scale(${p.turn} 1)`, fill: H.hairFill[0] }, h);
+        sv("path", { d: lock.edge }, back);
+        if (who === "a") sv("path", { d: "M-14.9 -21Q-14.9 -15.6 -9.3 -11.6L-7.5 -15L-11 -22Z" }, back);
+        sv("path", { d: lock.strand, fill: H.hairFill[1] }, back);
+      }
       sv("ellipse", { cx: 0, cy: H.face.cy, rx: H.face.rx, ry: H.face.ry, fill: H.skin }, h);
       if (pj && who !== "c") { const y = H.face.cy + H.face.ry; sv("path", { d: `M-4.4 ${y - 0.85} Q0 ${y + 0.75} 4.4 ${y - 0.85}`, fill: "none", stroke: H.neck, "stroke-width": 0.8, "stroke-linecap": "round" }, h); }   // a fine chin line in place of the neck shadow
       if (who !== "c" && p.hairFn) p.hairFn(h, H);   // hairFn: the caller draws its own hair here, in head units (the bike ride, with the hair traced from its own picture); the traced front-view hair below is skipped
       else if (who !== "c") {
         // sideHair (with turn): the front-view hair is slid back over the skull and cut off in front of the face, so a head seen from the side has no hair hanging past the forehead or cheek (the bike ride)
         let hp = h, hsx = 0;
-        if (p.sideHair && p.turn) {
+        if (lock) {
+          const id = "hk-temple-" + (++turnedHairId);
+          const clip = sv("clipPath", { id }, h);
+          sv("path", { d: lock.fringe, transform: `scale(${p.turn} 1)` }, clip);
+          hp = sv("g", { "clip-path": `url(#${id})` }, h);
+        } else if (p.sideHair && p.turn) {
           const id = "shr" + (kClip++ % 1000), t = p.turn, cp = sv("clipPath", { id }, h), by = H.look.by - 1.5;
           sv("path", { d: `M${-60 * t} -90 L${26 * t} -90 L${26 * t} ${by} L${3 * t} ${by} L${3 * t} 40 L${-60 * t} 40 Z` }, cp);
           hp = sv("g", { "clip-path": `url(#${id})` }, h); hsx = -t * 3;
@@ -1529,7 +1562,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       }
       if (p.drawExpression) return p.drawExpression(h, H);
       const fg = turn ? sv("g", { transform: `translate(${(turn * H.face.rx * (p.turnAmt || 0.34)).toFixed(2)} 0) scale(${p.turnW || 0.8} 1)` }, h) : h;
-      face(fg, p, H.look);
+      face(fg, p, H.look, lock && H.face);
       if (turn && p.mood === "kiss" && !p.ownLips) {
         const lx = turn * (H.face.rx - 0.2), ly = H.look.my + 0.1;
         sv("ellipse", { cx: lx, cy: ly, rx: 1.7, ry: 2.3, fill: "#c4525e", stroke: "#8a2f3a", "stroke-width": 0.4 }, h);
@@ -34055,8 +34088,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const diamond=(g,x,y,size,color)=>{
       path("M0 -7L2 -2 6 0 2 2 0 7 -2 2 -6 0 -2 -2Z",color,place(g,x,y,size));
     };
-    function towel(parent,x,y,a,color) {
-      const g=place(parent,x,y,1,a);
+    // One anchor for each towel, the person resting on it and their dialogue.
+    const loungers = [{x:124,y:410,a:-5}, {x:234,y:406,a:5}], loungerScale=.91;
+    function towel(parent,{x,y,a},color) {
+      const g=place(parent,x,y,loungerScale,a);
       rect(-42,-61,86,209,"#5c394a",g,6).setAttribute("opacity",.26);
       rect(-44,-65,86,208,cream,g,4);
       for(let j=0;j<13;j++)rect(-44,j*16-60,86,8,color,g);
@@ -34069,10 +34104,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const winter=season==="winter"||kind==="snow", fall=season==="autumn"||season==="halloween";
       const summer=season==="summer", swimming=mode==="swim", resting=mode==="sun";
       const g=beachLand, fg=beachFront;
-      boat.setAttribute("transform",fall?"translate(289 303) scale(.46) rotate(-5)":"translate(65 304) scale(.46) rotate(-5)");
+      boat.setAttribute("transform",fall?"translate(289 303) scale(.46) rotate(-5)":resting?"translate(81 285) scale(.35) rotate(-5)":"translate(65 304) scale(.46) rotate(-5)");
       const wash=[.55,.18,.13,0][t]+(kind==="storm"?.19:kind==="rain"?.1:0);
       // A sloping foreshore with two moving ribbons of foam.
-      const beachY=swimming?446:resting?337:372;
+      const beachY=swimming?446:resting?304:372;
       const tide=place(g,0,beachY);
       const edge="M-560 -46Q-137 -78 4 -14Q68 15 163 4T340 1Q460 27 573 -42T920 -30";
       path(edge+"V432H-560Z",winter?snow:sand,tide);
@@ -34126,7 +34161,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         for(let i=0;i<4;i++)oval(267,455,16-i*4,25-i*5,i%2?"#b37756":"#d6a373",g);
       }
       if(resting){
-        towel(g,125,394,-6,teal); towel(g,234,390,6,red);
+        towel(g,loungers[0],teal); towel(g,loungers[1],red);
       }
       if(summer&&!winter){
         // Striped beach umbrella, folded sandals and the buoy line.
@@ -34139,7 +34174,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           path(`M0 -150Q${x*.88} -149 ${x} -105q13 13 26.5 0Q${(x+26.5)*.88} -149 0 -150Z`,i%2?"#ffe09c":red,umbrella);
         }
         oval(0,-151,3,3,cream,umbrella);
-        const buoy=place(g,swimming?284:211,swimming?330:302,swimming?1:.6);
+        const buoy=place(g,swimming?284:211,swimming?330:resting?283:302,swimming?1:resting?.49:.6);
         line("M-47 4Q-14 9 23 3M-14 7H11",cream,.9,buoy,.78);
         oval(0,0,8,7,red,buoy); rect(-8,-2,16,3,cream,buoy,1);
         for(let j=0;j<2;j++){
@@ -34178,9 +34213,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const swim=mode==="swim", fast=cue==="race"||cue==="splash";
       for(const will of [true,false]){
         const d=will?1:-1, key=will?"w":"m", color=will?teal:"#a43e49", trim=will?"#6bc6bd":"#ff9569";
-        const x=swim?(will?124:232):(will?125:234), y=swim?(will?365:357):(will?394:390);
-        beachHeads[key]=[x,y-61];
-        const anchor=place(beachCast,x,y,1,swim?0:will?-6:6);
+        const seat=loungers[will?0:1], size=swim?1:loungerScale;
+        const x=swim?(will?124:232):seat.x, y=swim?(will?365:357):seat.y;
+        beachHeads[key]=[x,y-61*size];
+        const anchor=place(beachCast,x,y,size,swim?0:seat.a);
         if(swim){
           for(let j=0;j<4;j++)oval(0,30+j*3,45-j*6,7,"#275574",anchor,.37);
 
