@@ -17322,8 +17322,8 @@ window.__ao3WillClothes = (function clothesFor(key) {
     // Keep every strand above or underneath the headband. His temples
     // and ears stay bare; only the swept-back crown shows.
     const spaSweptHair=hair=>{
-      hair.innerHTML=`<path d="M-17.5 -33.2C-21 -42 -15 -47 -10 -46Q-5 -51 1 -47Q9 -50 14 -44Q21 -40 17.5 -33.2Q0 -38 -17.5 -33.2Z" fill="#3c2821"/>
-        <path d="M-16 -35Q-17 -44 -7 -45Q-12 -41 -10 -37Q-4 -46 2 -46Q-3 -42 -2 -37Q4 -46 10 -44Q6 -40 8 -36Q13 -43 16 -38L16 -34.8Q0 -38 -16 -35Z" fill="#4a3127"/>
+      hair.innerHTML=`<path d="M-15.6 -34.3C-19.8 -42 -15 -47 -10 -46Q-5 -51 1 -47Q9 -50 14 -44Q19.8 -40 15.6 -34.3Q0 -38 -15.6 -34.3Z" fill="#3c2821"/>
+        <path d="M-15.3 -35.6Q-17 -44 -7 -45Q-12 -41 -10 -37Q-4 -46 2 -46Q-3 -42 -2 -37Q4 -46 10 -44Q6 -40 8 -36Q13 -43 15.5 -38L15 -35.3Q0 -38 -15.3 -35.6Z" fill="#4a3127"/>
         <path d="M-15 -39Q-12 -44 -8 -43M-7 -39Q-3 -45 1 -44M2 -38Q5 -44 9 -43M11 -38Q15 -42 16 -37" stroke="#674834" stroke-width=".8" fill="none" stroke-linecap="round"/>`;
     };
     const hairBand=(head,name)=>{
@@ -17343,10 +17343,12 @@ window.__ao3WillClothes = (function clothesFor(key) {
           sv("path",{d:"M-2.7 .8L-.5 -6.5L4 0Z",fill:light,stroke:"none"},ear);
         }
       }
-      path("M-18 -28Q-20 -31 -18 -35Q-2 -44 18 -35Q20 -31 18 -28L16 -25Q10 -31 0 -31Q-10 -31 -16 -25Z");
-      path("M-17.5 -28Q-9 -35 0 -34Q11 -34 17.5 -28L16 -25Q8 -31 0 -31Q-10 -31 -16 -25Z",edge,"none").setAttribute("opacity",".19");
-      path("M-16 -33Q0 -41 16 -33","none",light,1.35).setAttribute("opacity",".8");
-      path("M-14 -30Q0 -37 14 -30","none",light,.65).setAttribute("stroke-dasharray","1.2 1.5");
+      // Taper the terry band from the crown to the actual cheek/temple contour.
+      // Its rounded ends meet the face ellipse (rx 13.6) without flaring.
+      path("M-16.4 -35.5Q0 -43 16.4 -35.5C16.8 -33.3 14.6 -30.3 13.15 -27.9Q12.8 -27.15 12.2 -27.7Q7 -31.4 0 -31.3Q-7 -31.4 -12.2 -27.7Q-12.8 -27.15 -13.15 -27.9C-14.6 -30.3 -16.8 -33.3 -16.4 -35.5Z");
+      path("M-15.1 -31.5Q-8 -36 0 -35Q8 -36 15.1 -31.5L13.15 -27.9Q12.8 -27.15 12.2 -27.7Q7 -31.4 0 -31.3Q-7 -31.4 -12.2 -27.7Q-12.8 -27.15 -13.15 -27.9Z",edge,"none").setAttribute("opacity",".19");
+      path("M-14.7 -34.55Q0 -41 14.7 -34.55","none",light,1.35).setAttribute("opacity",".8");
+      path("M-12.8 -31.4Q0 -37.7 12.8 -31.4","none",light,.65).setAttribute("stroke-dasharray","1.2 1.5");
       if(kind==="bow"||kind==="knot"){
         const bow=sv("g",{transform:kind==="bow"?"translate(1 -36) rotate(-8)":"translate(0 -37) rotate(9)"},band);
         const bowPath=(d,fill=cloth,stroke=edge,w=.7)=>sv("path",{d,fill,stroke,"stroke-width":w},bow);
