@@ -47808,25 +47808,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     {id:"will",character:"will",root:[153,312,.88],pose:{
       torso:[0,0,0],head:[.45,0,1],turn:1,turnAmt:.05,gaze:[0,-1],mood:"smile",eyes:"open",blush:false,
       left:{wrist:[-14,46],armBend:1,ankle:[-12,91.9],hand:3,curl:.75},
-      right:{wrist:[13,40],armBend:1,ankle:[12,91.9],hand:-23,under:true,shoeScale:.82}
+      right:{wrist:[15,47],armBend:1,ankle:[12,91.9],hand:-8,under:true,shoeScale:.82}
     }},
     {id:"mike",character:"mike",root:[207,310,.88],pose:{
       torso:[0,0,0],head:[-.45,0,-1],turn:-1,turnAmt:.05,gaze:[0,-1],mood:"smile",eyes:"open",blush:false,
-      left:{wrist:[-13,42],armBend:-1,ankle:[-13,94.9],hand:23,mirror:-1,shoeScale:.82},
+      left:{wrist:[-17,49],armBend:-1,ankle:[-13,94.9],hand:8,mirror:-1,shoeScale:.82},
       right:{wrist:[14,47],armBend:-1,ankle:[13,94.9],hand:-3,mirror:-1,curl:.75}
     }}
-  ],contacts:[{id:"clasp",point:[180,354],weight:0,curl:0,ends:[
+  ],contacts:[{id:"clasp",point:[180,355],weight:0,curl:0,ends:[
     {actor:"will",side:"right",offset:[-6,-3.3]},
     {actor:"mike",side:"left",offset:[6,-3.3]}
   ]}]};
   const lean=[
-    {torso:[2,8,13],head:[2,.5,16]},
+    {torso:[2,8,13],head:[2,.5,10]},
     {torso:[0,-1,-3],head:[0,0,-2]}
   ];
   // Reach first, then close the fingers. Reversing this channel uncurls before separating.
   function sample({hold=0,close=0,pulse=0,reaction=0,speaker=null,warm=false}={}){
     const c=rest.contacts[0], weight=smooth((hold-.13)/.59), curl=smooth((hold-.72)/.28);
-    const point=[180,354-1.6*pulse*curl];
+    const point=[180,355-1.6*pulse*curl];
     const contacts=[{...c,point,weight,curl:curl*(.78+.22*pulse)}];
     const actors=rest.actors.map((a,i)=>{
       const p=a.pose, dir=p.turn, talking=a.id===speaker;
@@ -47840,7 +47840,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         blush:talking||warm||hold>.58||close>.6,mood:talking||warm?"grin":reaction>.6?"o":"smile",
         eyes:warm&&!talking?"happy":"open"};
       // Lift just clear of the rim, then settle. Will's free hand supports the moved bucket.
-      const k=i?"left":"right",lift=Math.sin(Math.PI*weight)*(i?5:3);
+      const k=i?"left":"right",lift=Math.sin(Math.PI*weight)*1.5;
       pose[k]={...p[k],shoulder:i?[-23,5-3*close]:[20,5-4*close],wrist:[p[k].wrist[0],p[k].wrist[1]-lift]};
       if(!i)pose.left={...p.left,wrist:lerp(p.left.wrist,[-23,47],smooth(hold/.65))};
       return {...a,pose};
