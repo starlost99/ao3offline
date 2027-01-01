@@ -1116,7 +1116,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     will: ["byers", "byerskitchen", "wills", "castle"]
   };
   // These outings are possible from either home, after dismissal and all weekend.
-  const HK_OUTINGS = ["lake", "arcade", "video", "backyard"];
+  const HK_OUTINGS = ["lake", "arcade", "video", "backyard", "melvalds"];
   const HK_PLACES = [...Object.values(HK_HANGOUTS).flat(), ...HK_OUTINGS];
   // Today's hangout: random, never the same one more than HOUSE_STREAK days running (counted over the days you looked for them). Days turn at 2 am Prague time.
   // Saved as "ao3-hk-house" ([{ d, h }], newest last). null on a weekday between 2 am and 3 pm: that is before school, so anywhere goes.
@@ -1134,7 +1134,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     try { ctx.storage.setItem(HOUSE_KEY, JSON.stringify([...log, { d: day, h }].slice(-7))); } catch {}
     return h;
   }
-  const HK_HINTS = { backyard: "Behind the Wheelers’ kitchen, a swing creaks and two voices count down from three.", video: "Two bikes are parked under the green awning at Family Video.", arcade: "Two bikes are leaning against the brick wall outside the Palace Arcade.", lake: "Down at Lover’s Lake, two pairs of sneakers swing over the water.", castle: "Out in the woods behind Will’s house, two voices are debating the password.", room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, the school bell rings." };
+  const HK_HINTS = { melvalds: "Two bikes lean against the striped awning at Melvald’s.", backyard: "Behind the Wheelers’ kitchen, a swing creaks and two voices count down from three.", video: "Two bikes are parked under the green awning at Family Video.", arcade: "Two bikes are leaning against the brick wall outside the Palace Arcade.", lake: "Down at Lover’s Lake, two pairs of sneakers swing over the water.", castle: "Out in the woods behind Will’s house, two voices are debating the password.", room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, the school bell rings." };
   let offlineVisit = null;
   const hkWhere = {
     set(p, lo, hi) {
@@ -1174,7 +1174,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     school: () => hkSchool.on(),                                                                                       // true while they are at school: the "call them here" pills hide
     canVisitShops: () => !hkSchool.open() && !hkSleep.get() && !hkPj.get(),
     call(place) {
-      if(hkSchool.on() || ((place==="video"||place==="arcade"||place==="backyard")&&!hkWhere.canVisitShops()))return;
+      if(hkSchool.on() || ((place==="melvalds"||place==="video"||place==="arcade"||place==="backyard")&&!hkWhere.canVisitShops()))return;
       hkPj.move(place); hkWhere.set(place,20,45);
     },                                                                      // you called them over: they stay a good while
     hint() { const p = hkWhere.get();
@@ -1212,6 +1212,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
   // "Find them": the pill every room where the boys can be carries while they are somewhere else. Takes you to wherever they are right now
   // (asleep: whichever bedroom they are in; "mom": the kitchen, where Mike is). A scene calls hkFindThem(sh, say) from its pill; ctx.world is looked up at tap time.
   const HK_FIND = {
+    melvalds: ["openMelvalds", "The bell at Melvald’s rings twice. Someone’s counting pennies…"],
     backyard: ["openMikesBackyard", "The screen door swings shut. You follow the laughter around the side of Mike’s house…"],
     video: ["openVideoShop", "A stack of tapes wobbles in the new releases aisle…"],
     arcade: ["openArcadeInside", "A quarter drops. Two voices argue over whose turn it is…"],
@@ -6294,7 +6295,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
 
   // where they say they went (HK_PLACES in hawkins-kit)
   const PLACE = { room: "Mike’s room", basement: "the Wheelers’ basement", fort: "the blanket fort", kitchen: "the Wheelers’ kitchen", mom: "the Wheelers’ kitchen",
-    byers: "the Byers’ living room", byerskitchen: "the Byers’ kitchen", wills: "Will’s room", castle: "Castle Byers", video: "Family Video", arcade: "the Palace Arcade", lake: "Lover’s Lake", backyard: "Mike’s backyard", dining: "the Wheelers’ dining room" };
+    byers: "the Byers’ living room", byerskitchen: "the Byers’ kitchen", wills: "Will’s room", castle: "Castle Byers", melvalds: "Melvald’s General Store", video: "Family Video", arcade: "the Palace Arcade", lake: "Lover’s Lake", backyard: "Mike’s backyard", dining: "the Wheelers’ dining room" };
   // three goodbyes: Mike (m) and Will (w) each say a line; a = Will, b = Mike in the pose patches
   const BYE = [
     [["m", "Okay. We should get back before somebody starts looking for us.", { b: { mood: "smile" } }],
@@ -14664,7 +14665,23 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     }
     // the town
     building(100, 142, 62, 17, "#7a3a30", "#2a2236", "Middle school");
-    building(190, 188, 70, 28, "#8a4a3a", "#3a3347", "General store");
+    {
+      solids.push([182,181,86,54]);
+      const door=sv("g",{role:"button",tabindex:0,"aria-label":"Visit Melvald’s General Store",style:"cursor:pointer"},svg);
+      const rect=(x,y,width,height,fill)=>sv("rect",{x,y,width,height,fill},door);
+      rect(193,191,64,28,"#954e3b");rect(190,188,70,4,"#582e31");
+      rect(196,200,58,19,"#17474a");rect(220,204,10,15,"#a86a41");
+      for(const x of [198,232])for(let i=0;i<3;i++){rect(x+7*i,205,6,10,"#d18b53");litRect(x+7*i,205,6,10,.88,7);}
+      for(let j=0;j<17;j++)rect(191+j*4,198,4,6,j%2?"#ffe3ae":"#c3423b");
+      rect(207,187,36,11,"#255454");
+      sv("text",{x:225,y:195,"text-anchor":"middle",fill:"#ffe697","font-family":"Georgia,serif","font-weight":"bold","font-size":7},door).textContent="M";
+      anim(sv("ellipse",{cx:225,cy:203,rx:41,ry:20,fill:"none",stroke:"#ffd98a","stroke-width":1.2,"stroke-dasharray":"3 4"},door),"animation:hkPulse 2.8s ease-in-out infinite;");
+      label("Melvald’s General Store",225,231,"#ffe3a0");
+      rect(183,182,84,51,"transparent");
+      const enter=()=>{close();world.openMelvalds();};
+      door.addEventListener("click",enter);
+      door.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();enter();}};
+    }
     building(130, 248, 44, 32, "#5a2a28", "#2a2236", "The Hawk");
     litRect(138, 262, 28, 4, 0.95, 16);                                   // the marquee
     building(222, 250, 54, 30, "#8a3a3a", "#2f2540", "Town hall", { pitch: 9 });
@@ -14898,6 +14915,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     hkEnvWatch(box, updateSky);
     pill("\u{1F3E1} Wheelers\u2019", "Walk up to the Wheelers\u2019 house", () => { close(); openWheelers(); });
     pill("\u{1F3E0} Will\u2019s", "Walk up to Will\u2019s house", () => { close(); openWillsHouse(); });
+    pill("🛍️ Melvald’s", "Visit Melvald’s General Store", () => { close(); world.openMelvalds(); });
     pill("📼 Family Video", "Browse the video store on Water Street", () => { close(); world.openFamilyVideo(); });
     pill("🕹️ Palace Arcade", "Walk down Main Street to the arcade", () => { close(); world.openArcade(); });
     pill("\u{1F3F0} Castle Byers", "Walk out to Castle Byers", () => { close(); openCastleByers(); });
@@ -32454,6 +32472,591 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     shopLife.watch(sh,cleanup,refresh);
   }
   return {openFamilyVideo,openVideoShop,openMovieNight,videoRental};
+};
+
+// Melvald’s, across Water Street. The counter and its games belong to this visit.
+(window.__ao3WorldModules=window.__ao3WorldModules||{})["melvalds"]=function(ctx){
+  "use strict";
+  const {hkShell,hkWhere,hkFindThem,hkTimeGet,hkTimeSet,hkTimeNext,HK_TIMES,hkWxGet,hkWxSet,hkWxNext,
+    HK_WX,hkSeason,HK_SEASON_TAG,hkAmbience,hkSoundPill}=ctx.lib["hawkins-kit"];
+  const {bellUnlock,bellMuted}=ctx.lib["bell-audio"];
+  const specials={
+    winter:["Snow day","Cocoa","Mittens","Lights","Snow collects along the red awning.",[
+      ["One mug or two?","Two. Same blanket, though."],["These have a string.","Good. You lost three left hands last year."],["Around the window?","Around your bed. Like tiny stars."]]],
+    spring:["First blooms","Seeds","Tulip","Kite","The first flats of flowers have arrived.",[
+      ["Plant them by the fort?","We’ll have a sunflower moat."],["Your mom likes yellow, right?","Yeah. So do I, actually."],["Think it’ll fly?","With you running? Definitely."]]],
+    summer:["Lake supplies","Soda","Sunnies","Ice pop","The little freezer hums under the counter.",[
+      ["Can I have a sip?","I already got two straws."],["How do I look?","Like I should ask for your autograph."],["Split it down the middle?","I’ll take the half that melts first."]]],
+    autumn:["Harvest sale","Cider","Apple","Scarf","Leaves skitter past the front windows.",[
+      ["That smells like the fair.","We could still make the last ride."],["You picked the crooked one.","It’s got character."],["It’s a little long.","Here. There’s room for both of us."]]],
+    halloween:["Spooky specials","Pumpkin","Fangs","Candy","Paper bats hang above the penny candy.",[
+      ["That one’s perfect.","You draw the face. I’ll do the gross part."],["You’re supposed to be scared.","You’ve got a lisp, Mike."],["For the trick-or-treaters?","Obviously. We should test a few."]]]
+  };
+  const chats=[
+    ["The bell gives two quick rings. Will heads straight for the candy jars.","You know what I’m getting?","Cherry. You always save me the red ones.","I thought you hadn’t noticed."],
+    ["Mike comes in with a shopping list written on his wrist.","Does that say soap or soup?","Which one did you run out of?","I was hoping you’d know."],
+    ["Will finds a pencil behind Mike’s ear. He’s been looking for it all afternoon.","Was that there the whole time?","You made me check both my pockets.","You looked really cute doing it."],
+    ["Joyce waves from the stockroom. The boys lean against the counter.","Mom says we can take the long way home.","How long?","Till the streetlights come on."],
+    ["Their hands meet in a bin of loose marbles.","You can have the blue one.","I wasn’t reaching for the marble.","Oh. Okay. Here."]
+  ];
+  let last=-1;
+  function openMelvalds(){
+    const sh=hkShell("ao3-melvalds","🛍️ Melvald’s General Store");
+    const {box,sub,field,pill,caption,close}=sh,{sv,el,anim,rnd}=sh.kit;
+    const reduce=!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const amb=hkAmbience({owner:sh.back,muffled:true,level:.34}),cleanup=[];
+    sh.back.addEventListener("pointerdown",()=>amb.poke(),{passive:true});
+    let here,free,season,skyKey,closed=false,seq=[],idx=0,timer,auto=true,mode="counter",menuOpen=false;
+    const ink="#402332",cream="#ffefc9",teal="#215052",gold="#ffcf78",red="#ad3e39",oak="#8a4932";
+    box.style.background="#271822";
+    field.style.cssText+=";overflow:hidden;container-type:size";
+    const frame=el("div","position:absolute;inset:0;max-width:100cqh;max-height:184cqw;margin:auto;overflow:hidden;background:#422433");
+    field.appendChild(frame);
+    const svg=sv("svg",{viewBox:"-90 0 540 540",preserveAspectRatio:"xMidYMid slice","stroke-linejoin":"round","stroke-linecap":"round"},frame);
+    svg.style.cssText="display:block;width:100%;height:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent";
+    const defs=sv("defs",{},svg);
+    sv("style",{},defs).textContent=".mel-hit:focus{outline:none}.mel-hit:focus-visible{stroke:#fff4ab;stroke-width:2;stroke-dasharray:4 3}";
+    const G=(p,x=0,y=0,s=1,r=0)=>sv("g",{transform:"translate("+x+" "+y+") rotate("+r+") scale("+s+")"},p);
+    const R=(p,x,y,width,height,fill,rx=0)=>sv("rect",{x,y,width,height,fill,rx},p);
+    const O=(p,cx,cy,rx,ry,fill)=>sv("ellipse",{cx,cy,rx,ry,fill},p);
+    const P=(p,d,fill,stroke="none",w=1)=>sv("path",{d,fill,stroke,"stroke-width":w},p);
+    const L=(p,d,c,w=1)=>P(p,d,"none",c,w);
+    const T=(p,x,y,t,n,c=cream,serif=false,spacing=0)=>{
+      const a=sv("text",{x,y,fill:c,"font-size":n,"font-weight":700,"font-family":serif?"Georgia,serif":"Arial,sans-serif","text-anchor":"middle","letter-spacing":spacing},p);
+      a.textContent=t;return a;
+    };
+    const gradient=(id,colors,radial=false)=>{
+      const g=sv(radial?"radialGradient":"linearGradient",radial?{id:"mel-"+id}:{id:"mel-"+id,x2:0,y2:1},defs);
+      colors.forEach((c,i)=>sv("stop",{offset:i/(colors.length-1),"stop-color":c[0],"stop-opacity":c[1]??1},g));
+      return "url(#mel-"+id+")";
+    };
+    const hit=(p,x,y,w,h,label,fn)=>{
+      const n=R(p,x,y,w,h,"transparent",6);n.setAttribute("class","mel-hit");n.style.cursor="pointer";
+      n.setAttribute("role","button");n.setAttribute("aria-label",label);n.setAttribute("tabindex",0);
+      n.onclick=e=>{e?.stopPropagation();if(!menuOpen&&!closed)fn();};
+      n.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();n.onclick(e);}};
+      return n;
+    };
+    const glow=gradient("gold",[["#ffe59c",.62],["#ffbd55",.18],["#ffab40",0]],true);
+    const wall=gradient("wall",[["#301e26"],["#8b4e31"],["#63312b"]]);
+    const wood=gradient("wood",[["#c07b4a"],["#9f5536"],["#753826"]]);
+    const glass=gradient("glass",[["#f2fff9",.31],["#d7f6ec",.04],["#8cc6c6",.33]]);
+    const shadow=gradient("shade",[["#241020",0],["#1e0f21",.38]]);
+    const stock=["#b34c37","#d8993f","#487a71","#cb7740","#6684a1","#a64943","#d0aa72"];
+    const pick=a=>a[Math.floor(Math.random()*a.length)];
+    function bottle(p,x,y,s,c,label){
+      const b=G(p,x,y,s);
+      P(b,"M-4 -21H4V-12Q4 -8 8 -6V13Q8 16 5 16H-5Q-8 16 -8 13V-6Q-4 -8 -4 -12Z",c,"#412432",1);
+      R(b,-5,-22,10,4,gold,1);R(b,-8,-3,16,13,cream,1);R(b,-8,-1,16,9,red);
+      T(b,0,5,label,4.2,cream,true);L(b,"M-2 -16V-11L-5 -6V11","#ffffff48",1.5);
+    }
+    function boxArt(p,x,y,i,s=1){
+      const b=G(p,x,y,s),c=stock[i%stock.length];
+      R(b,-10,-15,20,30,c,1);R(b,7,-15,3,30,"#25152e40");
+      R(b,-10,-13,17,2,cream);R(b,-10,11,17,2,cream);
+      O(b,-1,0,7,8,"#f9d690");T(b,-1,1.8,["OATS","TEA","SOAP","CORN","RICE"][i%5],4,ink,true);
+    }
+    R(svg,-92,0,544,540,wall);
+    const view=G(svg);
+    const panes=sv("clipPath",{id:"mel-panes"},defs);
+    R(panes,79,63,202,140,teal);
+    view.setAttribute("clip-path","url(#mel-panes)");
+    const windowScene=()=>{
+      view.replaceChildren();
+      const t=hkTimeGet(),kind=HK_WX[hkWxGet()][0],night=t===0,wet=["rain","storm"].includes(kind),snow=kind==="snow";
+      R(view,74,45,214,238,["#1b2546","#bb6b6b","#787eb5","#95c7ce"][t]);
+      O(view,244,97,15,15,night?"#fcf0c2":"#ffdf95");
+      for(let j=0;j<34;j++)O(view,78+rnd("star"+j)*204,50+rnd("my"+j)*85,.8,.8,night?"#ffeda1":"#fff7cd4c");
+      for(let j=0;j<5;j++){
+        const f=G(view,79+j*43,132-12*(j%3));
+        R(f,0,0,43,130,["#87443d","#674052","#9b6343"][j%3]);R(f,-1,-4,45,6,snow?"#eee3db":"#473345");
+        for(let i=0;i<3;i++){R(f,4+13*i,10,9,22,ink);R(f,5+13*i,11,7,18,night?"#ffcd85":"#70939e");}
+        R(f,2,43,38,53,teal);R(f,0,38,43,8,j===3?"#397461":"#d49759");
+      }
+      for(const x of [91,263]){
+        L(view,"M"+x+" 206v-95m0 29l-15 -27m15 17l15 -25","#482e35",4);
+        if(season!=="winter")for(let i=0;i<20;i++)O(view,x+Math.sin(i*3)*18,101+Math.sin(i*9)*20,12,12,["autumn","halloween"].includes(season)?["#c46332","#e6a439"][i%2]:["#719454","#51836a"][i%2]);
+      }
+      R(view,74,45,214,225,wet||night?"#18204366":kind==="fog"?"#eee1dc99":"#fdf2d021");
+      if(wet||snow||kind==="leaves"){
+        const drops=G(view);
+        for(let i=0;i<95;i++){
+          const x=81+rnd("drop"+i)*198,y=18+rnd("rain"+i)*202;
+          if(wet)L(drops,"M"+x+" "+y+"l-3 10","#ddeaff9e",1);
+          else O(drops,x,y,snow?1.5:3,1.4,snow?"#fffbef":"#ffab51");
+        }
+        if(!reduce)anim(drops,"animation:"+(wet?"hkRain 1s":"hkFall 5s")+" linear infinite");
+      }
+    };
+    for(let i=0;i<17;i++){const x=78+12*i,c=i%2?"#af4234":"#f3d09b";R(svg,x,42,12,41,c);O(svg,x+6,82,6,6,c);}
+    P(svg,"M94 205L172 83H193L115 205ZM224 202L269 132V149L237 202Z","#fff9e71a");
+    for(const x of [81,138,222,279]){R(svg,x-3,72,6,169,"#512d29");R(svg,x-3,76,1.5,160,"#d28e4f");}
+    R(svg,78,153,206,6,"#60382e");R(svg,78,201,206,96,"#6b392c");R(svg,78,201,206,4,"#e39853");
+    for(const x of [-92,277]){
+      const shelf=G(svg,x,46);
+      R(shelf,0,0,175,266,"#472523");
+      for(let i=0;i<5;i++){
+        const row=G(shelf,0,46+49*i);
+        for(let j=0;j<8;j++){
+          const code=i*8+j+(x>0?3:0);
+          if(i%2)bottle(row,12+j*21,-16,1,["#316460","#894035","#567655"][Math.floor(j/3)],i===1?"POP":"FIZZ");
+          else boxArt(row,12+j*21,-16,code,1.05);
+        }
+        R(row,0,0,175,9,oak);R(row,0,0,175,2,"#ce834a");R(row,0,9,175,5,"#20132355");
+        for(const z of [15,76,134]){R(row,z,0,19,8,cream,1);T(row,z+9,6,(15+i*4)+"¢",6,ink);}
+      }
+      for(const a of [0,169]){R(shelf,a,0,6,247,"#844531");R(shelf,a,0,1.2,246,"#d68a52");}
+      R(shelf,0,0,175,245,shadow);
+    }
+    for(let i=0;i<6;i++)R(svg,-92,i*10,544,9,"#693727");
+    R(svg,-92,57,544,4,"#b47241");R(svg,-92,61,544,7,"#2c142457");
+    const sign=G(svg,180,35);
+    R(sign,-108,-26,216,57,"#281924",7);R(sign,-107,-28,214,56,"#d3924b",7);R(sign,-104,-25,208,50,"#1b4746",6);
+    R(sign,-101,-22,202,44,"none",4).setAttribute("stroke","#e0b372");
+    T(sign,0,3,"MELVALD’S",24,"#ffdf9a",true,1.1);T(sign,0,16,"GENERAL STORE",8,cream,false,2.4);
+    for(const d of [-1,1]){
+      const b=G(sign,84*d,0);P(b,"M0 -7L2 -2L6 0L2 2L0 7L-2 2L-6 0L-2 -2Z",gold);
+      const lamp=G(svg,49+(d+1)*131,72);
+      L(lamp,"M0 -74V-27","#30232a",3);R(lamp,-6,-31,12,13,"#ae7343",3);
+      O(lamp,0,13,57,58,glow);O(lamp,0,1,10,9,"#fff4c4");
+      P(lamp,"M-24 0Q-16 -5 -12 -18Q0 -24 12 -18Q16 -5 24 0Z",teal,"#3c2829",1.3);
+      R(lamp,-25,-2,50,4,"#ecb458",2);O(lamp,0,3,21,2,"#fff3b1");
+    }
+    // Panelled wainscot below the display window.
+    for(let i=0;i<8;i++){
+      const x=84+24*i;
+      R(svg,x,205,1,94,"#391c23");R(svg,x+1,205,1,94,"#b86a3f");
+    }
+    const emptyShop=G(svg);
+    const openSign=G(emptyShop,180,136,1,-5);
+    L(openSign,"M-36 -14L0 -49L36 -14",ink,1.3);
+    O(openSign,0,-49,3,3,gold);
+    R(openSign,-45,-18,90,36,teal,7);
+    R(openSign,-42,-15,84,30,"none",5).setAttribute("stroke",gold);
+    T(openSign,0,6,"OPEN",18,cream,true,2);
+    // Produce boxes under the window when the shop is quiet.
+    for(const z of [-1,1]){
+      const tray=G(emptyShop,180+z*46,270);
+      R(tray,-41,-21,82,47,"#341c1e",2);
+      for(let j=0;j<13;j++){
+        const a=G(tray,(j%5-2)*15+(j<5?0:4),-30+Math.floor(j/5)*14,1,j*15-60);
+        O(a,0,0,10,10,z<0?["#cf4d36","#e96837","#a9392b"][j%3]:["#f0ab3c","#db7c20","#e3983e"][j%3]);
+        O(a,-4,-4,2,1.6,"#fff4c379");O(a,3,-9,4,2,"#59713c");
+      }
+      for(let j=0;j<3;j++){
+        R(tray,-42,-9+j*13,84,11,j%2?"#a86037":"#ba7543",1);
+        for(const x of [-36,36])O(tray,x,-4+j*13,1.1,1.1,"#61382a");
+      }
+      R(tray,-24,-2,48,20,cream,2);T(tray,0,11,z<0?"Apples":"Oranges",10,red,true);
+    }
+    const decor=G(svg),bodies=G(svg);
+    R(svg,-92,299,544,243,wood);R(svg,-92,299,544,3,"#f1ae67");
+    for(let i=0;i<24;i++)L(svg,"M-92 "+(307+i*10)+"q144 -5 270 1t276 -4","#65242a32",1.6);
+    const arms=G(svg),heads=G(svg),peopleHits=G(svg);
+    const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);   // Will's striped sweater (bsKit asks for this id)
+    sv("rect", { width: 16, height: 16, fill: "#d8c9b0" }, plaid); sv("rect", { y: 0, width: 16, height: 1.1, fill: "#8a2c44" }, plaid); sv("rect", { y: 2.1, width: 16, height: 3, fill: "#2b3862" }, plaid); sv("rect", { y: 5.9, width: 16, height: 1, fill: "#8a2c44" }, plaid);
+    window.__ao3WillClothes.style(plaid);
+    const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
+    sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
+    sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
+    const FIG={a:{x:133,y:239,u:21,f:20,sl:[-21,5],sr:[21,5]},b:{x:227,y:232,u:23,f:22,sl:[-24,5],sr:[24,5]}};
+    const {torsoA,torsoB,headA,headB,drawArm}=ctx.lib.figures.bsKit(sv,anim,FIG);
+    function pose(who,heart=false){
+      for(const layer of [bodies,arms,heads,peopleHits])layer.replaceChildren();
+      emptyShop.style.display=here?"none":"";
+      if(!here)return;
+      for(const [k,f] of Object.entries(FIG)){
+        const w=k==="a",d=w?1:-1,talking=who===(w?"w":"m"),scale=1.54;
+        O(arms,f.x,311,45,4,"#4f21323c");
+        (w?torsoA:torsoB)(G(bodies,f.x,f.y,scale));
+        const hands=G(arms,f.x,f.y,scale),h=(310-f.y)/scale;
+        drawArm(hands,k,w,[-d*17,h],0,0,0,null,[-d*32,28]);
+        drawArm(hands,k,!w,[d*(heart?27:16),h],0,0,0,null,[d*25,28]);
+        (w?headA:headB)(G(heads,f.x,f.y,scale),{head:[d,1,d*(talking?5:2)],turn:d,turnAmt:.17,turnW:.94,
+          mood:talking?"grin":"smile",eyes:heart&&!talking?"happy":"open",blush:heart,look:d});
+      }
+      if(heart)anim(P(heads,"M180 190C165 181 174 175 180 182C186 175 195 181 180 190","#ff9f9e"),"animation:hkBreathe 2.4s ease-in-out infinite;");
+      hit(peopleHits,80,155,200,163,"Continue conversation",advance);
+    }
+    const counter=G(svg);
+    const bubble=el("div","position:absolute;transform:translate(-50%,-100%);width:max-content;max-width:62%;box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,serif;text-align:center;box-shadow:0 3px 12px #160c1e60;cursor:pointer;z-index:2");
+    bubble.setAttribute("aria-live","polite");bubble.hidden=true;bubble.onclick=()=>advance();frame.appendChild(bubble);
+    function speak(who,line){
+      bubble.hidden=!(here&&line);
+      bubble.textContent=here&&line?line:"";
+      if(bubble.hidden)return;
+      const left=who==="w";
+      bubble.style.left="calc(50% "+(left?"-":"+")+" 8.7cqh)";
+      bubble.style.top=(left?27.2:25.8)+"%";
+      bubble.appendChild(el("div","position:absolute;bottom:-5px;left:50%;width:10px;height:10px;margin-left:-5px;background:#fff6e0;transform:rotate(45deg)"));
+    }
+    const sweets=["Cherry","Mint","Lemon","Grape","Peach","Berry"],colors=["#c84148","#499c8c","#e5a528","#834e91","#e47747","#577cb0"];
+    const groceries=["Oats","Tea","Soap","Corn","Rice","Soda","Jam","Milk","Honey","Eggs","Flour","Apple"];
+    function candy(p,x,y,i,s=1,angle=0){
+      const g=G(p,x,y,s,angle),c=colors[i];
+      P(g,"M-5 0L-15 -6L-13 0L-15 6ZM5 0L15 -6L13 0L15 6Z",c,ink,.5);
+      O(g,0,0,8,7,c);L(g,"M-4 -5L-7 1M2 -6L-4 5M7 -2L3 5","#fff2dc",2);
+      O(g,-2,-4,3,1,"#ffffff87");
+    }
+    function jar(p,x,y,c,title){
+      const g=G(p,x,y);
+      O(g,0,32,31,5,"#38112769");
+      R(g,-23,-21,46,53,"#54232c99",9);
+      for(let j=0;j<20;j++)candy(g,(j%4-1.5)*10,25-Math.floor(j/4)*9,j%2?c:(c+2)%6,.53,j*49);
+      R(g,-23,-21,46,53,glass,9).setAttribute("stroke","#ffe2bd");
+      R(g,-20,-25,40,7,"#ffefcc96",2);R(g,-22,-28,44,6,"#d0934e",2);
+      R(g,-5,-34,10,7,"#f6b95e",3);R(g,-19,-14,3,28,"#fffced75",2);
+      R(g,-17,-3,34,17,cream,4);T(g,0,9,title,10,red,true);
+    }
+    function coin(p,x,y,v,s=1){
+      const g=G(p,x,y,s),penny=v===1;
+      O(g,0,2,14,14,penny?"#984a25":"#746170");O(g,0,0,14,14,penny?"#dd8b50":"#ddd6c9");
+      O(g,0,0,11.8,11.8,"none").setAttribute("stroke",penny?"#ad5936":"#998991");
+      T(g,0,3.8,v+"¢",10,penny?"#7a3925":"#635569",true);
+    }
+    function gift(p,x,y,wrap,ribbon,s=1){
+      const g=G(p,x,y,s);
+      O(g,1,18,30,4,"#27122b55");R(g,-24,-10,48,28,wrap,2);
+      for(let j=0;j<15;j++)O(g,(j%5-2)*9,Math.floor(j/5)*8-2,1.3,1.3,"#fff0cb99");
+      R(g,-24,-8,48,5,"#401a283a");R(g,-26,-13,52,7,wrap,1);
+      R(g,-4,-13,8,31,ribbon);
+      L(g,"M0 -12C-6 -30 -25 -21 0 -12C22 -24 6 -29 0 -12",ribbon,3.4);
+      O(g,0,-13,4,4,ribbon);
+    }
+    function goods(p,x,y,name,s=1){
+      const g=G(p,x,y,s);
+      const n=groceries.indexOf(name),sw=sweets.indexOf(name);
+      if(sw>=0)candy(g,0,0,sw,1.35,-14);
+      else if(n>=0&&n<5)boxArt(g,0,0,n);
+      else if(["Soda","Milk","Cider"].includes(name))bottle(g,0,3,.92,({Milk:"#f9f0cf",Cider:"#dc823a",Soda:"#23605c"})[name],name.toUpperCase());
+      else if(["Honey","Jam","Flour","Cocoa"].includes(name)){
+        R(g,-12,-12,24,27,({Jam:"#a33353",Honey:"#efa835",Flour:"#e5c694",Cocoa:"#764130"})[name],5);
+        R(g,-11,-16,22,6,teal,1);R(g,-12,-5,24,13,cream,1);T(g,0,4,name,7,ink,true);
+      }else if(name==="Eggs"){
+        for(let i=-1;i<2;i++)O(g,i*12,-2,6,10,"#f1bd84").setAttribute("stroke","#b27049");
+        P(g,"M-21 -1H21L18 12H-18Z","#739d90");R(g,-21,-1,42,3,teal,1);
+      }else if(name==="Apple"||name==="Pumpkin"){
+        L(g,"M0 -6Q-3 -17 5 -17","#723524",3);O(g,7,-12,7,3,"#639152");
+        for(const z of [-6,6,0])O(g,z,2,9,12,name==="Apple"?"#d44737":z===0?"#f59931":"#e86a2c");
+        O(g,-8,-4,3,2,"#ffdc8c");
+      }else if(name==="Sunnies"){
+        L(g,"M-22 -8L22 -8M-5 0H5",ink,3);for(const d of [-1,1]){O(g,11*d,0,10,9,ink);L(g,"M"+(11*d-3)+" -1l4 -4","#99cace",2);}
+      }else if(name==="Ice pop"){
+        R(g,-2,-4,4,22,oak,2);R(g,-10,-17,20,27,"#e55953",6);R(g,-6,-12,3,17,"#ffab93",2);
+      }else if(name==="Lights"){
+        L(g,"M-19 -9Q0 14 19 -9",teal,2);
+        for(let j=-2;j<3;j++)O(g,j*9,8-j*j*2.7,4,6,colors[j+2]);
+      }else if(name==="Seeds"||name==="Tulip"){
+        if(name==="Seeds")R(g,-13,-17,26,34,"#e4ac52",1);
+        L(g,"M0 13V-5M0 10L-7 5M0 8L6 3","#32644e",3);P(g,"M-8 -14L-4 -10L0 -15L4 -10L8 -14Q8 5 0 1Q-8 1 -8 -14",red);
+      }else if(name==="Kite"){
+        L(g,"M0 11q8 9 18 2",teal);P(g,"M0 -17L15 -6L0 14L-15 -6Z",red);P(g,"M0 -17L15 -6H0L-15 -6L0 14Z","#edac43");
+      }else if(name==="Fangs"){
+        P(g,"M-21 -9Q0 -17 21 -9L10 11H-10Z",red);P(g,"M-15 -8L-10 10L-5 -3H5L10 10L15 -8Z","white");
+      }else if(name==="Candy"){for(let j=0;j<3;j++)candy(g,0,j*10-10,j,.8,(j%2?1:-1)*10);}
+      else if(name==="Mittens"){for(let j of [-1,1]){O(g,j*10,-2,7,13,red);O(g,j*4,2,4,6,red);R(g,j*10-7,8,14,7,teal,2);}}
+      else {R(g,-18,-9,36,13,red,5);R(g,3,-4,11,20,red);for(let z=1;z<4;z++)R(g,3,z*5-3,11,2,gold);}
+    }
+    function register(p,x,y,s,value){
+      const g=G(p,x,y,s);
+      O(g,0,35,48,6,"#30142761");
+      R(g,-32,-29,64,59,"#4c3738",7);R(g,-30,-30,60,54,"#719088",6);
+      R(g,-26,-26,52,19,"#142730",3);T(g,0,-12,value,12,"#f8dd88",true,1);
+      P(g,"M-30 -4H30L39 18H-39Z","#355859");
+      for(let j=0;j<3;j++)for(let i=-3;i<4;i++){R(g,i*9-3,-2+j*6,7,5,"#182e36",1);R(g,i*9-3,-3+j*6,7,4,i===3?red:cream,1);}
+      R(g,-40,15,80,20,"#284747",3);R(g,-37,18,74,14,"#52766c",1);R(g,-11,21,22,5,gold,2);
+    }
+    function bag(p,x,y){
+      const g=G(p,x,y,1,-4);O(g,0,34,34,5,"#30112866");
+      P(g,"M-29 -26H29L23 34H-23Z","#d19a5e");P(g,"M-29 -26H29L22 -15H-22Z","#6d3527");
+      boxArt(g,-6,-26,2,1.06);bottle(g,12,-21,.89,"#543132","POP");
+      P(g,"M-27 -17L-21 -14L-15 -17L-8 -14L0 -17L6 -14L12 -17L21 -14L28 -17L23 34H-23Z","#edbb76");
+      P(g,"M-27 -17L-19 -11L-15 34H-23Z","#bb7641");O(g,2,8,14,14,red);T(g,2,13,"M",15,cream,true);
+    }
+    function tag(x,y,w,label,fn){
+      R(counter,x-w/2,y+3,w,25,"#462431",5);R(counter,x-w/2,y,w,25,cream,5);T(counter,x,y+17,label,11.5,ink,true);
+      hit(counter,x-w/2-2,y-64,w+4,94,label,fn);
+    }
+    function home(){
+      counter.replaceChildren();
+      R(counter,-90,416,540,125,"#542e29");R(counter,-90,420,540,3,"#ce8347");
+      R(counter,-90,428,540,100,"#392127");
+      R(counter,-90,428,540,100,shadow);
+      for(let i=0;i<33;i++)bottle(counter,i*17-91,499,1.2,["#3e7067","#8c4e31","#387375"][Math.floor(i/4)%3],"POP");
+      R(counter,-90,519,540,24,oak);R(counter,-90,518,540,4,"#b76a3b");
+      for(const x of [-51,410])jar(counter,x,347,5,"10¢");
+      jar(counter,66,346,0,"5¢");bag(counter,138,345);register(counter,216,345,.94,"0.00");gift(counter,292,355,"#31766f","#ffc877",1.14);
+      tag(66,382,58,"Candy",()=>start("candy"));tag(136,382,72,"Groceries",()=>start("list"));
+      tag(216,382,70,"Register",()=>start("coins"));tag(294,382,71,"Gift wrap",()=>start("gift"));
+      const card=G(counter,180,472,1,-2);
+      R(card,-111,-36,222,75,"#251622",4);R(card,-111,-39,222,74,"#cf8a4b",4);R(card,-107,-35,214,66,teal,3);
+      R(card,-103,-31,206,58,"none",3).setAttribute("stroke","#e2b475");
+      T(card,0,-13,"✦   IN SEASON   ✦",9,gold,false,1.5);
+      T(card,0,11,specials[season][0],18,cream,true);
+      goods(card,-79,1,specials[season][1],.86);goods(card,79,1,specials[season][3],.86);
+      hit(counter,65,428,230,86,specials[season][0],()=>start("season"));
+    }
+    function chime(){
+      if(bellMuted())return;
+      try{
+        const ac=bellUnlock();if(!ac||ac.state!=="running")return;
+        const o=ac.createOscillator(),gain=ac.createGain(),t=ac.currentTime;
+        o.frequency.value=1260;gain.gain.setValueAtTime(.034,t);gain.gain.exponentialRampToValueAtTime(.0001,t+.32);
+        o.connect(gain);gain.connect(ac.destination);o.start();o.stop(t+.34);
+      }catch{}
+    }
+    const names={counter:"At the counter",list:"Shopping list",candy:"Penny candy",coins:"Exact change",gift:"Gift wrap",season:"Seasonal picks"};
+    let choices=[],need=[],taken=[],total=0,due=0,wrap,trim,packed=false;
+    const shuffle=a=>{
+      const b=a.slice();
+      for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}
+      return b;
+    };
+    function action(x,y,w,label,fn,primary=false){
+      R(counter,x-w/2,y,w,36,primary?gold:cream,17);
+      T(counter,x,y+23,label,12.5,ink);hit(counter,x-w/2,y-2,w,40,label,fn);
+    }
+    function panel(title){
+      counter.replaceChildren();
+      R(counter,38,327,284,202,"#4c2531",13);R(counter,38,323,284,202,teal,13);
+      R(counter,42,327,276,194,"none",10).setAttribute("stroke","#daaa62");
+      T(counter,180,347,title,13.2,cream,true);
+    }
+    function tile(x,y,name,fn,selected=false){
+      R(counter,x-40,y-24,80,54,selected?gold:cream,7);
+      goods(counter,x,y-5,name,.88);T(counter,x,y+23,name,11.6,ink);
+      if(selected){O(counter,x+30,y-15,8,8,teal);L(counter,"M"+(x+26)+" "+(y-15)+"l3 3 6 -7",cream,1.8);}
+      hit(counter,x-41,y-25,82,56,name,fn);
+    }
+    function playBoard(){
+      if(mode==="counter"){home();return;}
+      if(packed){
+        panel(({list:"All packed",coins:"Paid in full",gift:"Tied with a bow",candy:"Your candy bag",season:taken[0]})[mode]);
+        if(mode==="coins"){
+          register(counter,180,397,1.19,"0."+String(due).padStart(2,"0"));
+          R(counter,134,428,92,24,ink,3);R(counter,138,430,84,15,"#76503f",1);
+          [1,5,10,25].forEach((v,i)=>coin(counter,151+i*20,436,v,.49));
+          R(counter,131,444,98,12,teal,2);R(counter,166,447,28,5,gold,2);
+        }
+        else if(mode==="gift")gift(counter,180,412,wrap,trim,1.95);
+        else if(mode==="season")goods(counter,180,409,taken[0],2.65);
+        else{
+          bag(counter,97,414);
+          taken.forEach((v,i)=>{const x=158+i*55;goods(counter,x,405,v,1.25);T(counter,x,443,v,11,cream);});
+        }
+        action(112,472,118,"Again",()=>start(mode));action(248,472,118,"Counter",()=>start("counter"),true);return;
+      }
+      if(mode==="list"||mode==="candy"){
+        const shop=mode==="list";
+        panel(shop?"Find   ·   "+need.join("  ·  "):taken.length?taken.join("  ·  ")+"   ("+taken.length+"/3)":"Pick three sweets   ·   5¢ each");
+        choices.forEach((v,i)=>tile(93+(i%3)*87,379+Math.floor(i/3)*59,v,()=>select(v),shop&&taken.includes(v)));
+        action(112,476,118,"Undo",undo);action(248,476,118,"Counter",()=>start("counter"));
+      }else if(mode==="coins"){
+        panel("Total   "+due+"¢      ·      Paid   "+total+"¢");
+        register(counter,180,383,.83,"0."+String(total).padStart(2,"0"));
+        [1,5,10,25].forEach((v,i)=>{const x=87+i*62;coin(counter,x,441,v,1.34);hit(counter,x-27,416,54,49,v+"¢",()=>pay(v));});
+        action(112,476,118,"Undo",undo);action(248,476,118,"Counter",()=>start("counter"));
+      }else if(mode==="gift"){
+        panel("Choose paper and ribbon");
+        gift(counter,111,411,wrap,trim,1.79);
+        for(const row of [0,1]){
+          T(counter,239,368+row*57,row?"Ribbon":"Paper",11,cream);
+          (row?["#ffd172","#ffede0","#ef7967"]:["#bf4044","#4788a7","#529971"]).forEach((c,i)=>{
+            const x=197+i*43,y=390+57*row;
+            O(counter,x,y,17,17,ink);O(counter,x,y,15,15,c);
+            if(c===(row?trim:wrap))L(counter,"M"+(x-7)+" "+y+"l5 5 10 -11",row?ink:cream,3);
+            hit(counter,x-20,y-19,40,40,(row?["Gold","Cream","Coral"]:["Red","Blue","Green"])[i]+(row?" ribbon":" paper"),()=>{if(row)trim=c;else wrap=c;playBoard();});
+          });
+        }
+        action(112,476,118,"For Will",()=>finishGift(true),true);action(248,476,118,"For Mike",()=>finishGift(false),true);
+      }else{
+        const s=specials[season];panel(s[0]);
+        for(let i=0;i<3;i++)tile(93+i*87,409,s[i+1],()=>{
+          taken=[s[i+1]];finish(pickSeasonText(s,i),...s[5][i]);
+        });
+        action(180,470,140,"Counter",()=>start("counter"));
+      }
+    }
+    function pickSeasonText(s,i){
+      return {
+        Cocoa:"The tin comes with a tiny bag of marshmallows tied to the lid.",
+        Mittens:"A long red string joins the two wool mittens.",
+        Lights:"A string of colored lights glows against the glass.",
+        Seeds:"The packet promises sunflowers taller than the garage.",
+        Tulip:"A yellow tulip pokes out of the brown paper.",
+        Kite:"The tail of the kite unspools all the way to the door.",
+        Soda:"Two striped straws stick out of a cold glass bottle.",
+        Sunnies:"The sunglasses still have a price tag dangling from the bridge.",
+        "Ice pop":"A bright red twin pop comes straight out of the freezer.",
+        Cider:"A whiff of cinnamon escapes the bottle.",
+        Apple:"One little apple leans further left than all the others.",
+        Scarf:"The end of the scarf trails halfway down the aisle.",
+        Pumpkin:"The pumpkin has one flat side and a very good grin waiting to happen.",
+        Fangs:"The plastic teeth squeak with every word.",
+        Candy:"The last bag of Halloween candy lands on the counter."
+      }[s[i+1]];
+    }
+    function undo(){
+      if(!taken.length)return;
+      const item=taken.pop();if(mode==="coins")total-=item;
+      playBoard();say(mode==="coins"?"One coin comes back out of the tray.":"There’s a little more room in the bag.");
+    }
+    function pay(v){
+      if(total+v>due){say("That’s too much. There’s "+(due-total)+"¢ left to pay.");return;}
+      total+=v;taken.push(v);
+      if(total===due)finish("The drawer springs open with a ding.",...pick([
+        ["You counted that so fast.","I’ve had a lot of practice buying comics."],
+        ["We still have a quarter.","One game at the arcade?"],
+        ["A penny for your thoughts?","You can have them for free."]
+      ]));
+      else {playBoard();say((due-total)+"¢ left to pay.");}
+    }
+    function select(v){
+      if(mode==="list"){
+        if(!need.includes(v)){say("That one stays on the shelf. Check the list again.");return;}
+        if(taken.includes(v)){say("There’s already one in the bag.");return;}
+      }
+      taken.push(v);
+      if(taken.length===3){
+        if(mode==="list")finish("Three things on the list, three things in the bag.",...pick([
+          ["I’ll carry it.","Then I get your other hand."],
+          ["Do we have everything?","Almost. Come here a second."],
+          ["We made good time.","Great. Let’s take the long way back."]
+        ]));
+        else finish("Three sweets for fifteen cents. The paper twists shut.",taken[0]===taken[2]?"Two of the same kind?":"Who gets the last one?",taken[0]===taken[2]?"One for each of us.":"We’ll split it on the way home.");
+      }else{playBoard();say(v+" goes in the bag. "+(taken.length===1?"Two more to go.":"One more to go."));}
+    }
+    function finishGift(will){
+      if(will)finish("A new set of drawing pencils disappears under the paper.","You remembered the soft ones?","You circled them in the catalog.",true);
+      else finish("A little box of dice fits perfectly under the bow.","Wait. Are these the blue ones?","You said blue rolls better.",false);
+    }
+    caption.style.cssText+=";box-sizing:border-box;height:clamp(64px,9vh,88px);padding:6px 26px 6px 14px;position:relative;font-size:clamp(13px,3.8vw,16px);line-height:1.28;overflow-y:auto;cursor:pointer";
+    caption.setAttribute("aria-live","polite");caption.setAttribute("role","button");caption.setAttribute("tabindex",0);
+    const say=t=>{
+      caption.textContent=t;
+      caption.setAttribute("aria-label",t+" "+(here&&idx<seq.length?"Next line":"Choose an activity"));
+      caption.appendChild(el("span","position:absolute;right:11px;top:50%;transform:translateY(-50%);color:#ffd69b;font:22px Georgia",here&&idx<seq.length?"›":"⋯"));
+    };
+    caption.onclick=()=>menuOpen?toggle(false):advance();
+    caption.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();caption.onclick();}};
+    function schedule(){
+      clearTimeout(timer);
+      if(!closed&&auto&&here&&!menuOpen&&idx<seq.length)timer=setTimeout(advance,Math.max(3000,1650+seq[idx-1][1].length*46));
+    }
+    function advance(){
+      if(closed||menuOpen)return;
+      if(idx>=seq.length){toggle(true);return;}
+      const [who,line,warm]=seq[idx++];
+      pose(who,warm);speak(who,line);
+      if(idx===seq.length){
+        caption.setAttribute("aria-label",caption.textContent+" Choose an activity");
+        caption.lastChild.textContent="⋯";
+      }
+      schedule();
+    }
+    function tell(text,lines=[]){
+      clearTimeout(timer);idx=0;seq=here?lines:[];
+      say(text);
+      if(seq.length)advance();else{pose("");speak("");}
+    }
+    function chat(){
+      if(!here){tell(free?"The bell rings over an empty aisle. Call Mike and Will or try the counter.":"The store is quiet. Tap a jar or try the register while the boys are away.");return;}
+      last=(last+1+Math.floor(Math.random()*(chats.length-(last<0?0:1))))%chats.length;
+      const [text,a,b,c]=chats[last];
+      tell(text,[["m",a],["w",b],["m",c,last!==1]]);
+    }
+    function finish(text,a,b,will=true){
+      packed=true;chime();playBoard();tell(text,[[will?"w":"m",a],[will?"m":"w",b,true]]);
+    }
+    const starters={
+      list:["Tap the three groceries on the list.","Mom said three things.","Okay. What’s first?"],
+      candy:["Pick any three sweets. You can choose a favorite twice.","Three for fifteen cents.","I know what you’re picking."],
+      coins:["Tap the coins to pay the exact total.","I’ve got some change.","Check your other pocket, too."],
+      gift:["Pick the paper, the ribbon and who gets the present.","No peeking.","I’m looking at the ceiling."]
+    };
+    function start(next){
+      toggle(false);mode=next;packed=false;taken=[];total=0;
+      if(mode==="list"){choices=shuffle(groceries).slice(0,6);need=shuffle(choices).slice(0,3);}
+      if(mode==="candy")choices=sweets;
+      if(mode==="coins")due=pick([16,23,27,32,36,41,47,51,55,62,68,73]);
+      if(mode==="gift"){wrap="#bf4044";trim="#ffd172";}
+      playBoard();subtitle();
+      if(mode==="counter"){chat();return;}
+      if(mode==="season"){tell(specials[season][4]+" Pick something from the display.",[["m","Hey, look what just came in."]]);return;}
+      const [t,a,b]=starters[mode];tell(t,[["w",a],["m",b]]);
+    }
+    const choose=pill("✦ Activities ▾","Choose an activity",()=>toggle(!menuOpen));
+    const tools=choose.parentNode;
+    tools.style.cssText+=";display:flex;flex-flow:row nowrap;overflow-x:auto;overflow-y:hidden;justify-content:flex-start;max-width:100%;box-sizing:border-box;scrollbar-width:none;overscroll-behavior-x:contain";
+    choose.style.cssText+=";background:#ffda99;color:#362030;font-weight:700";
+    choose.setAttribute("aria-expanded","false");
+    const invite=pill("Call them here","Invite Mike and Will to Melvald’s",()=>{
+      if(hkWhere.canVisitShops()){hkWhere.call("melvalds");chime();}
+      refresh();
+    });
+    const autoBtn=pill("Ⅱ Auto","Pause dialogue or resume automatic playback",()=>{
+      auto=!auto;autoBtn.textContent=auto?"Ⅱ Auto":"▷ Auto";autoBtn.setAttribute("aria-pressed",String(auto));schedule();
+    });
+    autoBtn.setAttribute("aria-pressed","true");
+    const nextBtn=pill("Next","Advance their conversation",()=>{if(menuOpen)toggle(false);else if(idx<seq.length)advance();else if(mode==="counter")chat();else toggle(true);});
+    pill("Map","Back to Hawkins",()=>{close();ctx.world.openHawkins();});
+    const find=pill("Find them","Follow Mike and Will",()=>{if(!closed)hkFindThem(sh,say);});
+    const time=pill("","Change the time throughout Hawkins",()=>{hkTimeSet(hkTimeNext(hkTimeGet()));refresh();});
+    const weather=pill("","Change the weather throughout Hawkins",()=>{hkWxSet(hkWxNext(hkWxGet()));refresh();});
+    hkSoundPill(pill,amb);
+    pill("Family Video","Cross Water Street to Family Video",()=>{close();ctx.world.openFamilyVideo();});
+    for(const btn of tools.children)btn.style.cssText+=";flex:0 0 auto;white-space:nowrap;min-height:32px;font-size:13px";
+    const menu=el("div","position:absolute;inset:0;overflow-y:auto;z-index:6;background:#22132b88;padding:9px;box-sizing:border-box");
+    menu.hidden=true;field.appendChild(menu);
+    const list=el("div","padding:8px;max-width:370px;margin:0 auto;border-radius:14px;box-sizing:border-box;background:#251c2b;box-shadow:0 7px 25px #170e1b80;border:1px solid #ffdc9c55");
+    menu.appendChild(list);
+    menu.onclick=e=>{if(e.target===menu)toggle(false);};
+    function toggle(on){
+      menuOpen=on;menu.hidden=!on;choose.setAttribute("aria-expanded",String(on));
+      clearTimeout(timer);
+      if(!on){if(idx)schedule();return;}
+      list.replaceChildren();
+      for(const [key,name] of Object.entries(names)){
+        const b=el("button","display:block;box-sizing:border-box;width:100%;padding:12px 14px;text-align:left;background:"+(mode===key?"#ffda99;color:#362030":"#ffffff08;color:#fff4dc")+";border:0;border-radius:8px;margin:2px 0;font:600 15px/1.35 system-ui;cursor:pointer",
+          key==="season"?specials[season][0]+"  ·  "+HK_SEASON_TAG[season]:key==="counter"&&here?"At the counter  ·  Chat":name);
+        b.type="button";b.onclick=()=>start(key);list.appendChild(b);
+      }
+    }
+    const escape=e=>{if(e.key==="Escape"&&menuOpen){e.stopImmediatePropagation();e.preventDefault();toggle(false);choose.focus();}};
+    window.addEventListener("keydown",escape,true);
+    const subtitle=()=>{sub.textContent=HK_TIMES[hkTimeGet()].name+" · "+HK_SEASON_TAG[season]+" · "+names[mode].toLowerCase();};
+    function refresh(){
+      if(closed)return;
+      const t=hkTimeGet(),w=hkWxGet(),s=hkSeason(),key=[t,w,s].join("-"),changed=s!==season;
+      if(key!==skyKey){
+        season=s;skyKey=key;time.textContent=HK_TIMES[t].label;weather.textContent=HK_WX[w][1];subtitle();
+        windowScene();amb.set(HK_WX[w][0],HK_TIMES[t].name);
+        decor.replaceChildren();
+        for(const x of [51,309]){
+          R(decor,x-28,272,56,24,teal,3);R(decor,x-26,274,52,20,"none",2).setAttribute("stroke",gold);
+          T(decor,x,287,x===51?"FRESH":"LOCAL",9,cream,true,1);
+          if(season==="halloween")P(decor,"M"+(x-22)+" 104l12 3 6 -4 4 5 5 -5 5 4 12 -3 -12 12 -10 6 -10 -6Z",ink);
+          else goods(decor,x,255,specials[s][x===51?1:3],1.1);
+        }
+        if(changed&&here!==undefined){if(mode==="season")start(mode);else if(mode==="counter")home();if(menuOpen)toggle(true);}
+      }
+      const present=hkWhere.here("melvalds"),can=hkWhere.canVisitShops();
+      if(present===here&&free===can)return;
+      const first=here===undefined;
+      here=present;free=can;
+      invite.style.display=!here&&free?"":"none";find.style.display=here?"none":"";
+      nextBtn.style.display=autoBtn.style.display=here?"":"none";
+      if(first)start("counter");
+      else if(mode==="counter")chat();
+      else if(!here)tell("The bell rings as they head out. You can finish at the counter.");
+      else tell("Two bikes pull up outside. The boys hurry over.",[["w","Need a hand?"],["m","We’re pretty good at this."]]);
+    }
+    sh.onClose=()=>{closed=true;clearTimeout(timer);window.removeEventListener("keydown",escape,true);for(const stop of cleanup)stop();amb.stop();};
+    document.body.appendChild(sh.back);
+    refresh();ctx.lib["shop-life"].watch(sh,cleanup,refresh);
+  }
+  return {openMelvalds};
 };
 
 // Palace Arcade, Main Street. All artwork and games are local to the world.
