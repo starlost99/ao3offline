@@ -1047,6 +1047,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     move(place) { const v = hkPj.get(); if (!v) return; if (!v.ready && HK_HANGOUTS.mike.includes(place)) return; if (place !== "room" && place !== "wills") return hkPj.end(); v.room = place; try { ctx.storage.setItem(PJ_KEY, JSON.stringify(v)); } catch {} },
     pick(chosen, room, bedtime) {      // chosen: what you put Will in at the closet; without it, both are random
       const w = chosen || 1 + Math.floor(Math.random() * 4), v = { w, m: w === 4 || Math.random() < 0.5 ? "green" : "tee", ready: !!chosen, room: room || "room", day: pjDay() };
+      try{ctx.storage.removeItem("ao3-hk-plush-bed");}catch{}
       if(bedtime?.water)v.water=true;
       if(chosen&&bedtime?.routine)v.routine=bedtime.routine;
       if(bedtime?.match&&w!==4)v.m="match";
@@ -1058,11 +1059,27 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
       const old = hkPj.get(), m = w === 4 ? "green" : old && old.m || (Math.random() < 0.5 ? "green" : "tee");
       try { ctx.storage.setItem(PJ_KEY, JSON.stringify({ ...(old?.ready?old:{}), w, m, ready: !!(old && old.ready), room: "room", day: pjDay() })); } catch {}
     },
+    // Waking clears the pajama record. Only the small prop survives it.
+    daytimeBed(room) {
+      try {
+        const saved=JSON.parse(ctx.storage.getItem("ao3-hk-plush-bed"));
+        if(saved?.room===room && Date.now()<saved.until)return saved.bed;
+      }catch{}
+      return null;
+    },
+    rememberDayBed(room,r){
+      const expiry=new Date();
+      expiry.setHours(29,0,0,0);
+      const {toy,quilt,floor,hidden,mood}=r;
+      const spot=["arms","pillow"].includes(r.spot)?"bed":r.spot;
+      const bed={toy,quilt,floor,hidden,mood,spot};
+      try{ctx.storage.setItem("ao3-hk-plush-bed",JSON.stringify({room,until:+expiry,bed}));}catch{}
+    },
     rememberFloor(night, bits) {
       // Read afresh so that table visits and lights-out changes are retained.
       const v=hkPj.get(), r=v?.routine;
       if(!r||v.day!==night.day||v.room!==night.room||r.quilt!==night.routine.quilt||r.toy!==night.routine.toy)return;
-      r.floor=bits;
+      r.floor=bits;r.hidden=!!night.routine.hidden;
       try{ctx.storage.setItem(PJ_KEY,JSON.stringify(v));}catch{}
     },
     rememberTable(room, details) {
@@ -23863,10 +23880,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         rect(0,122,208,8,"#402637");
         rect(15,159,178,54,"#384567",12);
         for(const y of [165,169,202,206])rect(20,y,168,2,"#8590ae",1);
-        const rug=group(pic,"translate(35 -155) scale(.71)");
+        const rug=group(pic,"translate(1 -310) scale(1.04)");
         const demo=bedding.floor(sv,rug,rug,outfit.routine,t=>{
           line.textContent=t;veil.dataset.beat=outfit.routine.floor===3?"goodnight":"tuck";
-        },still,{restY:452,restScale:.9});
+        },still,{room});
         line.textContent=demo.hint();
         skip.textContent="Continue ›";
         skip.onclick=()=>{
@@ -23995,7 +24012,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         drink:spaDone.drink?n.drink:null,cocoa:!!st.cocoa,cookie:d.cookie,
         scent:n.scent,mist:d.mist,note:n.readNote,water:d.water,
         talk:d.talk,lotion:d.lotion,balm:d.balm,drawing:d.drawing,wishes:d.wishes,cuddle:d.cuddle,goodnight:d.goodnight,
-        story:n.story,cat:n.catVisit,quilt:cornerOpen?cornerState.quilt:undefined
+        story:n.story,cat:n.catVisit,quilt:cornerOpen||st.hug===1&&!st.plushPending?(cornerState?.quilt??0):undefined
       };
     };
     // Both bedrooms share tonight’s ready flag. Wearing pajamas alone
@@ -24361,137 +24378,286 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       item.innerHTML=plushArt(r.toy);
     };
     const present=r=>Number.isInteger(r?.quilt)&&!!quilts[r.quilt];
-    // One small stool and a pillow on the floor, independent of the bed's
-    // normal/raised covers. Draw below the room lighting, handle input above
-    // the room hotspots. The dashboard passes its own local record instead.
     const whisper="Mike whispers, “We’re all here. You can sleep.”";
-    const floor=(sv,art,hits,r,say,reduce,{save,disabled=()=>false,restY=410,restScale=.72}={})=>{
-      const hasToy=toys.includes(r.toy);
-      const layer=sv("g",{"data-chair-quilt":r.quilt,"pointer-events":"none"},art);
-      const controls=sv("g",{"data-floor-controls":""},hits);
-      // Mobile browsers may ignore touch-action on individual SVG shapes.
-      const canvas=controls.ownerSVGElement,previousTouch=canvas.style.touchAction;
-      canvas.style.touchAction="none";
-      const group=(parent,transform)=>sv("g",transform?{transform}:{},parent);
+    // The box and basket share the same coordinates as the bedroom floor.
+    // The front rim sits above both the toy and the actual cozy corner throw.
+    const floor=(sv,art,hits,r,say,reduce,{room="room",save,disabled=()=>false,daytime=false,armL,release}={})=>{
+      const pine=room==="wills",kind=pine?"basket":"box",hasToy=toys.includes(r.toy);
+      const group=(parent,attrs={})=>sv("g",attrs,parent);
       const at=(x,y)=>"translate("+x+" "+y+")";
-      const shadow=(x,y,rx,ry)=>sv("ellipse",{cx:x,cy:y,rx,ry,fill:"#1e102b",opacity:.34},layer);
-      const stool=group(layer,at(56,409));
-      stool.innerHTML=`
-        <ellipse cy="28" rx="46" ry="7" fill="#190f23" opacity=".35"/>
-        <path d="M-39 1L-41 27H-34L-30 6H30L34 27H41L39 0Z" fill="#945537" stroke="#4d2a27" stroke-width="1.5"/>
-        <rect x="-41" y="-2" width="82" height="10" rx="3" fill="#79402e" stroke="#4d2a27" stroke-width="1.4"/>
-        <path d="M-44 -4L-37 -13H37L44 -4Z" fill="#dc9b61" stroke="#713e2e"/>
-        <rect x="-44" y="-5" width="88" height="7" rx="3" fill="#b46b43" stroke="#67362b" stroke-width="1.4"/>
-        <path d="M-41 -4H41" stroke="#efb67a" stroke-width="1.5"/>
-        <path d="M-31 6H31" stroke="#4e2a29" stroke-width="1.3"/>`;
-      const x=130,y=477;
-      shadow(x,y+24,48,13);
-      const pillow=group(layer,at(x,y));
-      pillow.innerHTML=`
-        <path d="M-43 16Q-42 -9 -33 -23Q0 -30 33 -23Q43 -6 43 18Q44 32 30 33Q-7 38 -34 33Q-46 31 -43 16Z" fill="#b57e76" stroke="#653e46" stroke-width="1.7"/>
-        <path d="M-43 19Q-40 -8 -34 -22Q-36 -30 -26 -27Q0 -32 26 -27Q36 -30 34 -21Q41 -3 43 19Q48 29 36 26Q3 32 -36 26Q-49 30 -43 19Z" fill="#efd4b8" stroke="#91605e" stroke-width="1.5"/>
-        <path d="M-38 20L-29 -21Q0 -26 29 -21L38 20Q0 27 -38 20Z" fill="none" stroke="#c58e81" stroke-width="1.4" stroke-dasharray="2.4 2"/>
-        <path d="M-34 -21l6 7M34 -21l-6 7M-38 22l8 -8M38 22l-8 -8" stroke="#cb9685" fill="none" stroke-width="2"/>`;
-      const halo=sv("ellipse",{cx:x,cy:y,rx:52,ry:40,stroke:"#ffe5ad","stroke-width":2,"stroke-dasharray":"5 5",fill:"#ffc98733",opacity:0},layer);
-      const pet=group(layer),fold=group(layer),blanket=group(layer);
-      if(hasToy)toy(sv,pet,r,0,0,.61,-5);
-      const edge=cloth(sv,fold,r.quilt,"M-21 -10Q-15 -15 0 -12Q23 -14 22 -6L23 7Q21 13 3 11L-18 12Q-24 10 -22 5Z",.47);
-      fold.innerHTML+=`<path d="M-22 4Q-15 7 0 5T22 4L22 9Q14 12 0 11H-17Q-23 11 -22 4" fill="${edge}"/>
-        <path d="M-21 7Q-12 9 2 8T22 7" fill="none" stroke="#fff1d7" stroke-width="1.2" stroke-dasharray="2 1.6"/>
-        <path d="M-19 -9Q-14 -12 1 -10T20 -9" fill="none" stroke="#fff6e3" opacity=".63" stroke-width="1.4"/>`;
-      // Keep the face and ears above the turned-down hem for all six toys.
-      blanket.setAttribute("transform",at(x,y));
-      cloth(sv,blanket,r.quilt,"M-31 -5Q-25 -9 -14 -5Q0 0 16 -5Q29 -9 32 -5Q39 3 42 23Q44 32 33 31Q12 36 -8 33Q-39 35 -42 29Q-44 25 -38 10Z",.57);
-      blanket.innerHTML+=`<path d="M-32 -5Q-25 -9 -14 -5Q0 0 16 -5Q29 -9 32 -5L35 2Q23 0 12 4Q-1 8 -16 3Q-24 0 -35 3Z" fill="${edge}"/>
-        <path d="M-32 -1Q-22 -4 -13 0Q0 4 14 0Q22 -3 33 -1M-39 26Q-29 31 -9 29Q13 32 38 27" stroke="#fff1d7" stroke-width="1.4" stroke-dasharray="2 2" fill="none"/>
-        <path d="M-34 25Q-26 16 -28 10M33 25Q26 21 28 11" stroke="${edge}" opacity=".72" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
-      let placed=(Number(r.floor)||0)&(hasToy?3:2),drag=null;
-      const tucked=()=>placed===3;
-      // Use the stool’s footprint beside the bed once the plushie is tucked in.
-      // The smaller dashboard view has a lower floor line.
-      const besideBed="translate(57px,"+restY+"px) scale("+restScale+") translate("+(-x)+"px,"+(-y)+"px)";
-      // The room wash already dims everything. Keep the pale fabric and
-      // stitching in deeper shade down at floor level when the lamp is out.
-      if(!reduce)layer.style.transition="filter 1.4s ease";
-      const lightsOut=off=>{layer.style.filter=off?"brightness(.66) saturate(.62)":"none";};
-      const hint=()=>!hasToy?(placed?"The quilt is folded on the floor pillow.":"Drag the folded quilt onto the floor pillow."):
-        tucked()?"His "+r.toy+" is tucked in, too.":placed===1?"Pull the quilt over his "+r.toy+".":
-        placed===2?"Slip his "+r.toy+" under the quilt.":"Drag his "+r.toy+" and quilt onto the floor pillow.";
-      const items=[];
+      const move=(g,x,y)=>g.setAttribute("transform",at(x,y));
+      const show=(g,v)=>g.style.display=v?"":"none";
+      const layer=group(art,{"data-plush-bed":kind,"data-chair-quilt":r.quilt,"pointer-events":"none"});
+      const controls=group(hits,{"data-floor-controls":kind});
+      // Safari can treat drags on an SVG child as a page gesture.
+      const canvas=controls.ownerSVGElement,oldTouch=canvas.style.touchAction;
+      canvas.style.touchAction="none";
+      const X=pine?141:132,Y=476,edge=438,stored=409;
+      const clipId="wr-bed-edge-"+(++serial);
+      const clip=sv("clipPath",{id:clipId,clipPathUnits:"userSpaceOnUse"},sv("defs",{},layer));
+      sv("rect",{x:0,y:edge,width:360,height:120},clip);
+      const opening=group(layer,{"clip-path":"url(#"+clipId+")"});
+      const nest=group(opening);
+      const base=group(nest);
+      const inner=group(nest),covers=group(nest),front=group(nest);
+      const outside=group(layer),loose=group(layer);
+      const cuddle=armL?group(armL,{"pointer-events":"none"}):outside;
+      if(armL)armL.insertBefore(cuddle,armL.firstChild);
+      const shadow=(p,x,y,rx,ry,opacity)=>sv("ellipse",{cx:x,cy:y,rx,ry,fill:"#1e1021",opacity},p);
+      shadow(base,1,30,44,7,.21);shadow(base,0,29,37,5,.34);
+      if(pine){
+        base.innerHTML+=`
+          <path d="M-41 0Q-39 -24 0 -24T41 0L34 16H-32Z" fill="#744124" stroke="#482619" stroke-width="1.5"/>
+          <path d="M-40 0Q-39 -23 0 -23T40 0" fill="none" stroke="#d89952" stroke-width="4"/>
+          <path d="M-40 0Q-39 -23 0 -23T40 0" fill="none" stroke="#8c542d" stroke-width="3" stroke-dasharray="1 3"/>
+          <path d="M-39 1Q-34 -21 0 -19Q32 -21 39 1L32 20H-33Z" fill="#b5573e"/>
+          <path d="M-38 4L-34 -10L-24 -16L-19 8M38 3L34 -10L23 -16L19 6" fill="#dca74c"/>
+          <path d="M-38 2L-30 -14M38 3L30 -14" stroke="#fff1bc" stroke-dasharray="1.4 1.6"/>
+          <path d="M-30 5Q-31 -13 -25 -19Q-20 -24 -16 -21Q0 -24 18 -21Q30 -25 28 -12L31 7Z" fill="#f3ddb0" stroke="#b88b61"/>
+          <path d="M-26 0L-23 -16Q0 -21 23 -16L27 0" fill="none" stroke="#cc8b6d" stroke-dasharray="2 2"/>`;
+        front.innerHTML=`
+          <path d="M-41 0Q0 15 41 0L34 20Q30 26 0 26T-34 20Z" fill="#95552e" stroke="#532e1c" stroke-width="1.6"/>
+          <path d="M-39 5Q0 18 39 5M-37 10Q0 23 37 10M-35 15Q0 27 35 15M-32 20Q0 29 32 20" fill="none" stroke="#dda15b" stroke-width="3"/>
+          <path d="M-39 5Q0 18 39 5M-35 15Q0 27 35 15M-37 10Q0 23 37 10M-32 20Q0 29 32 20" fill="none" stroke="#b57239" stroke-width="3" stroke-dasharray="3.3 4.1"/>
+          <path d="M-41 0Q0 15 41 0" fill="none" stroke="#603820" stroke-width="6" stroke-linecap="round"/>
+          <path d="M-41 0Q0 15 41 0" fill="none" stroke="#e5b16a" stroke-width="4.3" stroke-linecap="round"/>
+          <path d="M-41 0Q0 15 41 0" fill="none" stroke="#ad6835" stroke-width="3.8" stroke-dasharray="1.7 2.4"/>
+          <path d="M-31 2Q-22 8 -14 5L-14 12L-23 13L-32 10Z" fill="#cd7150"/>
+          <path d="M-31 8L-23 11L-15 10" stroke="#ffdfaa" stroke-dasharray="1.4 1.2" fill="none"/>`;
+      }else{
+        base.innerHTML+=`
+          <path d="M-40 2L-31 -21H30L40 2L34 22H-34Z" fill="#78503b" stroke="#482c2b" stroke-width="1.5"/>
+          <path d="M-39 1L-30 -19H29L39 1L32 16H-33Z" fill="#ba825a"/>
+          <path d="M-38 1L-31 -13Q-18 -26 0 -20Q24 -22 31 -15L39 4L30 20H-33Z" fill="#293d64" stroke="#142344" stroke-width="1.3"/>
+          <path d="M-36 0L-29 -13Q0 -22 29 -13L35 -1" stroke="#7186a8" stroke-width="1.5" stroke-dasharray="3 2" fill="none"/>
+          <path d="M-28 1L-25 -14Q-23 -20 -17 -18Q-1 -22 20 -17Q27 -19 26 -6L28 4Z" fill="#52678c" stroke="#293958"/>
+          <path d="M-22 -15L-19 -11M20 -14L18 -10M-26 -6L-23 -4" stroke="#93a5bc" stroke-linecap="round"/>`;
+        front.innerHTML=`
+          <path d="M-40 1L40 1L37 24L-38 24Z" fill="#ab5941" stroke="#512e2c" stroke-width="1.4"/>
+          <path d="M-40 2H40L39 7L-40 6Z" fill="#71382f"/>
+          <path d="M-40 1H40" fill="none" stroke="#e39662" stroke-width="2.2"/>
+          <path d="M-38 22H37" stroke="#894334" stroke-width="2"/>
+          <path d="M-30 9L-27 18L-35 12L-25 12L-33 18Z M28 10L32 20L23 14L34 13L26 20Z" stroke="#fddc94" fill="none" stroke-linejoin="round" stroke-width="1.1"/>
+          <path d="M-20 8v5m-2 -3h4m36 8h4m-2 -2v4" stroke="#f8cb8c"/>
+          <g transform="translate(0 13) rotate(-5)"><rect x="-16" y="-6" width="32" height="13" rx="1" fill="#713b31"/>
+          <path d="M-16 -6H15V5L-15 6Z" fill="#f6ddb0"/><path d="M-10 -8H6L7 -4H-11Z" fill="#e1be8399"/>
+          <text y="3" text-anchor="middle" fill="#583840" font-family="Georgia,serif" font-style="italic" font-weight="bold" font-size="7.5">${hasToy?r.toy.toUpperCase():"W + M"}</text></g>`;
+      }
+      move(front,0,pine?3:6);
+      const hem=cloth(sv,covers,r.quilt,"M-33 -6Q-27 -10 -16 -6Q0 -1 16 -6Q30 -10 34 -5L38 9Q0 22 -38 9Z",.48);
+      covers.innerHTML+=`<path d="M-33 -6Q-27 -10 -16 -6Q0 -1 16 -6Q30 -10 34 -5L35 -1Q22 -4 15 -1Q0 4 -16 -1Q-26 -4 -35 -1Z" fill="${hem}"/><path d="M-32 -4Q-25 -7 -16 -4Q0 1 16 -4Q26 -7 33 -3" stroke="#fff1d2" stroke-dasharray="2 1.6" fill="none" stroke-width="1.1"/>`;
+      const flap=group(front);
+      cloth(sv,flap,r.quilt,pine?"M8 3Q19 2 32 -2L34 9L28 14L11 16Z":"M-39 -3L-23 -2L-22 10L-36 13Z",.42);
+      sv("path",{d:pine?"M11 14L28 12L33 8":"M-36 11L-22 8",fill:"none",stroke:"#fff2d6","stroke-dasharray":"2 1.4"},flap);
+      const folded=group(loose);
+      shadow(folded,0,9,24,5,.36);
+      cloth(sv,folded,r.quilt,"M-22 -4Q-22 -9 -16 -10L16 -11Q21 -11 22 -6L23 5Q23 10 18 10H-17Q-24 10 -23 4Z",.48);
+      folded.innerHTML+=`<path d="M-22 1Q-9 5 22 1L23 6Q23 10 18 10H-18Q-23 10 -23 5Z" fill="${hem}"/><path d="M-20 5Q-10 8 20 5M-20 -6Q0 -9 19 -7" fill="none" stroke="#ffefd7" stroke-width="1.1" stroke-dasharray="2.2 1.8"/>`;
+      const pet=group(inner),travel=group(pet),soft=group(travel),bounce=group(soft);
+      const shade=shadow(soft,0,18,16,4,.28);
+      if(hasToy)toy(sv,bounce,r,0,0,.49,-5);
+      const handle=group(layer,{transform:at(X,edge+1)});
+      shadow(handle,0,1,25,4,.32);
+      cloth(sv,handle,r.quilt,"M-14 -2L15 -2Q14 5 10 5H-11Q-14 4 -14 -2Z",.38);
+      sv("path",{d:"M-12 2H12",stroke:"#fff2d4","stroke-dasharray":"2 1.5"},handle);
+      const shelf=pine?[79,171]:[41,175],bed=[238,348];
+      const side=pine?71:60;
+      const pos=()=>r.spot==="shelf"?shelf:r.spot==="bed"?bed:r.spot==="arms"?[161,319]:r.spot==="pillow"?[124,306]:r.floor&1?[X,Y-8]:[side,447];
+      const pat=group(layer);
+      pat.innerHTML='<path d="M0 0C-14 -7 -4 -14 0 -8C5 -15 13 -7 0 0" fill="#f7a799" stroke="#a75461" stroke-width=".6"/>';
+      show(pat,false);
+      let drag=null,day=daytime,patTimer;
+      const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
+      r.floor=(Number(r.floor)||0)&(hasToy?3:2);
+      const tucked=()=>r.floor===(hasToy?3:2);
+      const inside=()=>!r.spot&&!!(r.floor&1);
+      const animate=(node,frames,duration)=>{
+        if(!reduce&&node.animate)node.animate(frames,{duration,easing:"ease-in-out"});
+      };
+      const depth=y=>1-.58*clamp((Y-y)/(Y-stored),0,1);
+      const slide=y=>{
+        move(nest,X,y);
+        nest.setAttribute("opacity",depth(y));
+      };
+      const floorHint=()=>r.hidden?"Tap the little fold of quilt to pull the "+kind+" back out.":
+        !tucked()?hasToy&&!(r.floor&1)?"Set the "+r.toy+" in the "+kind+".":"Pull the cozy corner blanket over the "+(hasToy?r.toy:kind)+".":
+        day&&hasToy?"Drag the "+r.toy+" to the bed or shelf, or let it sleep.":
+        (hasToy?"Pat the "+r.toy+". ":"")+"Slide the "+kind+" up under the bed.";
+      const glide=(node,dx,dy,ms=380)=>{
+        if(dx||dy)animate(node,[{transform:"translate("+dx+"px,"+dy+"px)"},{transform:"translate(0px,0px)"}],ms);
+      };
+      const target=(action,label)=>{
+        const h=sv("rect",{fill:"transparent",rx:5,role:"button",tabindex:0,"aria-label":label,"data-plush-action":action,style:"touch-action:none;cursor:grab"},controls);
+        return h;
+      };
+      const tray=target("slide","Slide the "+kind+" under the bed");
+      const blanket=target("quilt","Tuck in the cozy corner blanket");
+      const animal=target("toy","Tuck in the "+r.toy);
+      const bounds=(node,x,y,w,h)=>{
+        for(const [k,v] of Object.entries({x,y,width:w,height:h}))node.setAttribute(k,v);
+      };
       const render=()=>{
-        for(const item of items){
-          const down=placed&item.bit;
-          item.x=down?x:item.sx;item.y=down?y+(item.bit===1?-6:2):item.sy;
-          item.art.setAttribute("transform",at(item.x,item.y));
-          item.hit.setAttribute("transform",at(item.x,item.y));
-          item.hit.style.display=down?"none":"";
-        }
-        stool.style.display=placed===(hasToy?3:2)?"none":"";
-        // Keep the pillow, shadow, toy, quilt and tap target together, including
-        // when reopening an already tucked-in night or resetting the pillow.
-        layer.style.transform=reset.style.transform=tucked()?besideBed:"";
-        fold.style.display=tucked()?"none":"";
-        blanket.style.display=tucked()?"":"none";
-        halo.setAttribute("opacity",0);
-        reset.style.display=placed?"":"none";
-        controls.dataset.placed=placed;
+        slide(r.hidden?stored:Y);
+        show(handle,!!r.hidden);
+        show(covers,!!(r.floor&2));show(flap,!!(r.floor&2));
+        show(folded,!(r.floor&2));move(folded,side,488);
+        move(covers,0,r.mood==="slip"?7:0);
+        move(flap,0,r.mood==="slip"?5:0);
+        const [px,py]=pos(),home=inside();
+        (home?inner:r.spot==="arms"?cuddle:outside).appendChild(pet);
+        move(pet,home?0:px,home?-8:py);
+        soft.setAttribute("transform","rotate("+(r.mood==="side"?52:r.spot==="arms"?20:r.spot==="pillow"?-26:0)+") scale("+(r.spot==="shelf" ? .66 : r.spot==="arms" ? .84 : 1)+")");
+        show(shade,!home&&r.spot!=="arms");
+        show(tray,true);show(animal,hasToy&&!(home&&r.hidden));
+        show(blanket,!(r.floor&2));
+        bounds(tray,X-44,r.hidden?423:Y-28,88,r.hidden?35:63);
+        bounds(blanket,side-27,469,54,39);
+        bounds(animal,px-23,py-26,46,home?33:47);
+        tray.setAttribute("aria-label",r.hidden?"Pull the "+kind+" out":"Slide the "+kind+" under the bed");
+        animal.setAttribute("aria-label",home?"Pat the "+r.toy:day?"Move the "+r.toy:"Put the "+r.toy+" in the "+kind);
+        controls.dataset.placed=r.floor;
+        layer.dataset.stowed=r.hidden?"yes":"no";
       };
-      const reset=sv("rect",{x:x-45,y:y-35,width:90,height:70,rx:15,fill:"transparent",role:"button",tabindex:0,"aria-label":"Return the quilt and any plushie to the stool",style:"cursor:pointer"},controls);
-      const activate=(el,fn)=>{
-        el.addEventListener("click",e=>{e.stopPropagation();if(!drag&&!disabled())fn(e);});
-        el.onkeydown=e=>{
-          if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();if(!drag&&!disabled())fn(e);}
+
+      const commit=(text,old)=>{
+        render();save?.(r,day);
+        if(old){
+          const [px,py]=pos();
+          glide(travel,old[0]-px,old[1]-py);
+        }
+        if(text)say(text);
+      };
+      const foldDown=()=>animate(covers,[{transform:"translateY(12px) scaleY(.35)"},{transform:"translateY(0px) scaleY(1)"}],360);
+      const stow=(hide,start=r.hidden?stored:Y)=>{
+        const looseToy=hide&&hasToy&&!inside()&&!r.spot;
+        const old=looseToy?pos():null;
+        const gather=hide&&!(r.floor&2);
+        if(hide){
+          show(pat,false);
+          r.floor|=2;
+          if(hasToy&&!r.spot)r.floor|=1;
+        }
+        r.hidden=hide;
+        commit(hide?"The "+kind+" slides into the shadows. A corner of the blanket peeks out.":floorHint(),old);
+        if(gather)foldDown();
+        const end=hide?stored:Y;
+        const frame=y=>({transform:"translate("+X+"px,"+y+"px)",opacity:depth(y)});
+        const pause=(looseToy||gather)&&start===Y;
+        const ms=pause?760:430;
+        animate(nest,pause?[frame(start),{...frame(start),offset:.4},frame(end)]:[frame(start),frame(end)],ms);
+        if(hide)animate(handle,[{opacity:0},{opacity:0,offset:.72},{opacity:1}],ms);
+      };
+      const patHead=()=>{
+        const [px,py]=pos();
+        move(pat,px+12,py-19);show(pat,true);
+        clearTimeout(patTimer);patTimer=setTimeout(()=>show(pat,false),920);
+        animate(pat,[{opacity:0},{opacity:1,offset:.27},{opacity:0}],890);
+        animate(bounce,[{transform:"scale(1)"},{transform:"translateY(2px) scale(1.05,.91)"},{transform:"scale(1)"}],400);
+        say(day?"A sleepy little pat for the "+r.toy+".":"One last pat between the ears. Goodnight, little "+r.toy+".");
+      };
+      const tuck=(bit,from)=>{
+        const old=bit===1?(from||pos()):null;
+        r.floor|=bit;r.hidden=false;r.mood="";
+        if(bit===1)r.spot="";
+        commit(tucked()&&hasToy?(day?"Snug again. "+floorHint():whisper+" "+floorHint()):floorHint(),old);
+        if(bit===2)foldDown();
+      };
+      const placeToy=(spot,from)=>{
+        const old=from||pos();
+        if(r.spot==="arms")release?.();
+        r.spot=spot;r.mood="";
+        r.floor|=1;
+        if(!spot)r.hidden=false;
+        commit(spot==="bed"?"The "+r.toy+" settles at the foot of the bed.":spot==="shelf"?"The "+r.toy+" can see the whole room from here.":"Back under the quilt.",old);
+      };
+      const press=action=>{
+        if(action==="slide")stow(!r.hidden);
+        else if(action==="quilt")tuck(2);
+        else if(day&&!inside())placeToy(r.spot==="bed"?"shelf":"");
+        else if(!inside())tuck(1);
+        else patHead();
+      };
+      const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(layer.getScreenCTM().inverse());
+      const wire=(node,action)=>{
+        node.onclick=e=>{e.stopPropagation();if(!e.detail&&!disabled()&&!drag)press(action);};
+        node.onkeydown=e=>{
+          if(disabled()||drag)return;
+          if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();press(action);}
+          if(day&&action==="toy"&&["ArrowRight","ArrowLeft","ArrowDown"].includes(e.key)){
+            e.preventDefault();placeToy(e.key==="ArrowRight"?"bed":e.key==="ArrowLeft"?"shelf":"");
+          }
         };
-      };
-      const update=bits=>{
-        placed=bits;r.floor=bits;save?.(bits);render();
-        if(tucked()&&!reduce&&blanket.animate){
-          const slide=[{transform:"none"},{transform:besideBed}];
-          for(const node of [layer,reset])node.animate(slide,{duration:360,easing:"ease-in-out"});
-          blanket.animate([{transform:"translate("+x+"px,"+(y+19)+"px) scale(1,.48)"},{transform:"translate("+x+"px,"+(y-2)+"px)"},{transform:"translate("+x+"px,"+y+"px)"}],{duration:570,easing:"ease-out"});
-        }
-        say(tucked()?whisper:hint());
-      };
-      activate(reset,()=>{
-        for(const node of [layer,reset,blanket])node.getAnimations?.().forEach(a=>a.cancel());
-        update(0);
-      });
-      const add=(art,bit,sx,sy,label)=>{
-        const hit=sv("rect",{x:-23,y:-25,width:46,height:50,rx:6,fill:"transparent",role:"button",tabindex:0,"aria-label":label,style:"touch-action:none;cursor:grab"},controls);
-        const item={art,hit,bit,sx,sy};
-        items.push(item);
-        const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(layer.getScreenCTM().inverse());
-        const onFloor=p=>p.y>=439&&p.y<=561&&p.x>=-8&&p.x<=368;
-        activate(hit,e=>{if(!e.detail&&!(placed&bit))update(placed|bit);});
-        hit.onpointerdown=e=>{
+        node.onpointerdown=e=>{
           if(disabled()||drag||e.button!==0||!e.isPrimary)return;
           e.stopPropagation();
-          drag={id:e.pointerId,item,start:point(e)};
-          hit.setPointerCapture(e.pointerId);
-          hit.style.cursor="grabbing";
-          halo.setAttribute("opacity",.65);
+          drag={id:e.pointerId,node,action,start:point(e),origin:action==="toy"?pos():[side,488],y:r.hidden?stored:Y};
+          node.setPointerCapture(e.pointerId);
+          node.style.cursor="grabbing";
         };
-        hit.onpointermove=e=>{
-          if(drag?.id!==e.pointerId||drag.item!==item)return;
+        node.onpointermove=e=>{
+          if(!drag||drag.id!==e.pointerId||drag.node!==node)return;
           const p=point(e),dx=p.x-drag.start.x,dy=p.y-drag.start.y;
           if(!drag.moved&&Math.hypot(dx,dy)<5)return;
           drag.moved=true;
-          art.setAttribute("transform",at(sx+dx,sy+dy)+" scale(1.09)");
-          halo.setAttribute("opacity",onFloor(p)?1:.55);
+          if(action==="slide"||(action==="toy"&&inside()&&!day)){
+            drag.slide=true;drag.y=clamp((r.hidden?stored:Y)+dy,stored,Y);
+            slide(drag.y);show(handle,false);
+          }else{
+            const piece=action==="toy"?pet:folded;
+            if(piece.parentNode!==loose)loose.appendChild(piece);
+            move(piece,drag.origin[0]+dx,drag.origin[1]+dy);
+          }
         };
-        hit.onpointerup=hit.onpointercancel=hit.onlostpointercapture=e=>{
-          if(drag?.id!==e.pointerId||drag.item!==item)return;
-          const moved=drag.moved;
-          drag=null;hit.style.cursor="grab";
-          if(e.type==="pointerup"&&!disabled()&&(!moved||onFloor(point(e)))){
-            update(placed|bit);
+        node.onpointerup=node.onpointercancel=node.onlostpointercapture=e=>{
+          if(!drag||drag.id!==e.pointerId||drag.node!==node)return;
+          const d=drag;drag=null;node.style.cursor="grab";
+          if(e.type!=="pointerup"||disabled()){render();return;}
+          if(!d.moved){press(action);return;}
+          const p=point(e);
+          if(d.slide){stow(d.y<(Y+stored)/2,d.y);return;}
+          const from=[d.origin[0]+p.x-d.start.x,d.origin[1]+p.y-d.start.y];
+          if(action==="toy"&&day&&p.y<400&&p.y>60&&p.x<102){placeToy("shelf",from);return;}
+          if(action==="toy"&&day&&p.x>=96&&p.x<=290&&p.y>=211&&p.y<435){placeToy("bed",from);return;}
+          if(Math.abs(p.x-X)<56&&p.y>=411&&p.y<512){
+            if(action==="toy"&&day)placeToy("",from);else tuck(action==="toy"?1:2,from);
           }else render();
         };
       };
-      if(hasToy)add(pet,1,32,378,"Put the "+r.toy+" on the floor pillow");
-      add(fold,2,hasToy?79:56,393,"Put the quilt on the floor pillow");
+      wire(tray,"slide");wire(blanket,"quilt");wire(animal,"toy");
+      if(!reduce)layer.style.transition="filter 1.4s ease";
+      const lightsOut=off=>{layer.style.filter=off?"brightness(.70) saturate(.72)":"none";};
+      const wake=()=>{
+        day=true;
+        const old=pos();
+        const n=Math.floor(Math.random()*9);
+        if(hasToy&&!r.hidden&&tucked()){
+          if(n===0)r.mood="slip";
+          if(n===1)r.mood="side";
+          if(n===2)r.spot="pillow";
+          if(n===3)r.spot="arms";
+        }
+        commit("",old);
+        if(!hasToy||r.hidden)return "";
+        const detail=r.spot==="arms"?"Will wakes up with the "+r.toy+" in his arms.":
+          r.spot==="pillow"?"Mike tucked the "+r.toy+" beside Will in the night.":
+          r.mood==="slip"?"The blanket’s slipped off the "+r.toy+".":
+          r.mood==="side"?"The "+r.toy+" has wriggled sideways.":
+          "The "+r.toy+" is right where you left it.";
+        return detail+" Drag it to the bed or shelf, or let it sleep.";
+      };
+      const dress=()=>{
+        if(!day||drag)return;
+        if(r.spot==="arms"||r.spot==="pillow")placeToy("bed");
+        else if(!r.hidden&&(!tucked()||r.mood==="slip")){
+          const old=pos();
+          r.floor=hasToy?3:2;r.mood="";
+          commit("",old);foldDown();
+        }
+      };
       render();
-      return {hint,lightsOut,remove:()=>{canvas.style.touchAction=previousTouch;controls.remove();layer.remove();}};
+      return {hint:floorHint,lightsOut,wake,dress,holding:()=>r.spot==="arms",
+        carpet:on=>{show(layer,!on);show(controls,!on);},
+        remove:()=>{clearTimeout(patTimer);canvas.style.touchAction=oldTouch;controls.remove();layer.remove();if(armL)cuddle.remove();}};
     };
     const sleepy=pose=>({
       a:{...pose.a,dy:5,eyes:"closed",mood:"dream",head:[4,4,11]},
@@ -24853,7 +25019,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const memory=beats(pick?.lines||[]);
     if(pick){
       const captions={
-        tucked:"A little face peeks out of the quilt on the floor.",
+        tucked:r.hidden?"A little fold of quilt peeks out from under the bed.":"A little face peeks out of the quilt.",
         nearby:"Will murmurs something about his "+r.toy+".",
         shirt:"Mike recognizes the collar of his favorite shirt.",
         shirtSleeves:"Will tucks his chin into the collar of Mike’s shirt.",
@@ -25566,7 +25732,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         ...talk.checkIn,
         ...gn.beats,
         ["n", "They slide down under the comforter until only their faces show. The covers begin to rise and fall.", { a: MR_SLEEP.a, b: MR_SLEEP.b, zz: true }],
-        ["n", "Asleep. The house ticks and the window glows faintly blue. They’ll stay like this until somebody taps the lamp.", { hearts: 1 }]
+        ["n", carried&&!carryNight.routine.hidden?"Fast asleep. You can slide the box under the bed before you wake them.":"Asleep. The house ticks and the window glows faintly blue. They’ll stay like this until somebody taps the lamp.", { hearts: 1 }]
       ], () => later(() => { if (asleep && !scene) nsShow(sh); }, 1500), true);                                      // once they're asleep: the "today" card
     };
     const mrGoodnightBeats = wx => {                                                                                   // the goodnight as beats: eyes close on each one's last line, hearts on the very last, a caption line before (a long day) and after
@@ -25582,13 +25748,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       return { beats };
     };
     const wakeUp = () => {
-      carried=false;floorBed?.remove();floorBed=null;
+      const greeting=carried?floorBed?.wake():"";
+      carried=false;
       const sweater=window.__ao3WillClothes.wake(plaid);
       const mikeSweater=window.__ao3WillClothes.mike.wake(knit);
       const alarmBeats=window.__ao3WillReady.alarm.wake();
       asleep = false; hkSleep.set(false); nLamp = 0; hkWhere.set("room");                                              // awake again, and in the room for the next while
       runBeats([
-        ["n", "The lamp clicks back on, warm amber. Two heads surface from under the comforter, squinting.", { reset: true, lamp: "base", zz: false, a: { mood: "o", look: -1 }, b: { mood: "o", look: 1 } }],
+        ["n", greeting||"The lamp clicks back on, warm amber. Two heads surface from under the comforter, squinting.", { reset: true, lamp: "base", zz: false, a: { mood: "o", look: -1,...(floorBed?.holding()?{L:[152,325],R:[170,326]}:{}) }, b: { mood: "o", look: 1 } }],
         ...alarmBeats,
         ["w", "…Mike? Is it morning?", { a: { mood: "calm", look: 1 } }],
         ["m", "I don’t know. It’s bright. Five more minutes?", { b: { mood: "smirk", look: -1 } }],
@@ -25711,8 +25878,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const ov = el("div", "position:absolute;inset:0;pointer-events:none;overflow:hidden;");
     // no grey box when tapping (phones highlight and try to select tap areas, especially on a double tap)
     svg.style.cssText += ";-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation";
-    if(carried)floorBed=bedding.floor(sv,A,gA,carryNight.routine,say,reduce,
-      {save:bits=>hkPj.rememberFloor(carryNight,bits),disabled:()=>scene||leaving||headingDown});
+    const nestRecord=carried?carryNight.routine:hkPj.daytimeBed("room");
+    if(bedding.present(nestRecord))floorBed=bedding.floor(sv,A,gA,nestRecord,say,reduce,{
+      room:"room",daytime:!carried,save:(r,day)=>day?hkPj.rememberDayBed("room",r):hkPj.rememberFloor(carryNight,r.floor),
+      armL,release:()=>setPose({a:{L:"lap",R:"lap"}}),disabled:()=>scene&&carried||leaving||headingDown
+    });
     if(floorBed||fromRoutine===true)bedding.fitFloor(field,wrap);
     svg.classList.add("ao3-notap");
     if (!document.getElementById("ao3-notap-css")) { const st = document.createElement("style"); st.id = "ao3-notap-css"; st.textContent = ".ao3-notap [role=button]:focus:not(:focus-visible){outline:none}"; document.head.appendChild(st); }
@@ -25737,7 +25907,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     };
     const setStage = st => {                                                                                            // "bed" or "carpet": where Will and Mike are (the other place is left empty)
       const toC = st === "carpet", wasC = stage === "carpet";
-      stage = st;
+      stage = st;floorBed?.carpet(toC);
       [FIG.a, FIG.b].forEach(F => { F.g1.style.display = F.g2.style.display = toC || (solo && F === FIG.b) ? "none" : ""; });
       carpetG.setAttribute("display", toC ? "" : "none"); cHit.style.display = toC ? "" : "none"; pileG.setAttribute("display", toC ? "none" : "");
       if (toC) {
@@ -25761,6 +25931,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const P = { a: null, b: null };
     const setPose = patch => {
       if ("pj" in patch) { setPj(patch.pj, hkPj.get()); patch = Object.assign({ a: {}, b: {} }, patch); }              // pajamas on or off (beat key `pj`): both figures are redrawn in the new clothes
+      if(patch.heave&&!asleep)floorBed?.dress();
       if (patch.unpile) showLumps(false);                                                                               // the shed sweaters leave the heap (`unpile: true`)
       if (patch.heave) heave();
       if (patch.toss) toss(patch.toss);
@@ -25935,7 +26106,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     hkSoundPill(pill, { refresh: () => { amb.refresh(); snd.refresh(); } });
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { close(); openHawkins(false); });
     document.body.appendChild(sh.back);
-    if(floorBed&&!asleep)say(floorBed.hint()+" Tap the lamp twice for lights out.");
+    if(floorBed&&carried)say(asleep?floorBed.hint()+" Tap the lamp to wake them.":floorBed.hint()+" Tap the lamp twice for lights out.");
     if(settling){
       if(!carried)say("They settle under the covers together. Tap the lamp for a soft glow, then again for lights out.");
       bedding.pullBack(wrap,svg,reduce);
@@ -30814,6 +30985,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const PS = { a: null, b: null };
     const setPose = patch => {
       if ("pj" in patch) { setPj(patch.pj, hkPj.get()); patch = Object.assign({ a: {}, b: {} }, patch); }
+      if(patch.heave&&!asleep)floorBed?.dress();
       if (patch.unpile) showLumps(false);
       if (patch.heave) heave();
       if (patch.toss) toss(patch.toss);
@@ -30920,7 +31092,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         ...talk.checkIn,
         ...goodnightBeats(HK_WX[hkWxGet()][0]),
         ["n", "They slide down under the comforter until only their faces show. The covers begin to rise and fall.", { a: WR_SLEEP.a, b: WR_SLEEP.b, zz: true }],
-        ["n", "Asleep. The pine walls tick as they cool. They’ll stay like this until somebody taps a lamp.", { hearts: 1 }]
+        ["n", carried&&!carryNight.routine.hidden?"Fast asleep. You can slide the basket under the bed before you wake them.":"Asleep. The pine walls tick as they cool. They’ll stay like this until somebody taps a lamp.", { hearts: 1 }]
       ], () => later(() => { if (asleep && !scene) nsShow(sh); }, 1500), true);   // once they're asleep: the "today" card
     };
     // after they wake and dress they go down the hall to the Byers' kitchen for breakfast, and you go with them (the kitchen plays its breakfast scene once)
@@ -30933,13 +31105,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       later(() => bfFade(sh, () => openByersKitchen()), reduce ? 200 : 2200);
     };
     const wakeUp = () => {
-      carried=false;floorBed?.remove();floorBed=null;
+      const greeting=carried?floorBed?.wake():"";
+      carried=false;
       const sweater=window.__ao3WillClothes.wake(plaid);
       const mikeSweater=window.__ao3WillClothes.mike.wake(knit);
       const alarmBeats=window.__ao3WillReady.alarm.wake();
       asleep = false; hkSleep.set(false); nLamp = 0; hkWhere.set("wills");
       runBeats([
-        ["n", "A lamp clicks back on, warm amber. Two heads surface from under the fish comforter, squinting.", { reset: true, lamp: "base", zz: false, a: { mood: "o", look: -1 }, b: { mood: "o", look: 1 } }],
+        ["n", greeting||"A lamp clicks back on, warm amber. Two heads surface from under the fish comforter, squinting.", { reset: true, lamp: "base", zz: false, a: { mood: "o", look: -1,...(floorBed?.holding()?{L:[152,325],R:[170,326]}:{}) }, b: { mood: "o", look: 1 } }],
         ...alarmBeats,
         ["w", "…Mike? Is it morning?", { a: { mood: "calm", look: 1 } }],
         ["m", "I think so. It’s bright. Five more minutes?", { b: { mood: "smirk", look: -1 } }],
@@ -31162,10 +31335,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     // no grey box when tapping (phones highlight and try to select tap areas, especially on a double tap)
     svg.style.cssText += ";-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation";
-    if(carried){
+    const nestRecord=carried?carryNight.routine:hkPj.daytimeBed("wills");
+    if(bedding.present(nestRecord)){
       const floorArt=sv("g",{});svg.insertBefore(floorArt,darkEl);
-      floorBed=bedding.floor(sv,floorArt,hg,carryNight.routine,say,reduce,
-        {save:bits=>hkPj.rememberFloor(carryNight,bits),disabled:()=>scene||leaving||headingDown});
+      floorBed=bedding.floor(sv,floorArt,hg,nestRecord,say,reduce,{
+        room:"wills",daytime:!carried,save:(r,day)=>day?hkPj.rememberDayBed("wills",r):hkPj.rememberFloor(carryNight,r.floor),
+        armL,release:()=>setPose({a:{L:"lap",R:"lap"}}),disabled:()=>scene&&carried||leaving||headingDown
+      });
     }
     if(floorBed||fromRoutine===true)bedding.fitFloor(field,wrap);
     svg.classList.add("ao3-notap");
@@ -31197,7 +31373,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     hkSoundPill(pill, { refresh: () => { amb.refresh(); snd.refresh(); } });
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
     document.body.appendChild(sh.back);
-    if(floorBed&&!asleep)say(floorBed.hint()+" Tap the lamp twice for lights out.");
+    if(floorBed&&carried)say(asleep?floorBed.hint()+" Tap the lamp to wake them.":floorBed.hint()+" Tap the lamp twice for lights out.");
     if(settling){
       if(!carried)say("They settle under the covers together. Tap the lamp for a soft glow, then again for lights out.");
       bedding.pullBack(wrap,svg,reduce);
