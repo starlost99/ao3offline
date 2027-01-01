@@ -47431,9 +47431,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       [true,"You jumped.","It was only a cat on the screen."],
       [false,"I adjusted.","Mike keeps his shoulder exactly where it is."]]}
   ];
-  const SNACKS=["Will holds the bucket. Mike claims this makes it shared property.",
-    "Mike drops a piece of popcorn. Then three more.",
-    "There’s one red licorice rope left. They each take an end."];
   // Date activities, as [will?, line, narration]. The hand lines keep the bucket where it is drawn, between them.
   const HANDS=[
     [false,"Is the bucket in your way?","Mike’s hand is already waiting beside it."],
@@ -47446,15 +47443,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     [true,"You hate the sour ones.","“I can suffer,” says Mike."],
     [true,"Last chocolate drop. Halves?","There is no clean way to halve it. Will tries anyway."],
     [false,"You take the red ones, I’ll take the green.","They swap one by one, very seriously."]];
-  // One list per film, in the same order as FILMS: a guess at the ending, then a verdict.
-  const GUESS=[
-    [[true,"I bet the comet takes them home.","The loser buys next week’s popcorn."],[false,"No way. The tape gives out first.","Mike offers a pinky to seal the bet."]],
-    [[false,"The dragon’s the good guy. Watch.","The loser buys next week’s popcorn."],[true,"Obviously. Look at its eyes.","“So we both win,” says Mike. “So we both go next week.”"]],
-    [[true,"It’s the farmer. It’s always the farmer.","The loser buys next week’s popcorn."],[false,"It’s the scarecrow. Bet you.","Will takes the bet without looking away."]]];
-  const RATE=[
-    [[false,"Nine out of ten. Points off for the tape.","Mike waits to hear Will’s score first next time."],[true,"Ten. I liked who I saw it with.","Mike goes very quiet."]],
-    [[true,"The wings were right.","Will sounds relieved."],[false,"Draw it for me anyway?","“I was already going to,” says Will."]],
-    [[false,"Not scary at all.","He has not moved his shoulder in an hour."],[true,"Then you can walk in front on the way home.","“Next to,” says Mike."]]];
+  // Per film, in FILMS order: three possible endings, and Mike's score out of five.
+  const ENDINGS=[["The comet takes them home","The tape gives out","They stay in space"],
+    ["The dragon is a friend","The torch goes out","The cleric saves the day"],
+    ["It was the farmer","It was the scarecrow","It was the cat"]];
+  const MIKE=[4,5,3];
   let film=null;   // what is on, kept until the page reloads
   let dateNight=false;
   const cream="#ffefc3",ink="#1b1423",gold="#ffcf78",red="#9b2f3f";
@@ -47464,7 +47457,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const {box,field,sub,caption,pill,close,later}=sh,{sv,anim,rnd}=sh.kit;
     const reduce=!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if(film===null)film=Math.floor(Math.random()*FILMS.length);
-    let here=hkWhere.here("cinema"),can=hkWhere.canVisitShops(),leaving=false,line=0,snack=0;
+    let here=hkWhere.here("cinema"),can=hkWhere.canVisitShops(),leaving=false,line=0;
     const amb=hkAmbience({owner:sh.back,muffled:inside,level:inside?.2:.4});
     const cleanup=[];
     sh.onClose=()=>{leaving=true;cleanup.forEach(fn=>fn());amb.stop();};
@@ -47504,6 +47497,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       P(g,"M-18 -34H18L13 0H-13Z",cream,ink,1.5);
       for(const a of [-11,0,11])P(g,`M${a-3} -33H${a+3}L${a*.72+2} -1H${a*.72-2}Z`,red);
       for(let i=0;i<16;i++)O(g,-17+rnd("pc"+i)*34,-36-rnd("pd"+i)*9,5,4.5,i%3?"#ffe7a3":"#fff6d6");
+      return g;
     }
 
     let environment=()=>{},lightUp=()=>{},talk=null;
@@ -47781,6 +47775,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       };
       row(196,.5,3);row(219,.62,3);row(250,.76,2);
       const faces=[];
+      let kernels=[];
       if(here){
         // their row: the same seats as the rest of the house, six across, the boys in the middle two
         row(302,.96,2.5);
@@ -47818,7 +47813,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           // inside hand on the popcorn, outside hand resting on a knee
           for(const j of [-1,1])kit.drawArm(hands,key,j<0,j===d?[j*18,44]:[j*13,50],0,0,0,null,j===d?[j*28,30]:[j*27,29]);
         }
-        popcorn(svg,180,365,.8);   // on the armrest between them
+        const bucket=popcorn(svg,180,365,.8);   // on the armrest between them
+        kernels=[...bucket.querySelectorAll("ellipse")];
         // their inside hands again, on top, so they are both holding the bucket
         O(svg,169,351,3.9,3.9,"#ecc6a6").setAttribute("stroke","#b98f72");
         O(svg,191,349,3.9,3.9,"#eec4a2").setAttribute("stroke","#b98f72");
@@ -47882,7 +47878,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         film=(film+1)%FILMS.length;line=0;restart.forEach(fn=>fn());faces.forEach(f=>f(false));lightUp();
         say("The reel changes. Now showing: "+FILMS[film].title+".");
       };
-      const munch=()=>say(SNACKS[snack++%SNACKS.length]);
       const leave=()=>go(()=>scene(false));
       hit(svg,128,54,104,66,"Projection booth",nextFilm);
       hit(svg,114,479,132,64,"Programme card, change the film",nextFilm);
@@ -47896,7 +47891,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           room.speak(will?153:207,will?255:248,text,note+"   ›",talk);
         };
         hit(svg,126,256,108,162,"Listen to Will and Mike",talk);
-        hit(svg,164,324,32,42,"Popcorn",munch);
         // each activity keeps its own place and carries on when the bubble is tapped
         const activity=lines=>{
           let i=0;
@@ -47908,17 +47902,109 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           restart.push(()=>{i=0;});
           return next;
         };
-        const hands=activity(()=>HANDS);
+        const hands=activity(()=>HANDS),candyTalk=activity(()=>CANDY);
+        const load=(k,d)=>{try{return JSON.parse(ctx.storage.getItem("ao3-hawk-"+k))??d;}catch{return d;}};
+        const save=(k,v)=>{try{if(!ctx.preview)ctx.storage.setItem("ao3-hawk-"+k,JSON.stringify(v));}catch{}};
+        const loose=G();loose.setAttribute("pointer-events","none");
+        let eaten=0,sweets=0,timer=0,panel=null;
+        const closePanel=()=>{clearTimeout(timer);panel?.remove();panel=null;frame.style.touchAction="manipulation";};
+        restart.push(closePanel);cleanup.push(()=>clearTimeout(timer));
+        const openPanel=title=>{
+          closePanel();room.clear();panel=G();
+          R(panel,30,150,300,190,ink,12);R(panel,34,154,292,182,cream,9);
+          T(panel,180,178,title,13,red);
+          T(panel,308,176,"✕",16,ink);hit(panel,292,158,32,28,"Close",closePanel);
+          return panel;
+        };
+        // popcorn: every piece eaten or thrown leaves the bucket, and thrown ones stay where they land
+        const take=()=>{
+          if(eaten>=kernels.length){say("Only kernels left. Tap refill.");return false;}
+          kernels[eaten++].setAttribute("display","none");return true;
+        };
+        const toss=()=>{
+          if(!take())return;
+          const k=O(loose,180,335,5,4.5,"#fff0bd"),dx=(Math.random()-.5)*220,dy=40+Math.random()*90;
+          const end=`translate(${dx}px,${dy}px)`;
+          if(reduce||!k.animate)k.style.transform=end;
+          else k.animate([{transform:"translate(0px,0px)"},{transform:`translate(${dx*.5}px,-130px)`},{transform:end}],{duration:850,easing:"ease-in-out",fill:"forwards"});
+          say(["A perfect arc through the projector beam.","It bounces off a seat. Nobody saw that.","Mike tries to catch it and misses."][eaten%3]);
+        };
+        const refill=()=>{eaten=sweets=0;kernels.forEach(k=>k.removeAttribute("display"));loose.replaceChildren();say("Bucket full again, floor swept, candy cleared.");};
+        const candy=()=>{
+          const n=sweets++%12;
+          O(loose,124+n*10,466,4.5,4,["#d9485f","#5aa66b","#e8b13c","#7a5ab8"][n%4]).setAttribute("stroke",ink);
+          candyTalk();
+        };
+        const guess=()=>{
+          const f=film,g=openPanel("How does it end?");
+          ENDINGS[f].forEach((text,i)=>{
+            const y=192+i*44;
+            R(g,52,y,256,34,red,8);T(g,180,y+22,text,12);
+            hit(g,52,y,256,34,text,()=>{
+              openPanel("The credits are rolling…");T(panel,180,250,"You picked: "+text,12,ink);
+              timer=setTimeout(()=>{
+                const end=Math.floor(Math.random()*3),won=end===i,score=load("score",{won:0,played:0});
+                score.played++;if(won)score.won++;save("score",score);
+                closePanel();say(`${ENDINGS[f][end]}! ${won?"You called it.":"Not this time."} Right ${score.won} of ${score.played}.`);
+              },1800);
+            });
+          });
+        };
+        const rate=()=>{
+          const f=film,g=openPanel("Your stars for tonight"),all=load("stars",{});
+          const stars=[1,2,3,4,5].map(n=>{
+            const star=T(g,60+n*40,250,"★",34,"#b9a98a");
+            hit(g,40+n*40,220,40,42,n+" stars",()=>{all[f]=n;save("stars",all);paint();});
+            return star;
+          });
+          const note=T(g,180,300,"",12,ink);
+          const paint=()=>{
+            const mine=all[f]||0;
+            stars.forEach((st,i)=>st.setAttribute("fill",i<mine?"#d99a2b":"#b9a98a"));
+            note.textContent=mine?`Mike gave it ${MIKE[f]}. ${mine===MIKE[f]?"A perfect match.":"Time to argue."}`:"Tap a star.";
+          };
+          paint();
+        };
+        // a doodle on the back of the ticket, kept between visits and propped on the rail
+        let art=load("art",[]);
+        const mini=at(svg,128,434);
+        const line=(g,d)=>L(g,d,"#33406e",2);
+        const showMini=()=>{
+          mini.replaceChildren();if(!art.length)return;
+          R(mini,0,0,40,25,"#f6dfb0",2);
+          const g=G(mini,"scale(.16)");art.forEach(d=>line(g,d).setAttribute("stroke-width",7));
+        };
+        showMini();
+        const draw=()=>{
+          const g=openPanel("Draw on your ticket stub");
+          const paper=R(g,55,188,250,120,"#f6dfb0",6),ink2=G(g,"translate(55 188)");
+          ink2.setAttribute("pointer-events","none");art.forEach(d=>line(ink2,d));
+          let stroke=null,d="";
+          const point=e=>{
+            const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(ink2.getScreenCTM().inverse());
+            return Math.round(Math.max(0,Math.min(250,q.x)))+" "+Math.round(Math.max(0,Math.min(120,q.y)));
+          };
+          frame.style.touchAction="none";paper.style.cursor="crosshair";
+          paper.addEventListener("pointerdown",e=>{e.preventDefault();paper.setPointerCapture?.(e.pointerId);const at0=point(e);d=`M${at0}L${at0}`;stroke=line(ink2,d);});
+          paper.addEventListener("pointermove",e=>{if(stroke){d+="L"+point(e);stroke.setAttribute("d",d);}});
+          const stop=()=>{if(!stroke)return;stroke=null;art=[...art,d].slice(-60);save("art",art);showMini();};
+          paper.addEventListener("pointerup",stop);paper.addEventListener("pointercancel",stop);
+          T(g,180,327,"clear",12,red);hit(g,150,312,60,22,"Clear the drawing",()=>{art=[];save("art",art);ink2.replaceChildren();showMini();});
+        };
+        hit(svg,164,324,32,36,"Throw a piece of popcorn",toss);
+        hit(svg,128,430,40,30,"Your ticket doodle",draw);
         pill("talk ▸","Listen to them whisper",talk);
         pill("🤝 hold hands","Hold hands behind the popcorn",hands);
-        pill("🍬 candy","Share the candy",activity(()=>CANDY));
-        pill("🔮 guess","Guess the ending",activity(()=>GUESS[film]));
-        pill("⭐ rate it","Rate the film together",activity(()=>RATE[film]));
+        pill("🍿 throw","Throw popcorn",toss);
+        pill("🍬 candy","Share a candy",candy);
+        pill("🔮 guess","Guess the ending",guess);
+        pill("⭐ rate it","Rate the film",rate);
+        pill("✎ doodle","Draw on your ticket stub",draw);
+        pill("↻ refill","Refill the popcorn and sweep up",refill);
         pill("💞 date night","Turn the date night mood on or off",()=>{
           dateNight=!dateNight;setMood();
           say(dateNight?"The house lights sink to rose. Neither of them calls it a date out loud. It is one.":"The ordinary dark comes back. They stay just as close.");
         });
-        pill("🍿 popcorn","Share the popcorn",munch);
       }else{
         if(can)pill("✦ call them here","Invite Will and Mike to The Hawk",()=>{
           if(leaving||!hkWhere.canVisitShops())return;
