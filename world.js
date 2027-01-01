@@ -47434,7 +47434,29 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   const SNACKS=["Will holds the bucket. Mike claims this makes it shared property.",
     "Mike drops a piece of popcorn. Then three more.",
     "There’s one red licorice rope left. They each take an end."];
+  // Date activities, as [will?, line, narration]. The hand lines keep the bucket where it is drawn, between them.
+  const HANDS=[
+    [false,"Is the bucket in your way?","Mike’s hand is already waiting beside it."],
+    [true,"Leave it. Just come around this side.","Will’s little finger hooks around Mike’s, tucked behind the bucket."],
+    [false,"Your hands are cold.","Mike laces their fingers together."],
+    [true,"You can’t reach the popcorn like this.","“Worth it,” says Mike."],
+    [false,"Careful, careful…","The bucket wobbles. Two free hands catch it. The other two stay exactly where they are."]];
+  const CANDY=[
+    [false,"I got the sour ones. You like the sour ones.","Mike has been saving them since the ticket booth."],
+    [true,"You hate the sour ones.","“I can suffer,” says Mike."],
+    [true,"Last chocolate drop. Halves?","There is no clean way to halve it. Will tries anyway."],
+    [false,"You take the red ones, I’ll take the green.","They swap one by one, very seriously."]];
+  // One list per film, in the same order as FILMS: a guess at the ending, then a verdict.
+  const GUESS=[
+    [[true,"I bet the comet takes them home.","The loser buys next week’s popcorn."],[false,"No way. The tape gives out first.","Mike offers a pinky to seal the bet."]],
+    [[false,"The dragon’s the good guy. Watch.","The loser buys next week’s popcorn."],[true,"Obviously. Look at its eyes.","“So we both win,” says Mike. “So we both go next week.”"]],
+    [[true,"It’s the farmer. It’s always the farmer.","The loser buys next week’s popcorn."],[false,"It’s the scarecrow. Bet you.","Will takes the bet without looking away."]]];
+  const RATE=[
+    [[false,"Nine out of ten. Points off for the tape.","Mike waits to hear Will’s score first next time."],[true,"Ten. I liked who I saw it with.","Mike goes very quiet."]],
+    [[true,"The wings were right.","Will sounds relieved."],[false,"Draw it for me anyway?","“I was already going to,” says Will."]],
+    [[false,"Not scary at all.","He has not moved his shoulder in an hour."],[true,"Then you can walk in front on the way home.","“Next to,” says Mike."]]];
   let film=null;   // what is on, kept until the page reloads
+  let dateNight=false;
   const cream="#ffefc3",ink="#1b1423",gold="#ffcf78",red="#9b2f3f";
 
   function scene(inside){
@@ -47753,8 +47775,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         R(g,-8,5,16,7,brass,2);
         for(const a of [-31,23]){R(g,a,34,8,34,wood,3);R(g,a-1,31,10,6,brass,3);}
       };
-      const row=(y,s,half,gap=0)=>{
-        for(let i=-half;i<=half;i++)if(Math.abs(i)>=gap)seat(180+i*57*s,y-i*i*1.1*s,s);
+      const row=(y,s,half)=>{
+        for(let i=-half;i<=half;i++)seat(180+i*57*s,y-i*i*1.1*s,s);
         R(svg,-96,y+56*s,552,8*s,"#0f081666");
       };
       row(196,.5,3);row(219,.62,3);row(250,.76,2);
@@ -47812,8 +47834,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const wash=G();wash.setAttribute("opacity",.07);wash.setAttribute("pointer-events","none");
       const glow=R(wash,-96,190,552,270,FILMS[film].light);
       anim(glow,"animation:hkFlicker 2.3s ease-in-out infinite;");
+      // date night: a rose dim with little hearts drifting above the middle row
+      const mood=G();mood.setAttribute("pointer-events","none");
+      R(mood,-96,0,552,550,"#4a0f2c").setAttribute("opacity",.22);
+      O(mood,180,300,120,110,honey).setAttribute("opacity",.45);
+      for(let i=0;i<9;i++){
+        const h=G(mood,`translate(${112+rnd("hx"+i)*136} ${158+rnd("hy"+i)*70}) scale(${.6+rnd("hs"+i)*.6})`);
+        anim(P(h,"M0 5C-9 -1 -7 -9 0 -4C7 -9 9 -1 0 5Z","#ff8fa8"),`animation:hkTwinkle ${2.4+rnd("ht"+i)*2.5}s ease-in-out infinite;`);
+      }
+      const setMood=()=>mood.setAttribute("display",dateNight?"inline":"none");
+      setMood();
       // front row, popcorn, vignette
-      row(368,1.18,3,here?2:0);
+      row(408,1.18,3);   // low enough to leave legroom for the row behind, occupied or not
       R(svg,-96,0,552,550,shade).setAttribute("pointer-events","none");
       // the front rail: ticket stubs, the programme card, drinks
       R(svg,-96,470,552,80,wood);
@@ -47845,8 +47877,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         beam.setAttribute("fill",f.light);lens.setAttribute("fill",f.light);glow.setAttribute("fill",f.light);
       };
       lightUp();
+      const restart=[];
       const nextFilm=()=>{
-        film=(film+1)%FILMS.length;line=0;faces.forEach(f=>f(false));lightUp();
+        film=(film+1)%FILMS.length;line=0;restart.forEach(fn=>fn());faces.forEach(f=>f(false));lightUp();
         say("The reel changes. Now showing: "+FILMS[film].title+".");
       };
       const munch=()=>say(SNACKS[snack++%SNACKS.length]);
@@ -47864,7 +47897,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         };
         hit(svg,126,256,108,162,"Listen to Will and Mike",talk);
         hit(svg,164,324,32,42,"Popcorn",munch);
+        // each activity keeps its own place and carries on when the bubble is tapped
+        const activity=lines=>{
+          let i=0;
+          const next=()=>{
+            const list=lines(),[will,text,note]=list[i++%list.length];
+            faces.forEach((f,k)=>f(will?k===0:k===1));
+            room.speak(will?153:207,will?255:248,text,note+"   ›",next);
+          };
+          restart.push(()=>{i=0;});
+          return next;
+        };
+        const hands=activity(()=>HANDS);
         pill("talk ▸","Listen to them whisper",talk);
+        pill("🤝 hold hands","Hold hands behind the popcorn",hands);
+        pill("🍬 candy","Share the candy",activity(()=>CANDY));
+        pill("🔮 guess","Guess the ending",activity(()=>GUESS[film]));
+        pill("⭐ rate it","Rate the film together",activity(()=>RATE[film]));
+        pill("💞 date night","Turn the date night mood on or off",()=>{
+          dateNight=!dateNight;setMood();
+          say(dateNight?"The house lights sink to rose. Neither of them calls it a date out loud. It is one.":"The ordinary dark comes back. They stay just as close.");
+        });
         pill("🍿 popcorn","Share the popcorn",munch);
       }else{
         if(can)pill("✦ call them here","Invite Will and Mike to The Hawk",()=>{
