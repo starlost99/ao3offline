@@ -14625,63 +14625,78 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
       llHit.addEventListener("click", () => { close(); openLoversLake(); });
     }
 
-    // Family Video, across Water Street from the general store.
-    {
-      solids.push([205,113,72,60]);
-      const door=sv("g",{role:"button",tabindex:0,"aria-label":"Visit Family Video",style:"cursor:pointer"},svg);
-      const rect=(x,y,width,height,fill)=>sv("rect",{x,y,width,height,fill},door);
-      rect(215,130,52,24,"#a3573d");rect(212,126,58,4,"#352133");
-      rect(218,139,46,15,"#263944");rect(238,140,7,14,"#7ab69a");
-      for(const x of [221,248]){rect(x,141,13,10,"#c78552");litRect(x+1,142,11,8,.85,7);}
-      rect(211,132,60,6,"#207258");rect(211,137,60,1,"#e9c669");
-      rect(224,123,34,11,"#135748");
-      sv("path",{d:"M229 125H253V132H229ZM239 126V131L244 128Z","fill-rule":"evenodd",fill:"#f1cb73"},door);
-      anim(sv("ellipse",{cx:241,cy:139,rx:36,ry:20,stroke:"#ffd98a",fill:"none","stroke-width":1.2,"stroke-dasharray":"3 4"},door),"animation:hkPulse 2.8s ease-in-out infinite;");
-      label("Family Video",241,166,"#ffe3a0");
-      rect(206,118,70,50,"transparent");
-      const enter=()=>{close();world.openFamilyVideo();};
+    // Each shop has its own skyline. The dotted rings follow the map's other walk-in locations.
+    function shopFront(name,route,cx,cy,rx,ry,labelY,draw){
+      const x=cx-rx-2,y=cy-ry,w=2*rx+4,h=labelY+3-y;
+      solids.push([x,y,w,h]);
+      const door=sv("g",{role:"button",tabindex:0,"aria-label":"Visit "+name,style:"cursor:pointer"},svg);
+      const g=sv("g",{transform:"translate("+cx+" "+cy+")","stroke-linejoin":"round","stroke-linecap":"round"},door);
+      const box=(x,y,width,height,fill,rx=0)=>sv("rect",{x,y,width,height,fill,rx},g);
+      const path=(d,fill,stroke="none",width=.8)=>sv("path",{d,fill,stroke,"stroke-width":width},g);
+      const dot=(cx,cy,r,fill)=>sv("circle",{cx,cy,r,fill},g);
+      const pane=(x,y,w,h)=>{
+        box(x,y,w,h,"#bc9785",.4);
+        lits.push(p=>sv("rect",{x:x+cx,y:y+cy,width:w,height:h,fill:"#ffd8a1",opacity:.78,rx:.4},p));
+      };
+      sv("ellipse",{cy:ry-4,rx:rx-5,ry:3,fill:"#0f1226",opacity:.45},g);
+      draw(box,path,dot,pane);
+      anim(sv("ellipse",{cx,cy,rx,ry,stroke:"#ffd98a",fill:"none","stroke-width":1.1,"stroke-dasharray":"3 4"},door),"animation:hkPulse 2.8s ease-in-out infinite;");
+      label(name,cx,labelY,"#ffe3bd");
+      sv("rect",{x,y,width:w,height:h,fill:"transparent"},door);
+      const enter=()=>{close();world[route]();};
       door.addEventListener("click",enter);
       door.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();enter();}};
     }
-    // Palace Arcade, on Main Street opposite the cinema.
-    {
-      solids.push([84,182,80,54]);
-      const door=sv("g", {role:"button",tabindex:0,"aria-label":"Visit Palace Arcade",style:"cursor:pointer"},svg);
-      const box=(x,y,width,height,fill)=>sv("rect",{x,y,width,height,fill},door);
-      box(96,196,54,24,"#843d3e");box(94,194,58,4,"#331e37");
-      box(100,204,46,16,"#1b243a");box(118,205,10,15,"#5daaaa");
-      for(const x of [103,131]){
-        box(x,207,12,10,"#486780");litRect(x+2,208,8,2,.95,6);
+    // A low mid-century rental shop and a freestanding cassette sign.
+    shopFront("Family Video","openFamilyVideo",241,135,39,23,166,(b,p,o,win)=>{
+      b(-22,-4,49,18,"#78928e");b(-20,0,45,14,"#2e4653");
+      for(let x=-18;x<=8;x+=7)win(x,2,6,9);
+      b(13,1,9,13,"#afc6af");b(14,2,7,8,"#324a57");
+      p("M-25 -9L30 -4V0L-25 -4Z","#b1c7b9");
+      p("M-25 -9L30 -4","none","#f2deba",1.3);
+      b(-28,-11,2,25,"#b59a85");b(-30,13,7,1.3,"#806f77");
+      const tape=b(-32,-13,22,12,"#344654",2);tape.setAttribute("stroke","#a3c6b6");
+      b(-29,-10,16,5.5,"#aecbbd",2.4);
+      for(const x of [-26,-16])o(x,-7.2,1.65,"#314052");
+      p("M-23 -3L-19 -3","none","#edccac",1);
+      for(let i=0;i<3;i++)p("M"+(3+5*i)+" -5l4 -3 -4 -3Z",["#7b9b9d","#afc6b8","#e2bd9a"][i]);
+    });
+    // The arcade's backlit arch and narrow stepped tower.
+    shopFront("Palace Arcade","openArcade",123,204,36,20,232,(b,p,o)=>{
+      b(-21,-3,42,18,"#584366",1);b(-17,-8,34,21,"#745978");
+      b(-12,-12,24,16,"#95718b");b(-8,-16,16,15,"#5b456c");
+      for(const d of [-1,1]){
+        for(let i=0;i<3;i++)b(d*(13+i*3)-.6,2,1.2,11,"#c49fb5");
+        b(d*10-.5,-10,1,7,"#efd1c1");
       }
-      box(93,201,60,4,"#d96951");box(93,201,60,1,"#ffcf83");
-      box(108,190,30,12,"#352037");
-      sv("path",{d:"M113 192L117 196L123 189L129 196L133 192L130 199H116Z",fill:"#ffcc69"},door);
-      label("Palace Arcade",123,230,"#ffe3a0");
-      anim(sv("ellipse",{cx:123,cy:205,rx:38,ry:19,fill:"none",stroke:"#ffd98a","stroke-width":1.2,"stroke-dasharray":"3 4"},door),"animation:hkPulse 2.8s ease-in-out infinite;");
-      box(86,184,76,49,"transparent");
-      const enter=()=>{close();world.openArcade();};
-      door.addEventListener("click",enter);
-      door.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();enter();}};
-    }
+      p("M-9 15V7A9 9 0 0 1 9 7V15","#261e42","#e1a6be",1.4);
+      b(-5,6,10,9,"#866f9e",1);b(-.6,6,1.2,9,"#372c50");
+      p("M-24 -2L0 -6L24 -2V2L0 -1L-24 2Z","#382e50","#c995b5",1);
+      for(let i=-5;i<=5;i++)o(i*4,-3.3+Math.abs(i)*.56,.74,"#ffe4bf");
+      p("M-5 -12L-2 -10L0 -14L2 -10L5 -12L4 -7H-4Z","#edc8aa");
+      for(const d of [-1,1])p("M"+(d*26)+" -10l1 3 2 1 -2 1 -1 3 -1 -3 -2 -1 2 -1Z","#e2b8d7");
+    });
+    // The grocery occupies a two-storey brick corner with a canvas awning.
+    shopFront("Melvald’s General Store","openMelvalds",225,204,40,20,232,(b,p,o,win)=>{
+      b(-22,-14,44,29,"#966357");b(-21,-12,2,25,"#be8975");b(19,-12,2,25,"#be8975");
+      b(-24,-15,48,2,"#e1baa0");b(-23,-12,46,1,"#613f44");
+      for(const x of [-15,-7,7,15]){
+        b(x-3,-10,6,7,"#603f44");win(x-2,-9,4,5);b(x-3,-4.5,6,1,"#d4ab8d");
+      }
+      b(-20,0,40,15,"#415450");
+      for(const x of [-17,-11,6,12])win(x,4,5,8);
+      b(-4,3,8,12,"#b28870");b(-3,4,6,7,"#394a49");o(2,12, .65,"#f1d8ac");
+      for(let j=0;j<13;j++){
+        const x=-22.75+j*3.5,c=j%2?"#ead8b8":"#819786";
+        b(x,-1,3.55,3,c);o(x+1.75,2,1.75,c);
+      }
+      for(const d of [-1,1]){
+        b(d*24-2,11,4,4,"#bf8469");o(d*24,9,3,"#587461");o(d*24-1,8,1.6,"#91a184");
+      }
+      b(-16,14,32,1.5,"#c1a08a");
+    });
     // the town
     building(100, 142, 62, 17, "#7a3a30", "#2a2236", "Middle school");
-    {
-      solids.push([182,181,86,54]);
-      const door=sv("g",{role:"button",tabindex:0,"aria-label":"Visit Melvald’s General Store",style:"cursor:pointer"},svg);
-      const rect=(x,y,width,height,fill)=>sv("rect",{x,y,width,height,fill},door);
-      rect(193,191,64,28,"#954e3b");rect(190,188,70,4,"#582e31");
-      rect(196,200,58,19,"#17474a");rect(220,204,10,15,"#a86a41");
-      for(const x of [198,232])for(let i=0;i<3;i++){rect(x+7*i,205,6,10,"#d18b53");litRect(x+7*i,205,6,10,.88,7);}
-      for(let j=0;j<17;j++)rect(191+j*4,198,4,6,j%2?"#ffe3ae":"#c3423b");
-      rect(207,187,36,11,"#255454");
-      sv("text",{x:225,y:195,"text-anchor":"middle",fill:"#ffe697","font-family":"Georgia,serif","font-weight":"bold","font-size":7},door).textContent="M";
-      anim(sv("ellipse",{cx:225,cy:203,rx:41,ry:20,fill:"none",stroke:"#ffd98a","stroke-width":1.2,"stroke-dasharray":"3 4"},door),"animation:hkPulse 2.8s ease-in-out infinite;");
-      label("Melvald’s General Store",225,231,"#ffe3a0");
-      rect(183,182,84,51,"transparent");
-      const enter=()=>{close();world.openMelvalds();};
-      door.addEventListener("click",enter);
-      door.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();enter();}};
-    }
     building(130, 248, 44, 32, "#5a2a28", "#2a2236", "The Hawk");
     litRect(138, 262, 28, 4, 0.95, 16);                                   // the marquee
     building(222, 250, 54, 30, "#8a3a3a", "#2f2540", "Town hall", { pitch: 9 });
@@ -32496,7 +32511,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     ["The bell gives two quick rings. Will heads straight for the candy jars.","You know what I’m getting?","Cherry. You always save me the red ones.","I thought you hadn’t noticed."],
     ["Mike comes in with a shopping list written on his wrist.","Does that say soap or soup?","Which one did you run out of?","I was hoping you’d know."],
     ["Will finds a pencil behind Mike’s ear. He’s been looking for it all afternoon.","Was that there the whole time?","You made me check both my pockets.","You looked really cute doing it."],
-    ["Joyce waves from the stockroom. The boys lean against the counter.","Mom says we can take the long way home.","How long?","Till the streetlights come on."],
+    ["Joyce waves from the stockroom. The boys pause in the aisle.","Mom says we can take the long way home.","How long?","Till the streetlights come on."],
     ["Their hands meet in a bin of loose marbles.","You can have the blue one.","I wasn’t reaching for the marble.","Oh. Okay. Here."]
   ];
   let last=-1;
@@ -32507,10 +32522,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const amb=hkAmbience({owner:sh.back,muffled:true,level:.34}),cleanup=[];
     sh.back.addEventListener("pointerdown",()=>amb.poke(),{passive:true});
     let here,free,season,skyKey,closed=false,seq=[],idx=0,timer,auto=true,mode="counter",menuOpen=false;
-    const ink="#402332",cream="#ffefc9",teal="#215052",gold="#ffcf78",red="#ad3e39",oak="#8a4932";
-    box.style.background="#271822";
+    const ink="#46313b",cream="#f7ead4",teal="#42615d",gold="#e9c399",red="#985963",oak="#85584a";
+    box.style.background="#302531";
     field.style.cssText+=";overflow:hidden;container-type:size";
-    const frame=el("div","position:absolute;inset:0;max-width:100cqh;max-height:184cqw;margin:auto;overflow:hidden;background:#422433");
+    const frame=el("div","position:absolute;inset:0;container-type:size;max-width:100cqh;max-height:184cqw;margin:auto;overflow:hidden;background:#422433");
     field.appendChild(frame);
     const svg=sv("svg",{viewBox:"-90 0 540 540",preserveAspectRatio:"xMidYMid slice","stroke-linejoin":"round","stroke-linecap":"round"},frame);
     svg.style.cssText="display:block;width:100%;height:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent";
@@ -32539,10 +32554,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     };
     const glow=gradient("gold",[["#ffe59c",.62],["#ffbd55",.18],["#ffab40",0]],true);
     const wall=gradient("wall",[["#301e26"],["#8b4e31"],["#63312b"]]);
-    const wood=gradient("wood",[["#c07b4a"],["#9f5536"],["#753826"]]);
+    const wood=gradient("wood",[["#b68663"],["#996751"],["#805446"]]);
     const glass=gradient("glass",[["#f2fff9",.31],["#d7f6ec",.04],["#8cc6c6",.33]]);
     const shadow=gradient("shade",[["#241020",0],["#1e0f21",.38]]);
-    const stock=["#b34c37","#d8993f","#487a71","#cb7740","#6684a1","#a64943","#d0aa72"];
+    const stock=["#a1665d","#bb9066","#63837a","#b97e60","#818c9d","#9a6165","#c9ae89"];
     const pick=a=>a[Math.floor(Math.random()*a.length)];
     function bottle(p,x,y,s,c,label){
       const b=G(p,x,y,s);
@@ -32556,12 +32571,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       R(b,-10,-13,17,2,cream);R(b,-10,11,17,2,cream);
       O(b,-1,0,7,8,"#f9d690");T(b,-1,1.8,["OATS","TEA","SOAP","CORN","RICE"][i%5],4,ink,true);
     }
-    R(svg,-92,0,544,540,wall);
-    const view=G(svg);
+    const closeup=G(svg);
+    R(closeup,-92,0,544,540,wall);
+    const closeWindow=G(closeup);
     const panes=sv("clipPath",{id:"mel-panes"},defs);
     R(panes,79,63,202,140,teal);
-    view.setAttribute("clip-path","url(#mel-panes)");
-    const windowScene=()=>{
+    closeWindow.setAttribute("clip-path","url(#mel-panes)");
+    const windowScene=(view=closeWindow)=>{
       view.replaceChildren();
       const t=hkTimeGet(),kind=HK_WX[hkWxGet()][0],night=t===0,wet=["rain","storm"].includes(kind),snow=kind==="snow";
       R(view,74,45,214,238,["#1b2546","#bb6b6b","#787eb5","#95c7ce"][t]);
@@ -32575,7 +32591,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       for(const x of [91,263]){
         L(view,"M"+x+" 206v-95m0 29l-15 -27m15 17l15 -25","#482e35",4);
-        if(season!=="winter")for(let i=0;i<20;i++)O(view,x+Math.sin(i*3)*18,101+Math.sin(i*9)*20,12,12,["autumn","halloween"].includes(season)?["#c46332","#e6a439"][i%2]:["#719454","#51836a"][i%2]);
+        if(season!=="winter")for(let i=0;i<20;i++)O(view,x+Math.sin(i*3)*18,101+Math.sin(i*9)*20,12,12,["autumn","halloween"].includes(season)?["#b47351","#c19054"][i%2]:["#719454","#51836a"][i%2]);
       }
       R(view,74,45,214,225,wet||night?"#18204366":kind==="fog"?"#eee1dc99":"#fdf2d021");
       if(wet||snow||kind==="leaves"){
@@ -32588,35 +32604,35 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if(!reduce)anim(drops,"animation:"+(wet?"hkRain 1s":"hkFall 5s")+" linear infinite");
       }
     };
-    for(let i=0;i<17;i++){const x=78+12*i,c=i%2?"#af4234":"#f3d09b";R(svg,x,42,12,41,c);O(svg,x+6,82,6,6,c);}
-    P(svg,"M94 205L172 83H193L115 205ZM224 202L269 132V149L237 202Z","#fff9e71a");
-    for(const x of [81,138,222,279]){R(svg,x-3,72,6,169,"#512d29");R(svg,x-3,76,1.5,160,"#d28e4f");}
-    R(svg,78,153,206,6,"#60382e");R(svg,78,201,206,96,"#6b392c");R(svg,78,201,206,4,"#e39853");
+    for(let i=0;i<17;i++){const x=78+12*i,c=i%2?"#879681":"#ebdac0";R(closeup,x,42,12,41,c);O(closeup,x+6,82,6,6,c);}
+    P(closeup,"M94 205L172 83H193L115 205ZM224 202L269 132V149L237 202Z","#fff9e71a");
+    for(const x of [81,138,222,279]){R(closeup,x-3,72,6,169,"#512d29");R(closeup,x-3,76,1.5,160,"#d28e4f");}
+    R(closeup,78,153,206,6,"#60382e");R(closeup,78,201,206,96,"#6b392c");R(closeup,78,201,206,4,"#e39853");
     for(const x of [-92,277]){
-      const shelf=G(svg,x,46);
-      R(shelf,0,0,175,266,"#472523");
+      const shelf=G(closeup,x,46);
+      R(shelf,0,0,175,266,"#543838");
       for(let i=0;i<5;i++){
         const row=G(shelf,0,46+49*i);
         for(let j=0;j<8;j++){
           const code=i*8+j+(x>0?3:0);
-          if(i%2)bottle(row,12+j*21,-16,1,["#316460","#894035","#567655"][Math.floor(j/3)],i===1?"POP":"FIZZ");
+          if(i%2)bottle(row,12+j*21,-16,1,["#516966","#8d5850","#6e785a"][Math.floor(j/3)],i===1?"POP":"FIZZ");
           else boxArt(row,12+j*21,-16,code,1.05);
         }
-        R(row,0,0,175,9,oak);R(row,0,0,175,2,"#ce834a");R(row,0,9,175,5,"#20132355");
+        R(row,0,0,175,9,oak);R(row,0,0,175,2,"#be946e");R(row,0,9,175,5,"#20132355");
         for(const z of [15,76,134]){R(row,z,0,19,8,cream,1);T(row,z+9,6,(15+i*4)+"¢",6,ink);}
       }
-      for(const a of [0,169]){R(shelf,a,0,6,247,"#844531");R(shelf,a,0,1.2,246,"#d68a52");}
+      for(const a of [0,169]){R(shelf,a,0,6,247,"#855746");R(shelf,a,0,1.2,246,"#bf8e69");}
       R(shelf,0,0,175,245,shadow);
     }
-    for(let i=0;i<6;i++)R(svg,-92,i*10,544,9,"#693727");
-    R(svg,-92,57,544,4,"#b47241");R(svg,-92,61,544,7,"#2c142457");
-    const sign=G(svg,180,35);
-    R(sign,-108,-26,216,57,"#281924",7);R(sign,-107,-28,214,56,"#d3924b",7);R(sign,-104,-25,208,50,"#1b4746",6);
+    for(let i=0;i<6;i++)R(closeup,-92,i*10,544,9,"#794e40");
+    R(closeup,-92,57,544,4,"#b47241");R(closeup,-92,61,544,7,"#2c142457");
+    const sign=G(closeup,180,35);
+    R(sign,-108,-26,216,57,"#281924",7);R(sign,-107,-28,214,56,"#bd8a61",7);R(sign,-104,-25,208,50,"#395852",6);
     R(sign,-101,-22,202,44,"none",4).setAttribute("stroke","#e0b372");
-    T(sign,0,3,"MELVALD’S",24,"#ffdf9a",true,1.1);T(sign,0,16,"GENERAL STORE",8,cream,false,2.4);
+    T(sign,0,3,"MELVALD’S",24,"#f8dfb2",true,1.1);T(sign,0,16,"GENERAL STORE",8,cream,false,2.4);
     for(const d of [-1,1]){
       const b=G(sign,84*d,0);P(b,"M0 -7L2 -2L6 0L2 2L0 7L-2 2L-6 0L-2 -2Z",gold);
-      const lamp=G(svg,49+(d+1)*131,72);
+      const lamp=G(closeup,49+(d+1)*131,72);
       L(lamp,"M0 -74V-27","#30232a",3);R(lamp,-6,-31,12,13,"#ae7343",3);
       O(lamp,0,13,57,58,glow);O(lamp,0,1,10,9,"#fff4c4");
       P(lamp,"M-24 0Q-16 -5 -12 -18Q0 -24 12 -18Q16 -5 24 0Z",teal,"#3c2829",1.3);
@@ -32625,9 +32641,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // Panelled wainscot below the display window.
     for(let i=0;i<8;i++){
       const x=84+24*i;
-      R(svg,x,205,1,94,"#391c23");R(svg,x+1,205,1,94,"#b86a3f");
+      R(closeup,x,205,1,94,"#391c23");R(closeup,x+1,205,1,94,"#b86a3f");
     }
-    const emptyShop=G(svg);
+    const emptyShop=G(closeup);
     const openSign=G(emptyShop,180,136,1,-5);
     L(openSign,"M-36 -14L0 -49L36 -14",ink,1.3);
     O(openSign,0,-49,3,3,gold);
@@ -32649,10 +32665,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       R(tray,-24,-2,48,20,cream,2);T(tray,0,11,z<0?"Apples":"Oranges",10,red,true);
     }
-    const decor=G(svg),bodies=G(svg);
-    R(svg,-92,299,544,243,wood);R(svg,-92,299,544,3,"#f1ae67");
-    for(let i=0;i<24;i++)L(svg,"M-92 "+(307+i*10)+"q144 -5 270 1t276 -4","#65242a32",1.6);
-    const arms=G(svg),heads=G(svg),peopleHits=G(svg);
+    const decor=G(closeup),bodies=G(closeup);
+    R(closeup,-92,299,544,243,wood);R(closeup,-92,299,544,3,"#f1ae67");
+    for(let i=0;i<24;i++)L(closeup,"M-92 "+(307+i*10)+"q144 -5 270 1t276 -4","#65242a32",1.6);
+    const arms=G(closeup),heads=G(closeup),peopleHits=G(closeup);
     const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);   // Will's striped sweater (bsKit asks for this id)
     sv("rect", { width: 16, height: 16, fill: "#d8c9b0" }, plaid); sv("rect", { y: 0, width: 16, height: 1.1, fill: "#8a2c44" }, plaid); sv("rect", { y: 2.1, width: 16, height: 3, fill: "#2b3862" }, plaid); sv("rect", { y: 5.9, width: 16, height: 1, fill: "#8a2c44" }, plaid);
     window.__ao3WillClothes.style(plaid);
@@ -32663,6 +32679,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const FIG={a:{x:133,y:239,u:21,f:20,sl:[-21,5],sr:[21,5]},b:{x:227,y:232,u:23,f:22,sl:[-24,5],sr:[24,5]}};
     const {torsoA,torsoB,headA,headB,drawArm}=ctx.lib.figures.bsKit(sv,anim,FIG);
     function pose(who,heart=false){
+      if(mode==="counter"){aislePose(who,heart);return;}
       for(const layer of [bodies,arms,heads,peopleHits])layer.replaceChildren();
       emptyShop.style.display=here?"none":"";
       if(!here)return;
@@ -32679,7 +32696,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(heart)anim(P(heads,"M180 190C165 181 174 175 180 182C186 175 195 181 180 190","#ff9f9e"),"animation:hkBreathe 2.4s ease-in-out infinite;");
       hit(peopleHits,80,155,200,163,"Continue conversation",advance);
     }
-    const counter=G(svg);
+    const counter=G(closeup);
     const bubble=el("div","position:absolute;transform:translate(-50%,-100%);width:max-content;max-width:62%;box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,serif;text-align:center;box-shadow:0 3px 12px #160c1e60;cursor:pointer;z-index:2");
     bubble.setAttribute("aria-live","polite");bubble.hidden=true;bubble.onclick=()=>advance();frame.appendChild(bubble);
     function speak(who,line){
@@ -32688,10 +32705,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(bubble.hidden)return;
       const left=who==="w";
       bubble.style.left="calc(50% "+(left?"-":"+")+" 8.7cqh)";
-      bubble.style.top=(left?27.2:25.8)+"%";
+      if(mode==="counter"){
+        bubble.style.left="calc(50% "+(left?"-":"+")+" 5.8cqh)";
+        bubble.style.top=(left?39.2:38.2)+"%";
+      }else bubble.style.top=(left?27.2:25.8)+"%";
       bubble.appendChild(el("div","position:absolute;bottom:-5px;left:50%;width:10px;height:10px;margin-left:-5px;background:#fff6e0;transform:rotate(45deg)"));
     }
-    const sweets=["Cherry","Mint","Lemon","Grape","Peach","Berry"],colors=["#c84148","#499c8c","#e5a528","#834e91","#e47747","#577cb0"];
+    const sweets=["Cherry","Mint","Lemon","Grape","Peach","Berry"],colors=["#af5f6b","#60978d","#d8a759","#926988","#ca866c","#738ca9"];
     const groceries=["Oats","Tea","Soap","Corn","Rice","Soda","Jam","Milk","Honey","Eggs","Flour","Apple"];
     function candy(p,x,y,i,s=1,angle=0){
       const g=G(p,x,y,s,angle),c=colors[i];
@@ -32774,28 +32794,261 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       P(g,"M-27 -17L-21 -14L-15 -17L-8 -14L0 -17L6 -14L12 -17L21 -14L28 -17L23 34H-23Z","#edbb76");
       P(g,"M-27 -17L-19 -11L-15 34H-23Z","#bb7641");O(g,2,8,14,14,red);T(g,2,13,"M",15,cream,true);
     }
-    function tag(x,y,w,label,fn){
-      R(counter,x-w/2,y+3,w,25,"#462431",5);R(counter,x-w/2,y,w,25,cream,5);T(counter,x,y+17,label,11.5,ink,true);
-      hit(counter,x-w/2-2,y-64,w+4,94,label,fn);
+    // The daylight view and the close-up share the sky, sweaters and merchandise.
+    const room=G(svg),ceiling=gradient("ceiling",[["#b89172"],["#e7d3b3"]]),
+      tiles=gradient("linoleum",[["#9d8772"],["#dac4a6"],["#edd8b9"],["#c1a289"]]),
+      shade=gradient("corners",[["#49303c",0],["#49303c",0],["#261729",.23]],true),
+      milky=gradient("milkglass",[["#fffbee"],["#ffdfaa"]]),
+      sun=gradient("spill",[["#fff2c3",.39],["#fff1c1",0]]);
+    const lineOfTiles=(i,y)=>180+i*(y-158)*.29;
+    R(room,-91,0,542,540,ceiling);
+    // Ceiling boards, cross beams and two pools of light down the aisle.
+    for(let i=-16;i<=16;i++)L(room,"M"+(180+33*i)+" 0L"+(180+19*i)+" 69","#82644842",1.3);
+    for(const y of [5,36,55]){
+      R(room,-92,y,544,6,"#74554a");R(room,-92,y,544,2,"#a87d5c");
+      R(room,-92,y+6,544,4,"#54383444");
     }
+    R(room,-92,66,544,177,"#ac9176");
+    R(room,41,67,278,175,"#e3cfad");
+    for(let x=45;x<320;x+=11)R(room,x,66,.85,177,"#654b4033");
+    R(room,-91,64,542,8,"#63463e");R(room,-91,72,542,3,"#ac8365");
+    R(room,-91,238,542,305,tiles);
+    const ys=[238,248,260,276,297,325,363,416,491,594];
+    for(let j=0;j<ys.length-1;j++){
+      const y=ys[j],b=ys[j+1];
+      for(let i=-12;i<12;i++){
+        const quad="M"+lineOfTiles(i,y)+" "+y+"H"+lineOfTiles(i+1,y)+"L"+lineOfTiles(i+1,b)+" "+b+"H"+lineOfTiles(i,b)+"Z";
+        P(room,quad,(i+j)%2?"#7d635b43":"#fff2cb21","#74575233",.55);
+      }
+    }
+    const floorLight=G(room);
+    P(floorLight,"M124 239H235L342 527H18Z",sun);
+    for(let i=0;i<5;i++)P(floorLight,"M"+(125+i*22)+" 240h17l"+((i-2)*19+9)+" 112h-31Z","#fff2c820");
+    O(room,180,246,66,6,"#54364a33");
+    P(room,"M135 238H225L235 253H125Z","#77605b");
+    for(let i=0;i<4;i++)L(room,"M"+(133-i*2)+" "+(240+3*i)+"h"+(94+i*4),"#c3a68a",.8);
+    // View across Water Street, seen through the transom and the two glass doors.
+    R(room,106,108,148,132,"#60463e",1);
+    const street=G(room,54,67,.7);street.setAttribute("clip-path","url(#mel-panes)");
+    R(room,111,203,138,33,"#84624e");
+    for(const x of [112,136,180,224,248]){
+      R(room,x-2.7,109,5.4,129,"#704f42");R(room,x-2.5,109,1,128,"#be976c");
+    }
+    for(const y of [110,136,201,234]){R(room,110,y,140,4,"#6b4c42");R(room,110,y,140,1,"#b58c69");}
+    for(const x of [139,183]){
+      R(room,x,206,38,25,"#664737",2);R(room,x+2,208,34,21,"#94674e",1);
+      P(room,"M"+x+" 193l31 -52h6l-34 59h-3Z","#fff9ed22");
+    }
+    for(const x of [174,186]){L(room,"M"+x+" 173v16","#45322e",3);L(room,"M"+x+" 173v15","#e1bd78",1.5);}
+    const open=G(room,202,162,1,-6);
+    L(open,"M-13 -6L0 -20L13 -6","#674947",.9);
+    R(open,-15,-7,30,14,teal,2).setAttribute("stroke",cream);T(open,0,2.7,"OPEN",7.5,cream,true,.8);
+    // Gilt lettering on a painted wooden fascia.
+    const lintel=G(room,180,91);
+    R(lintel,-86,-20,172,42,"#543729",4);R(lintel,-85,-21,170,41,"#a67a53",4);
+    R(lintel,-82,-19,164,37,"#455f55",3);
+    R(lintel,-79,-16,158,31,"none",2).setAttribute("stroke","#ceb58b");
+    T(lintel,0,1,"MELVALD’S",17,cream,true,1.3);T(lintel,0,11,"GENERAL STORE",6.4,"#f4d5a5",false,2.25);
+    for(const d of [-1,1]){
+      const ornament=G(lintel,d*64,0);
+      P(ornament,"M0 -6Q0 -1 5 0Q0 1 0 6Q0 1 -5 0Q0 -1 0 -6","#eac693");
+    }
+
+    function pendant(x,y,s){
+      const lamp=G(room,x,y,s);
+      L(lamp,"M0 -152V-20","#513738",2);
+      R(lamp,-3,-30,6,13,"#755344",2);R(lamp,-7,-22,14,7,"#b38b58",3);
+      O(lamp,0,3,46,46,glow);
+      P(lamp,"M-6 -16Q-8 -10 -15 -9C-24 -6 -20 9 0 10C20 9 24 -6 15 -9Q8 -10 6 -16Z",milky,"#e0b374",.8);
+      L(lamp,"M-18 -6Q0 -3 18 -6","#c79a65",1.8);
+      O(lamp,0,10,3,1.5,"#916e4a");
+    }
+    function leafPot(p,x,y,s,flowers){
+      const plant=G(p,x,y,s);
+      for(let i=0;i<9;i++){
+        const a=G(plant,0,-6,1,(i-4)*16),len=14+rnd(i+"sprig")*10;
+        L(a,"M0 0V-"+len,"#586c4a",1.2);
+        P(a,"M0 -4Q-9 -6 -6 -16Q0 -14 0 -4",i%2?"#80946a":"#607354");
+        if(flowers){
+          for(let j=0;j<5;j++)O(G(a,0,-len,1,j*72),0,-2.4,1.7,2.7,i%3?"#f7d8c6":"#edb08b");
+          O(a,0,-len,1.6,1.6,"#c18c54");
+        }else O(a,0,-len,3.8,7,i%2?"#728460":"#455e4b");
+      }
+      P(plant,"M-10 -10H10L7 4H-7Z","#a85f4b");R(plant,-11,-12,22,4,"#c58363");
+    }
+    // Back-wall stock and the side runs. Shelves fan out towards the viewer.
+    for(const side of [-1,1]){
+      const x=side<0?-97:254;
+      R(room,x,127,203,114,"#493835");
+      for(let row=0;row<4;row++){
+        const by=151+row*25;
+        for(let j=0;j<16;j++){
+          const ox=x+7+j*12;
+          if(row%2)boxArt(room,ox,by-9,row+Math.floor(j/3),.55);
+          else bottle(room,ox,by-9,.54,["#805950","#6e8270","#be8861"][Math.floor(j/3)%3],"");
+        }
+        R(room,x,by,203,5,oak);R(room,x,by,203,1.2,"#d1ab80");
+      }
+      R(room,x,126,203,114,"#482f3c35");R(room,x,122,203,6,"#8c6249");
+      leafPot(room,180+side*102,119,.84,false);
+      const shelf=G(room,180,0);shelf.setAttribute("transform","translate(180 0) scale("+side+" 1)");
+      P(shelf,"M59 271L196 434H310V390L108 249Z","#422b3e44");
+      // Shelf edges, products and price strips all converge on the same point.
+      P(shelf,"M60 176L273 48V479L60 273Z","#563d39");
+      const shelfWidth=215;
+      for(let row=0;row<4;row++){
+        const y=199+row*23,k=(y-212)/60;
+        for(let j=0;j<8;j++){
+          const distance=66*1.214**j;
+          const item=G(shelf),size=distance/60;
+          const flip=side<0?-1:1;
+          item.setAttribute("transform","matrix("+[flip*size,flip*size*k,0,size,distance,212+k*distance].join(" ")+")");
+          if(row%2)boxArt(item,0,-8,(j<3?1:j<6?2:0)+row,.53);
+          else bottle(item,0,-7.6,.47,["#805549","#657d68","#7b5451","#6a7b83"][(row+Math.floor(j/2))%4],"");
+        }
+        P(shelf,"M60 "+y+"l"+shelfWidth+" "+(shelfWidth*k)+"v17L60 "+(y+3.7)+"Z","#93644d","#674238",.7);
+        L(shelf,"M60 "+y+"l"+shelfWidth+" "+(shelfWidth*k),"#c79368",1.3);
+        for(const z of [74,109,166]){
+          const label=G(shelf);
+          label.setAttribute("transform","matrix("+[1,k,0,1,z,212+k*z].join(" ")+")");
+          R(label,-z*.05,.8,z*.1,z*.044,"#e7cc9d",.6);
+          L(label,"M-"+z*.02+" "+z*.03+"h"+z*.04,"#8d6451",.9);
+        }
+      }
+      P(shelf,"M60 172L275 29V55L60 178Z","#a27657","#63433b",1);
+      L(shelf,"M60 173L275 33","#e2bd91",1.3);
+      P(shelf,"M60 272L275 487V516L60 278Z","#5f4138");
+      R(shelf,57,171,5,109,oak,1);
+      R(shelf,57,172,1,107,"#bf906c");
+    }
+    R(room,-92,0,544,540,shade);
+    const tint=R(room,-92,0,544,540,"none");
+    function lightShop(t,w){
+      windowScene(street);
+      const wet=["rain","storm"].includes(HK_WX[w][0]);
+      tint.setAttribute("fill",wet?"#4237572e":["#372c503b","#bc704221","#b3869226","#fffbd60c"][t]);
+      floorLight.setAttribute("opacity",(wet||!t) ? .2 : 1);
+    }
+    pendant(38,61,1.14);pendant(322,61,1.14);
+    pendant(110,133,.6);pendant(250,133,.6);
+    const display=G(room),actors=G(room),front=G(room),shopHits=G(room);
+    function aislePose(who,heart){
+      actors.replaceChildren();
+      if(!here)return;
+      const feet=G(actors),shirts=G(actors),hands=G(actors),faces=G(actors);
+      for(const k of ["a","b"]){
+        const will=k==="a",d=will?1:-1,x=180-d*31,y=will?271:264,scale=.93;
+        const dy=(395-y)/scale,person=G(shirts,x,y,scale);
+        O(feet,x+3,396,31,5.3,"#48223938");O(feet,x,395,22,3,"#37182f40");
+        for(const z of [-1,1]){
+          const leg=G(person);
+          leg.setAttribute("transform","scale("+z+" 1)");
+          const denim=will?"#445d7e":"#35354a",seam=will?"#314463":"#29283d",stitch=will?"#718299":"#656681";
+          P(leg,"M0 50H22L20 90L19 "+(dy-10)+"H5L2 89Z",denim,seam,.85);
+          L(leg,"M20 60L17 "+(dy-13)+"M6 "+(dy-13)+"h12M6 88l9 -2M5 90l5 1",stitch,.92);
+          P(leg,"M6 "+(dy-10)+"H18Q18 "+(dy-6)+" 23 "+(dy-5)+"Q28 "+(dy-3)+" 25 "+dy+"H6Z",will?"#f1e7d0":"#242333",seam,.7);
+          L(leg,"M6 "+dy+"H25",will?"#d1beb0":"#ae9b99",2.4);
+          L(leg,"M11 "+(dy-7)+"l7 -1M14 "+(dy-4)+"l6 -1",will?"#937269":"#f4d9c8",.9);
+        }
+        (will?torsoA:torsoB)(person);
+        const arms=G(hands,x,y,scale);
+        const holding=will,ty=will?45:49;
+        drawArm(arms,k,will,holding?[-29,40]:[28,48],0,0,0,null,[-d*32,25]);
+        const outerPalm=arms.lastChild;
+        drawArm(arms,k,!will,[d*(heart?30:23),heart?(will?43:50):ty],0,0,0,null,[d*29,26]);
+        if(holding){
+          const basket=G(arms,-30,60,1,-5);
+          L(basket,"M-17 0L1 -20L19 0","#52414a",2);
+          L(basket,"M-2 -18L5 -18","#805443",4);
+          boxArt(basket,-5,-4,1,.6);bottle(basket,8,-3,.58,"#768777","POP");
+          P(basket,"M-21 -1H21L17 19H-17Z","#7c5548","#543b36",1);
+          for(let j=-15;j<=15;j+=5)L(basket,"M"+j+" 3L"+j*.86+" 15","#cda576",2.3);
+          R(basket,-22,-2,44,4,"#b47853",1);R(basket,-19,8,38,3,"#986749");
+          arms.appendChild(outerPalm);
+        }
+        (will?headA:headB)(G(faces,x,y,scale),{head:[d,1,d*(heart?6:who===(will?"w":"m")?4:2)],turn:d,turnAmt:.17,turnW:.94,
+          mood:who===(will?"w":"m")?"grin":"smile",eyes:heart&&who!==(will?"w":"m")?"happy":"open",blush:heart,look:d});
+      }
+      if(heart)anim(P(faces,"M180 241C166 233 175 228 180 234C185 228 194 233 180 241","#bf6674"),"animation:hkBreathe 2.4s ease-in-out infinite;");
+    }
+    function placard(p,x,y,w,label){
+      const g=G(p,x,y);
+      R(g,-w/2,-9,w,20,"#422e31",2);R(g,-w/2,-10,w,19,"#e4c49c",2);
+      R(g,2-w/2,-8,w-4,15,teal,1);T(g,0,3,label,10.5,cream,true);
+    }
+    function fixtures(){
+      // Slanted tiers of farm produce.
+      const farm=G(display,46,325);
+      P(farm,"M-150 -36H45L58 35V61H-150Z","#754f40");
+      O(farm,0,60,78,8,"#522b3533");
+      for(let j=0;j<3;j++){
+        const row=G(farm,0,j*26-38);
+        R(row,-149,-9,187+j*6,28,"#4f3d37");
+        for(let i=0;i<26;i++){
+          const a=G(row,31+j*6-(i%13)*13-(i<13?6:1),i<13?-5:2,1,i%3*13-13);
+          O(a,0,0,7.6,7.5,[["#88a16b","#98a86d","#b2b16d"],["#c58447","#d89452","#e8aa60"],["#af5347","#af6450","#bd584b"]][j][i%3]);
+          O(a,-3,-3,1.8,1.3,"#ffe7ba69");O(a,2,-7,3.8,1.5,"#5b714d");
+        }
+        R(row,-150,5,190+j*6,11,"#ab7450",1);
+        R(row,-150,5,190+j*6,1.3,"#d4ab7f");
+        for(let x=28;x>-90;x-=47)O(row,x,10,1,1,"#613f38");
+      }
+      placard(farm,17,45,68,"Groceries");
+      leafPot(display,34,267,1.12,true);
+      // The wrapping station has paper rolls, twine, a finished parcel and spare boxes.
+      const wrapTable=G(display,309,332);
+      O(wrapTable,12,53,69,9,"#522b3533");
+      R(wrapTable,-45,-6,146,64,teal,2);
+      R(wrapTable,-38,3,121,50,"#667e6d",2);
+      for(let j=0;j<7;j++)R(wrapTable,-36+j*16,3,1,50,"#425950");
+      R(wrapTable,-50,-11,156,11,oak,2);R(wrapTable,-50,-11,156,3,"#c49170",1);
+      for(let j=0;j<4;j++){
+        const b=G(wrapTable,13+j*10,-19,1,j*7-8);
+        R(b,-5,-49,10,54,["#88a090","#c48380","#e5c794","#a393a9"][j],1);
+        for(let i=0;i<6;i++)R(b,-5,-45+i*7,10,1.5,"#fff4d7a1");
+        O(b,0,-49,5,2,"#744c44");
+      }
+      gift(wrapTable,-15,-30,"#a6646e","#efd0a0",1.01);
+      placard(wrapTable,-12,28,64,"Gift wrap");
+      // The foreground counter is split so the centre of the tiled aisle stays clear.
+      for(const d of [-1,1]){
+        const p=G(front,d<0?48:312,460);
+        const base=G(p);base.setAttribute("transform","scale("+d+" 1)");
+        P(base,"M-38 -19L-65 10V81L-38 53H153V-19Z","#42303655");
+        P(base,"M-38 -18L-58 6V87H147V-18Z","#6d483b");
+        R(base,-52,8,212,90,"#835949",2);
+        for(let i=0;i<14;i++)R(base,-49+i*15,10,1.8,90,"#67443c");
+        P(base,"M-37 -36H157V3H-62Z","#c59973","#875943",1);
+        R(base,-62,0,220,10,oak,2);R(base,-62,0,220,2.4,"#e4bb8f",1);
+        R(base,-51,12,180,4,"#50323966");
+        if(d<0){
+          jar(p,-35,-49,5,"10¢");jar(p,14,-37,0,"5¢");
+          for(let j=0;j<3;j++)candy(p,44-j*8,-7-j*4,j,.6,j*28);
+        }else{
+          register(p,-13,-36,.98,"0.00");bag(p,52,-46);
+        }
+        placard(p,-13*d,43,71,d<0?"Candy":"Register");
+      }
+    }
+    fixtures();
+    const seasonBoard=G(front,180,498,.95,-2);
     function home(){
-      counter.replaceChildren();
-      R(counter,-90,416,540,125,"#542e29");R(counter,-90,420,540,3,"#ce8347");
-      R(counter,-90,428,540,100,"#392127");
-      R(counter,-90,428,540,100,shadow);
-      for(let i=0;i<33;i++)bottle(counter,i*17-91,499,1.2,["#3e7067","#8c4e31","#387375"][Math.floor(i/4)%3],"POP");
-      R(counter,-90,519,540,24,oak);R(counter,-90,518,540,4,"#b76a3b");
-      for(const x of [-51,410])jar(counter,x,347,5,"10¢");
-      jar(counter,66,346,0,"5¢");bag(counter,138,345);register(counter,216,345,.94,"0.00");gift(counter,292,355,"#31766f","#ffc877",1.14);
-      tag(66,382,58,"Candy",()=>start("candy"));tag(136,382,72,"Groceries",()=>start("list"));
-      tag(216,382,70,"Register",()=>start("coins"));tag(294,382,71,"Gift wrap",()=>start("gift"));
-      const card=G(counter,180,472,1,-2);
-      R(card,-111,-36,222,75,"#251622",4);R(card,-111,-39,222,74,"#cf8a4b",4);R(card,-107,-35,214,66,teal,3);
-      R(card,-103,-31,206,58,"none",3).setAttribute("stroke","#e2b475");
-      T(card,0,-13,"✦   IN SEASON   ✦",9,gold,false,1.5);
-      T(card,0,11,specials[season][0],18,cream,true);
-      goods(card,-79,1,specials[season][1],.86);goods(card,79,1,specials[season][3],.86);
-      hit(counter,65,428,230,86,specials[season][0],()=>start("season"));
+      seasonBoard.replaceChildren();shopHits.replaceChildren();
+      const p=seasonBoard;
+      O(p,1,32,55,5,"#45233130");
+      for(const d of [-1,1]){L(p,"M"+(45*d)+" -20L"+(49*d)+" 32","#7f5840",4);}
+      R(p,-53,-28,106,54,"#83523a",3);R(p,-51,-26,102,50,"#bb9067",3);
+      R(p,-48,-23,96,44,"#344b47",2);
+      T(p,0,-10,"IN SEASON",7.5,"#e9c794",false,1.3);
+      T(p,0,4,specials[season][0],10.6,cream,true);
+      L(p,"M-18 12H18","#c7a781",.8);
+      for(const d of [-1,1])O(p,21*d,12,1,1,"#efd8ae");
+      hit(shopHits,0,241,99,141,"Groceries",()=>start("list"));
+      hit(shopHits,259,257,101,133,"Gift wrap",()=>start("gift"));
+      hit(shopHits,0,388,110,152,"Candy",()=>start("candy"));
+      hit(shopHits,250,391,110,149,"Register",()=>start("coins"));
+      hit(shopHits,122,452,116,76,specials[season][0],()=>start("season"));
+      if(here)hit(shopHits,100,211,158,194,"Continue conversation",advance);
     }
     function chime(){
       if(bellMuted())return;
@@ -32806,7 +33059,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         o.connect(gain);gain.connect(ac.destination);o.start();o.stop(t+.34);
       }catch{}
     }
-    const names={counter:"At the counter",list:"Shopping list",candy:"Penny candy",coins:"Exact change",gift:"Gift wrap",season:"Seasonal picks"};
+    const names={counter:"In the aisles",list:"Shopping list",candy:"Penny candy",coins:"Exact change",gift:"Gift wrap",season:"Seasonal picks"};
     let choices=[],need=[],taken=[],total=0,due=0,wrap,trim,packed=false;
     const shuffle=a=>{
       const b=a.slice();
@@ -32830,7 +33083,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       hit(counter,x-41,y-25,82,56,name,fn);
     }
     function playBoard(){
-      if(mode==="counter"){home();return;}
+      closeup.style.display=mode==="counter"?"none":"";
+      room.style.display=mode==="counter"?"":"none";
+      if(mode==="counter"){counter.replaceChildren();home();return;}
+      shopHits.replaceChildren();
       if(packed){
         panel(({list:"All packed",coins:"Paid in full",gift:"Tied with a bow",candy:"Your candy bag",season:taken[0]})[mode]);
         if(mode==="coins"){
@@ -32845,24 +33101,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           bag(counter,97,414);
           taken.forEach((v,i)=>{const x=158+i*55;goods(counter,x,405,v,1.25);T(counter,x,443,v,11,cream);});
         }
-        action(112,472,118,"Again",()=>start(mode));action(248,472,118,"Counter",()=>start("counter"),true);return;
+        action(112,472,118,"Again",()=>start(mode));action(248,472,118,"Store",()=>start("counter"),true);return;
       }
       if(mode==="list"||mode==="candy"){
         const shop=mode==="list";
         panel(shop?"Find   ·   "+need.join("  ·  "):taken.length?taken.join("  ·  ")+"   ("+taken.length+"/3)":"Pick three sweets   ·   5¢ each");
         choices.forEach((v,i)=>tile(93+(i%3)*87,379+Math.floor(i/3)*59,v,()=>select(v),shop&&taken.includes(v)));
-        action(112,476,118,"Undo",undo);action(248,476,118,"Counter",()=>start("counter"));
+        action(112,476,118,"Undo",undo);action(248,476,118,"Store",()=>start("counter"));
       }else if(mode==="coins"){
         panel("Total   "+due+"¢      ·      Paid   "+total+"¢");
         register(counter,180,383,.83,"0."+String(total).padStart(2,"0"));
         [1,5,10,25].forEach((v,i)=>{const x=87+i*62;coin(counter,x,441,v,1.34);hit(counter,x-27,416,54,49,v+"¢",()=>pay(v));});
-        action(112,476,118,"Undo",undo);action(248,476,118,"Counter",()=>start("counter"));
+        action(112,476,118,"Undo",undo);action(248,476,118,"Store",()=>start("counter"));
       }else if(mode==="gift"){
         panel("Choose paper and ribbon");
         gift(counter,111,411,wrap,trim,1.79);
         for(const row of [0,1]){
           T(counter,239,368+row*57,row?"Ribbon":"Paper",11,cream);
-          (row?["#ffd172","#ffede0","#ef7967"]:["#bf4044","#4788a7","#529971"]).forEach((c,i)=>{
+          (row?["#ebbe82","#ffede0","#d78075"]:["#9e5764","#68849a","#7a947d"]).forEach((c,i)=>{
             const x=197+i*43,y=390+57*row;
             O(counter,x,y,17,17,ink);O(counter,x,y,15,15,c);
             if(c===(row?trim:wrap))L(counter,"M"+(x-7)+" "+y+"l5 5 10 -11",row?ink:cream,3);
@@ -32875,7 +33131,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         for(let i=0;i<3;i++)tile(93+i*87,409,s[i+1],()=>{
           taken=[s[i+1]];finish(pickSeasonText(s,i),...s[5][i]);
         });
-        action(180,470,140,"Counter",()=>start("counter"));
+        action(180,470,140,"Store",()=>start("counter"));
       }
     }
     function pickSeasonText(s,i){
@@ -32961,7 +33217,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(seq.length)advance();else{pose("");speak("");}
     }
     function chat(){
-      if(!here){tell(free?"The bell rings over an empty aisle. Call Mike and Will or try the counter.":"The store is quiet. Tap a jar or try the register while the boys are away.");return;}
+      if(!here){tell(free?"The bell rings over an empty aisle. Call Mike and Will or tap a display.":"The store is quiet. Tap a jar or try the register while the boys are away.");return;}
       last=(last+1+Math.floor(Math.random()*(chats.length-(last<0?0:1))))%chats.length;
       const [text,a,b,c]=chats[last];
       tell(text,[["m",a],["w",b],["m",c,last!==1]]);
@@ -32976,20 +33232,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       gift:["Pick the paper, the ribbon and who gets the present.","No peeking.","I’m looking at the ceiling."]
     };
     function start(next){
-      toggle(false);mode=next;packed=false;taken=[];total=0;
+      toggle(false);mode=next;backToShop.style.display=mode==="counter"?"none":"";packed=false;taken=[];total=0;
       if(mode==="list"){choices=shuffle(groceries).slice(0,6);need=shuffle(choices).slice(0,3);}
       if(mode==="candy")choices=sweets;
       if(mode==="coins")due=pick([16,23,27,32,36,41,47,51,55,62,68,73]);
-      if(mode==="gift"){wrap="#bf4044";trim="#ffd172";}
+      if(mode==="gift"){wrap="#9e5764";trim="#ebbe82";}
       playBoard();subtitle();
       if(mode==="counter"){chat();return;}
       if(mode==="season"){tell(specials[season][4]+" Pick something from the display.",[["m","Hey, look what just came in."]]);return;}
       const [t,a,b]=starters[mode];tell(t,[["w",a],["m",b]]);
     }
     const choose=pill("✦ Activities ▾","Choose an activity",()=>toggle(!menuOpen));
+    const backToShop=pill("← Store","Back to the aisles",()=>start("counter"));
     const tools=choose.parentNode;
     tools.style.cssText+=";display:flex;flex-flow:row nowrap;overflow-x:auto;overflow-y:hidden;justify-content:flex-start;max-width:100%;box-sizing:border-box;scrollbar-width:none;overscroll-behavior-x:contain";
-    choose.style.cssText+=";background:#ffda99;color:#362030;font-weight:700";
+    choose.style.cssText+=";background:#e5c499;color:#362030;font-weight:700";
     choose.setAttribute("aria-expanded","false");
     const invite=pill("Call them here","Invite Mike and Will to Melvald’s",()=>{
       if(hkWhere.canVisitShops()){hkWhere.call("melvalds");chime();}
@@ -32999,7 +33256,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       auto=!auto;autoBtn.textContent=auto?"Ⅱ Auto":"▷ Auto";autoBtn.setAttribute("aria-pressed",String(auto));schedule();
     });
     autoBtn.setAttribute("aria-pressed","true");
-    const nextBtn=pill("Next","Advance their conversation",()=>{if(menuOpen)toggle(false);else if(idx<seq.length)advance();else if(mode==="counter")chat();else toggle(true);});
+    const nextBtn=pill("Next","Advance their conversation",()=>{if(menuOpen)toggle(false);else if(idx<seq.length)advance();else if(mode==="counter"){home();chat();}else toggle(true);});
     pill("Map","Back to Hawkins",()=>{close();ctx.world.openHawkins();});
     const find=pill("Find them","Follow Mike and Will",()=>{if(!closed)hkFindThem(sh,say);});
     const time=pill("","Change the time throughout Hawkins",()=>{hkTimeSet(hkTimeNext(hkTimeGet()));refresh();});
@@ -33009,7 +33266,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     for(const btn of tools.children)btn.style.cssText+=";flex:0 0 auto;white-space:nowrap;min-height:32px;font-size:13px";
     const menu=el("div","position:absolute;inset:0;overflow-y:auto;z-index:6;background:#22132b88;padding:9px;box-sizing:border-box");
     menu.hidden=true;field.appendChild(menu);
-    const list=el("div","padding:8px;max-width:370px;margin:0 auto;border-radius:14px;box-sizing:border-box;background:#251c2b;box-shadow:0 7px 25px #170e1b80;border:1px solid #ffdc9c55");
+    const list=el("div","padding:8px;max-width:370px;margin:0 auto;border-radius:14px;box-sizing:border-box;background:#251c2b;box-shadow:0 7px 25px #170e1b80;border:1px solid #f1d6b755");
     menu.appendChild(list);
     menu.onclick=e=>{if(e.target===menu)toggle(false);};
     function toggle(on){
@@ -33018,8 +33275,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(!on){if(idx)schedule();return;}
       list.replaceChildren();
       for(const [key,name] of Object.entries(names)){
-        const b=el("button","display:block;box-sizing:border-box;width:100%;padding:12px 14px;text-align:left;background:"+(mode===key?"#ffda99;color:#362030":"#ffffff08;color:#fff4dc")+";border:0;border-radius:8px;margin:2px 0;font:600 15px/1.35 system-ui;cursor:pointer",
-          key==="season"?specials[season][0]+"  ·  "+HK_SEASON_TAG[season]:key==="counter"&&here?"At the counter  ·  Chat":name);
+        const b=el("button","display:block;box-sizing:border-box;width:100%;padding:12px 14px;text-align:left;background:"+(mode===key?"#e5c499;color:#362030":"#ffffff08;color:#fff4dc")+";border:0;border-radius:8px;margin:2px 0;font:600 15px/1.35 system-ui;cursor:pointer",
+          key==="season"?specials[season][0]+"  ·  "+HK_SEASON_TAG[season]:key==="counter"&&here?"In the aisles  ·  Chat":name);
         b.type="button";b.onclick=()=>start(key);list.appendChild(b);
       }
     }
@@ -33031,7 +33288,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const t=hkTimeGet(),w=hkWxGet(),s=hkSeason(),key=[t,w,s].join("-"),changed=s!==season;
       if(key!==skyKey){
         season=s;skyKey=key;time.textContent=HK_TIMES[t].label;weather.textContent=HK_WX[w][1];subtitle();
-        windowScene();amb.set(HK_WX[w][0],HK_TIMES[t].name);
+        windowScene();lightShop(t,w);amb.set(HK_WX[w][0],HK_TIMES[t].name);
         decor.replaceChildren();
         for(const x of [51,309]){
           R(decor,x-28,272,56,24,teal,3);R(decor,x-26,274,52,20,"none",2).setAttribute("stroke",gold);
@@ -33048,7 +33305,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       invite.style.display=!here&&free?"":"none";find.style.display=here?"none":"";
       nextBtn.style.display=autoBtn.style.display=here?"":"none";
       if(first)start("counter");
-      else if(mode==="counter")chat();
+      else if(mode==="counter"){home();chat();}
       else if(!here)tell("The bell rings as they head out. You can finish at the counter.");
       else tell("Two bikes pull up outside. The boys hurry over.",[["w","Need a hand?"],["m","We’re pretty good at this."]]);
     }
