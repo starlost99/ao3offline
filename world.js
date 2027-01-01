@@ -47405,6 +47405,494 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   return { openBikeRide };
 };
 
+// ════════ lib/rig.js ════════
+// Pure geometry, editable pose data and a scene-owned motion clock. No DOM or storage at import.
+(window.__ao3WorldModules=window.__ao3WorldModules||{})["lib/rig"]=function(){
+  "use strict";
+  const definitions=new Map(), sides=["left","right"], rad=Math.PI/180;
+  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi));
+  const add=([x,y],[a,b])=>[x+a,y+b], sub=([x,y],[a,b])=>[x-a,y-b];
+  const mul=([x,y],s)=>[x*s,y*s], length=v=>Math.hypot(...v);
+  const rotate=([x,y],a)=>[x*Math.cos(rad*a)-y*Math.sin(rad*a),x*Math.sin(rad*a)+y*Math.cos(rad*a)];
+  const angle=v=>Math.atan2(v[1],v[0])/rad;
+  const mix=(a,b,t)=>a+(b-a)*t, lerp=(a,b,t)=>a.map((n,i)=>mix(n,b[i],t));
+  const smooth=t=>(t=clamp(t,0,1),t*t*(3-2*t));
+  const world=(root,p)=>add(root,mul(p,root[2]));
+  const local=(root,p)=>mul(sub(p,root),1/root[2]);
+  const check=(ok,msg)=>{if(!ok)throw new TypeError("Rig: "+msg);};
+  const finite=Number.isFinite, vector=(v,n=2)=>Array.isArray(v)&&v.length===n&&v.every(finite);
+  const name=v=>typeof v==="string"&&/^[a-zA-Z][\w-]*$/.test(v);
+  function register(d){
+    check(name(d.id)&&!definitions.has(d.id),"invalid or duplicate character");
+    for(const k of ["arm","leg"])check(vector(d[k])&&d[k].every(x=>x>0),"bad bone lengths");
+    for(const k of ["shoulder","hip","pivot"])check(vector(d[k]),k);
+    for(const k of ["armLimits","legLimits"])if(k in d){
+      check(vector(d[k])&&d[k][0]>=0&&d[k][0]<d[k][1]&&d[k][1]<180,k);
+    }
+    check(typeof d.art==="function","art adapter missing");
+    definitions.set(d.id,d);
+  }
+  function validate(doc){
+    check(doc?.version===1&&Array.isArray(doc.actors)&&Array.isArray(doc.contacts),"expected v1 pose");
+    const ids=new Set(), pins=new Set(), links=new Set();
+    for(const a of doc.actors){
+      check(name(a.id)&&!ids.has(a.id)&&definitions.has(a.character),"actor or character");
+      ids.add(a.id);
+      check(vector(a.root,3)&&a.root[2]>0,"root");
+      const p=a.pose;
+      check(p&&vector(p.torso,3)&&vector(p.head,3)&&vector(p.gaze),"body or gaze");
+      if("turn" in p)check([-1,0,1].includes(p.turn),"turn");
+      if("turnAmt" in p)check(finite(p.turnAmt)&&p.turnAmt>=0&&p.turnAmt<=1,"turn amount");
+      if("z" in p)check(finite(p.z),"actor layer");
+      check(name(p.mood)&&name(p.eyes)&&typeof p.blush==="boolean","expression");
+      for(const s of sides){
+        const q=p[s];
+        check(q&&vector(q.wrist)&&vector(q.ankle),"limb targets");
+        for(const k of ["shoulder","hip","elbow","knee"])if(k in q)check(vector(q[k]),k);
+        for(const k of ["hand","foot","curl","layer"])if(k in q)check(finite(q[k]),k);
+        if("shoeScale" in q)check(finite(q.shoeScale)&&q.shoeScale>0,"shoe width");
+        if("mirror" in q)check([-1,1].includes(q.mirror),"hand mirror");
+        if("under" in q)check(typeof q.under==="boolean","palm layer");
+        for(const k of ["armBend","legBend"])if(k in q)check([1,-1].includes(q[k]),k);
+      }
+    }
+    for(const c of doc.contacts){
+      check(name(c.id)&&!links.has(c.id)&&vector(c.point)&&Array.isArray(c.ends)&&c.ends.length,"contact");
+      links.add(c.id);
+      for(const k of ["weight","curl"])check(finite(c[k])&&c[k]>=0&&c[k]<=1,k);
+      for(const e of c.ends){
+        const key=e.actor+"."+e.side;
+        check(ids.has(e.actor)&&sides.includes(e.side)&&vector(e.offset)&&!pins.has(key),"duplicate or invalid grip");
+        pins.add(key);
+      }
+    }
+    return doc;
+  }
+  const parse=text=>validate(JSON.parse(text));
+  const serialize=doc=>JSON.stringify(validate(doc));
+  // Same ordered cast and channels on both sides. Use a zero-weight contact as the unbound keyframe.
+  function blend(a,b,t){
+    if(t<=0)return a;
+    if(t>=1)return b;
+    function tween(x,y,k){
+      if(typeof x==="number"&&finite(y)&&!["armBend","legBend","layer","mirror","turn","z"].includes(k))return mix(x,y,t);
+      if(Array.isArray(x)&&Array.isArray(y)&&x.length===y.length)return x.map((v,i)=>tween(v,y[i],i));
+      if(x&&y&&typeof x==="object"&&typeof y==="object"&&!Array.isArray(x)&&!Array.isArray(y)){
+        return Object.fromEntries(Object.keys({...x,...y}).map(key=>[key,tween(x[key],y[key],key)]).filter(([,v])=>v!==undefined));
+      }
+      return t<.5?x:y;
+    }
+    return tween(a,b);
+  }
+  // 2D two-link IK. Limit flexion before solving BOTH endpoints, including coincident targets.
+  // bend selects the side of the start→target axis. An optional pole guides an editor drag.
+  function chain(start,target,[u,f],bend,pole,limits=[4,148]){
+    const v=sub(target,start), r=length(v), axis=r>1e-8?mul(v,1/r):[0,1];
+    const radius=deg=>Math.sqrt(u*u+f*f+2*u*f*Math.cos(deg*rad));
+    const d=clamp(r,Math.max(1e-6,radius(limits[1])),radius(limits[0]));
+    const along=(u*u-f*f+d*d)/(2*d), h=Math.sqrt(Math.max(0,u*u-along*along));
+    const normal=[-axis[1],axis[0]];
+    if(pole){
+      const diff=sub(pole,start);
+      bend=Math.sign(diff[0]*normal[0]+diff[1]*normal[1])||bend;
+    }
+    return {mid:add(start,add(mul(axis,along),mul(normal,bend*h))),end:add(start,mul(axis,d)),error:Math.abs(d-r)};
+  }
+  function solve(doc){
+    const pins=new Map(), contacts=[];
+    for(const c of doc.contacts){
+      const link={...c,errors:[]};
+      contacts.push(link);
+      for(const e of c.ends)pins.set(e.actor+"."+e.side,{link,offset:e.offset});
+    }
+    const actors=doc.actors.map(actor=>{
+      const {id,root,character}=actor, d=definitions.get(character);
+      const p=d.adjust?d.adjust(actor.pose,doc.tag):actor.pose;
+      const [x,y,a]=p.torso, tilt=clamp(a,-28,28);
+      const body=q=>add([x,y],add(d.pivot,rotate(sub(q,d.pivot),tilt)));
+      const head=[clamp(p.head[0],-4,4),clamp(p.head[1],-2,3),clamp(p.head[2],-24,24)];
+      const neck=body([0,-8]);
+      const joints={neck,head:body(add([0,-8],head)),torso:body(d.pivot)};
+      const limbs={};
+      for(const side of sides){
+        const q=p[side], sign=side==="left"?-1:1;
+        const mirror=v=>[sign*v[0],v[1]];
+        const shoulder=body(q.shoulder||mirror(d.shoulder)), hip=q.hip||mirror(d.hip);
+        const pin=pins.get(id+"."+side), w=pin?.link.weight||0;
+        const target=pin?lerp(q.wrist,local(root,add(pin.link.point,pin.offset)),w):q.wrist;
+        const arm=chain(shoulder,target,d.arm,q.armBend??-sign,q.elbow,d.armLimits);
+        const leg=chain(hip,q.ankle,d.leg,q.legBend??-sign,q.knee,d.legLimits);
+        if(pin)pin.link.errors.push(length(sub(world(root,arm.end),add(pin.link.point,pin.offset))));
+        const fore=angle(sub(arm.end,arm.mid));
+        const grip=pin?angle(mul(pin.offset,-1)):fore;
+        const delta=((grip-fore+540)%360)-180;
+        const hand=fore+clamp(mix(q.hand||0,delta,w),-65,65);
+        const curl=clamp(mix(q.curl||0,pin?.link.curl||0,w),0,1);
+        limbs[side]={shoulder,elbow:arm.mid,wrist:arm.end,hip,knee:leg.mid,ankle:leg.end,
+          hand,curl,foot:clamp(q.foot||0,-40,40),layer:q.layer??30,sign,weight:w};
+        for(const key of ["shoulder","elbow","wrist","hip","knee","ankle"])joints[side+"."+key]=limbs[side][key];
+        joints[side+".hand"]=add(arm.end,rotate([d.palm||6,0],hand));
+        joints[side+".foot"]=add(leg.end,rotate([sign*9,10],limbs[side].foot));
+      }
+      return {id,d,root,pose:p,head,tilt,limbs,joints:Object.fromEntries(Object.entries(joints).map(([k,v])=>[k,world(root,v)]))};
+    });
+    return {actors,contacts};
+  }
+  // Pure editor operations. Angles run clockwise from +X. Keep the two links rigid
+  // when rotating the upper segment or changing flexion. A contact retains priority.
+  function rotateLimb(doc,id,side,kind,degrees,flex){
+    check(finite(degrees)&&finite(flex)&&sides.includes(side)&&["arm","leg"].includes(kind),"rotation");
+    const a=solve(doc).actors.find(actor=>actor.id===id);
+    check(a,"actor");
+    const arm=kind==="arm", start=a.limbs[side][arm?"shoulder":"hip"];
+    const [u,f]=a.d[kind],limits=a.d[kind+"Limits"]||[4,148];
+    const bend=Math.sign(flex)||1;
+    const mid=add(start,rotate([u,0],degrees));
+    const end=add(mid,rotate([f,0],degrees+bend*clamp(Math.abs(flex),...limits)));
+    const copy=parse(serialize(doc)), q=copy.actors.find(actor=>actor.id===id).pose[side];
+    q[arm?"elbow":"knee"]=mid;
+    q[arm?"wrist":"ankle"]=end;
+    q[kind+"Bend"]=-bend;
+    return copy;
+  }
+  // One interruptible frame request per scene. Each numeric channel has its own timeline.
+  function motion(initial,paint,{reduce=false,alive=()=>true}={}){
+    const state={...initial}, tracks=new Map();
+    let frame=0,dead=false;
+    function stop(){dead=true;cancelAnimationFrame(frame);frame=0;tracks.clear();}
+    function tick(now){
+      frame=0;
+      if(!alive()||dead)return stop();
+      for(const [key,t] of tracks){
+        const u=clamp((now-t.start)/t.ms,0,1);
+        const n=u*(t.values.length-1), i=Math.min(t.values.length-2,Math.floor(n));
+        state[key]=mix(t.values[i],t.values[i+1],smooth(n-i));
+        if(u===1)tracks.delete(key);
+      }
+      paint(state);
+      if(tracks.size&&!dead&&!frame)frame=requestAnimationFrame(tick);
+    }
+    function to(key,value,ms=500){
+      if(dead)return;
+      const values=[state[key]].concat(value);
+      check(values.length>1&&values.every(finite)&&finite(ms),"bad animation channel");
+      if(reduce||ms<=0){tracks.delete(key);state[key]=values.at(-1);paint(state);return;}
+      tracks.set(key,{start:performance.now(),ms,values});
+      if(!frame)frame=requestAnimationFrame(tick);
+    }
+    paint(state);
+    return {to,stop,refresh:()=>{if(!dead)paint(state);},read:key=>state[key]};
+  }
+  // Multiple activities can reserve the same resource. Only the last release restores intent.
+  function latch(change){
+    const locks=new Set();
+    let wanted=false,active=false;
+    function sync(){
+      const next=wanted&&!locks.size;
+      if(next!==active){active=next;change(next);}
+    }
+    return {set(value){wanted=!!value;sync();},get active(){return active;},get wanted(){return wanted;},
+      reserve(){const token={};locks.add(token);sync();return ()=>{locks.delete(token);sync();};}};
+  }
+  return {register,validate,parse,serialize,solve,blend,rotateLimb,motion,latch,chain,world,local,angle,sub,lerp,rotate,clamp,smooth,sides};
+};
+// ════════ lib/rig-cast.js ════════
+// Artwork and measurements are independent of scene roles. All sizes in local drawing units.
+(window.__ao3WorldModules=window.__ao3WorldModules||{})["lib/rig-cast"]=function(ctx){
+  "use strict";
+  const rig=ctx.lib.rig;
+  function figure(key){
+    return ({kit,sv,anim},groups,d)=>{
+      const {torso,head}=groups;
+      kit["torso"+key](torso);
+      // The kit owns every traced path, ear, brow and cheek. Only an expression change
+      // rebuilds the head. Moving the neck pivot leaves the expensive paths mounted.
+      const wrap=anim(sv("g",{},head),"animation:hkBreathe "+d.breath+"s ease-in-out infinite;");
+      const bridge=sv("path",{fill:d.neck},wrap), face=sv("g",{},wrap);
+      let previous="",lastHead="";
+      return frame=>{
+        const {pose:p,head:[x,y,a]}=frame;
+        const expression=[p.mood,p.eyes,p.blush,...p.gaze,p.turn,p.turnAmt].join("/");
+        if(expression!==previous){
+          previous=expression;
+          face.replaceChildren();
+          kit["head"+key](face,{head:[0,0,0],turn:p.turn,turnAmt:p.turnAmt,turnW:.94,
+            look:p.gaze[0],lookY:p.gaze[1],mood:p.mood,eyes:p.eyes,blush:p.blush});
+        }
+        const position=frame.head.join("/");
+        if(position===lastHead)return;
+        lastHead=position;
+        const w=d.neckWidth;
+        const top=side=>{
+          const v=rig.rotate([side*w,-9],a);
+          return [v[0]+x,v[1]+y-8].join(" ");
+        };
+        bridge.setAttribute("d","M"+(-w)+" -8H"+w+"L"+top(1)+" "+top(-1)+"Z");
+        face.setAttribute("transform","translate("+x+" "+y+") rotate("+a+" 0 -8)");
+      };
+    };
+  }
+  rig.register({id:"will",art:figure("A"),shoulder:[20,5],arm:[23,21],hip:[10,39],leg:[11,42],
+    pivot:[0,43],palm:7.78,skin:"#ecc6a6",neck:"#d9ae8e",neckWidth:4.5,breath:4.7,
+    sleeve:"url(#bs-plaid)",width:10.6,watch:"left",trousers:"#445d82",shoe:"#ededda",laces:"#8e7c7b"});
+  rig.register({id:"mike",art:figure("B"),shoulder:[23,5],arm:[24,22],hip:[11,42],leg:[11,42],
+    pivot:[0,47],palm:7.78,skin:"#eec4a2",neck:"#dcb090",neckWidth:4.9,breath:5.2,
+    sleeve:"url(#bs-knit)",width:11.8,cuff:"#1f2331",trousers:"#343a54",shoe:"#1a1b30",laces:"#c7babb"});
+  return rig;
+};
+// ════════ lib/rig-svg.js ════════
+// Retained SVG. Transform only changed parts. The same hand stays attached from rest to grip.
+(window.__ao3WorldModules=window.__ao3WorldModules||{})["lib/rig-svg"]=function(ctx){
+  "use strict";
+  const {solve,angle,sub,lerp,rotate,sides,validate}=ctx.lib["rig-cast"];
+  let serial=0;
+  function mount(parent,{sv,anim},initial){
+    const kit=ctx.lib.figures.bsKit(sv,anim,{});
+    const group=(p,attrs={})=>sv("g",attrs,p);
+    const stage=group(parent,{"data-rig":"1","pointer-events":"none"});
+    const path=(p,d,fill,stroke="none",width=1)=>sv("path",{d,fill,stroke,"stroke-width":width},p);
+    const line=(p,d,stroke,width)=>path(p,d,"none",stroke,width);
+    const put=(el,k,v)=>{if(el.getAttribute(k)!==v)el.setAttribute(k,v);};
+    const transform=(el,v)=>put(el,"transform",v);
+    const move=([x,y])=>"translate("+x+" "+y+")";
+    const defs=sv("defs",{},stage);
+    const nodes=[];
+    let reorder=false;
+    function layer(n,attrs){
+      const g=group(stage,attrs);
+      nodes.push(g);
+      order(g,n);
+      return g;
+    }
+    function order(g,n){
+      if(g.depth!==n){g.depth=n;reorder=true;}
+    }
+    function sort(){
+      if(!reorder)return;
+      for(const g of nodes.slice().sort((a,b)=>a.depth-b.depth))stage.appendChild(g);
+      reorder=false;
+    }
+    function makeLeg(g,d,sign){
+      const thigh=line(g,"",d.trousers,20);
+      const shin=group(g);
+      const h=d.leg[1];
+      path(shin,"M-11 7Q-12 -7 0 -7Q13 -8 12 6L10 "+(h+1)+"H-8Z",d.trousers);
+      line(shin,"M-7 0Q-3 -5 6 -3M-8 9L3 6M-5 "+(h-5)+"l14 -1","#b2b4d2",1).setAttribute("opacity",.53);
+      const shoe=group(g);
+      path(shoe,"M-7 0L9 -1Q10 6 16 7Q22 11 18 15H-7Z",d.shoe);
+      path(shoe,"M-7 11Q9 13 19 11L18 15Q5 17 -7 15Z","#b6aab0");
+      line(shoe,"M1 4L9 3M4 7L12 6",d.laces,1);
+      return ({hip,knee,ankle,foot},q)=>{
+        put(thigh,"d","M"+hip+"L"+knee);
+        transform(shin,move(knee)+" rotate("+(angle(sub(ankle,knee))-90)+") scale("+sign+" 1)");
+        transform(shoe,move(ankle)+" rotate("+foot+") scale("+sign*(q.shoeScale||1)+" 1)");
+      };
+    }
+    function makeSleeve(g,d,side){
+      const w=d.width;
+      const shadow=line(g,"","#1b1320",w+1.1);
+      shadow.setAttribute("opacity",.3);
+      const upper=line(g,"M0 0V"+d.arm[0],d.sleeve,w);
+      const lower=line(g,"M0 0V"+(d.arm[1]*.79),d.sleeve,w-1.6);
+      const fold=line(g,"M-3 -1Q0 .6 3 -1","#251629",.7);
+      fold.setAttribute("opacity",.28);
+      const cuff=line(g,"",d.cuff||d.sleeve,w-.6);
+      cuff.setAttribute("stroke-linecap","butt");
+      const watch=d.watch===side?group(g):null;
+      if(watch){
+        sv("rect",{x:-1.9,y:-4.3,width:3.8,height:8.6,rx:.8,fill:"#2a2a36"},watch);
+        sv("rect",{x:-1,y:-1.7,width:2,height:3.4,rx:.3,fill:"#9ac6e0"},watch);
+      }
+      return ({shoulder:S,elbow:E,wrist:W})=>{
+        const end=lerp(E,W,.91);
+        put(shadow,"d","M"+S+"L"+E+" "+end);
+        transform(upper,move(S)+" rotate("+(angle(sub(E,S))-90)+")");
+        const direction=" rotate("+(angle(sub(W,E))-90)+")";
+        transform(lower,move(E)+direction);
+        transform(fold,move(lerp(E,W,.12))+direction);
+        put(cuff,"d","M"+lerp(E,W,.72)+"L"+W);
+        if(watch)transform(watch,move(lerp(E,W,.77))+" rotate("+angle(sub(W,E))+")");
+      };
+    }
+    // Local +X follows the wrist. The far palm cups from below, its thumb crosses
+    // above the near palm. The near fingertips turn back over the opposite edge.
+    function makeHand(g,front,d){
+      const skin=d.skin,edge="#ae785d";
+      const palm=path(g,"",skin,edge,.57);
+      const creases=line(g,"","#ba8164",.55);
+      const thumb=path(front,"",skin,edge,.6);
+      const fingers=group(front);
+      const pads=[0,1,2].map(()=>path(fingers,"",skin,edge,.54));
+      return ({wrist,hand,curl:c,weight:w},q)=>{
+        const mirror=q.mirror??1;
+        const tf=move(wrist)+" rotate("+hand+") scale(1 "+mirror+")";
+        transform(g,tf);transform(front,tf);
+        const far=q.under===true, fold=c*w;
+        const reach=8.5+2*w-1.3*c;
+        put(palm,"d","M-1 -3.2Q2 -3.6 4 -4.1Q"+reach+" -5 "+reach+" -.3Q"+(reach+.4)+" 4.5 5 4.5Q2 4.7 -1 3.2Z");
+        put(creases,"d","M"+(reach-2)+" 1l1.6 .1m-2.2 1.5l1.6 .2");
+        // Draw the base of each thumb on its own palm, with a rounded tip.
+        const x=6.9+fold*(far?3:1), y=-3.3+fold*(far?1.5:.6);
+        put(thumb,"d","M.8 -3Q2.7 -5.2 4 -4.9L"+x+" "+(y-1.3)+"Q"+(x+2.2)+" "+y+" "+x+" "+(y+1.2)+"L4 -1.6");
+        put(fingers,"opacity",String(far?fold:0));
+        if(far)for(let i=0;i<3;i++){
+          const x=5.1+i*1.8,y=4.2-i*.6,tip=y-1.7-1.7*fold;
+          put(pads[i],"d","M"+(x-1)+" "+y+"L"+(x-.75)+" "+tip+"q.9 -1.6 1.8 0L"+(x+.95)+" "+(y-.45)+"q-.8 1.35 -1.95 .45");
+        }
+      };
+    }
+    function makeActor(frame){
+      const {d,id}=frame;
+      const part=(n,label)=>layer(n,{"data-actor":id,"data-part":label});
+      const bodyLayer=part(10,"torso"),torso=group(bodyLayer),head=part(40,"head");
+      const lap=part(19,"lap");
+      const waist=sv("rect",{rx:8,height:16,fill:d.trousers},lap);
+      // A seated shirt disappears behind the thighs even when the shoulders roll.
+      const clipId="rig-hem-"+(++serial);
+      const clip=sv("clipPath",{id:clipId},defs);
+      const bounds=sv("rect",{x:-120,y:-160,width:240},clip);
+      bodyLayer.setAttribute("clip-path","url(#"+clipId+")");
+      const updateArt=d.art({kit,sv,anim},{torso,head},d);
+      const limbs=sides.map(side=>{
+        const q=frame.pose[side], arm=part(30,side+"-arm"),leg=part(20,side+"-leg");
+        const palm=part(q.under?50:51,side+"-hand"),front=part(q.under?53:52,side+"-digits");
+        const legPaint=makeLeg(leg,d,frame.limbs[side].sign), sleeve=makeSleeve(arm,d,side);
+        const hand=makeHand(group(palm),group(front),d);
+        return (a,base,z)=>{
+          const l=a.limbs[side],q=a.pose[side];
+          order(arm,l.layer+z);order(leg,20+z);
+          order(palm,(q.under?50:51)+z);order(front,(q.under?53:52)+z);
+          for(const node of [arm,leg,palm,front])transform(node,base);
+          legPaint(l,q);sleeve(l);hand(l,q);
+        };
+      });
+      return a=>{
+        const base=move(a.root)+" scale("+a.root[2]+")", z=a.pose.z||0;
+        const body=move(a.pose.torso)+" rotate("+a.tilt+" "+d.pivot.join(" ")+")";
+        order(bodyLayer,10+z);order(head,40+z);order(lap,19+z);
+        const {left,right}=a.limbs;
+        const y=(left.hip[1]+right.hip[1])/2+6;
+        put(bounds,"height",String(160+y));
+        put(waist,"x",String(left.hip[0]-7));
+        put(waist,"width",String(Math.max(1,right.hip[0]-left.hip[0]+14)));
+        put(waist,"y",String(y-4));
+        transform(lap,base);transform(bodyLayer,base);
+        transform(torso,body);transform(head,base+" "+body);
+        updateArt(a);
+        for(const draw of limbs)draw(a,base,z);
+      };
+    }
+    const first=solve(validate(initial)),draw=first.actors.map(makeActor);
+    function apply(result){
+      result.actors.forEach((a,i)=>draw[i](a));
+      sort();
+      return result;
+    }
+    function paint(doc){
+      if(doc.actors.length!==draw.length||doc.actors.some((a,i)=>a.id!==first.actors[i].id||a.character!==first.actors[i].d.id)){
+        throw Error("Rig: remount after a cast change");
+      }
+      return apply(solve(doc));
+    }
+    apply(first);
+    return {stage,paint,layer,dispose:()=>stage.remove()};
+  }
+  return {mount};
+};
+// ════════ lib/hawk-pair.js ════════
+// The Hawk owns the relationship beats and seat/prop coordinates. No canon writes.
+(window.__ao3WorldModules=window.__ao3WorldModules||{})["lib/hawk-pair"]=function(ctx){
+  "use strict";
+  const rig=ctx.lib["rig-cast"],{smooth,lerp}=rig;
+  const rest={version:1,tag:"hawk",actors:[
+    {id:"will",character:"will",root:[153,312,.88],pose:{
+      torso:[0,0,0],head:[.45,0,1],turn:1,turnAmt:.05,gaze:[0,-1],mood:"smile",eyes:"open",blush:false,
+      left:{wrist:[-14,46],armBend:1,ankle:[-12,91.9],hand:3,curl:.75},
+      right:{wrist:[13,40],armBend:1,ankle:[12,91.9],hand:-23,under:true,shoeScale:.82}
+    }},
+    {id:"mike",character:"mike",root:[207,310,.88],pose:{
+      torso:[0,0,0],head:[-.45,0,-1],turn:-1,turnAmt:.05,gaze:[0,-1],mood:"smile",eyes:"open",blush:false,
+      left:{wrist:[-13,42],armBend:-1,ankle:[-13,94.9],hand:23,mirror:-1,shoeScale:.82},
+      right:{wrist:[14,47],armBend:-1,ankle:[13,94.9],hand:-3,mirror:-1,curl:.75}
+    }}
+  ],contacts:[{id:"clasp",point:[180,354],weight:0,curl:0,ends:[
+    {actor:"will",side:"right",offset:[-6,-3.3]},
+    {actor:"mike",side:"left",offset:[6,-3.3]}
+  ]}]};
+  const lean=[
+    {torso:[2,8,13],head:[2,.5,16]},
+    {torso:[0,-1,-3],head:[0,0,-2]}
+  ];
+  // Reach first, then close the fingers. Reversing this channel uncurls before separating.
+  function sample({hold=0,close=0,pulse=0,reaction=0,speaker=null,warm=false}={}){
+    const c=rest.contacts[0], weight=smooth((hold-.13)/.59), curl=smooth((hold-.72)/.28);
+    const point=[180,354-1.6*pulse*curl];
+    const contacts=[{...c,point,weight,curl:curl*(.78+.22*pulse)}];
+    const actors=rest.actors.map((a,i)=>{
+      const p=a.pose, dir=p.turn, talking=a.id===speaker;
+      const head=lerp(p.head,lean[i].head,close);
+      if(talking)head[2]+=dir*(1-close)*3;
+      head[2]+=dir*pulse*1.6;
+      head[1]-=reaction*(i?.7:1.2);
+      head[2]-=dir*reaction*(1-close)*2;
+      const pose={...p,head,torso:lerp(p.torso,lean[i].torso,close),
+        gaze:talking||warm?[dir*1.15,0]:p.gaze,turnAmt:talking?.13:.05,
+        blush:talking||warm||hold>.58||close>.6,mood:talking||warm?"grin":reaction>.6?"o":"smile",
+        eyes:warm&&!talking?"happy":"open"};
+      // Lift just clear of the rim, then settle. Will's free hand supports the moved bucket.
+      const k=i?"left":"right",lift=Math.sin(Math.PI*weight)*(i?5:3);
+      pose[k]={...p[k],shoulder:i?[-23,5-3*close]:[20,5-4*close],wrist:[p[k].wrist[0],p[k].wrist[1]-lift]};
+      if(!i)pose.left={...p.left,wrist:lerp(p.left.wrist,[-23,47],smooth(hold/.65))};
+      return {...a,pose};
+    });
+    return {version:1,tag:"hawk",actors,contacts};
+  }
+  const bucketAt=hold=>lerp([180,365],[145,380],smooth(hold/.65));
+  function seat(parent,kit,popcorn,reduce,alive){
+    let speaker=null,warm=false,timer=0;
+    const view=ctx.lib["rig-svg"].mount(parent,kit,sample());
+    const bucket=popcorn(view.layer(45,{"data-prop":"popcorn"}),180,365,.8);
+    let last=-1,lastLean=-1,grip;
+    function paint(state){
+      const pose=sample({...state,speaker,warm});
+      view.paint(pose);
+      if(last!==state.hold){
+        last=state.hold;
+        bucket.setAttribute("transform","translate("+bucketAt(last).join(" ")+") scale(.8)");
+      }
+      const phase=last===0?"rest":last===1?"held":last<.72?"reaching":"clasping";
+      if(view.stage.dataset.phase!==phase)view.stage.dataset.phase=phase;
+      if(lastLean!==state.close)view.stage.dataset.lean=String(lastLean=state.close);
+    }
+    const clock=rig.motion({hold:0,close:0,pulse:0,reaction:0},paint,{reduce,alive});
+    function cool(){
+      clearTimeout(timer);warm=false;
+    }
+    grip=rig.latch(on=>{
+      if(!on){cool();clock.to("pulse",0,160);}
+      clock.to("hold",+on,Math.max(180,Math.abs(+on-clock.read("hold"))*850));
+    });
+    return {
+      bucket,grip,bucketPosition:()=>bucketAt(last),
+      react:()=>clock.to("reaction",[1,0],780),
+      lean:on=>clock.to("close",+on,760),
+      speak(id){if(speaker!==id){speaker=id;clock.refresh();}},
+      squeeze(){
+        if(!grip.active)return;
+        cool();warm=true;clock.refresh();
+        const delay=reduce?0:(1-clock.read("hold"))*850;
+        const beat=()=>{
+          if(!alive()||!grip.active)return;
+          clock.to("pulse",[1,.12,.8,0],740);
+          timer=setTimeout(()=>{warm=false;clock.refresh();},1050);
+        };
+        if(delay)timer=setTimeout(beat,delay);else beat();
+      },
+      dispose(){cool();clock.stop();view.dispose();}
+    };
+  }
+  return {seat,sample:options=>rig.parse(rig.serialize(sample(options))),bucketAt};
+};
 // ════════ hawk-cinema.js ════════
 // The Hawk, on the town map. Mike and Will can be here after school and at weekends (it is one of HK_OUTINGS).
 (window.__ao3WorldModules=window.__ao3WorldModules||{})["hawk-cinema"]=function(ctx){
@@ -47452,15 +47940,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   let dateNight=false;
   const cream="#ffefc3",ink="#1b1423",gold="#ffcf78",red="#9b2f3f";
 
+  let activeShell;
   function scene(inside){
+    activeShell?.close();
     const sh=hkShell(inside?"ao3-hawk-inside":"ao3-hawk","🎬 The Hawk");
+    activeShell=sh;
     const {box,field,sub,caption,pill,close,later}=sh,{sv,anim,rnd}=sh.kit;
     const reduce=!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if(film===null)film=Math.floor(Math.random()*FILMS.length);
-    let here=hkWhere.here("cinema"),can=hkWhere.canVisitShops(),leaving=false,line=0;
+    let here=hkWhere.here("cinema"),can=hkWhere.canVisitShops(),leaving=false,dialogueIndex=0;
     const amb=hkAmbience({owner:sh.back,muffled:inside,level:inside?.2:.4});
     const cleanup=[];
-    sh.onClose=()=>{leaving=true;cleanup.forEach(fn=>fn());amb.stop();};
+    sh.onClose=()=>{if(activeShell===sh)activeShell=null;leaving=true;cleanup.forEach(fn=>fn());amb.stop();};
     const go=fn=>{if(leaving)return;leaving=true;bfFade(sh,fn);};
     sh.back.addEventListener("pointerdown",()=>amb.poke(),{passive:true});
     box.style.background="#1c1020";
@@ -47470,11 +47961,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const frame=sv("svg",{viewBox:"0 0 360 550",preserveAspectRatio:"xMidYMid meet","stroke-linejoin":"round","stroke-linecap":"round"},field);
     frame.style.cssText="display:block;width:100%;height:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none;";
     const defs=sv("defs",{},frame);
+    sv("style",{},defs).textContent=`
+      .hawk-action{ -webkit-tap-highlight-color:transparent }
+      .hawk-action:focus:not(:focus-visible){ outline:none }
+      .hawk-action:focus-visible{ outline:1.5px solid #ffcf78 }
+    `;
     const crop=sv("clipPath",{id:"hc-view"},defs);
     sv("rect",{width:360,height:550},crop);
     const room=shopLife.interior(sh,frame,crop);
     const svg=sv("g",{"clip-path":"url(#hc-view)"},frame);
-    const say=t=>{room.clear();caption.textContent=t;};
+    let stopSpeaking=()=>{};
+    const say=t=>{room.clear();stopSpeaking();caption.textContent=t;};
     const G=(p=svg,transform="")=>sv("g",transform?{transform}:{},p);
     const R=(p,x,y,width,height,fill,rx=0)=>sv("rect",{x,y,width,height,fill,rx},p);
     const O=(p,cx,cy,rx,ry,fill)=>sv("ellipse",{cx,cy,rx,ry,fill},p);
@@ -47485,6 +47982,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     };
     const hit=(p,x,y,w,h,label,fn)=>{
       const b=R(p,x,y,w,h,"transparent",4);
+      b.classList.add("hawk-action");
       b.setAttribute("role","button");b.setAttribute("tabindex",0);b.setAttribute("aria-label",label);
       b.style.cursor="pointer";
       const activate=e=>{e.stopPropagation?.();if(!leaving)fn();};
@@ -47774,81 +48272,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         R(svg,-96,y+56*s,552,8*s,"#0f081666");
       };
       row(196,.5,3);row(219,.62,3);row(250,.76,2);
-      const faces=[], innerArms=[];
-      let held=false, leaning=false, reach=0, motion=0, clasp, bucket, gripHit;
-      let setHold=()=>{}, squeeze=()=>{};
-      let kernels=[];
+      let pair,held=false,leaning=false,kernels=[];
+      const squeeze=()=>{
+        if(!held)return;
+        pair.squeeze();
+        say("Mike squeezes once. Will squeezes back.");
+      };
       if(here){
         // their row: the same seats as the rest of the house, six across, the boys in the middle two
         row(302,.96,2.5);
         const plaid=sv("pattern",{id:"bs-plaid",width:16,height:16,patternUnits:"userSpaceOnUse"},defs);
         R(plaid,0,0,16,16,"#d8c9b0");R(plaid,0,0,16,1.1,"#8a2c44");R(plaid,0,2.1,16,3,"#2b3862");
-        window.__ao3WillClothes.style(plaid);
+        if(!ctx.preview)window.__ao3WillClothes.style(plaid);
         const knit=sv("pattern",{id:"bs-knit",width:30,height:30,patternUnits:"userSpaceOnUse"},defs);
         R(knit,0,0,30,30,"#272d41");R(knit,2,3,13,10,"#6a2c3a");R(knit,17,15,11,12,"#6a2c3a");R(knit,17,2,9,9,"#1c2030");R(knit,3,18,10,8,"#1c2030");
         if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
-        const kit=ctx.lib.figures.bsKit(sv,anim,{a:{sl:[-20,5],sr:[20,5]},b:{sl:[-23,5],sr:[23,5]}});
         // seat cushions sit behind them
         for(const x of [153,207]){R(svg,x-24,353,48,17,ink,7);R(svg,x-22,354,44,13,velvet,5);}
-        const bodies=G();
-        const arms=G();
-        for(const [key,x,y] of [["a",153,312],["b",207,310]]){
-          const a=key==="a",d=a?1:-1,at="translate("+x+" "+y+") scale(.88)";
-          const g=G(bodies,at),hands=G(arms,at);
-          (a?kit.torsoA:kit.torsoB)(g);
-          const f=anim(G(g),"animation:hkBreathe "+(a?4.7:5.2)+"s ease-in-out infinite;");
-          const show=talking=>{
-            f.replaceChildren();
-            (a?kit.headA:kit.headB)(f,{head:[leaning?d*5:d,leaning?2:0,d*(leaning?13:talking?6:1)],turn:d,turnAmt:talking?.2:.05,turnW:.94,look:talking?d*1.4:0,lookY:talking?0:-1,mood:talking?"grin":"smile",blush:talking||held});
-          };
-          faces.push(show);show(false);
-          // sitting legs and sneakers, the same shapes as on the swing in Mike's backyard
-          for(const side of [-1,1]){
-            const leg=G(g,`translate(${side*(a?12:13)} ${a?48:52}) scale(${side} 1)`);
-            P(leg,"M-11 7Q-12 -7 0 -7Q13 -8 12 6L10 44H-8Z",a?"#445d82":"#343a54");
-            L(leg,"M-7 0Q-3 -5 6 -3M-8 9L3 6M-5 38L9 37","#b2b4d2",1).setAttribute("opacity",.53);
-            const shoe=G(leg,side===d?"scale(.82 1)":"");
-            P(shoe,"M-7 43L9 42Q10 49 16 50Q22 54 18 58H-7Z",a?"#ededda":"#1a1b30");
-            P(shoe,"M-7 54Q9 56 19 54L18 58Q5 60 -7 58Z","#b6aab0");
-            L(shoe,"M1 47L9 46M4 50L12 49",a?"#8e7c7b":"#c7babb",1);
-          }
-          // inside hand on the popcorn, outside hand resting on a knee
-          kit.drawArm(hands,key,d>0,[-d*13,50],0,0,0,null,[-d*27,29]);
-          const inner=G(hands);
-          innerArms.push(t=>{
-            inner.replaceChildren();
-            const tx=d*(18+((a?26:26)-18)*t),ty=44+(60-44)*t;
-            kit.drawArm(inner,key,d<0,[tx,ty],0,0,0,null,[d*(28-4*t),30+7*t]);
-            if(t>.92)inner.lastChild.remove();
-          });
-        }
-        bucket=popcorn(svg,180,365,.8);   // on the armrest between them
-        kernels=[...bucket.querySelectorAll("ellipse")];
-        // their inside hands again, on top, so they are both holding the bucket
-        const oldHands=G();
-        O(oldHands,169,351,3.9,3.9,"#ecc6a6").setAttribute("stroke","#b98f72");
-        O(oldHands,191,349,3.9,3.9,"#eec4a2").setAttribute("stroke","#b98f72");
-        const gripAnchor=G(svg,"translate(180 364)");clasp=G(gripAnchor);
-        P(clasp,"M-7 -3Q-4 -5 -1 -3L5 0Q7 2 4 5L-2 5Q-5 4 -7 1Z","#ecc6a6","#b98f72",.65);
-        P(clasp,"M7 -4Q4 -6 1 -3L-3 0Q-5 2 -2 3L1 2L4 5Q7 4 8 1Z","#eec4a2","#b98f72",.65);
-        for(let i=0;i<3;i++)L(clasp,`M${-2+i*1.7} 3l1.5 1.4`,"#a87964",.55);
-        const paintGrip=t=>{
-          reach=t;innerArms.forEach(fn=>fn(t));
-          bucket.setAttribute("transform",`translate(${180-35*t} ${365+22*t}) scale(.8)`);
-          oldHands.setAttribute("opacity",1-t);
-          clasp.setAttribute("opacity",t>.92?1:0);
-        };
-        paintGrip(0);
-        setHold=value=>{
-          held=value;cancelAnimationFrame(motion);const from=reach,target=value?1:0;
-          faces.forEach(f=>f(false));
-          if(reduce){paintGrip(target);return;}
-          const began=performance.now();
-          const tick=now=>{const t=Math.min(1,(now-began)/480);paintGrip(from+(target-from)*t*t*(3-2*t));if(t<1)motion=requestAnimationFrame(tick);};
-          motion=requestAnimationFrame(tick);
-        };
-        cleanup.push(()=>cancelAnimationFrame(motion));
-        squeeze=()=>{if(!held)return;if(!reduce&&clasp.animate)clasp.animate([{transform:"scale(1)"},{transform:"scale(.86,1.08)"},{transform:"scale(1)"}],{duration:420});faces.forEach(f=>f(true));say("Mike squeezes once. Will squeezes back.");later(()=>faces.forEach(f=>f(false)),1400);};
+        pair=ctx.lib["hawk-pair"].seat(svg,sh.kit,popcorn,reduce,()=>!leaving&&sh.back.isConnected);
+        cleanup.push(()=>pair.dispose());
+        stopSpeaking=()=>pair.speak(null);
+        kernels=[...pair.bucket.querySelectorAll("ellipse")];
       }else row(302,.96,2.5);
       // projector beam and dust
       const beamWrap=G();beamWrap.setAttribute("opacity",.13);beamWrap.setAttribute("pointer-events","none");
@@ -47856,6 +48300,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       anim(beam,"animation:hkFlicker 3.1s ease-in-out infinite;");
       for(let i=0;i<34;i++){
         const y=110+rnd("e"+i)*250,x=180+(rnd("d"+i)-.5)*(y-80);
+        if(here&&x>121&&x<239&&y>255)continue;
         anim(O(svg,x,y,.9,.9,"#fff6d8"),`animation:hkTwinkle ${2+rnd(i)*3}s ease-in-out infinite;`);
       }
       const wash=G();wash.setAttribute("opacity",.07);wash.setAttribute("pointer-events","none");
@@ -47906,7 +48351,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       lightUp();
       const restart=[];
       const nextFilm=()=>{
-        film=(film+1)%FILMS.length;line=0;restart.forEach(fn=>fn());faces.forEach(f=>f(false));lightUp();
+        film=(film+1)%FILMS.length;dialogueIndex=0;restart.forEach(fn=>fn());lightUp();pair?.react();
         say("The reel changes. Now showing: "+FILMS[film].title+".");
       };
       const leave=()=>go(()=>scene(false));
@@ -47917,8 +48362,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       for(const x of [28,286])hit(svg,x,174,46,78,"Exit to Main Street",leave);
       if(here){
         talk=()=>{
-          const [will,text,note]=FILMS[film].talk[line++%FILMS[film].talk.length];
-          faces.forEach((f,i)=>f(will?i===0:i===1));
+          const [will,text,note]=FILMS[film].talk[dialogueIndex++%FILMS[film].talk.length];
+          pair.speak(will?"will":"mike");
           room.speak(will?153:207,will?255:248,text,note+"   ›",talk);
         };
         hit(svg,126,256,108,162,"Listen to Will and Mike",talk);
@@ -47927,7 +48372,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           let i=0;
           const next=()=>{
             const list=lines(),[will,text,note]=list[i++%list.length];
-            faces.forEach((f,k)=>f(will?k===0:k===1));
+            pair.speak(will?"will":"mike");
             room.speak(will?153:207,will?255:248,text,note+"   ›",next);
           };
           restart.push(()=>{i=0;});
@@ -47935,8 +48380,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         };
         const candyTalk=activity(()=>CANDY);
         let holdButton;
-        const hands=()=>{setHold(!held);holdButton.textContent=held?"🤝 let go":"🤝 hold hands";say(held?"Mike reaches across. Will slips his fingers into Mike’s.":"Their hands gently part.");};
-        hit(svg,166,354,28,24,"Hold or squeeze hands",()=>held?squeeze():hands());
+        const hands=()=>{
+          held=!held;
+          pair.grip.set(held);
+          holdButton.setAttribute("aria-pressed",String(held));
+          holdButton.textContent=held?"🤝 let go":"🤝 hold hands";
+          say(held?"Mike reaches across. Will slips his fingers into Mike’s.":"Their hands gently part.");
+        };
+        
         const load=(k,d)=>{try{return JSON.parse(ctx.storage.getItem("ao3-hawk-"+k))??d;}catch{return d;}};
         const save=(k,v)=>{try{if(!ctx.preview)ctx.storage.setItem("ao3-hawk-"+k,JSON.stringify(v));}catch{}};
         const loose=G();loose.setAttribute("pointer-events","none");
@@ -47944,7 +48395,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const closePanel=()=>{clearTimeout(timer);panel?.remove();panel=null;frame.style.touchAction="manipulation";};
         restart.push(closePanel);cleanup.push(()=>clearTimeout(timer));
         const openPanel=title=>{
-          closePanel();room.clear();panel=G();
+          closePanel();room.clear();stopSpeaking();panel=G();
           R(panel,30,150,300,190,ink,12);R(panel,34,154,292,182,cream,9);
           T(panel,180,178,title,13,red);
           T(panel,308,176,"✕",16,ink);hit(panel,292,158,32,28,"Close",closePanel);
@@ -47957,7 +48408,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         };
         const toss=()=>{
           if(!take())return;
-          const k=O(loose,180,335,5,4.5,"#fff0bd"),dx=(Math.random()-.5)*220,dy=40+Math.random()*90;
+          const [bx,by]=pair.bucketPosition();
+          const k=O(loose,bx,by-30,5,4.5,"#fff0bd"),dx=(Math.random()-.5)*220,dy=40+Math.random()*90;
           const end=`translate(${dx}px,${dy}px)`;
           if(reduce||!k.animate)k.style.transform=end;
           else k.animate([{transform:"translate(0px,0px)"},{transform:`translate(${dx*.5}px,-130px)`},{transform:end}],{duration:850,easing:"ease-in-out",fill:"forwards"});
@@ -48025,12 +48477,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           paper.addEventListener("pointerup",stop);paper.addEventListener("pointercancel",stop);
           T(g,180,327,"clear",12,red);hit(g,150,312,60,22,"Clear the drawing",()=>{art=[];save("art",art);ink2.replaceChildren();showMini();});
         };
-        hit(svg,164,324,32,30,"Throw a piece of popcorn",toss);
-        hit(svg,130,365,30,24,"Share popcorn from the moved bucket",()=>{if(held&&take())say("They share the popcorn with their free hands.");else if(!held)toss();});
+        hit(svg,164,316,32,28,"Throw a piece of popcorn",toss);
+        hit(svg,164,344,32,32,"Hold or squeeze hands",()=>held?squeeze():hands());
+        hit(svg,129,350,34,36,"Share popcorn from the moved bucket",()=>{if(held&&take())say("They share the popcorn with their free hands.");else if(!held)toss();});
         hit(svg,128,430,40,30,"Your ticket doodle",draw);
         pill("talk ▸","Listen to them whisper",talk);
         holdButton=pill("🤝 hold hands","Hold or release hands",hands);
-        pill("♡ lean closer","Lean toward each other",()=>{leaning=!leaning;faces.forEach(f=>f(false));say(leaning?"Will leans closer. Mike smiles.":"They settle back into their seats.");});
+        holdButton.setAttribute("aria-pressed","false");
+        const leanButton=pill("♡ lean closer","Lean toward each other",()=>{
+          leaning=!leaning;
+          leanButton.textContent=leaning?"♡ sit back":"♡ lean closer";
+          leanButton.setAttribute("aria-pressed",String(leaning));
+          pair.lean(leaning);
+          say(leaning?"Will leans closer. Mike smiles.":"They settle back into their seats.");
+        });
+        leanButton.setAttribute("aria-pressed","false");
         pill("♡ squeeze","Squeeze their joined hands",()=>held?squeeze():hands());
         pill("🍿 throw","Throw popcorn",toss);
         pill("🍬 candy","Share a candy",candy);
