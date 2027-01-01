@@ -2691,6 +2691,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
   const DREAM_KEY = "ao3-dream-log";
   const dgRead = () => { try { const o = JSON.parse(localStorage.getItem(DREAM_KEY)); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } };
   const dgSave = log => { Object.keys(log).forEach(k => { const r = log[k]; if (!r || (r.lvl == null || r.lvl < 0) && !(r.words && r.words.length)) delete log[k]; }); try { localStorage.setItem(DREAM_KEY, JSON.stringify(log)); } catch {} };
+  const DG_MAX = 30;   // keywords per night
   const dgWord = v => String(v || "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 30);
   // did today match: the forecast shown the night before, next to how the day really felt ({ day: { n, felt } })
   const MATCH_KEY = "ao3-day-match";
@@ -3223,7 +3224,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
         // keywords
         const form = el("div", "display:flex;gap:6px;margin-top:10px;");
         const inp = el("input", "flex:1;min-width:0;font:inherit;font-size:16px;padding:3px 11px;border-radius:999px;border:1px solid rgba(200,184,255,0.25);background:rgba(255,255,255,0.06);color:#f3ecff;outline:none;");
-        inp.type = "text"; inp.maxLength = 30; inp.placeholder = "keyword…"; inp.setAttribute("aria-label", "Dream keyword"); inp.autocomplete = "off";
+        inp.type = "text"; inp.placeholder = "keywords, comma separated…"; inp.setAttribute("aria-label", "Dream keyword"); inp.autocomplete = "off";
         const add = el("button", "flex:none;font:inherit;font-size:12px;padding:3px 12px;border-radius:999px;border:1px solid rgba(255,226,168,0.4);background:rgba(255,226,168,0.14);color:" + GOLD + ";cursor:pointer;", "add");
         add.type = "button"; form.appendChild(inp); form.appendChild(add);
         // the keyword box and saved words stay tucked away until the quote is tapped
@@ -3247,14 +3248,14 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
             const b = el("button", "font:inherit;font-size:12px;padding:3px 10px;border-radius:999px;border:1px dashed rgba(200,184,255,0.4);background:rgba(255,255,255,0.05);color:#e4def8;cursor:pointer;", w);
             b.type = "button";
             b.addEventListener("click", () => {
-              const r = rec(); if (r.words.length < 12) r.words.push(w);
+              const r = rec(); if (r.words.length < DG_MAX) r.words.push(w);
               // drop the half-typed word this one replaces, keep anything typed before a comma
               inp.value = inp.value.slice(0, inp.value.lastIndexOf(",") + 1);
               dgSave(log); drawWords(); drawPicks(); recall(w);
             });
             picks.appendChild(b);
           });
-          picks.style.display = picking && list.length && today.length < 12 ? "flex" : "none";
+          picks.style.display = picking && list.length && today.length < DG_MAX ? "flex" : "none";
         };
         inp.addEventListener("focus", () => { picking = true; drawPicks(); });
         tucked.appendChild(picks); tucked.appendChild(note); tucked.appendChild(words);
@@ -3276,10 +3277,15 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
         };
         const commit = () => {
           const ws = inp.value.split(",").map(dgWord).filter(Boolean); if (!ws.length) return;
-          const r = rec(); let last = "";
-          ws.forEach(w => { if (!r.words.includes(w) && r.words.length < 12) r.words.push(w); last = w; });
-          const hit = last && seen(last).length ? last : "";
-          dgSave(log); inp.value = ""; drawWords(); drawPicks(); recall(hit);
+          const r = rec(), batch = [...new Set(ws)], left = [];
+          batch.forEach(w => { if (r.words.includes(w)) return; if (r.words.length < DG_MAX) r.words.push(w); else left.push(w); });
+          dgSave(log); inp.value = ""; drawWords(); drawPicks();
+          if (batch.length === 1 && !left.length) { recall(seen(batch[0]).length ? batch[0] : ""); return; }
+          // a pasted list: say which ones are repeats (counting tonight) and which are new
+          const added = batch.filter(w => !left.includes(w)), old = added.filter(w => seen(w).length), fresh = added.filter(w => !seen(w).length);
+          note.textContent = [old.length ? "🔁 repeats: " + old.map(w => w + " (" + (seen(w).length + 1) + "×)").join(", ") : "",
+            fresh.length ? "✨ new: " + fresh.join(", ") : "",
+            left.length ? "Didn’t fit (" + DG_MAX + " a night): " + left.join(", ") : ""].filter(Boolean).join(" · ");
         };
         inp.addEventListener("input", () => { recall(dgWord(inp.value.split(",").pop())); drawPicks(); });
         inp.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); commit(); } });
