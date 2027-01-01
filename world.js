@@ -1116,7 +1116,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     will: ["byers", "byerskitchen", "wills", "castle"]
   };
   // These outings are possible from either home, after dismissal and all weekend.
-  const HK_OUTINGS = ["lake", "arcade", "video", "backyard", "melvalds"];
+  const HK_OUTINGS = ["lake", "arcade", "video", "backyard", "melvalds", "cinema"];
   const HK_PLACES = [...Object.values(HK_HANGOUTS).flat(), ...HK_OUTINGS];
   // Today's hangout: random, never the same one more than HOUSE_STREAK days running (counted over the days you looked for them). Days turn at 2 am Prague time.
   // Saved as "ao3-hk-house" ([{ d, h }], newest last). null on a weekday between 2 am and 3 pm: that is before school, so anywhere goes.
@@ -1134,7 +1134,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     try { ctx.storage.setItem(HOUSE_KEY, JSON.stringify([...log, { d: day, h }].slice(-7))); } catch {}
     return h;
   }
-  const HK_HINTS = { melvalds: "Two bikes lean against the striped awning at Melvald’s.", backyard: "Behind the Wheelers’ kitchen, a swing creaks and two voices count down from three.", video: "Two bikes are parked under the green awning at Family Video.", arcade: "Two bikes are leaning against the brick wall outside the Palace Arcade.", lake: "Down at Lover’s Lake, two pairs of sneakers swing over the water.", castle: "Out in the woods behind Will’s house, two voices are debating the password.", room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, the school bell rings." };
+  const HK_HINTS = { cinema: "Two bikes are chained up under the marquee at The Hawk.", melvalds: "Two bikes lean against the striped awning at Melvald’s.", backyard: "Behind the Wheelers’ kitchen, a swing creaks and two voices count down from three.", video: "Two bikes are parked under the green awning at Family Video.", arcade: "Two bikes are leaning against the brick wall outside the Palace Arcade.", lake: "Down at Lover’s Lake, two pairs of sneakers swing over the water.", castle: "Out in the woods behind Will’s house, two voices are debating the password.", room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, the school bell rings." };
   let offlineVisit = null;
   const hkWhere = {
     set(p, lo, hi) {
@@ -1174,7 +1174,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     school: () => hkSchool.on(),                                                                                       // true while they are at school: the "call them here" pills hide
     canVisitShops: () => !hkSchool.open() && !hkSleep.get() && !hkPj.get(),
     call(place) {
-      if(hkSchool.on() || ((place==="melvalds"||place==="video"||place==="arcade"||place==="backyard")&&!hkWhere.canVisitShops()))return;
+      if(hkSchool.on() || ((place==="melvalds"||place==="video"||place==="arcade"||place==="backyard"||place==="cinema")&&!hkWhere.canVisitShops()))return;
       hkPj.move(place); hkWhere.set(place,20,45);
     },                                                                      // you called them over: they stay a good while
     hint() { const p = hkWhere.get();
@@ -1212,6 +1212,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
   // "Find them": the pill every room where the boys can be carries while they are somewhere else. Takes you to wherever they are right now
   // (asleep: whichever bedroom they are in; "mom": the kitchen, where Mike is). A scene calls hkFindThem(sh, say) from its pill; ctx.world is looked up at tap time.
   const HK_FIND = {
+    cinema: ["openTheHawkInside", "The projector is whirring at The Hawk. You slip in past the ticket booth…"],
     melvalds: ["openMelvalds", "The bell at Melvald’s rings twice. Someone’s counting pennies…"],
     backyard: ["openMikesBackyard", "The screen door swings shut. You follow the laughter around the side of Mike’s house…"],
     video: ["openVideoShop", "A stack of tapes wobbles in the new releases aisle…"],
@@ -6295,7 +6296,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
 
   // where they say they went (HK_PLACES in hawkins-kit)
   const PLACE = { room: "Mike’s room", basement: "the Wheelers’ basement", fort: "the blanket fort", kitchen: "the Wheelers’ kitchen", mom: "the Wheelers’ kitchen",
-    byers: "the Byers’ living room", byerskitchen: "the Byers’ kitchen", wills: "Will’s room", castle: "Castle Byers", melvalds: "Melvald’s General Store", video: "Family Video", arcade: "the Palace Arcade", lake: "Lover’s Lake", backyard: "Mike’s backyard", dining: "the Wheelers’ dining room" };
+    byers: "the Byers’ living room", byerskitchen: "the Byers’ kitchen", wills: "Will’s room", castle: "Castle Byers", melvalds: "Melvald’s General Store", video: "Family Video", arcade: "the Palace Arcade", lake: "Lover’s Lake", backyard: "Mike’s backyard", cinema: "The Hawk", dining: "the Wheelers’ dining room" };
   // three goodbyes: Mike (m) and Will (w) each say a line; a = Will, b = Mike in the pose patches
   const BYE = [
     [["m", "Okay. We should get back before somebody starts looking for us.", { b: { mood: "smile" } }],
@@ -14699,6 +14700,13 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     building(100, 142, 62, 17, "#7a3a30", "#2a2236", "Middle school");
     building(130, 248, 44, 32, "#5a2a28", "#2a2236", "The Hawk");
     litRect(138, 262, 28, 4, 0.95, 16);                                   // the marquee
+    {   // The Hawk is open: a soft ring, and a tap walks up to the marquee
+      const ring = anim(sv("ellipse", { cx: 152, cy: 266, rx: 30, ry: 28, fill: "none", stroke: "#ffd98a", "stroke-width": 1.2, "stroke-dasharray": "3 4" }, svg), "animation:hkPulse 2.8s ease-in-out infinite;");
+      ring.setAttribute("pointer-events", "none");
+      const hit = sv("rect", { x: 125, y: 236, width: 54, height: 58, fill: "transparent" }, svg);
+      hit.style.cursor = "pointer"; hit.setAttribute("role", "button"); hit.setAttribute("aria-label", "Walk up to The Hawk");
+      hit.addEventListener("click", () => { close(); world.openTheHawk(); });
+    }
     building(222, 250, 54, 30, "#8a3a3a", "#2f2540", "Town hall", { pitch: 9 });
     building(148, 362, 48, 20, "#8a7a60", "#3a3040", "The Byers\u2019", { pitch: 9 });
     // the Byers' house is open too (exterior only): a soft ring, and a tap walks up to Will's front yard
@@ -14931,6 +14939,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     pill("\u{1F3E1} Wheelers\u2019", "Walk up to the Wheelers\u2019 house", () => { close(); openWheelers(); });
     pill("\u{1F3E0} Will\u2019s", "Walk up to Will\u2019s house", () => { close(); openWillsHouse(); });
     pill("🛍️ Melvald’s", "Visit Melvald’s General Store", () => { close(); world.openMelvalds(); });
+    pill("🎬 The Hawk", "See a film at The Hawk", () => { close(); world.openTheHawk(); });
     pill("📼 Family Video", "Browse the video store on Water Street", () => { close(); world.openFamilyVideo(); });
     pill("🕹️ Palace Arcade", "Walk down Main Street to the arcade", () => { close(); world.openArcade(); });
     pill("\u{1F3F0} Castle Byers", "Walk out to Castle Byers", () => { close(); openCastleByers(); });
@@ -47396,6 +47405,272 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   return { openBikeRide };
 };
 
+// ════════ hawk-cinema.js ════════
+// The Hawk, on the town map. Mike and Will can be here after school and at weekends (it is one of HK_OUTINGS).
+(window.__ao3WorldModules=window.__ao3WorldModules||{})["hawk-cinema"]=function(ctx){
+  'use strict';
+  const {hkShell,hkWhere,hkFindThem,hkTimeGet,hkTimeSet,hkTimeNext,hkWxGet,hkWxSet,hkWxNext,HK_WX,HK_TIMES,
+    hkSeason,hkAmbience,hkSoundPill,hkBike,hkWxOverlay,bfFade}=ctx.lib["hawkins-kit"];
+  const shopLife=ctx.lib["shop-life"];
+
+  // The programme is made up for the town. Each film: title, screen light, then lines as [will?, line, narration].
+  const FILMS=[
+    {title:"The Comet Kids",kind:"SPACE ADVENTURE",light:"#7fb6ff",talk:[
+      [false,"That spaceship is held together with tape.","Mike sounds deeply impressed."],
+      [true,"So was your science project.","Will doesn’t look away from the screen."],
+      [false,"And it flew.","“It fell,” says Will. “Slowly.”"],
+      [true,"Shh. This is the good part.","Mike steals a handful of popcorn while Will is busy."]]},
+    {title:"Dragon of Elm Hollow",kind:"FANTASY",light:"#8fe6a8",talk:[
+      [false,"A paladin would never go in without a torch.","Mike leans over to whisper."],
+      [true,"A cleric would’ve brought two.","Will holds up two fingers in the dark."],
+      [false,"You’re going to draw that dragon, aren’t you?","Will is already looking for something to draw on."],
+      [true,"Only if I get the wings right.","Mike passes him the ticket stub."]]},
+    {title:"Midnight at Miller Farm",kind:"SPOOKY",light:"#c2a4ff",talk:[
+      [true,"Don’t open the barn.","Will sinks a little lower in his seat."],
+      [false,"They always open the barn.","Mike shifts closer so their shoulders touch."],
+      [true,"You jumped.","It was only a cat on the screen."],
+      [false,"I adjusted.","Mike keeps his shoulder exactly where it is."]]}
+  ];
+  const SNACKS=["Will holds the bucket. Mike claims this makes it shared property.",
+    "Mike drops a piece of popcorn. Then three more.",
+    "There’s one red licorice rope left. They each take an end."];
+  let film=null;   // what is on, kept until the page reloads
+  const cream="#ffefc3",ink="#1b1423",gold="#ffcf78",red="#9b2f3f";
+
+  function scene(inside){
+    const sh=hkShell(inside?"ao3-hawk-inside":"ao3-hawk","🎬 The Hawk");
+    const {box,field,sub,caption,pill,close,later}=sh,{sv,anim,rnd}=sh.kit;
+    const reduce=!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if(film===null)film=Math.floor(Math.random()*FILMS.length);
+    let here=hkWhere.here("cinema"),can=hkWhere.canVisitShops(),leaving=false,line=0,snack=0;
+    const amb=hkAmbience({owner:sh.back,muffled:inside,level:inside?.2:.4});
+    const cleanup=[];
+    sh.onClose=()=>{leaving=true;cleanup.forEach(fn=>fn());amb.stop();};
+    const go=fn=>{if(leaving)return;leaving=true;bfFade(sh,fn);};
+    sh.back.addEventListener("pointerdown",()=>amb.poke(),{passive:true});
+    box.style.background="#1c1020";
+    field.style.cssText+="min-width:0;min-height:0;overflow:hidden;background:#150d1a;";
+    caption.style.cssText+="box-sizing:border-box;min-height:54px;line-height:1.35;";
+    caption.setAttribute("aria-live","polite");
+    const frame=sv("svg",{viewBox:"0 0 360 550",preserveAspectRatio:"xMidYMid meet","stroke-linejoin":"round","stroke-linecap":"round"},field);
+    frame.style.cssText="display:block;width:100%;height:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none;";
+    const defs=sv("defs",{},frame);
+    const crop=sv("clipPath",{id:"hc-view"},defs);
+    sv("rect",{width:360,height:550},crop);
+    const room=shopLife.interior(sh,frame,crop);
+    const svg=sv("g",{"clip-path":"url(#hc-view)"},frame);
+    const say=t=>{room.clear();caption.textContent=t;};
+    const G=(p=svg,transform="")=>sv("g",transform?{transform}:{},p);
+    const R=(p,x,y,width,height,fill,rx=0)=>sv("rect",{x,y,width,height,fill,rx},p);
+    const O=(p,cx,cy,rx,ry,fill)=>sv("ellipse",{cx,cy,rx,ry,fill},p);
+    const P=(p,d,fill,stroke="none",w=1)=>sv("path",{d,fill,stroke,"stroke-width":w},p);
+    const T=(p,x,y,t,n,fill=cream,spacing=0)=>{
+      const a=sv("text",{x,y,"font-family":"Georgia,serif","font-weight":700,"font-size":n,"letter-spacing":spacing,"text-anchor":"middle",fill},p);
+      a.textContent=t;return a;
+    };
+    const hit=(p,x,y,w,h,label,fn)=>{
+      const b=R(p,x,y,w,h,"transparent",4);
+      b.setAttribute("role","button");b.setAttribute("tabindex",0);b.setAttribute("aria-label",label);
+      b.style.cursor="pointer";
+      const activate=e=>{e.stopPropagation?.();if(!leaving)fn();};
+      b.addEventListener("click",activate);
+      b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();if(!e.repeat)activate(e);}};
+      return b;
+    };
+    function popcorn(p,x,y,s){
+      const g=G(p,`translate(${x} ${y}) scale(${s})`);
+      P(g,"M-18 -34H18L13 0H-13Z",cream,ink,1.5);
+      for(const a of [-11,0,11])P(g,`M${a-3} -33H${a+3}L${a*.72+2} -1H${a*.72-2}Z`,red);
+      for(let i=0;i<16;i++)O(g,-17+rnd("pc"+i)*34,-36-rnd("pd"+i)*9,5,4.5,i%3?"#ffe7a3":"#fff6d6");
+    }
+
+    let environment=()=>{},lightUp=()=>{},talk=null;
+
+    function outside(){
+      const sky=R(svg,0,0,360,550,"#15163a");
+      const stars=G();
+      for(let i=0;i<40;i++)O(stars,rnd("hs"+i)*360,rnd("ht"+i)*95,.9,.9,cream);
+      R(svg,0,455,360,95,"#2b2436");R(svg,0,455,360,5,"#8b7480");
+      // brick house with a stepped top
+      P(svg,"M24 455V118H76V96H130V78H230V96H284V118H336V455Z","#74322f");
+      for(let y=126;y<450;y+=13){
+        P(svg,`M24 ${y}H336`,"none","#54232a",1);
+        for(let x=34+(y%26?9:0);x<336;x+=22)P(svg,`M${x} ${y}v13`,"none","#54232a",1);
+      }
+      P(svg,"M20 118H76V96H130V78H230V96H284V118H340","none","#e0b48a",5);
+      // vertical sign
+      R(svg,150,34,60,170,ink,8);R(svg,155,39,50,160,red,5);
+      ["H","A","W","K"].forEach((c,i)=>T(svg,180,76+i*37,c,33,gold));
+      T(svg,180,30,"THE",13,cream,3);
+      // marquee
+      P(svg,"M34 212H326L344 232V292L326 310H34L16 292V232Z",ink);
+      R(svg,34,224,292,74,"#fff0cb",3);
+      T(svg,180,244,"NOW SHOWING",11,red,2);
+      T(svg,180,268,FILMS[film].title.toUpperCase(),FILMS[film].title.length>19?14:17,ink);
+      T(svg,180,288,FILMS[film].kind+" · 7:00 & 9:15",9,"#6a3b43",1);
+      const bulbs=G();
+      const bulb=(x,y,i)=>anim(O(bulbs,x,y,3,3,i%2?"#fff3b0":"#ffc25a"),`animation:hkFlicker 1.4s ease-in-out -${(i%3)*.45}s infinite;`);
+      for(let i=0;i<18;i++){bulb(40+i*16.5,218,i);bulb(40+i*16.5,304,i+1);}
+      // posters
+      for(const [x,i] of [[40,(film+1)%3],[270,(film+2)%3]]){
+        R(svg,x,328,50,78,gold,3);R(svg,x+4,332,42,70,"#251c3c");
+        O(svg,x+25,356,13,13,FILMS[i].light);
+        P(svg,`M${x+4} 390l14 -22 11 13 8 -9 9 18V402H${x+4}Z`,"#0f0c1e");
+        T(svg,x+25,398,FILMS[i].kind.split(" ")[0],6.5,cream);
+      }
+      // doors and ticket booth
+      const glass=[];
+      for(const x of [102,214]){
+        R(svg,x,330,44,125,ink,3);glass.push(R(svg,x+5,336,34,86,"#d99a63",2));
+        R(svg,x+(x<180?35:6),382,3,22,gold);
+      }
+      R(svg,150,330,60,125,"#c14a4f",5);glass.push(R(svg,156,340,48,52,"#ffd8a1",18));
+      R(svg,156,374,48,3,ink);O(svg,180,362,9,9,"#6a3f47");
+      R(svg,156,396,48,16,cream,2);T(svg,180,407,"TICKETS",9,ink,1);
+      if(here)for(const [x,c] of [[56,"#d65d42"],[300,"#5185a6"]]){
+        const g=G(svg,`translate(${x} 482)`);
+        for(const a of [-19,19]){O(g,a,-12,12,12,"none").setAttribute("stroke","#120d18");g.lastChild.setAttribute("stroke-width",3);}
+        P(g,"M-19 -12L-8 -28 0 -12H-19M0 -12L13 -28H-8M19 -12L11 -35","none",c,3);
+        P(g,"M-14 -31H-3M11 -35H21","none",ink,3);
+      }
+      const shade=R(svg,0,0,360,550,"#000");shade.setAttribute("pointer-events","none");
+      bulbs.setAttribute("pointer-events","none");svg.appendChild(bulbs);
+      const enter=()=>go(()=>scene(true));
+      hit(svg,98,326,164,132,"Go into The Hawk",enter);
+      hit(svg,30,218,300,84,"Read the marquee",()=>say(FILMS[film].title+". "+FILMS[film].kind.toLowerCase()+", showing at 7:00 and 9:15."));
+      if(here)hit(svg,30,440,60,55,"Bikes",()=>{hkBike("bell");say("Two bikes, leaning where the manager has asked people not to lean bikes.");});
+      pill("🎟️ inside","Find a seat",enter);
+      environment=(t,w)=>{
+        sky.setAttribute("fill",["#15163a","#c4707a","#b99ab5","#8cc4e4"][t]);
+        stars.setAttribute("opacity",t===0?1:0);
+        shade.setAttribute("fill",HK_TIMES[t].tint[0]);shade.setAttribute("opacity",HK_TIMES[t].tint[1]);
+        for(const g of glass)g.setAttribute("opacity",t===3?.7:1);
+        hkWxOverlay(field,HK_WX[w][0],reduce);
+      };
+      say(here?"Two bikes out front. They must be inside already.":"The marquee bulbs hum over Main Street. Tap the doors to go in.");
+    }
+
+    function inside_(){
+      R(svg,0,0,360,550,"#24132a");
+      // back wall, curtains and the projection booth
+      R(svg,0,0,360,215,"#3a1d35");
+      for(let x=-4;x<360;x+=24){
+        const edge=x<60||x>280;
+        R(svg,x,0,20,215,edge?"#6d2237":"#43213b",6);
+        R(svg,x+4,0,4,215,edge?"#8e3146":"#52294a");
+      }
+      R(svg,0,215,360,335,"#231328");
+      R(svg,132,58,96,44,ink,5);R(svg,140,66,80,28,"#0d0913",3);
+      const lens=O(svg,180,80,11,11,"#fff8dc");
+      const beam=P(svg,"M170 84L-10 550H370L190 84Z",FILMS[film].light);
+      anim(beam,"animation:hkFlicker 3.1s ease-in-out infinite;");beam.style.mixBlendMode="screen";
+      const beamWrap=G();beamWrap.setAttribute("opacity",.16);beamWrap.appendChild(beam);
+      for(let i=0;i<24;i++)anim(O(svg,120+rnd("d"+i)*120,110+rnd("e"+i)*170,.9,.9,"#fff6d8"),`animation:hkTwinkle ${2+rnd(i)*3}s ease-in-out infinite;`);
+      R(svg,154,30,52,19,"#1f4a38",3);T(svg,180,44,"EXIT",12,"#b8ffd2",2);
+      for(const x of [34,326]){O(svg,x,140,26,34,"#ffcf7822");P(svg,`M${x-9} 138H${x+9}L${x+5} 150H${x-5}Z`,gold);}
+      // rows of seats; a seat is a rounded back with a brass cap
+      const row=(y,s,fill,skip)=>{
+        const w=54*s;
+        for(let x=180-w*4;x<180+w*4;x+=w){
+          if(skip&&skip(x+w/2))continue;
+          R(svg,x+2,y,w-4,64*s,ink,14*s);R(svg,x+4,y+2,w-8,62*s,fill,12*s);
+          R(svg,x+12*s,y+7*s,w-24*s,4*s,"#ffffff1c",2);
+        }
+        R(svg,0,y+50*s,360,30*s,"#1a0f20");
+      };
+      row(205,.72,"#6b2436");row(252,.84,"#7a293b");
+      // Mike and Will, in the middle row
+      const faces=[];
+      if(here){
+        for(const x of [101,178]){R(svg,x,300,81,104,ink,20);R(svg,x+3,303,75,100,"#8b2f42",18);}
+        const plaid=sv("pattern",{id:"bs-plaid",width:16,height:16,patternUnits:"userSpaceOnUse"},defs);
+        R(plaid,0,0,16,16,"#d8c9b0");R(plaid,0,0,16,1.1,"#8a2c44");R(plaid,0,2.1,16,3,"#2b3862");
+        window.__ao3WillClothes.style(plaid);
+        const knit=sv("pattern",{id:"bs-knit",width:30,height:30,patternUnits:"userSpaceOnUse"},defs);
+        R(knit,0,0,30,30,"#272d41");R(knit,2,3,13,10,"#6a2c3a");R(knit,17,15,11,12,"#6a2c3a");R(knit,17,2,9,9,"#1c2030");R(knit,3,18,10,8,"#1c2030");
+        if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
+        const kit=ctx.lib.figures.bsKit(sv,anim,{a:{sl:[-20,5],sr:[20,5]},b:{sl:[-23,5],sr:[23,5]}});
+        const bodies=G(),arms=G();
+        for(const [key,x,y] of [["a",143,313],["b",218,307]]){
+          const a=key==="a",d=a?1:-1,at="translate("+x+" "+y+") scale(.93)";
+          const g=G(bodies,at),hands=G(arms,at);
+          (a?kit.torsoA:kit.torsoB)(g);
+          const f=anim(G(g),"animation:hkBreathe "+(a?4.7:5.2)+"s ease-in-out infinite;");
+          const show=talking=>{
+            f.replaceChildren();
+            (a?kit.headA:kit.headB)(f,{head:[d,0,d*(talking?6:1)],turn:d,turnAmt:talking?.2:.05,turnW:.94,look:talking?d*1.4:0,lookY:talking?0:-1,mood:talking?"grin":"smile",blush:talking});
+          };
+          faces.push(show);show(false);
+          for(const j of [-1,1])kit.drawArm(hands,key,j<0,j===d?[j*30,48]:[j*13,46],0,0,0,null,[j*30,30]);
+        }
+      }else row(300,1,"#8b2f42");
+      const glow=R(svg,0,190,360,240,FILMS[film].light);
+      // The flicker animates opacity, so the faintness lives on a wrapper.
+      const wash=G();wash.setAttribute("opacity",.08);wash.setAttribute("pointer-events","none");wash.appendChild(glow);
+      anim(glow,"animation:hkFlicker 2.3s ease-in-out infinite;");
+      row(394,1.25,"#963448");
+      if(here)popcorn(svg,180,404,.95);
+      row(478,1.5,"#a23a4d");
+      R(svg,112,504,136,30,ink,6);
+      const marquee=T(svg,180,523,"",10,gold,.5);
+      lightUp=()=>{
+        const f=FILMS[film];
+        marquee.textContent=f.title.toUpperCase();
+        beam.setAttribute("fill",f.light);lens.setAttribute("fill",f.light);glow.setAttribute("fill",f.light);
+      };
+      lightUp();
+      if(here){
+        talk=()=>{
+          const [will,text,note]=FILMS[film].talk[line++%FILMS[film].talk.length];
+          faces.forEach((f,i)=>f(will?i===0:i===1));
+          room.speak(will?143:218,will?255:248,text,note+"   ›",talk);
+        };
+        hit(svg,103,258,154,134,"Listen to Will and Mike",talk);
+        hit(svg,155,368,50,44,"Popcorn",()=>say(SNACKS[snack++%SNACKS.length]));
+        pill("talk ▸","Listen to them whisper",talk);
+        pill("🍿 popcorn","Share the popcorn",()=>say(SNACKS[snack++%SNACKS.length]));
+      }else{
+        if(can)pill("✦ call them here","Invite Will and Mike to The Hawk",()=>{
+          if(leaving||!hkWhere.canVisitShops())return;
+          hkWhere.call("cinema");go(()=>scene(true));
+        });
+        pill("🔍 find them","Follow Will and Mike",()=>{if(!leaving){leaving=true;hkFindThem(sh,say);}});
+      }
+      pill("🎞️ next film","Change what is showing",()=>{
+        film=(film+1)%FILMS.length;line=0;faces.forEach(f=>f(false));lightUp();
+        say("The reel changes. Now showing: "+FILMS[film].title+".");
+      });
+      pill("outside","Back to Main Street",()=>go(()=>scene(false)));
+      say(here?"Lights down. Will and Mike are sharing a bucket of popcorn in the middle row.":
+        can?"Rows of empty red seats. The projector is warming up.":"Rows of empty red seats. The boys can come after school or at the weekend.");
+    }
+
+    if(inside)inside_();else outside();
+    const time=pill("","Change the time of day",()=>{hkTimeSet(hkTimeNext(hkTimeGet()));refresh();});
+    const weather=pill("","Change the weather",()=>{hkWxSet(hkWxNext(hkWxGet()));refresh();});
+    pill("🗺️ map","Back to Hawkins",()=>{if(!leaving){close();ctx.world.openHawkins();}});
+    hkSoundPill(pill,amb);
+    const tools=time.parentNode;
+    tools.style.cssText+=";display:flex;flex-flow:row nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;";
+    for(const b of tools.children)b.style.cssText+=";flex:0 0 auto;white-space:nowrap;min-height:32px;font-size:13px;";
+    let last="";
+    function refresh(){
+      if(leaving)return;
+      const t=hkTimeGet(),w=hkWxGet(),key=[t,w,hkSeason()].join("-");
+      if(last!==key){
+        last=key;time.textContent=HK_TIMES[t].label;weather.textContent=HK_WX[w][1];
+        sub.textContent="hawkins · main street · "+HK_TIMES[t].name;
+        amb.set(HK_WX[w][0],HK_TIMES[t].name);environment(t,w);
+      }
+      // Redraw when they arrive, leave, or become free to visit.
+      if(hkWhere.here("cinema")!==here||(inside&&hkWhere.canVisitShops()!==can))go(()=>scene(inside));
+    }
+    document.body.appendChild(sh.back);
+    shopLife.watch(sh,cleanup,refresh);
+  }
+  return {openTheHawk:()=>scene(false),openTheHawkInside:()=>scene(true)};
+};
+
 // ════════ world.js ════════
 // world.js — the keepsake scenes: graveyard, graveyard grounds, Bram’s cottage, celebrations,
 // constellation, aquarium, bookshelf, garden, Hollowbrook village, the chapel (stained glass), the bell tower, Hawkins
@@ -47492,7 +47767,7 @@ window.__ao3WorldInit = function (core, preview) {
   function openStainedGlass() { return world.openChapel(); }
   world.openStainedGlass = openStainedGlass;
 
-  const PUBLIC = ["openHawkinsHighHall", "openGraveyard", "openGraveyardGrounds", "openCelebration", "openConstellation", "openEveningSky", "openAquarium", "openBookshelf", "openGarden", "openStainedGlass", "openHollowbrook", "openChapel", "openBellTower", "openHawkins", "openWheelers", "openMikesBackyard", "openBasement", "openBasementFort", "openFortInside", "openSoftLanding", "openHome"];
+  const PUBLIC = ["openTheHawk", "openHawkinsHighHall", "openGraveyard", "openGraveyardGrounds", "openCelebration", "openConstellation", "openEveningSky", "openAquarium", "openBookshelf", "openGarden", "openStainedGlass", "openHollowbrook", "openChapel", "openBellTower", "openHawkins", "openWheelers", "openMikesBackyard", "openBasement", "openBasementFort", "openFortInside", "openSoftLanding", "openHome"];
   const missing = PUBLIC.filter(n => typeof world[n] !== "function");
   if (missing.length) throw new Error("world: missing " + missing.join(", ") + ". Load every file listed in manifest.json before calling __ao3WorldInit.");
   try { window.__ao3WillReady.environment = ctx.lib["hawkins-kit"]; } catch (e) {}      // start the shared environment now so the real Rožnov weather is fetched before any scene opens
