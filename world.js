@@ -2,8 +2,17 @@
 
 // Day clothes follow the same 5 a.m. boundary as bedtime. An in-game
 // wake-up can also happen before the real clock rolls over.
-window.__ao3WillClothes = (function clothesFor(key) {
-  const outfits=[
+window.__ao3WillClothes = (function clothesFor(key,mike=false) {
+  const outfits=mike?[
+    ["Harbor","#547ea6","#213959","#fff3d4"],
+    ["Rust","#bc593e","#652d38","#ffd99e"],
+    ["Forest","#316353","#172f3a","#f2daae"],
+    ["Original","#272d41","#1c2030","#6a2c3a"],
+    ["Bolt","#344880","#16243f","#ffd270"],
+    ["Flannel","#547970","#203c42","#ffe6bb"],
+    ["Varsity","#913c4c","#532739","#ffedca"],
+    ["D20","#282139","#151329","#efab72"]
+  ]:[
     ["Pine","#447663","#203f43","#ffe6b4"],
     ["Honey","#db9c45","#8d4737","#fff3d4"],
     ["Bluebell","#6c83b2","#303c64","#fbe7df"],
@@ -24,10 +33,26 @@ window.__ao3WillClothes = (function clothesFor(key) {
   const planned=()=>{const v=read();return v.next===date(1)?v.pick:null;};
   const plan=pick=>write({current:active(read()),worn:date(),next:date(1),pick});
   const clear=()=>{const v=read();if(v.next===date(1))write({current:v.current,worn:v.worn});};
-  const style=(pattern,id=active(read()))=>{
+  const today=()=>active(read());
+  const style=(pattern,id=today())=>{
     const item=outfits[id];
     if(!item||!pattern)return;
     const [,base,deep,pale]=item;
+    if(mike&&id===3){
+      pattern.setAttribute("width",30);
+      pattern.setAttribute("height",30);
+      pattern.replaceChildren();
+      const add=(tag,attrs)=>{
+        const child=document.createElementNS("http://www.w3.org/2000/svg",tag);
+        for(const [k,v] of Object.entries(attrs))child.setAttribute(k,v);
+        pattern.appendChild(child);
+      };
+      for(const [x,y,width,height,fill] of [[0,0,30,30,base],[2,3,13,10,pale],[17,15,11,12,pale],[17,2,9,9,deep],[3,18,10,8,deep]])
+        add("rect",{x,y,width,height,fill});
+      add("path",{d:"M0 14.5 H30 M15.5 0 V30",stroke:"#74703f","stroke-width":.7,"stroke-dasharray":"2 1.2",opacity:.5});
+      add("path",{d:"M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2",stroke:"#8a4050","stroke-width":.6,opacity:.6});
+      return;
+    }
     pattern.setAttribute("height",[18,14,22][id]||16);
     pattern.setAttribute("width",16);
     const bands=[[[0,18,base],[2,4,deep],[8,1,pale],[11,1,pale]],
@@ -43,6 +68,10 @@ window.__ao3WillClothes = (function clothesFor(key) {
     if(id===5){
       const cross=document.createElementNS(pattern.namespaceURI,"g");
       cross.innerHTML='<path d="M5 0V16M0 5H16" stroke="#632d39" opacity=".58" stroke-width="5"/><path d="M12 0V16M0 12H16" stroke="#ffdfae" opacity=".83" stroke-width="1"/>';
+      if(mike){
+        cross.firstChild.setAttribute("stroke",deep);
+        cross.lastChild.setAttribute("stroke",pale);
+      }
       pattern.appendChild(cross);
     }
   };
@@ -52,6 +81,23 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const g=document.createElementNS("http://www.w3.org/2000/svg","g");
     g.setAttribute("data-day-shirt",id);
     g.setAttribute("stroke-linejoin","round");
+    if(mike){
+      g.setAttribute("data-mike-shirt",id);
+      g.setAttribute("fill","none");
+      g.setAttribute("stroke","none");
+      if(id===4){
+        g.innerHTML='<path d="M1 7H13L4 17H11L-10 34L-4 22H-12Z" fill="#ec7859" transform="translate(1 1)"/><path d="M1 7H13L4 17H11L-10 34L-4 22H-12Z" fill="#ffd270" stroke="#fff1bc" stroke-width=".85"/>';
+      }else if(id===5){
+        g.innerHTML='<path d="M0 0V55" stroke="#22413f" stroke-width="4"/><path d="M-11 -5L0 0L-8 9L-15 -4Z M11 -5L0 0L8 9L15 -4Z" fill="#47675d" stroke="#1b3236" stroke-width=".8"/><path d="M7 12H18V22L12.5 25L7 22Z" fill="#426255" stroke="#1c3439" stroke-width=".8"/><path d="M7 15H18M0 5V54" stroke="#f8dfaa" stroke-width="1.6" stroke-dasharray="1.5 7.5" stroke-linecap="round"/>';
+      }else if(id===6){
+        const d="M-11 29V10H-9L0 22L9 10H11V29";
+        g.innerHTML='<path d="'+d+'" stroke="#532739" stroke-width="7"/><path d="'+d+'" stroke="#ffedca" stroke-width="4"/><path d="M-15 29H-7M7 29H15" stroke="#ffedca" stroke-width="3"/>';
+      }else{
+        g.innerHTML='<g stroke="#ffc484" stroke-width="1.35"><path d="M0 5L13 12V27L0 34L-13 27V12Z" fill="#523955"/><path d="M0 5L-9 24H9L0 5M-13 12L9 24L13 27M13 12L-9 24L-13 27M-9 24L0 34L9 24"/></g><path d="M-18 7l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z M17 22l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="#ffefcf"/>';
+      }
+      parent.appendChild(g);
+      return;
+    }
     if(id===4){
       g.innerHTML='<rect x="-2.4" y="-.6" width="4.8" height="19" rx="1" fill="#46695d"/><path d="M6 12H16V23L11 26L6 23Z" fill="#597d6e" stroke="#36564c" stroke-width=".7"/><path d="M6 14H16" stroke="#e1cf9d" stroke-width=".7" stroke-dasharray="1 1"/>';
     }else if(id===5){
@@ -75,7 +121,8 @@ window.__ao3WillClothes = (function clothesFor(key) {
     write({...v,current:id,worn:date()});style(pattern,id);
     return outfits[id][0];
   };
-  return {outfits,style,detail,planned,plan,clear,wake,
+  return {outfits,style,detail,planned,plan,clear,wake,today,
+    mike:mike?null:clothesFor(key==="ao3-wr-dash-clothes"?"ao3-wr-dash-mike-clothes":"ao3-mike-day-clothes",true),
     forDashboard:()=>clothesFor("ao3-wr-dash-clothes")};
 })("ao3-will-day-clothes");
 // ════════ lib/graveyard-store.js ════════
@@ -1415,7 +1462,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       sv("path", { d: "M-17 12 Q-19.4 34 -17.6 58 M17 12 Q19.4 34 17.6 58", stroke: "#7a6a5e", "stroke-width": 0.7, fill: "none", opacity: 0.5 }, g);
       if(!ctx.preview)dayClothes.detail(g,dayIndex);
     };
-    const torsoB = g => {
+    const torsoB = (g,dayIndex) => {
       if (pj) { if(mPj==="match")torsoA(sv("g",{transform:"scale(1.11 1.07)","data-twins":wPj},g));else if (mPj === "green") altTorsoB(g); else pjTorsoB(g); return; }                                   // a chunky dark knit with maroon patches, a ribbed navy crew neck over a white tee
       sv("path", { d: "M-27 9 Q-27 -3 -14 -6 L14 -6 Q27 -3 27 9 L28 62 L-28 62 Z", fill: "url(#bs-knit)", stroke: "#171b28", "stroke-width": 0.8 }, g);
       sv("rect", { x: -5, y: -13, width: 10, height: 9, fill: NECK_B }, g);
@@ -1423,6 +1470,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       for (let k = 1; k < 10; k++) { const t = k / 10, xo = -11 + 22 * t, yo = (1 - t) * (1 - t) * -5 + 2 * t * (1 - t) * 7 + t * t * -5, xi = -9.4 + 18.8 * t, yi = (1 - t) * (1 - t) * -9.4 + 2 * t * (1 - t) * -2.6 + t * t * -9.4; sv("path", { d: `M${xi.toFixed(1)} ${yi.toFixed(1)} L${xo.toFixed(1)} ${yo.toFixed(1)}`, stroke: "#3c4562", "stroke-width": 0.55, opacity: 0.8 }, g); }
       sv("path", { d: "M-8.6 -9.6 Q0 -4.2 8.6 -9.6", stroke: "#f1efe9", "stroke-width": 1.5, fill: "none", "stroke-linecap": "round" }, g);
       sv("path", { d: "M-19 14 Q-22 36 -20 60 M19 14 Q22 36 20 60", stroke: "#131622", "stroke-width": 0.8, fill: "none", opacity: 0.55 }, g);
+      if(!ctx.preview)dayClothes.mike.detail(g,dayIndex);
       sv("rect", { x: -28, y: 55, width: 56, height: 7, fill: "#1f2331" }, g);
     };
     const torsoC = g => {                                                // Karen: a pale yellow short-sleeved blouse with lavender and peach stripes, an open collar, buttons, a gold leaf pendant
@@ -15824,6 +15872,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
     const FIG={
       a:{x:157,y:300,u:21,f:20,sl:[-21,5],sr:[21,5]},
       b:{x:227,y:295,u:23,f:22,sl:[-24,5],sr:[24,5]}
@@ -16197,6 +16246,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
     const mapClip = sv("clipPath", { id: "bs-mapclip" }, defs);
     sv("polygon", { points: "112,331 248,331 270,366 90,366" }, mapClip);
 
@@ -17019,6 +17069,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
     const quilt = sv("pattern", { id: "fi-quilt", width: 36, height: 36, patternUnits: "userSpaceOnUse" }, defs);
     [["#b9566a", 0, 0], ["#e8c8a0", 18, 0], ["#e8c8a0", 0, 18], ["#5f8a8a", 18, 18]].forEach(([c, x, y]) => { sv("rect", { x, y, width: 18, height: 18, fill: c }, quilt); sv("path", { d: `M${x + 2} ${y + 2} H${x + 16} V${y + 16} H${x + 2} Z`, stroke: "#fff4e0", "stroke-width": 0.6, "stroke-dasharray": "2 2", fill: "none", opacity: 0.6 }, quilt); });
     const soft = sv("filter", { id: "fi-soft", x: "-20%", y: "-20%", width: "140%", height: "140%" }, defs); sv("feGaussianBlur", { stdDeviation: 3 }, soft);
@@ -22289,6 +22340,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       cancelAnimationFrame(glassFrame);glassFrame=liftFrame=0;
       bedPointer=null;sips=lifted=0;
     };
+    let dressMike=false;
     const bedHints={
       table:"Tap the frame, note or clock above the table, or explore the drawer.",
       photo:"Tap a picture below to put it in the frame.",
@@ -22296,7 +22348,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       letter:"Tap the envelope to unfold Mike’s note.",
       water:"Drag the glass to his lips and hold, or tap it for three sips.",
       stretch:"Tap a hand or pull it up for a big stretch.",
-      outfit:"Tap an outfit or drag it onto Will to try it on for tomorrow.",
+      get outfit(){return "Tap an outfit or drag it onto "+(dressMike?"Mike":"Will")+" for tomorrow.";},
       pillow:"Tap a scent or drag it to the pillow. Tap the pillow to fluff it.",
     };
     const changeBed=mode=>{
@@ -22395,24 +22447,39 @@ window.__ao3WillClothes = (function clothesFor(key) {
     };
     // The mirror is a separate daytime figure. Trying on an outfit
     // never changes his bedtime clothes, socks or the toy he's holding.
-    const dressMirror=(host,index)=>{
+    const mirrorKit=window.__ao3WorldModules["lib/figures"]({}).bsKit(sv,n=>n,{},clothes);
+    const dressMirror=(host,index,current=false)=>{
+      const wardrobe=dressMike?clothes.mike:clothes;
+      const night=current&&dressMike&&worn?.m?worn:null;
+      const shirt=index??3;
       host.replaceChildren();
       const svg=sv("svg",{viewBox:"0 0 240 155",style:"display:block;width:100%;height:100%","aria-hidden":"true"},host);
       svg.innerHTML='<defs><linearGradient id="wr-mirror" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#f8e5cb"/><stop offset="1" stop-color="#b9999d"/></linearGradient><pattern id="wr-fit" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d8c9b0"/><path d="M0 1H16M0 6H16" stroke="#8a2c44"/><path d="M0 3H16" stroke="#2b3862" stroke-width="2"/></pattern></defs><path d="M64 150V58A56 54 0 0 1 176 58V150Z" fill="#ae734e" stroke="#5b3529" stroke-width="2"/><path d="M69 147V58A51 49 0 0 1 171 58V147Z" fill="url(#wr-mirror)" stroke="#ebbf8f" stroke-width="2"/><path d="M71 75L132 12M73 87L143 17M142 143L169 115" stroke="#fff" opacity=".23" stroke-width="4"/><path d="M93 148q-22 0-22-17V90M148 148q21 0 21-17V82" fill="none" stroke="#9e7272" opacity=".4"/><ellipse cx="120" cy="142" rx="33" ry="3" fill="#74495455"/>';
-      clothes.style(svg.querySelector("pattern"),index??3);
-      const model=sv("g",{transform:"translate(120 49) scale(.64)","data-try-on":index??"day"},svg);
-      setPj(false);
+      wardrobe.style(svg.querySelector("pattern"),shirt);
+      const model=sv("g",{transform:"translate(120 49) scale(.64)","data-model":dressMike?"Mike":"Will"},svg);
+      if(!current)model.setAttribute("data-try-on",index??"day");
+      mirrorKit.setPj(!!night,night);
       for(const sd of [-1,1]){
         const a=sv("g",{transform:"scale("+sd+" 1)"},model);
         a.innerHTML='<path d="M1 51L22 51L17 137H6Z" fill="#3f5878" stroke="#273b5f"/><path d="M19 65L15 130M6 130H17" fill="none" stroke="#bca987" stroke-dasharray="2 2"/><path d="M6 136H17Q25 140 21 146H5Z" fill="#fff0de" stroke="#654247"/>';
       }
-      torsoA(model,index??3);
-      model.querySelector('[fill="url(#bs-plaid)"]').setAttribute("fill","url(#wr-fit)");
+      if(dressMike)for(const leg of model.children){
+        leg.firstChild.setAttribute("fill",night?"#444b62":"#353952");
+        leg.lastChild.setAttribute("fill",night?"#efdfcf":"#202337");
+      }
+      (dressMike?mirrorKit.torsoB:mirrorKit.torsoA)(model,shirt);
+      if(!night)model.querySelector(dressMike?'[fill="url(#bs-knit)"]':'[fill="url(#bs-plaid)"]').setAttribute("fill","url(#wr-fit)");
       for(const sd of [-1,1]){
         const a=sv("g",{transform:"scale("+sd+" 1)"},model);
-        a.innerHTML='<path d="M14 -4Q24 -3 26 9L31 45L21 46L17 10" fill="url(#wr-fit)" stroke="#583546" stroke-width=".8"/><path d="M21 43L31 42L31 47L21 48Z" fill="#2b3862"/><circle cx="26" cy="51" r="4.3" fill="#ecc6a6" stroke="#b98f72" stroke-width=".7"/>';
+        if(dressMike){
+          const sleeve=night?(night.m==="match"?WPJ[night.w]?.[0]:night.m==="green"?"#4f7a62":"#b9bcc8"):"url(#wr-fit)";
+          sv("path",{d:"M15 -4Q27 -4 29 9L34 46L23 47L19 10",fill:sleeve,stroke:"#202435","stroke-width":.8},a);
+          sv("path",{d:"M23 43L34 42L34 47L23 48Z",fill:night?"#efdfcf":"#1f2331"},a);
+          sv("circle",{cx:28.5,cy:51,r:4.5,fill:"#eec4a2",stroke:"#b98f72","stroke-width":.7},a);
+        }else a.innerHTML='<path d="M14 -4Q24 -3 26 9L31 45L21 46L17 10" fill="url(#wr-fit)" stroke="#583546" stroke-width=".8"/><path d="M21 43L31 42L31 47L21 48Z" fill="#2b3862"/><circle cx="26" cy="51" r="4.3" fill="#ecc6a6" stroke="#b98f72" stroke-width=".7"/>';
       }
-      headA(model,{head:[0,0,index==null?0:4],eyes:index==null?"open":"happy",mood:index==null?"calm":"smile",blush:index!=null});
+      const trying=index!=null&&!current;
+      (dressMike?mirrorKit.headB:mirrorKit.headA)(model,{head:[0,0,trying?(dressMike?-4:4):0],eyes:trying?"happy":"open",mood:trying?"smile":"calm",blush:trying});
       for(const [x,y,size] of [[50,74,5],[42,92,3],[186,47,5],[195,65,2.7]]){
         sv("path",{transform:"translate("+x+" "+y+") scale("+size+")",d:"M0 -1.5Q.1 0 1 0Q.1 0 0 1.5Q-.1 0 -1 0Q-.1 0 0 -1.5",fill:"#ffdf9e"},svg);
       }
@@ -22982,12 +23049,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       item("water","water",66,82,'<path d="M-11-30L-9 0Q0 3 9 0L11-30Z" fill="#c9f3ff66" stroke="#e9fafc"/><path d="M-10-17Q0-14 10-17L9-1Q0 2-9-1Z" fill="#88d5ed"/>');
       item("pillow","pillow spray",120,82,'<rect x="-10" y="-27" width="20" height="28" rx="6" fill="#b4a1db" stroke="#5e4c80"/><path d="M-4-27V-35H4V-27M-4-35H-10V-39H5V-35" fill="#e8dfd0" stroke="#5e4c80"/><circle cy="-13" r="5" fill="#f4ecff"/>');
       // Tomorrow's sweater, folded, in the colours and embroidery of the planned outfit.
-      const fit=clothes.planned()??3, deep=clothes.outfits[fit][2], pale=clothes.outfits[fit][3];
+      const folded=clothes.mike.planned()!=null&&(dressMike||clothes.planned()==null)?clothes.mike:clothes;
+      const fit=folded.planned()??3, deep=folded.outfits[fit][2], pale=folded.outfits[fit][3];
       item("outfit","tomorrow",174,82,'<g transform="scale(.7)" stroke-linejoin="round"><defs><pattern id="wr-fold-table" width="16" patternUnits="userSpaceOnUse"/></defs><g data-fold="" stroke="'+deep+'" stroke-width="1.8" fill="url(#wr-fold-table)"><path d="M-34-33Q-34-42-24-43L-11-45H11L24-43Q34-42 34-33V-6Q34 0 27 0H-27Q-34 0-34-6Z"/><path d="M-34-33Q-22-37-21-28L-19-9Q-27-6-34-9Z"/><path d="M34-33Q22-37 21-28L19-9Q27-6 34-9Z"/></g><path d="M-13-45Q0-27 13-45Z" fill="#2b2440" stroke="'+deep+'" stroke-width="5"/><path d="M-13-45Q0-27 13-45" fill="none" stroke="#fff3df" stroke-width="1.2"/><path d="M-32-6H32" stroke="'+deep+'" stroke-width="3" opacity=".8"/><path d="M-34-9Q-27-6-19-9M34-9Q27-6 19-9" stroke="'+deep+'" stroke-width="4" fill="none"/></g>');
-      clothes.style(svg.querySelector("#wr-fold-table"),fit);
+      folded.style(svg.querySelector("#wr-fold-table"),fit);
       if(fit>=4){
         const badge=sv("g",{transform:"translate(0 -20) scale(.6)"});
-        clothes.detail(badge,fit);
+        folded.detail(badge,fit);
         svg.querySelector("[data-fold]").parentNode.appendChild(badge);
       }
       const k=bits().keep??(bits().keep=Math.floor(Math.random()*KEEPSAKES.length));saveBits();
@@ -23040,6 +23108,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const art_=()=>art.querySelector(".wr-scene");
     const bedChoices=mode=>{
       const outfit=mode==="outfit";
+      const wardrobe=dressMike?clothes.mike:clothes;
+      const person=dressMike?"Mike":"Will";
       bedLayer.style.background="linear-gradient(155deg,"+C_WALL+","+C_BOX+")";
       const grid=el("div","display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;position:absolute;inset:4% 2%;align-items:center","",bedLayer);
       const scents=[["Lavender","#b4a1db","Little purple flowers, like the ones by the porch."],["Vanilla","#edc599","“It smells like cookies.”"],["Chamomile","#bac784","“Just like Mom’s tea.”"]];
@@ -23052,13 +23122,41 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const pillow=sv("svg",{viewBox:"0 0 210 96",style:"display:block;width:100%;height:100%"},area);
         pillow.innerHTML='<ellipse cx="106" cy="82" rx="76" ry="9" fill="#130f2344"/><path d="M25 21Q18 7 37 15Q98 2 170 15Q193 6 184 25Q191 49 182 68Q192 87 169 79Q110 91 39 80Q17 88 26 70Q17 46 25 21Z" fill="#e1cdd4" stroke="#9e838e" stroke-width="2"/><path d="M33 23Q100 8 176 23Q183 48 174 72Q104 84 34 71Q25 51 33 23Z" fill="#fff2e4" stroke="#c397a6" stroke-dasharray="3 2"/><path d="M34 25l12 10m129-11-12 9M36 69l10-8m128 9-11-8" stroke="#e9cfc5" stroke-width="3"/><path d="M110 32a15 15 0 1 0 8 23q-21 1-8-23" fill="#dfad69"/><path d="M120 32l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#e8bd7f"/>';
       }
-      const list=outfit?clothes.outfits:scents;
+      // Keep both plans visible without shrinking the eight touch targets.
+      const refreshTabs=[];
+      if(outfit){
+        const tabs=el("div","display:flex;gap:7px;position:absolute;inset:1.5% 3% auto;height:clamp(30px,11%,43px)","",bedLayer);
+        tabs.setAttribute("role","group");
+        tabs.setAttribute("aria-label","Choose an outfit for tomorrow");
+        const top="calc(2.5% + clamp(30px,11%,43px))";
+        Object.assign(area.style,{top,height:"calc(48.5% - clamp(30px,11%,43px))"});
+        for(const [name,owner] of [["Will",clothes],["Mike",clothes.mike]]){
+          const active=owner===wardrobe;
+          const tab=el("button","display:flex;align-items:center;justify-content:center;gap:5px;flex:1;min-width:0;min-height:0;margin:0;padding:0 3px;box-sizing:border-box;cursor:pointer;touch-action:manipulation;border-radius:30px;font:700 clamp(13px,3.8vw,16px)/1 Georgia,serif;"+(active?"color:#322536;background:#ffe0a2;border:1px solid #fff1c8":"color:#fff1dd;background:#1a102a65;border:1px solid #fff5"),name,tabs);
+          tab.type="button";tab.dataset.dress=name;
+          tab.setAttribute("aria-pressed",String(active));
+          const state=el("span","font:500 clamp(10px,2.9vw,13px)/1 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis","",tab);
+          const refresh=()=>{
+            const choice=owner.outfits[owner.planned()]?.[0];
+            state.textContent=choice?"✓ "+choice:"";
+            tab.setAttribute("aria-label",name+(choice?", "+choice+" for tomorrow":", choose an outfit"));
+          };
+          refresh();refreshTabs.push(refresh);
+          tab.onclick=()=>{
+            if(active)return;
+            dressMike=name==="Mike";
+            say.textContent=changeBed("outfit");
+            bedLayer.querySelector('[data-dress="'+name+'"]')?.focus({preventScroll:true});
+          };
+        }
+      }
+      const list=outfit?wardrobe.outfits:scents;
       const indicate=i=>[...grid.children].forEach((b,j)=>{
         b.setAttribute("aria-pressed",String(i===j));b.style.borderColor=i===j?"#ffc4d2":"#fff2";
         b.style.background=i===j?"#9b586991":"#160e224d";
         b.lastChild.textContent=(i===j?"✓ ":"")+list[j][0];
       });
-      let selected=outfit?clothes.planned():scents.findIndex(v=>v[0]===bits().scent);
+      let selected=outfit?wardrobe.planned():scents.findIndex(v=>v[0]===bits().scent);
       const pillowArt=!outfit&&area.firstElementChild;
       const puff=()=>{
         if(!still)pillowArt.animate([{transform:"scale(1)"},{transform:"scale(1.05,.82)"},{transform:"scale(.97,1.08)"},{transform:"scale(1)"}],{duration:480,easing:"ease-out"});
@@ -23095,19 +23193,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const choose=(i,point)=>{
         audio();giveSpace();selected=i;indicate(i);
         if(outfit){
-          clothes.plan(i);dressMirror(area,i);SFX.rustle();
-          say.textContent=clothes.outfits[i][0]+" and jeans for tomorrow. Tap the mirror to compare.";
+          wardrobe.plan(i);refreshTabs.forEach(refresh=>refresh());dressMirror(area,i);SFX.rustle();
+          say.textContent=person+"’s "+wardrobe.outfits[i][0]+" and jeans for tomorrow. Tap to compare.";
           area.setAttribute("aria-label","Switch between tomorrow’s outfit and tonight’s clothes");
         }else spray(i,point);
         saveBits();
       };
       const showCurrent=()=>{
+        if(dressMike){dressMirror(area,wardrobe.today(),true);return;}
         const preview=sv("svg",{viewBox:"0 -2 200 282",style:"display:block;width:100%;height:100%"});
         preview.innerHTML=will().replaceAll("bs-plaid","wr-night-preview");
         area.replaceChildren(preview);
       };
       if(outfit){
-        if(tableOnly)showCurrent();else dressMirror(area,selected);
+        if(selected==null&&tableOnly)showCurrent();else dressMirror(area,selected);
+        if(selected!=null)area.setAttribute("aria-label","Compare "+person+"’s clothes with tomorrow’s outfit");
       }
       area.onclick=()=>{
         audio();giveSpace();
@@ -23115,9 +23215,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if(selected==null){say.textContent=bedHints.outfit;return;}
           if(area.querySelector("[data-try-on]")){
             showCurrent();
-            say.textContent="Tonight’s clothes. Tap again to see his morning outfit.";
+            say.textContent="Tonight’s wardrobe. Tap again to see his morning outfit.";
           }else{
-            dressMirror(area,selected);say.textContent=clothes.outfits[selected][0]+" is laid out for tomorrow.";
+            dressMirror(area,selected);say.textContent=wardrobe.outfits[selected][0]+" is laid out for tomorrow.";
           }
           SFX.rustle();
         }else{
@@ -23131,14 +23231,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const icon=sv("svg",{viewBox:"0 0 100 110",style:"display:block;width:100%;height:100%;min-height:0;filter:drop-shadow(0 3px 2px #15081d44)"},b);
         if(outfit){
           icon.innerHTML='<defs><pattern id="wr-fold-'+i+'" width="16" patternUnits="userSpaceOnUse"/></defs><rect x="14" y="46" width="72" height="55" rx="7" fill="#3f5878" stroke="#243754"/><path d="M15 90H85M47 95H84" stroke="#deb684" stroke-dasharray="3 2"/><g stroke="'+deep+'" stroke-width="1.5" fill="url(#wr-fold-'+i+')"><rect x="13" y="17" width="74" height="69" rx="8"/><path d="M16 45L70 63L64 80L12 65Q7 60 16 45Z"/><path d="M86 46L30 62L34 79L86 67Q94 62 86 46Z"/></g><path d="M32 17Q50 42 68 17Z" fill="'+deep+'" stroke="'+pale+'" stroke-width="4"/><path d="M31 62l4 17" stroke="'+deep+'" stroke-width="8"/>';
-          clothes.style(icon.querySelector("pattern"),i);
+          wardrobe.style(icon.querySelector("pattern"),i);
           Object.assign(b.style,{order:i===3?"-1":"0",padding:"1px",minWidth:"0",gap:"0",gridTemplateRows:"minmax(0,1fr) 16px",fontSize:"clamp(10px,3vw,13px)"});
           icon.setAttribute("viewBox","6 10 88 95");
-          if(i===3)icon.querySelector('path[d^="M32 17"]').setAttribute("stroke","#2b3862");
+          if(i===3&&!dressMike)icon.querySelector('path[d^="M32 17"]').setAttribute("stroke","#2b3862");
           if(i>=4){
             // Place the embroidery under both folded sleeves.
             const badge=sv("g",{transform:"translate(50 28) scale(.83)"});
-            clothes.detail(badge,i);
+            wardrobe.detail(badge,i);
             const fabric=icon.querySelector("g[fill]");
             fabric.insertBefore(badge,fabric.children[1]);
             badge.setAttribute("stroke","none");
@@ -23931,7 +24031,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     action("ready", "🌙 all ready",completeReady);
     action("reset", "↺ start over", () => {
       if(!canRestart()){reset.remove();return;}
-      clothes.clear(); cornerState=null; reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { nightBits:{}, spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = rubbed = 0; return "Rumpled again, hair everywhere."; });
+      clothes.clear(); clothes.mike.clear(); cornerState=null; reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { nightBits:{}, spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
       if (!tableOnly && st.pj && !st.towel && !showering && !clung) { hold(""); clearTimeout(actT); clung = true; act = "cling"; return "He catches your " + (blanket ? "hand" : "finger") + ". “Stay a little?” (Tap ✕ again to go.)"; }
@@ -24927,6 +25027,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);        // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
 
     const A = sv("g", {}, svg), B = sv("g", {}, svg);                                                                // the two sides of the room: A = the bed wall, B = the window wall
     A.style.transition = B.style.transition = reduce ? "none" : "opacity .4s";
@@ -25483,6 +25584,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const wakeUp = () => {
       carried=false;floorBed?.remove();floorBed=null;
       const sweater=window.__ao3WillClothes.wake(plaid);
+      const mikeSweater=window.__ao3WillClothes.mike.wake(knit);
       const alarmBeats=window.__ao3WillReady.alarm.wake();
       asleep = false; hkSleep.set(false); nLamp = 0; hkWhere.set("room");                                              // awake again, and in the room for the next while
       runBeats([
@@ -25494,7 +25596,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         ["m", "…We didn’t hear that.", { b: { mood: "smirk", look: -1 } }],
         ["w", "Mike. We definitely heard that. Five more minutes, though.", { a: { mood: "smile", eyes: "happy", blush: true, look: 1 }, hearts: 2 }],
         ["n", "Not asleep any more, not getting up either. The whole house wakes up around them.", { ms: 2600 }],
-        ["n", sweater ? "Will puts on the outfit you picked for him. “I like this one.”" : "Five minutes later, the comforter starts to heave. Yesterday’s clothes get fished off the floor.", { heave: true, jig: true, ms: 2200, a: { dy: 22, mood: "o", L: "lap", R: "lap" }, b: { dy: 22, mood: "o", L: "lap", R: "lap" } }],
+        ["n", mikeSweater ? (sweater ? "They pull on the outfits you laid out. Mike straightens Will’s collar." : "Mike pulls on the sweater you picked. “Hey, my favorite.”") : sweater ? "Will puts on the outfit you picked for him. “I like this one.”" : "Five minutes later, the comforter starts to heave. Yesterday’s clothes get fished off the floor.", { heave: true, jig: true, ms: 2200, a: { dy: 22, mood: "o", L: "lap", R: "lap" }, b: { dy: 22, mood: "o", L: "lap", R: "lap" } }],
         ["n", "Two rumpled heads surface, dressed for the day.", { pj: false, unpile: true, ms: 1800, a: { dy: 0, mood: "smile", look: 1 }, b: { dy: 0, mood: "smile", look: -1 } }]
       ], () => { headingDown = true; tid = setTimeout(briefThenBreakfast, reduce ? 400 : 1200); });
     };
@@ -26106,6 +26208,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
     const tm = HK_TIMES[hkTimeGet()], kind = HK_WX[hkWxGet()][0];
 
     // ── ROOM ──
@@ -27883,6 +27986,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
     const cane = sv("pattern", { id: "dn-cane", width: 5, height: 5, patternUnits: "userSpaceOnUse" }, defs);
     A("rect", { width: 5, height: 5, fill: "#c9a063" }, cane); A("path", { d: "M0 0 L5 5 M5 0 L0 5", stroke: "#7a5428", "stroke-width": 0.7, opacity: 0.8 }, cane);
 
@@ -29296,6 +29400,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
     const FIG = { a: { cx: 556, sy: 780, s: 2.7, u: 21, f: 20, sl: [-21, 5], sr: [21, 5] }, b: { cx: 708, sy: 776, s: 2.7, u: 23, f: 22, sl: [-24, 5], sr: [24, 5] } };
     const bodyL = G();
     const throwG = G();
@@ -29657,6 +29762,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
     const vin = sv("pattern", { id: "ky-vinyl", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);
     R(0, 0, 16, 16, "#181a0a", {}, vin);
     [[4, 4, "#5a6a2c"], [12, 11, "#9a6a2a"], [10, 3, "#4a5a26"], [3, 12, "#7a5028"]].forEach(([x, y, c]) => { C(x, y, 2.2, c, { opacity: 0.85 }, vin); });
@@ -30584,6 +30690,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);    // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
     const blob = (g, fill, stroke) => sv("path", { d: "M-11 -6 Q-14 -2 -12 6 Q-6 10 0 9 Q8 10 12 6 Q14 -2 11 -6 Q4 -9 0 -8 Q-4 -9 -11 -6 Z M-11 -4 Q-21 0 -17 8 Q-13 10 -11 6 M11 -4 Q21 -1 18 7 Q14 10 11 6", fill, stroke, "stroke-width": 0.8, "stroke-linejoin": "round" }, g);
     const LUMP = { a: { x: 222, y: 478, r: -14, fill: "url(#bs-plaid)", stroke: "#5a2e3c" }, b: { x: 250, y: 474, r: 10, fill: "url(#bs-knit)", stroke: "#171b28" } };
     const lumpEl = {};
@@ -30828,6 +30935,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const wakeUp = () => {
       carried=false;floorBed?.remove();floorBed=null;
       const sweater=window.__ao3WillClothes.wake(plaid);
+      const mikeSweater=window.__ao3WillClothes.mike.wake(knit);
       const alarmBeats=window.__ao3WillReady.alarm.wake();
       asleep = false; hkSleep.set(false); nLamp = 0; hkWhere.set("wills");
       runBeats([
@@ -30839,7 +30947,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         ["m", "…She said my name.", { b: { mood: "smile", blush: true, look: -1 } }],
         ["w", "She always does. Five more minutes, though.", { a: { mood: "smile", eyes: "happy", blush: true, look: 1 }, hearts: 2 }],
         ["n", "Not asleep any more, not getting up either. The whole house wakes up around them: a pan, a radio, the smell of toast.", { ms: 2600 }],
-        ["n", sweater ? "Will puts on the outfit you picked for him. “I like this one.”" : "Five minutes later, the comforter starts to heave. Yesterday’s clothes get fished off the floor.", { heave: true, jig: true, ms: 2200, a: { dy: 22, mood: "o", L: "lap", R: "lap" }, b: { dy: 22, mood: "o", L: "lap", R: "lap" } }],
+        ["n", mikeSweater ? (sweater ? "They pull on the outfits you laid out. Mike straightens Will’s collar." : "Mike pulls on the sweater you picked. “Hey, my favorite.”") : sweater ? "Will puts on the outfit you picked for him. “I like this one.”" : "Five minutes later, the comforter starts to heave. Yesterday’s clothes get fished off the floor.", { heave: true, jig: true, ms: 2200, a: { dy: 22, mood: "o", L: "lap", R: "lap" }, b: { dy: 22, mood: "o", L: "lap", R: "lap" } }],
         ["n", "Two rumpled heads surface, dressed for the day.", { pj: false, unpile: true, ms: 1800, a: { dy: 0, mood: "smile", look: 1 }, b: { dy: 0, mood: "smile", look: -1 } }]
       ], () => { headingDown = true; tid = setTimeout(briefThenBreakfast, reduce ? 400 : 1200); });
     };
@@ -31698,6 +31806,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
       sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
       sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+      if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
         const kit=ctx.lib.figures.bsKit(sv,anim,{a:{sl:[-20,5],sr:[20,5]},b:{sl:[-23,5],sr:[23,5]}});
         return kit;
     }
@@ -32545,6 +32654,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
       sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
       sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+      if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
         const kit=ctx.lib.figures.bsKit(sv,anim,{a:{sl:[-20,5],sr:[20,5]},b:{sl:[-23,5],sr:[23,5]}});
         for(const [key,x,y,s] of [["a",130,339,1.52],["b",228,332,1.55]]){
           const a=key==="a",g=at(bodies,x,y,s),arms=at(hands,x,y,s),d=a?1:-1;
@@ -33937,6 +34047,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
       sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
       sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+      if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
       // Keep the original front-facing heads intact. Only the expressions,
       // shoulders and hand positions change as the boys settle together.
       const tucked=group(bodies), sweaters=group(bodies), heads=group(bodies);
@@ -35122,6 +35233,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
     const boys = group(), hands = group(), faces = group(), sweaters={};
     const scale = 1.18;
     const at = f => `translate(${f.x} ${f.y}) scale(${scale})`;
@@ -37000,6 +37112,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       ];
       if (season === "winter") { BOYS[0].sweater = "#66763f"; BOYS[1].sweater = "#8a2f34"; }                        // winter: the same padded jackets and scarves as in the ride
       const COLD = season === "winter";
+      if(!COLD&&!ctx.preview){
+        const wardrobe=window.__ao3WillClothes.mike, id=wardrobe.today();
+        if(wardrobe.outfits[id]){
+          const print=sv("pattern",{id:"hh-mike-knit",patternUnits:"userSpaceOnUse",patternTransform:"scale(.24)"},defs);
+          wardrobe.style(print,id);
+          BOYS[1].sweater="url(#hh-mike-knit)";
+        }
+      }
       // The same faces and back views as the house scenes, sized for the school lawn.
       const kit=ctx.lib.figures.bsKit(sv,anim,{});
       const group=(parent,transform)=>A("g",transform?{transform}:{},parent);
@@ -37435,6 +37555,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
 
     // ── the far wall (flat) ──
     A("rect", { x: BK.x0, y: BK.top, width: BK.x1 - BK.x0, height: BK.bot - BK.top, fill: "url(#hhh-back)" });
@@ -37952,6 +38073,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
 
     // ── geometry ──
     // t runs from 0 (right at you) to 1 (the front wall); a point on a side wall is W(side, t, y), y from -250 (ceiling) to 300 (floor).
@@ -38702,6 +38824,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
 
     const TOPY = 482, KEYS = ["a", "b"], PS = { a: null, b: null };                                              // TOPY: the table top, in screen units
     const FIG = { a: { cx: 145, s: 1, len: 146, u: 21, f: 20, sl: [-21, 5], sr: [21, 5] }, b: { cx: 217, s: 1, len: 149, u: 23, f: 22, sl: [-22.5, 5], sr: [22.5, 5], tw: 0.92 } };
@@ -40550,6 +40673,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
+    if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
 
     // the sofa's own units (the group the sofa was drawn in): cushions x 102 to 262, seat top y 348, back top y 306
     const FIG = { a: { cx: 158, sy: 305, s: 0.8, u: 21, f: 20, sl: [-21, 5], sr: [21, 5] }, b: { cx: 206, sy: 304, s: 0.8, u: 23, f: 22, sl: [-24, 5], sr: [24, 5] } };
@@ -45965,6 +46089,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         [[-9, -13], [-2, -16], [5, -14], [-13, -5]].forEach(([dx, dy]) => A("path", { d: `M${x + dx - 3} ${y + dy + 1.5} q3 -3.5 6 0`, stroke: C2, "stroke-width": 1.2, fill: "none", "stroke-linecap": "round" }, p));
         ear();
       } };
+    if(SEASON!=="winter"&&!ctx.preview){
+      const wardrobe=window.__ao3WillClothes.mike, id=wardrobe.today();
+      if(wardrobe.outfits[id]){
+        const print=sv("pattern",{id:"br-mike-knit",patternUnits:"userSpaceOnUse",patternTransform:"scale(.5)"},defs);
+        wardrobe.style(print,id);
+        MIKE.sweater=MIKE.sleeve=MIKE.foreCol="url(#br-mike-knit)";
+        MIKE.knit=false;
+      }
+    }
     makeRider("will", 34, GY, 1, WILL);                                                         // Will, a little behind
     makeRider("mike", 188, GY - 6, 0.97, MIKE);                                                // Mike, a little ahead
     const frame = t => {
