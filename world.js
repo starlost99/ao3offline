@@ -36999,56 +36999,256 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       ];
       if (season === "winter") { BOYS[0].sweater = "#66763f"; BOYS[1].sweater = "#8a2f34"; }                        // winter: the same padded jackets and scarves as in the ride
       const COLD = season === "winter";
-      const rider = (B, parent) => {                                                                       // a boy on a bike, side view, riding right; feet on the ground at y 0
-        const g = A("g", {}, parent);
-        [0, 22].forEach(cx => { const w = A("g", { transform: `translate(${cx} -6)` }, g), sp = A("g", {}, w); A("circle", { r: 5.6, fill: "none", stroke: "#0f1220", "stroke-width": 1.2 }, sp); [0, 60, 120].forEach(a => A("line", { x1: -5, y1: 0, x2: 5, y2: 0, stroke: "#aab0b8", "stroke-width": 0.5, transform: `rotate(${a})` }, sp)); sp.style.cssText = "transform-box:fill-box;transform-origin:center;"; sp.animate([{ transform: "rotate(0)" }, { transform: "rotate(360deg)" }], { duration: 420, iterations: Infinity }); });
-        const lim = (d, col, w, p) => A("path", { d, fill: "none", stroke: col, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, p || g);
-        const skin = "#f3caa6", sleeve = B.sweater === "url(#hh-ws)" ? "#efe3c8" : B.sweater;
-        lim("M10 -20 L16 -13 L12.5 -6.5", B.jeans, 3, g).style.opacity = 0.7;                                // far leg, a little darker
+      // The same faces and back views as the house scenes, sized for the school lawn.
+      const kit=ctx.lib.figures.bsKit(sv,anim,{});
+      const group=(parent,transform)=>A("g",transform?{transform}:{},parent);
+      const path=(p,d,fill,stroke,width=.35)=>A("path",{d,fill,stroke:stroke||"none","stroke-width":width,"stroke-linejoin":"round","stroke-linecap":"round"},p);
+      const line=(p,d,color,width)=>path(p,d,"none",color,width);
+      const oval=(p,cx,cy,rx,ry,fill)=>A("ellipse",{cx,cy,rx,ry,fill},p);
+      const round=(p,x,y,w,h,r,fill)=>R(x,y,w,h,fill,{rx:r},p);
+      const clamp=x=>Math.min(1,Math.max(0,x));
+      const tf=(g,t)=>g.setAttribute("transform",t);
+      const place=(g,x,y,a=0)=>tf(g,"translate("+x+" "+y+") rotate("+a+")");
+      const tau=2*Math.PI;
+      BOYS.forEach((B,i)=>Object.assign(B,{
+        mike:!!i, neck:i?"#dcb090":"#d9ae8e",
+        trim:COLD?(i?"#5e2634":"#3f512e"):(i?"#1d253d":"#273454"),
+        denim:i?"#353952":"#46688f",shade:i?"#20253a":"#2d4566",
+        shoe:i?"#1d2032":"#fff2d6",sole:i?"#c2afac":"#c4b5aa",
+        piping:i?"#8fc7da":"#ffe39a",edge:i?"#162f58":"#854829",
+        hand:COLD?(i?"#272637":"#4d352b"):(i?"#eec4a2":"#ecc6a6")
+      }));
+      function portrait(p,B,x,y,back=false){
+        const scale=back?(B.mike ? .318 : .299):.352;
+        const n=B.mike?1.82:1.67;
+        round(p,x-n,y-5.5,n*2,5.65,.42,B.neck);
+        const h=group(p,"translate("+x+" "+(y+(B.mike?1.72:1.36))+") scale("+scale+")");
+        const draw=back?(B.mike?kit.headBackB:kit.headBackA):(B.mike?kit.headB:kit.headA);
+        draw(h,{head:[0,0,back?(B.mike?-4:4):3],turn:back?(B.mike?-1:1):1,
+          turnAmt:.36,turnW:.79,mood:"smile",look:.88,blush:true});
+        return h;
+      }
+      function pack(p,B,x,y,angle,wide){
+        const bag=group(p,"translate("+x+" "+y+") rotate("+angle+") scale("+(wide?1:.8)+" 1)");
+        line(bag,"M-1.7 -5Q0 -9 1.7 -5",B.edge,1.1);
+        round(bag,-5.7,-6.2,11.4,13.4,2.9,B.edge);
+        round(bag,-5.1,-5.8,10.2,12.2,2.6,B.bag);
+        path(bag,"M-4.9 -2Q-4.6 -6 -1 -5.6H2Q-3 -5 -3 1L-4.8 3Z",B.piping).setAttribute("opacity",".45");
+        line(bag,"M-4.1 -3Q0 -5.9 4.1 -3",B.edge,.56);
+        round(bag,2.9,-4,.75,1.75,.3,"#ffe3ac");
+        round(bag,-4.4,.15,8.8,5.75,1.5,B.edge);
+        round(bag,-4,.5,8,4.7,1.2,B.mike?"#3b83ad":"#eab845");
+        line(bag,"M-3.5 1.5H3.5",B.piping,.54);
+        if(B.mike)path(bag,"M1.5 -3.2L-1.5 -1L0 -1.05L-.9 .7L2 -1.8H.5Z","#ffda75");
+        else path(bag,"M0 -3.6L.61 -2.35L2 -2.2L1 -1.2L1.3 .25L0 -.47L-1.3 .25L-1 -1.2L-2 -2.2L-.61 -2.35Z","#fff2b7");
+        round(bag,-1.7,2.6,3.4,1.55,.3,"#faf0ce");
+      }
+      function collar(p,B,x,y){
+        const band=group(p,"translate("+x+" "+y+")");
+        if(COLD){
+          path(band,"M-1 -.8Q-6 -1.2 -8 3L-6 4.4Q-4 1 -1 1Z",B.scarf);
+          line(band,"M-3.1 -1.4Q-.5 .3 3.4 -1",B.scarf,2.9);
+          line(band,"M-3 -1.7Q0 -.6 3.2 -1.6","#ffffff55",.55);
+        }else{
+          line(band,"M-2.7 -.35Q0 1.3 2.8 -.2",B.trim,1.55);
+          line(band,"M-2.5 -.8Q0 .65 2.6 -.7","#fff4d8",.45);
+        }
+      }
+      // A tapered segment remains pinned to both joints as the pedal turns.
+      function segment(p,start,end,color){
+        const g=group(p);
+        path(g,"M-"+start+" 0Q0 "+(-start*1.72)+" "+start+" 0L"+end+" 8Q0 "+(8+end*1.78)+" -"+end+" 8Z",color);
+        return (a,b)=>{
+          const dx=b[0]-a[0],dy=b[1]-a[1];
+          tf(g,"translate("+a.join(" ")+") rotate("+Math.atan2(-dx,dy)*180/Math.PI+") scale(1 "+Math.hypot(dx,dy)/8+")");
+        };
+      }
+      function leg(p,B,near,rear=false){
+        const col=near?B.denim:B.shade;
+        const thigh=segment(p,2.5,2.05,col),calf=segment(p,2.12,1.7,col);
+        const foot=group(p);
+        if(rear){
+          round(foot,-1.95,-1.95,3.9,3.35,1.1,B.shoe);
+          round(foot,-1.95,.4,3.9,1,.4,B.sole);
+          round(foot,-1.2,-1.25,2.4,.52,.2,B.sole);
+        }else{
+          path(foot,"M-2.3 -1.8H1Q1.5 -.65 3.4 -.45Q4.35 -.3 4.2 1.25H-2.35Z",B.shoe,B.shade,.24);
+          line(foot,"M-2.1 1.14H4.05",B.sole,.72);
+          line(foot,"M.4 -.85L1.45 -.95M1.2 -.24L2.3 -.35",B.mike?"#ece2d2":"#978b84",.36);
+        }
+        round(foot,-1.9,-2.5,3.8,1.08,.22,near?B.denim:B.shade);
+        line(foot,"M-1.55 -2.13H1.5","#ffffff65",.4);
+        return (hip,knee,ankle,angle)=>{
+          thigh(hip,knee);calf(knee,ankle);place(foot,...ankle,angle);
+        };
+      }
+      function sleeve(p,B,d){
+        line(p,d,"#211c2c66",5.05);
+        line(p,d,B.sweater,4.38);
+        if(B.mike&&!COLD)line(p,d,"#7584a633",.5);
+      }
+      function wrist(p,B,x,y,a,watch=true){
+        const w=group(p,"translate("+x+" "+y+") rotate("+a+")");
+        oval(w,0,.1,1.7,1.8,B.hand);
+        round(w,-2.05,-2.45,4.1,1.42,.4,B.trim);
+        if(watch&&!B.mike&&!COLD){
+          round(w,-2,-3.3,4,.9,.16,"#302534");
+          oval(w,-.2,-2.85,1.06,1.05,"#d4b188");oval(w,-.2,-2.85,.78,.76,"#34425a");
+        }
+      }
+      function pedalLeg(draw,phase,stand){
+        const hip=[10,-18.45],x=10.6+3*Math.cos(phase),y=-7.55+3*Math.sin(phase);
+        const ankle=[x+(7.25-x)*stand,y+(-1.5-y)*stand];
+        const dx=ankle[0]-hip[0],dy=ankle[1]-hip[1],d=Math.hypot(dx,dy);
+        const bend=Math.sqrt(Math.max(0,8.64**2-d*d/4))/d;
+        draw(hip,[hip[0]+dx/2+dy*bend,hip[1]+dy/2-dx*bend],ankle,9*Math.cos(phase)*(1-stand));
+      }
+      const rider = (B, parent) => {
+        const g = group(parent);
+        const far=leg(g,B,false);
+        const spokes=[];
+        [0, 22].forEach(cx => { const w = A("g", { transform: `translate(${cx} -6)` }, g), sp = A("g", {}, w); A("circle", { r: 5.6, fill: "none", stroke: "#0f1220", "stroke-width": 1.2 }, sp); [0, 60, 120].forEach(a => A("line", { x1: -5, y1: 0, x2: 5, y2: 0, stroke: "#aab0b8", "stroke-width": 0.5, transform: `rotate(${a})` }, sp)); spokes.push(sp); });
         A("path", { d: "M0 -6 L9 -16 L22 -6 M9 -16 L21 -17 M11 -6 L9 -16 M21 -17 L22 -6 M20 -17 L19.5 -20.5 M17.5 -21 L22 -20.5", fill: "none", stroke: B.bike, "stroke-width": 1.3, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
         A("rect", { x: 5.5, y: -18.4, width: 6.5, height: 1.7, rx: 0.8, fill: "#1b1b24" }, g);              // saddle
-        A("rect", { x: 3.6, y: -33, width: 6.4, height: 9, rx: 2, fill: B.bag, transform: "rotate(-14 7 -29)" }, g);   // backpack on the back
-        A("path", { d: "M8.5 -18.5 Q8 -28 13.5 -33 Q19 -33.5 19.5 -29 Q18 -23 13.5 -18.5 Z", fill: B.sweater }, g);   // body, leaning forward
-        if (COLD) A("path", { d: "M13 -33 Q18 -31 22 -33.4 L21.6 -30 Q17 -28.5 13 -30 Z", fill: B.scarf }, g);
-        lim("M10.5 -19.5 L16.5 -12.5 L12 -6.6", B.jeans, 3.2, g);                                            // near leg
-        A("ellipse", { cx: 12.6, cy: -5.6, rx: 2.6, ry: 1.2, fill: "#16161e" }, g);                          // shoe
-        lim("M16.5 -31 L19.5 -25 L21 -19.2", sleeve, 2.6, g);                                                // arm to the handlebar
-        A("circle", { cx: 21, cy: -19, r: 1.5, fill: skin }, g);                                             // hand
-        A("rect", { x: 17, y: -35.5, width: 3, height: 3, rx: 1, fill: skin }, g);                           // neck
-        A("circle", { cx: 19.4, cy: -39, r: 4.4, fill: skin }, g);                                           // head
-        const hl = B.hair === "#5d4132" ? "#7a5842" : "#54413a";
-        if (B.hair === "#5d4132") {                                                                          // Will: a soft brown mop, fringe swept over the brow, tapering at the nape
-          A("path", { d: "M23.7 -39.6 Q24.2 -45.2 19.6 -45 Q13.8 -44.8 14.2 -39 Q14 -36.4 15.2 -34.8 Q16.6 -36.2 17.4 -37.8 Q17 -40.6 19.4 -41.4 Q22 -41.6 23.7 -39.6 Z", fill: B.hair }, g);
-          A("path", { d: "M16.6 -42.6 Q19.6 -44.2 22.4 -42.6 M15.8 -39.6 Q16.2 -42 17.4 -43", fill: "none", stroke: hl, "stroke-width": 0.7, "stroke-linecap": "round" }, g);
-        } else {                                                                                             // Mike: dark curls piled on top, a few over the forehead, longer at the back
-          A("path", { d: "M23.9 -40 Q25 -42.4 23 -43.6 Q23.2 -46 20.6 -45.6 Q19.2 -47.4 17 -46 Q14.6 -46 14.4 -43.4 Q12.6 -41.6 14 -39.4 Q12.8 -36.6 14.6 -35.2 Q16.8 -35 17.4 -37.6 Q17 -40.2 19.4 -41.2 Q21.8 -41.2 23.9 -40 Z", fill: B.hair }, g);
-          [[17.4, -44.2], [20.8, -43.8], [14.8, -40.6]].forEach(([x, y]) => A("circle", { cx: x, cy: y, r: 1.1, fill: "none", stroke: hl, "stroke-width": 0.5 }, g));
+        const near=leg(g,B,true);
+        const body=group(g);
+        pack(body,B,6.3,-26.4,18,false);
+        path(body,"M6.5 -19Q7 -27 12 -32Q15 -34 18.5 -31Q20 -29 18.8 -26L14.4 -17.9Z",B.sweater,B.trim,.45);
+        path(body,"M6.8 -19L12 -30Q10 -23 11 -18Z","#2b1d3344");
+        line(body,"M7 -19.2L14.2 -18.3",B.trim,1.42);
+        if(COLD)line(body,"M8.8 -24L16 -22M10 -28L17.6 -26",B.trim,.5);
+        line(body,"M9 -29Q13 -34 15.6 -30Q18 -27 10 -21",B.edge,1.5);
+        line(body,"M9.3 -29Q12.4 -32.6 14.8 -30.4",B.piping,.63);
+        const face=group(body);
+        portrait(face,B,16,-31.25);
+        collar(body,B,16,-31.25);
+        sleeve(body,B,"M14.4 -29.8Q15 -25.4 16.8 -24.4L19.95 -21.4");
+        wrist(body,B,20.2,-20.35,-31);
+        const update=(progress,settle)=>{
+          const phase=(progress-1)*tau*(B.mike?3.5:2.5)+1.2;
+          const lift=.31*Math.sin(phase*2)*(1-settle);
+          tf(body,"rotate("+lift*1.7+" 10 -18.45)");
+          tf(face,"rotate("+(-4*settle+lift*3)+" 16 -31.25)");
+          pedalLeg(far,phase+Math.PI,0);pedalLeg(near,phase,settle);
+          spokes.forEach(sp=>tf(sp,"rotate("+progress*(B.mike?1225:872)+")"));
+        };
+        update(0,0);
+        return update;
+      };
+      function walker(B,parent){
+        oval(parent,0,.2,9,1.52,"#1f1b363e");
+        const side=group(parent),back=group(parent);
+        function walkingView(g,rear){
+          const legs=[leg(g,B,rear,rear),leg(g,B,true,rear)];
+          const trunk=group(g);
+          const arm=(s)=>{
+            const a=group(trunk);
+            const x=s*(rear?5.3:1.55);
+            sleeve(a,B,"M0 0Q"+s+" 3 "+s+" 6L"+(s*1.1)+" 11.6");
+            wrist(a,B,s*1.1,13,0,s===1);
+            return swing=>place(a,x,!rear&&s<0?-30.6:-29.3,rear?-s*(3+3*swing):s*24*swing);
+          };
+          const left=arm(-1);
+          if(!rear)pack(trunk,B,-5.7,-24.3,5,false);
+          const w=rear?6:5;
+          path(trunk,"M-"+w+" -15.75L-"+w+" -27Q-"+w+" -32 -2 -32H2Q"+w+" -32 "+w+" -27L"+w+" -15.75Z",B.sweater,B.trim,.45);
+          round(trunk,-w,-17.2,2*w,1.85,.45,B.trim);
+          if(COLD)line(trunk,"M-5 -21H5M-5 -25H5",B.trim,.52);
+          if(!rear){
+            line(trunk,"M-5 -29Q3 -36 2.8 -27Q3 -20 -4 -19",B.edge,1.45);
+            line(trunk,"M-4 -29.8Q1 -33 2.2 -29",B.piping,.6);
+          }
+          const right=arm(1);
+          if(rear)pack(trunk,B,0,-24.2,0,true);
+          const head=group(trunk);
+          portrait(head,B,rear?0:1.1,-31.2,rear);
+          collar(trunk,B,rear?0:1.1,-31.2);
+          return (phase,pace)=>{
+            const sw=Math.sin(phase)*pace,rise=Math.abs(sw)*.81;
+            const y=-rise-(B.mike?1.1:0);
+            place(trunk,0,y,sw*(rear?2.1:1.4));
+            tf(head,"rotate("+(-sw*2.7)+" 0 -31.2)");
+            left(sw);right(sw);
+            for(const [j,s] of [[0,-1],[1,1]]){
+              const air=Math.max(0,s*Math.cos(phase))*pace;
+              const u=s*sw,hx=s*(rear?2.6:1.1);
+              const x=rear?hx+.42*sw:hx+u*6.8;
+              const ay=-1.42-2.95*air+(rear?u*1.55:0);
+              const knee=[(x+hx)/2+(rear?0:air*4+.56),(ay-16.5+y)/2];
+              legs[j]([hx,-16.5+y],knee,[x,ay],rear?0:air*16-u*7);
+            }
+          };
         }
-        A("ellipse", { cx: 17.9, cy: -37.4, rx: 1.1, ry: 1.5, fill: "#e3b08c" }, g);                        // ear, on skin in front of the hair
-        A("circle", { cx: 21.6, cy: -38.6, r: 0.55, fill: "#2a1c16" }, g);                                  // eye
-        return g;
-      };
-      const walker = (B, parent) => {                                                                      // a boy walking away from you, feet at y 0, about 30 tall
-        const g = A("g", {}, parent), legs = [-2.4, 2.4].map(x => { const l = A("rect", { x: x - 1.7, y: -14, width: 3.4, height: 14, rx: 1.6, fill: B.jeans }, g); l.style.cssText = "transform-box:fill-box;transform-origin:50% 0;"; return l; });
-        A("rect", { x: -6, y: -27, width: 12, height: 14, rx: 4, fill: B.sweater }, g);
-        A("rect", { x: -4.2, y: -26, width: 8.4, height: 11, rx: 2.4, fill: B.bag }, g);
-        if (COLD) A("rect", { x: -5.6, y: -29.5, width: 11.2, height: 3.4, rx: 1.6, fill: B.scarf }, g);
-        A("circle", { cx: 0, cy: -32, r: 5, fill: B.hair }, g); A("rect", { x: -1.8, y: -28, width: 3.6, height: 2, fill: "#e8b896" }, g);
-        legs.forEach((l, i) => l.animate([{ transform: `rotate(${i ? 18 : -18}deg)` }, { transform: `rotate(${i ? -18 : 18}deg)` }], { duration: 380, direction: "alternate", iterations: Infinity, easing: "ease-in-out" }));
-        return g;
-      };
+        const lateral=walkingView(side,false),away=walkingView(back,true);
+        const update=ms=>{
+          const t=Math.max(0,ms-1120);
+          // Turn on a planted step, with Mike reaching the path just ahead of Will.
+          const pivot=t-(B.mike?2180:2280);
+          const turn=clamp(.5+pivot/360);
+          const pace=clamp(t/140)*clamp((4480-t)/195);
+          const forward=t<1120?t/480:1120/480+(t-1120)/590;
+          const phase=tau*forward+(B.mike?Math.PI*.82:0);
+          const facingAway=pivot>=0;
+          side.setAttribute("opacity",facingAway?0:1);
+          back.setAttribute("opacity",facingAway?1:0);
+          const step=pace*(1-.88*Math.sin(Math.PI*turn));
+          if(facingAway){
+            tf(back,"translate("+(2.5*(1-turn))+" 0) skewY("+(-9*(1-turn))+")");
+            away(phase,step);
+          }else{
+            tf(side,"skewY("+(-9*turn)+")");
+            lateral(phase,step);
+          }
+        };
+        update(0);
+        return update;
+      }
       const move = (g, frames, o) => g.animate(frames.map(([x, y, k, op]) => ({ transform: `translate(${x}px, ${y}px) scale(${k})`, opacity: op == null ? 1 : op })), Object.assign({ fill: "both" }, o));
       const SPOT = [[8, 466], [48, 474]], WALK = [[[22, 468], [104, 480], [162, 472], [166, 424], [170, 376]], [[62, 475], [120, 488], [192, 476], [194, 426], [190, 376]]];
-      const riders = BOYS.map((B, i) => { const g = A("g", {}, ag); rider(B, g); move(g, [[-90, SPOT[i][1], 1.15], [SPOT[i][0], SPOT[i][1], 1.15]], { duration: 2900, delay: i * 450, easing: "cubic-bezier(.2,.6,.3,1)" }); return g; });
-      const walkers = BOYS.map((B, i) => { const g = A("g", {}, ag); walker(B, g); move(g, [[WALK[i][0][0], WALK[i][0][1], 1.1, 0], [WALK[i][0][0], WALK[i][0][1], 1.1, 0]], { duration: 10, iterations: 1 }); return g; });
+      const riders=BOYS.map((B,i)=>{
+        const g=group(ag),pose=rider(B,g);
+        const run=move(g,[[-90,SPOT[i][1],1.15],[SPOT[i][0],SPOT[i][1],1.15]],{duration:2900,delay:(1-i)*450,easing:"cubic-bezier(.2,.6,.3,1)"});
+        return {g,pose,run};
+      });
+      const walkers=BOYS.map(B=>{
+        const g=group(ag);g.setAttribute("opacity",0);
+        return {g,pose:walker(B,g)};
+      });
+      let raf=0;
+      const start=performance.now();
+      const pedal=now=>{
+        let active=false;
+        riders.forEach(({pose,run},i)=>{
+          const ms=(run.currentTime??(now-start))-(1-i)*450;
+          const progress=run.effect?.getComputedTiming?.().progress??clamp(ms/2900);
+          pose(progress,clamp((ms-2460)/440));
+          if(ms<2900)active=true;
+        });
+        if(active)raf=requestAnimationFrame(pedal);
+      };
+      raf=requestAnimationFrame(pedal);
+      sh.back.addEventListener("ao3-hk-closed",()=>cancelAnimationFrame(raf),{once:true});
       sh.later(() => say("They roll up to the bike rack, jump off and let the kickstands drop."), 200);
-      sh.later(() => {                                                                                       // park: the riders fade out, the walkers appear where they stood
-        riders.forEach(g => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" }));
-        walkers.forEach((g, i) => { const w = WALK[i]; move(g, [[w[0][0], w[0][1], 1.1, 0], [w[0][0], w[0][1], 1.1, 1], [w[1][0], w[1][1], 1.08, 1], [w[2][0], w[2][1], 1.0, 1], [w[3][0], w[3][1], 0.92, 1], [w[4][0], w[4][1], 0.84, 1]], { duration: 5600, easing: "linear" }); });
+      sh.later(()=>{
+        cancelAnimationFrame(raf);
+        riders.forEach(({g})=>g.animate([{opacity:1},{opacity:0}],{duration:300,fill:"forwards"}));
+        walkers.forEach((v,i)=>{
+          const w=WALK[i];
+          const across=[w[1][0]+(i?4:-4),w[1][1]];
+          v.run=move(v.g,[[...w[0],1.1,1],[...w[0],1.1,1],[...across,1.08,1],[...w[2],1,1],[...w[3],.92,1],[...w[4],.84,1]],{duration:5600,easing:"linear"});
+          v.g.animate([{opacity:0},{opacity:1}],{duration:330});
+        });
+        const from=performance.now();
+        const stride=now=>{
+          const ms=walkers[0].run.currentTime??(now-from);
+          walkers.forEach(v=>v.pose(ms));
+          if(ms<5600)raf=requestAnimationFrame(stride);
+        };
+        raf=requestAnimationFrame(stride);
         say("Bikes locked up. Backpacks over a shoulder.");
-      }, 3900);
+      },3900);
       sh.later(() => say("Up the walk to the front doors."), 7800);
-      sh.later(() => { walkers.forEach(g => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: "forwards" })); say("The doors swing shut behind them."); }, 9400);
+      sh.later(() => { walkers.forEach(({g}) => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: "forwards" })); say("The doors swing shut behind them."); }, 9400);
       sh.later(enterSchool,10300);
       pill("\u23ED skip", "Go straight in",enterSchool);
     }
