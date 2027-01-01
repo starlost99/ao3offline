@@ -36991,6 +36991,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if (opts.arrival && !reduce) {
       const dimK = { night: 0.55, dusk: 0.78, dawn: 0.85, day: 1 }[HK_TIMES[tI].name] || 1;
       const ag = A("g", { "pointer-events": "none" }); ag.style.filter = `brightness(${dimK})`;
+      svg.insertBefore(ag, bareG); // Keep the riders, bikes and walkers behind the foreground trees.
       const stripe = sv("pattern", { id: "hh-ws", width: 10, height: 6, patternUnits: "userSpaceOnUse" }, defs);
       R(0, 0, 10, 6, "#efe3c8", {}, stripe); R(0, 1, 10, 1.6, "#26345a", {}, stripe); R(0, 4, 10, 1.4, "#7a2a36", {}, stripe);
       const BOYS = [
@@ -37204,7 +37205,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return update;
       }
       const move = (g, frames, o) => g.animate(frames.map(([x, y, k, op]) => ({ transform: `translate(${x}px, ${y}px) scale(${k})`, opacity: op == null ? 1 : op })), Object.assign({ fill: "both" }, o));
-      const SPOT = [[8, 466], [48, 474]], WALK = [[[22, 468], [104, 480], [162, 472], [166, 424], [170, 376]], [[62, 475], [120, 488], [192, 476], [194, 426], [190, 376]]];
+      const SPOT = [[25, 466], [62, 474]], WALK = [[[39, 468], [104, 480], [162, 472], [166, 424], [170, 376]], [[76, 475], [120, 488], [192, 476], [194, 426], [190, 376]]];
       const riders=BOYS.map((B,i)=>{
         const g=group(ag),pose=rider(B,g);
         const run=move(g,[[-90,SPOT[i][1],1.15],[SPOT[i][0],SPOT[i][1],1.15]],{duration:2900,delay:(1-i)*450,easing:"cubic-bezier(.2,.6,.3,1)"});
