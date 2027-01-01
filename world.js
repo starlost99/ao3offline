@@ -47677,38 +47677,91 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
 
     function inside_(){
-      R(svg,0,0,360,550,"#24132a");
-      // back wall, curtains and the projection booth
-      R(svg,0,0,360,215,"#3a1d35");
-      for(let x=-4;x<360;x+=24){
-        const edge=x<60||x>280;
-        R(svg,x,0,20,215,edge?"#6d2237":"#43213b",6);
-        R(svg,x+4,0,4,215,edge?"#8e3146":"#52294a");
-      }
-      R(svg,0,215,360,335,"#231328");
-      R(svg,132,58,96,44,ink,5);R(svg,140,66,80,28,"#0d0913",3);
-      const lens=O(svg,180,80,11,11,"#fff8dc");
-      const beam=P(svg,"M170 84L-10 550H370L190 84Z",FILMS[film].light);
-      anim(beam,"animation:hkFlicker 3.1s ease-in-out infinite;");beam.style.mixBlendMode="screen";
-      const beamWrap=G();beamWrap.setAttribute("opacity",.16);beamWrap.appendChild(beam);
-      for(let i=0;i<24;i++)anim(O(svg,120+rnd("d"+i)*120,110+rnd("e"+i)*170,.9,.9,"#fff6d8"),`animation:hkTwinkle ${2+rnd(i)*3}s ease-in-out infinite;`);
-      R(svg,154,30,52,19,"#1f4a38",3);T(svg,180,44,"EXIT",12,"#b8ffd2",2);
-      for(const x of [34,326]){O(svg,x,140,26,34,"#ffcf7822");P(svg,`M${x-9} 138H${x+9}L${x+5} 150H${x-5}Z`,gold);}
-      // rows of seats; a seat is a rounded back with a brass cap
-      const row=(y,s,fill,skip)=>{
-        const w=54*s;
-        for(let x=180-w*4;x<180+w*4;x+=w){
-          if(skip&&skip(x+w/2))continue;
-          R(svg,x+2,y,w-4,64*s,ink,14*s);R(svg,x+4,y+2,w-8,62*s,fill,12*s);
-          R(svg,x+12*s,y+7*s,w-24*s,4*s,"#ffffff1c",2);
-        }
-        R(svg,0,y+50*s,360,30*s,"#1a0f20");
+      // Art deco auditorium, seen from the screen: balcony and booth behind, the boys in the middle row, a brass rail in front.
+      room.wide(true);
+      const grad=(id,colors,radial=false)=>{
+        const g=sv(radial?"radialGradient":"linearGradient",radial?{id:"hci-"+id}:{id:"hci-"+id,x2:0,y2:1},defs);
+        colors.forEach(([c,a=1,o],i)=>sv("stop",{offset:o??i/(colors.length-1),"stop-color":c,"stop-opacity":a},g));
+        return "url(#hci-"+id+")";
       };
-      row(205,.72,"#6b2436");row(252,.84,"#7a293b");
-      // Mike and Will, in the middle row
+      const wall=grad("wall",[["#1d1028"],["#4a2140"],["#2c1530"]]);
+      const velvet=grad("velvet",[["#b84a5c"],["#8c2d45"],["#511a31"]]);
+      const brass=grad("brass",[["#ffe6a6"],["#d99a4e"],["#7c4a2e"]]);
+      const wood=grad("wood",[["#8a5546"],["#563139"],["#2e1a27"]]);
+      const carpet=grad("carpet",[["#241630"],["#38203c"],["#1b0f23"]]);
+      const honey=grad("honey",[["#fff4aa",.7],["#ffa53f",.24,.4],["#ff8221",0]],true);
+      const shade=grad("shade",[["#0c0612",0,.45],["#0c0612",.7]],true);
+      const L=(p,d,c,w=1)=>P(p,d,"none",c,w);
+      const at=(p,x,y,s=1,r=0)=>G(p,`translate(${x} ${y}) rotate(${r}) scale(${s})`);
+      const mirror=(p,d)=>G(p,`translate(180 0) scale(${d} 1)`);
+      R(svg,-96,0,552,550,wall);
+      // stepped ceiling with a sunburst over the booth
+      for(let i=-9;i<=9;i++)P(svg,`M180 92L${180+i*36-9} 0h18Z`,i%2?"#5b2c4a":"#72384f");
+      for(const [w,y,c] of [[300,0,"#140b1e"],[236,13,"#1d102a"],[170,26,"#271433"]]){
+        P(svg,`M${180-w} 0H${180+w}V${y+10}L${180+w-22} ${y+20}H${180-w+22}L${180-w} ${y+10}Z`,c).setAttribute("opacity",.82);
+        L(svg,`M${180-w} ${y+10}L${180-w+22} ${y+20}H${180+w-22}L${180+w} ${y+10}`,brass,1.4);
+      }
+      // side walls: fluted pilasters, sconces, drapes
+      for(const d of [-1,1]){
+        const g=mirror(svg,d);
+        for(const x of [112,165,222]){
+          R(g,x,48,24,190,"#2a1431");
+          for(let k=0;k<3;k++)R(g,x+4+k*7,62,2.4,172,"#80425a");
+          P(g,`M${x-4} 62V52h5v-6h22v6h5v10Z`,brass);
+        }
+        const x=151;
+        O(g,x,116,30,56,honey);
+        for(let k=-2;k<=2;k++)P(g,`M${x} 124L${x+k*8-3} ${99+Math.abs(k)*4}h6Z`,"#ffe2a0",brass,.8);
+        P(g,`M${x-9} 122H${x+9}L${x} 137Z`,brass,ink,.8);
+        P(g,"M190 40H280V330Q232 300 226 238Q214 130 190 40Z",velvet);
+        for(let k=0;k<4;k++)L(g,`M${204+k*18} 45Q${222+k*14} 180 ${240+k*12} 300`,"#3b1029",4);
+        L(g,"M222 207Q248 226 280 214",brass,4);
+      }
+      // projection booth
+      P(svg,"M126 118V64L138 52H222L234 64V118Z",brass,ink,1.5);
+      R(svg,134,60,92,52,ink,3);R(svg,139,65,82,42,"#3a2636",2);
+      for(const x of [153,207]){O(svg,x,80,11,11,"#15101c");for(let k=0;k<5;k++){const q=k*1.256;O(svg,x+6*Math.cos(q),80+6*Math.sin(q),2.3,2.3,"#7a6272");}}
+      R(svg,166,78,28,20,"#15101c",4);
+      const lens=O(svg,180,90,8,8,"#fff8dc");
+      O(svg,180,90,30,26,honey);
+      // balcony with a brass rail
+      R(svg,-96,140,552,30,wood);R(svg,-96,140,552,3,brass);R(svg,-96,167,552,4,brass);
+      for(let x=-90;x<456;x+=30)L(svg,`M${x} 164a12 14 0 0 1 24 0M${x+12} 164V150M${x+12} 164l-8 -11M${x+12} 164l8 -11`,"#d99a4e88",1.2);
+      // lit exit doors on both sides
+      for(const d of [-1,1]){
+        const g=mirror(svg,d);
+        P(g,"M112 250V200q17 -20 34 0v50Z",ink,brass,2);R(g,117,204,11,46,"#5a2a3c");R(g,130,204,11,46,"#5a2a3c");
+        O(g,122,214,3.5,3.5,"#ffd27a");O(g,136,214,3.5,3.5,"#ffd27a");
+        R(g,115,177,28,11,"#1f4a38",2);
+        const t=T(svg,180+d*129,185.5,"EXIT",7.5,"#b8ffd2",1);t.setAttribute("pointer-events","none");
+      }
+      // carpet, with brass stair lights down both aisles
+      R(svg,-96,250,552,300,carpet);
+      for(let i=0;i<120;i++){const x=-90+rnd("cx"+i)*540,y=256+rnd("cy"+i)*200;P(svg,`M${x} ${y}l3 -3 3 3 -3 3Z`,"#d99a4e33");}
+      for(const d of [-1,1]){
+        const g=mirror(svg,d);
+        L(g,"M112 252L176 466",brass,2);
+        for(let k=0;k<6;k++){const x=116+k*10,y=266+k*33;O(g,x,y,8,6,honey);O(g,x,y,1.8,1.4,"#fff3b0");}
+      }
+      // seats, each row gently curved toward the screen
+      const seat=(x,y,s)=>{
+        const g=at(svg,x,y,s);
+        O(g,0,66,31,7,"#0c061270");
+        R(g,-27,-1,54,68,ink,19);R(g,-25,1,50,64,velvet,17);
+        L(g,"M-17 12Q0 2 17 12","#f0909066",2);
+        L(g,"M-9 14V52M9 14V52","#3b102966",1.5);
+        R(g,-8,5,16,7,brass,2);
+        for(const a of [-31,23]){R(g,a,34,8,34,wood,3);R(g,a-1,31,10,6,brass,3);}
+      };
+      const row=(y,s,half,gap=0)=>{
+        for(let i=-half;i<=half;i++)if(Math.abs(i)>=gap)seat(180+i*57*s,y-i*i*1.1*s,s);
+        R(svg,-96,y+56*s,552,8*s,"#0f081666");
+      };
+      row(196,.5,3);row(219,.62,3);row(250,.76,2);
       const faces=[];
       if(here){
-        for(const x of [101,178]){R(svg,x,300,81,104,ink,20);R(svg,x+3,303,75,100,"#8b2f42",18);}
+        // their row: the same seats as the rest of the house, six across, the boys in the middle two
+        row(302,.96,2.5);
         const plaid=sv("pattern",{id:"bs-plaid",width:16,height:16,patternUnits:"userSpaceOnUse"},defs);
         R(plaid,0,0,16,16,"#d8c9b0");R(plaid,0,0,16,1.1,"#8a2c44");R(plaid,0,2.1,16,3,"#2b3862");
         window.__ao3WillClothes.style(plaid);
@@ -47716,9 +47769,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         R(knit,0,0,30,30,"#272d41");R(knit,2,3,13,10,"#6a2c3a");R(knit,17,15,11,12,"#6a2c3a");R(knit,17,2,9,9,"#1c2030");R(knit,3,18,10,8,"#1c2030");
         if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
         const kit=ctx.lib.figures.bsKit(sv,anim,{a:{sl:[-20,5],sr:[20,5]},b:{sl:[-23,5],sr:[23,5]}});
-        const bodies=G(),arms=G();
-        for(const [key,x,y] of [["a",143,313],["b",218,307]]){
-          const a=key==="a",d=a?1:-1,at="translate("+x+" "+y+") scale(.93)";
+        // seat cushions sit behind them
+        for(const x of [153,207]){R(svg,x-24,353,48,17,ink,7);R(svg,x-22,354,44,13,velvet,5);}
+        const bodies=G();
+        const arms=G();
+        for(const [key,x,y] of [["a",153,312],["b",207,310]]){
+          const a=key==="a",d=a?1:-1,at="translate("+x+" "+y+") scale(.88)";
           const g=G(bodies,at),hands=G(arms,at);
           (a?kit.torsoA:kit.torsoB)(g);
           const f=anim(G(g),"animation:hkBreathe "+(a?4.7:5.2)+"s ease-in-out infinite;");
@@ -47727,34 +47783,89 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             (a?kit.headA:kit.headB)(f,{head:[d,0,d*(talking?6:1)],turn:d,turnAmt:talking?.2:.05,turnW:.94,look:talking?d*1.4:0,lookY:talking?0:-1,mood:talking?"grin":"smile",blush:talking});
           };
           faces.push(show);show(false);
-          for(const j of [-1,1])kit.drawArm(hands,key,j<0,j===d?[j*30,48]:[j*13,46],0,0,0,null,[j*30,30]);
+          // sitting legs and sneakers, the same shapes as on the swing in Mike's backyard
+          for(const side of [-1,1]){
+            const leg=G(g,`translate(${side*(a?12:13)} ${a?48:52}) scale(${side} 1)`);
+            P(leg,"M-11 7Q-12 -7 0 -7Q13 -8 12 6L10 44H-8Z",a?"#445d82":"#343a54");
+            L(leg,"M-7 0Q-3 -5 6 -3M-8 9L3 6M-5 38L9 37","#b2b4d2",1).setAttribute("opacity",.53);
+            const shoe=G(leg,side===d?"scale(.82 1)":"");
+            P(shoe,"M-7 43L9 42Q10 49 16 50Q22 54 18 58H-7Z",a?"#ededda":"#1a1b30");
+            P(shoe,"M-7 54Q9 56 19 54L18 58Q5 60 -7 58Z","#b6aab0");
+            L(shoe,"M1 47L9 46M4 50L12 49",a?"#8e7c7b":"#c7babb",1);
+          }
+          // inside hand on the popcorn, outside hand resting on a knee
+          for(const j of [-1,1])kit.drawArm(hands,key,j<0,j===d?[j*18,44]:[j*13,50],0,0,0,null,j===d?[j*28,30]:[j*27,29]);
         }
-      }else row(300,1,"#8b2f42");
-      const glow=R(svg,0,190,360,240,FILMS[film].light);
-      // The flicker animates opacity, so the faintness lives on a wrapper.
-      const wash=G();wash.setAttribute("opacity",.08);wash.setAttribute("pointer-events","none");wash.appendChild(glow);
+        popcorn(svg,180,365,.8);   // on the armrest between them
+        // their inside hands again, on top, so they are both holding the bucket
+        O(svg,169,351,3.9,3.9,"#ecc6a6").setAttribute("stroke","#b98f72");
+        O(svg,191,349,3.9,3.9,"#eec4a2").setAttribute("stroke","#b98f72");
+      }else row(302,.96,2.5);
+      // projector beam and dust
+      const beamWrap=G();beamWrap.setAttribute("opacity",.13);beamWrap.setAttribute("pointer-events","none");
+      const beam=P(beamWrap,"M173 90L-70 550H430L187 90Z",FILMS[film].light);
+      anim(beam,"animation:hkFlicker 3.1s ease-in-out infinite;");
+      for(let i=0;i<34;i++){
+        const y=110+rnd("e"+i)*250,x=180+(rnd("d"+i)-.5)*(y-80);
+        anim(O(svg,x,y,.9,.9,"#fff6d8"),`animation:hkTwinkle ${2+rnd(i)*3}s ease-in-out infinite;`);
+      }
+      const wash=G();wash.setAttribute("opacity",.07);wash.setAttribute("pointer-events","none");
+      const glow=R(wash,-96,190,552,270,FILMS[film].light);
       anim(glow,"animation:hkFlicker 2.3s ease-in-out infinite;");
-      row(394,1.25,"#963448");
-      if(here)popcorn(svg,180,404,.95);
-      row(478,1.5,"#a23a4d");
-      R(svg,112,504,136,30,ink,6);
-      const marquee=T(svg,180,523,"",10,gold,.5);
+      // front row, popcorn, vignette
+      row(368,1.18,3,here?2:0);
+      R(svg,-96,0,552,550,shade).setAttribute("pointer-events","none");
+      // the front rail: ticket stubs, the programme card, drinks
+      R(svg,-96,470,552,80,wood);
+      for(let x=-90;x<456;x+=26)R(svg,x,482,2,68,"#1d0f1c88");
+      R(svg,-96,463,552,11,brass);R(svg,-96,465,552,2,"#fff3c8");R(svg,-96,474,552,4,"#160c18");
+      for(const [x,r] of [[70,-12],[87,9]]){
+        const g=at(svg,x,510,1,r);
+        P(g,"M-27 -15H27V-5a5 5 0 0 0 0 10V15H-27V5a5 5 0 0 0 0 -10Z","#f6dfb0",ink,1.2);
+        L(g,"M13 -14V14","#9b2f3f88",1).setAttribute("stroke-dasharray","2 2");
+        T(g,-6,-2,"THE HAWK",6,red,.5);T(g,-6,9,"ADMIT ONE",5.5,ink,.5);
+      }
+      const card=at(svg,180,511);
+      R(card,-66,-29,132,62,ink,5);R(card,-64,-31,128,60,brass,5);R(card,-60,-27,120,52,cream,3);
+      T(card,0,-14,"★  TONIGHT  ★",7,red,1.6);
+      const name=[T(card,0,3,"",10.5,ink,.4),T(card,0,17,"",10.5,ink,.4)];
+      const drink=(x,c)=>{
+        const g=at(svg,x,506);
+        O(g,0,27,19,4,"#0c061288");
+        L(g,"M3 -24L12 -44",cream,3);
+        P(g,"M-15 -22H15L10 27H-10Z",c,ink,1.4);R(g,-17,-26,34,6,cream,2);
+        P(g,"M-13 -5H13L12 7H-12Z",cream);T(g,0,4,"COLA",6.5,red,.3);
+      };
+      drink(272,red);drink(302,"#31586a");
+      L(svg,"M240 530q14 -12 24 -2t26 -3","#c0334a",4);
       lightUp=()=>{
-        const f=FILMS[film];
-        marquee.textContent=f.title.toUpperCase();
+        const f=FILMS[film],words=f.title.toUpperCase().split(" ");
+        const cut=Math.ceil(words.length/2);
+        name[0].textContent=words.slice(0,cut).join(" ");name[1].textContent=words.slice(cut).join(" ");
         beam.setAttribute("fill",f.light);lens.setAttribute("fill",f.light);glow.setAttribute("fill",f.light);
       };
       lightUp();
+      const nextFilm=()=>{
+        film=(film+1)%FILMS.length;line=0;faces.forEach(f=>f(false));lightUp();
+        say("The reel changes. Now showing: "+FILMS[film].title+".");
+      };
+      const munch=()=>say(SNACKS[snack++%SNACKS.length]);
+      const leave=()=>go(()=>scene(false));
+      hit(svg,128,54,104,66,"Projection booth",nextFilm);
+      hit(svg,114,479,132,64,"Programme card, change the film",nextFilm);
+      hit(svg,40,486,74,50,"Ticket stubs",()=>say("Two stubs, a little bent. One has a tiny dragon drawn on the back."));
+      hit(svg,252,462,70,72,"Drinks",()=>say("Two paper cups, sweating onto the brass. One straw has been chewed flat."));
+      for(const x of [28,286])hit(svg,x,174,46,78,"Exit to Main Street",leave);
       if(here){
         talk=()=>{
           const [will,text,note]=FILMS[film].talk[line++%FILMS[film].talk.length];
           faces.forEach((f,i)=>f(will?i===0:i===1));
-          room.speak(will?143:218,will?255:248,text,note+"   ›",talk);
+          room.speak(will?153:207,will?255:248,text,note+"   ›",talk);
         };
-        hit(svg,103,258,154,134,"Listen to Will and Mike",talk);
-        hit(svg,155,368,50,44,"Popcorn",()=>say(SNACKS[snack++%SNACKS.length]));
+        hit(svg,126,256,108,162,"Listen to Will and Mike",talk);
+        hit(svg,164,324,32,42,"Popcorn",munch);
         pill("talk ▸","Listen to them whisper",talk);
-        pill("🍿 popcorn","Share the popcorn",()=>say(SNACKS[snack++%SNACKS.length]));
+        pill("🍿 popcorn","Share the popcorn",munch);
       }else{
         if(can)pill("✦ call them here","Invite Will and Mike to The Hawk",()=>{
           if(leaving||!hkWhere.canVisitShops())return;
@@ -47762,11 +47873,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         });
         pill("🔍 find them","Follow Will and Mike",()=>{if(!leaving){leaving=true;hkFindThem(sh,say);}});
       }
-      pill("🎞️ next film","Change what is showing",()=>{
-        film=(film+1)%FILMS.length;line=0;faces.forEach(f=>f(false));lightUp();
-        say("The reel changes. Now showing: "+FILMS[film].title+".");
-      });
-      pill("outside","Back to Main Street",()=>go(()=>scene(false)));
+      pill("🎞️ next film","Change what is showing",nextFilm);
+      pill("outside","Back to Main Street",leave);
       say(here?"Lights down. Will and Mike are sharing a bucket of popcorn in the middle row.":
         can?"Rows of empty red seats. The projector is warming up.":"Rows of empty red seats. The boys can come after school or at the weekend.");
     }
