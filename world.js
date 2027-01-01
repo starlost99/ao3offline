@@ -47447,7 +47447,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   const ENDINGS=[["The comet takes them home","The tape gives out","They stay in space"],
     ["The dragon is a friend","The torch goes out","The cleric saves the day"],
     ["It was the farmer","It was the scarecrow","It was the cat"]];
-  const MIKE=[4,5,3];
+  const MIKE=[4,5,3], WILL=[4,5,4];
   let film=null;   // what is on, kept until the page reloads
   let dateNight=false;
   const cream="#ffefc3",ink="#1b1423",gold="#ffcf78",red="#9b2f3f";
@@ -47774,7 +47774,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         R(svg,-96,y+56*s,552,8*s,"#0f081666");
       };
       row(196,.5,3);row(219,.62,3);row(250,.76,2);
-      const faces=[];
+      const faces=[], innerArms=[];
+      let held=false, leaning=false, reach=0, motion=0, clasp, bucket, gripHit;
+      let setHold=()=>{}, squeeze=()=>{};
       let kernels=[];
       if(here){
         // their row: the same seats as the rest of the house, six across, the boys in the middle two
@@ -47797,7 +47799,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const f=anim(G(g),"animation:hkBreathe "+(a?4.7:5.2)+"s ease-in-out infinite;");
           const show=talking=>{
             f.replaceChildren();
-            (a?kit.headA:kit.headB)(f,{head:[d,0,d*(talking?6:1)],turn:d,turnAmt:talking?.2:.05,turnW:.94,look:talking?d*1.4:0,lookY:talking?0:-1,mood:talking?"grin":"smile",blush:talking});
+            (a?kit.headA:kit.headB)(f,{head:[leaning?d*5:d,leaning?2:0,d*(leaning?13:talking?6:1)],turn:d,turnAmt:talking?.2:.05,turnW:.94,look:talking?d*1.4:0,lookY:talking?0:-1,mood:talking?"grin":"smile",blush:talking||held});
           };
           faces.push(show);show(false);
           // sitting legs and sneakers, the same shapes as on the swing in Mike's backyard
@@ -47811,13 +47813,42 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             L(shoe,"M1 47L9 46M4 50L12 49",a?"#8e7c7b":"#c7babb",1);
           }
           // inside hand on the popcorn, outside hand resting on a knee
-          for(const j of [-1,1])kit.drawArm(hands,key,j<0,j===d?[j*18,44]:[j*13,50],0,0,0,null,j===d?[j*28,30]:[j*27,29]);
+          kit.drawArm(hands,key,d>0,[-d*13,50],0,0,0,null,[-d*27,29]);
+          const inner=G(hands);
+          innerArms.push(t=>{
+            inner.replaceChildren();
+            const tx=d*(18+((a?26:26)-18)*t),ty=44+(60-44)*t;
+            kit.drawArm(inner,key,d<0,[tx,ty],0,0,0,null,[d*(28-4*t),30+7*t]);
+            if(t>.92)inner.lastChild.remove();
+          });
         }
-        const bucket=popcorn(svg,180,365,.8);   // on the armrest between them
+        bucket=popcorn(svg,180,365,.8);   // on the armrest between them
         kernels=[...bucket.querySelectorAll("ellipse")];
         // their inside hands again, on top, so they are both holding the bucket
-        O(svg,169,351,3.9,3.9,"#ecc6a6").setAttribute("stroke","#b98f72");
-        O(svg,191,349,3.9,3.9,"#eec4a2").setAttribute("stroke","#b98f72");
+        const oldHands=G();
+        O(oldHands,169,351,3.9,3.9,"#ecc6a6").setAttribute("stroke","#b98f72");
+        O(oldHands,191,349,3.9,3.9,"#eec4a2").setAttribute("stroke","#b98f72");
+        const gripAnchor=G(svg,"translate(180 364)");clasp=G(gripAnchor);
+        P(clasp,"M-7 -3Q-4 -5 -1 -3L5 0Q7 2 4 5L-2 5Q-5 4 -7 1Z","#ecc6a6","#b98f72",.65);
+        P(clasp,"M7 -4Q4 -6 1 -3L-3 0Q-5 2 -2 3L1 2L4 5Q7 4 8 1Z","#eec4a2","#b98f72",.65);
+        for(let i=0;i<3;i++)L(clasp,`M${-2+i*1.7} 3l1.5 1.4`,"#a87964",.55);
+        const paintGrip=t=>{
+          reach=t;innerArms.forEach(fn=>fn(t));
+          bucket.setAttribute("transform",`translate(${180-35*t} ${365+22*t}) scale(.8)`);
+          oldHands.setAttribute("opacity",1-t);
+          clasp.setAttribute("opacity",t>.92?1:0);
+        };
+        paintGrip(0);
+        setHold=value=>{
+          held=value;cancelAnimationFrame(motion);const from=reach,target=value?1:0;
+          faces.forEach(f=>f(false));
+          if(reduce){paintGrip(target);return;}
+          const began=performance.now();
+          const tick=now=>{const t=Math.min(1,(now-began)/480);paintGrip(from+(target-from)*t*t*(3-2*t));if(t<1)motion=requestAnimationFrame(tick);};
+          motion=requestAnimationFrame(tick);
+        };
+        cleanup.push(()=>cancelAnimationFrame(motion));
+        squeeze=()=>{if(!held)return;if(!reduce&&clasp.animate)clasp.animate([{transform:"scale(1)"},{transform:"scale(.86,1.08)"},{transform:"scale(1)"}],{duration:420});faces.forEach(f=>f(true));say("Mike squeezes once. Will squeezes back.");later(()=>faces.forEach(f=>f(false)),1400);};
       }else row(302,.96,2.5);
       // projector beam and dust
       const beamWrap=G();beamWrap.setAttribute("opacity",.13);beamWrap.setAttribute("pointer-events","none");
@@ -47902,7 +47933,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           restart.push(()=>{i=0;});
           return next;
         };
-        const hands=activity(()=>HANDS),candyTalk=activity(()=>CANDY);
+        const candyTalk=activity(()=>CANDY);
+        let holdButton;
+        const hands=()=>{setHold(!held);holdButton.textContent=held?"🤝 let go":"🤝 hold hands";say(held?"Mike reaches across. Will slips his fingers into Mike’s.":"Their hands gently part.");};
+        hit(svg,166,354,28,24,"Hold or squeeze hands",()=>held?squeeze():hands());
         const load=(k,d)=>{try{return JSON.parse(ctx.storage.getItem("ao3-hawk-"+k))??d;}catch{return d;}};
         const save=(k,v)=>{try{if(!ctx.preview)ctx.storage.setItem("ao3-hawk-"+k,JSON.stringify(v));}catch{}};
         const loose=G();loose.setAttribute("pointer-events","none");
@@ -47943,7 +47977,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             hit(g,52,y,256,34,text,()=>{
               openPanel("The credits are rolling…");T(panel,180,250,"You picked: "+text,12,ink);
               timer=setTimeout(()=>{
-                const end=Math.floor(Math.random()*3),won=end===i,score=load("score",{won:0,played:0});
+                const end=[0,2,2][f],won=end===i,score=load("score",{won:0,played:0});
                 score.played++;if(won)score.won++;save("score",score);
                 closePanel();say(`${ENDINGS[f][end]}! ${won?"You called it.":"Not this time."} Right ${score.won} of ${score.played}.`);
               },1800);
@@ -47961,7 +47995,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const paint=()=>{
             const mine=all[f]||0;
             stars.forEach((st,i)=>st.setAttribute("fill",i<mine?"#d99a2b":"#b9a98a"));
-            note.textContent=mine?`Mike gave it ${MIKE[f]}. ${mine===MIKE[f]?"A perfect match.":"Time to argue."}`:"Tap a star.";
+            note.textContent=mine?`Mike: ${MIKE[f]} ★ · Will: ${WILL[f]} ★ · You: ${mine} ★`:"Tap a star.";
           };
           paint();
         };
@@ -47991,10 +48025,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           paper.addEventListener("pointerup",stop);paper.addEventListener("pointercancel",stop);
           T(g,180,327,"clear",12,red);hit(g,150,312,60,22,"Clear the drawing",()=>{art=[];save("art",art);ink2.replaceChildren();showMini();});
         };
-        hit(svg,164,324,32,36,"Throw a piece of popcorn",toss);
+        hit(svg,164,324,32,30,"Throw a piece of popcorn",toss);
+        hit(svg,130,365,30,24,"Share popcorn from the moved bucket",()=>{if(held&&take())say("They share the popcorn with their free hands.");else if(!held)toss();});
         hit(svg,128,430,40,30,"Your ticket doodle",draw);
         pill("talk ▸","Listen to them whisper",talk);
-        pill("🤝 hold hands","Hold hands behind the popcorn",hands);
+        holdButton=pill("🤝 hold hands","Hold or release hands",hands);
+        pill("♡ lean closer","Lean toward each other",()=>{leaning=!leaning;faces.forEach(f=>f(false));say(leaning?"Will leans closer. Mike smiles.":"They settle back into their seats.");});
+        pill("♡ squeeze","Squeeze their joined hands",()=>held?squeeze():hands());
         pill("🍿 throw","Throw popcorn",toss);
         pill("🍬 candy","Share a candy",candy);
         pill("🔮 guess","Guess the ending",guess);
@@ -48002,7 +48039,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         pill("✎ doodle","Draw on your ticket stub",draw);
         pill("↻ refill","Refill the popcorn and sweep up",refill);
         pill("💞 date night","Turn the date night mood on or off",()=>{
-          dateNight=!dateNight;setMood();
+          dateNight=!dateNight;setMood();if(dateNight&&!held)hands();
           say(dateNight?"The house lights sink to rose. Neither of them calls it a date out loud. It is one.":"The ordinary dark comes back. They stay just as close.");
         });
       }else{
