@@ -26487,6 +26487,443 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   return { openKitchen };
 };
 
+// ════════ lib/morning-table.js ════════
+(window.__ao3WorldModules=window.__ao3WorldModules||{})["lib/morning-table"]=function(ctx){
+  "use strict";
+  const {hkPrague,hkSchool,hkWhere,hkSleep}=ctx.lib["hawkins-kit"];
+  const day=()=>Math.floor(Date.parse(hkPrague().date+"T00:00:00Z")/86400000);
+  // Each folded slip has a drawing, a handwritten line and its own exchange.
+  // The Prague date fixes it for the morning, even if breakfast is reopened.
+  const notes=[
+    ["bike","Race you to the corner. — M","You gave me a head start.","I like the view."],
+    ["star","I saved you a wish. — W","You can’t ask what it was.","I think I know."],
+    ["heart","Meet me under the table. — M","Your foot found mine.","Mission accomplished."],
+    ["dragon","New party member. Be nice. — W","He eats pencils.","He can have mine."],
+    ["tape","Side B is for you. — M","Even the last song?","Especially that one."],
+    ["boat","One trip across the lake. — W","You’re rowing.","You’re steering."],
+    ["dice","Roll for a good day. — M","I rolled a two.","Here, take my twenty."],
+    ["crown","Best bedhead in Hawkins. — W","Wear it with pride.","I want a recount."],
+    ["moon","I saw the moon on your pillow. — M","Why were you up?","You kicked me."],
+    ["cat","Can we keep him? — W","He followed me home.","That’s a raccoon."],
+    ["sun","You got the warm spot. — M","You saved it?","I moved my chair."],
+    ["flower","Found this by your bike. — W","It matches your shirt.","I’ll press it."],
+    ["boat","Captain Byers, report for duty. — M","Where’s the ship?","In the sink."],
+    ["heart","Good for one long hug. — W","No expiration date.","I’m cashing it in."],
+    ["tape","I fixed the tape. Mostly. — W","Ignore the squeak.","That’s my solo."],
+    ["moon","Roof tonight? Bring socks. — M","And a blanket.","Already up there."],
+    ["star","I named the little one Mike. — W","See the crooked star?","Hey. I’m taller."],
+    ["bike","Two bikes. No map. — W","Pick a direction.","Wherever you go."],
+    ["crown","Knight of the round table. — M","This table?","Close enough."],
+    ["flower","I tried drawing you a rose. — M","I love it.","It’s a little cabbage."],
+    ["cat","Wanted for stealing my pillow. — M","That looks like me.","Any leads?"],
+    ["dice","One free reroll. — W","Use it wisely.","Can I reroll Monday?"],
+    ["dragon","He guards your sketchbook. — M","He’s tiny.","He’s very committed."],
+    ["sun","First light on your freckles. — W","Stay still a second.","You’re drawing me?"],
+    ["heart","I like you. Pass it on. — M","I like you.","Oh, good. It worked."],
+    ["moon","I drew your dream. — W","Did I get it right?","Except the hat."],
+    ["star","Tonight we count past ten. — M","You fell asleep at six.","Seven."],
+    ["dice","For luck. Keep it close. — M","In my pocket?","Right next to mine."],
+    ["bike","My bike has a flat. — M","Hop on the back.","Hold on to me?"],
+    ["dragon","Do dragons get lonely? — W","He needs a friend.","Give me the pencil."],
+    ["tape","Do not rewind. — M","Is that your voice?","I practiced all night."]
+  ];
+  const meals={
+    cakes:[
+      ["One pancake left.","Cut it in half."],["Is that my fork?","It was closer."],["Save me an edge.","Both crispy bits are yours."],
+      ["You made the little one?","Trial pancake."],["Pass the butter?","Say the magic word."],["That’s a tall stack.","I believe in us."],
+      ["Did you flip one?","Check the ceiling."],["You got the round one.","You got the moon."]
+    ],
+    toast:[
+      ["I saved you the heel.","You remembered."],["Too dark?","I like the crunch."],["I can smell the toast.","So can the neighbors."],
+      ["Triangles or squares?","Triangles. Obviously."],["That was my slice.","We can trade."],["Two eggs today?","One’s wearing a hat."],
+      ["You made breakfast?","I operated the toaster."],["Want the last crust?","Only if you don’t."]
+    ],
+    syrup:[["That’s a whole lake.","Grab a boat."],["Careful. It sticks.","So do you."],["That was a heart.","I can still see it."],["A little more?","Read my mind."],["Your sleeve, Mike.","Oh. Sweet."]],
+    jam:[["You got jam on me.","Hold still."],["Mom made this batch.","Save me a jar."],["Just a thin layer.","Define thin."],["Look at the seeds.","I counted twelve."],["Strawberry again?","Your favorite."]],
+    juice:[["Cheers.","To five more minutes."],["You got more.","You got the first sip."],["To us?","To us."],["You poured mine first.","I always do."],["No pulp?","I used the tea strainer."]],
+    bites:[["You’ve got a crumb.","Where?"],["That was fast.","What was?"],["Good?","Can’t talk. Chewing."],["Just one bite?","That was one."],["How’s yours?","Try it."]]
+  };
+  function show(sh,room,by,routine){
+    const {el,sv,anim}=sh.kit, {field,caption,sub,pill,close}=sh;
+    const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const date=hkPrague().date, today=day(), index=today+(by?13:0), note=notes[index%notes.length];
+    const school=hkSchool.open(), home=by?"The Byers’":"The Wheelers’";
+    const place=by?"byerskitchen":"dining";
+    let served=false, poured=false, unfolded=false, bites=0, finished=false;
+    const replies={};
+    const markKey="ao3-breakfast-heart-"+place;
+    let signed=false;
+    try{signed=localStorage.getItem(markKey)===date;}catch{}
+    const paper="#fff4d6",ink="#392737",berry="#b43a47",rim=by?"#38746a":"#9d4240";
+    sub.textContent=home+" · "+(school?"before school":"slow morning");
+    field.style.cssText="position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:#592e20;";
+    caption.style.cssText+=";flex-direction:column;gap:7px;padding:8px 10px 10px;background:#191428;color:#fff4db;font:italic 14px/1.26 Georgia,serif;";
+    const narr=el("div","min-height:2.52em;display:flex;align-items:center;justify-content:center;max-width:480px;");
+    narr.setAttribute("aria-live","polite");
+    const actions=el("div","display:flex;gap:8px;width:100%;max-width:460px;");
+    caption.replaceChildren(narr,actions);
+    const action=(parent,text,fn,main)=>{
+      const b=el("button","box-sizing:border-box;min-height:42px;flex:1;padding:7px 5px;border:1px solid #ffdcad55;border-radius:22px;cursor:pointer;touch-action:manipulation;font:600 13px/1.2 system-ui;"+
+        (main?"background:#ffda9d;color:#302037;":"background:#30273e;color:#ffe9cf;"),text);
+      b.type="button";b.onclick=fn;parent.appendChild(b);return b;
+    };
+    const again=()=>by?ctx.world.openByersKitchen():ctx.world.openWheelersDining();
+    const canLeave=()=>hkSchool.open()&&!hkSleep.get()&&hkWhere.here(place);
+    const finish=ride=>{
+      if(finished)return;
+      finished=true;
+      const going=school&&canLeave();
+      if(going)hkSchool.start();
+      close();
+      if(ride && going)ctx.world.openBikeRide({onDone:()=>ctx.world.openHawkinsHigh({arrival:true})});
+      else if(ride)again();
+    };
+    action(actions,school?"Send to school":"Done",()=>finish(false),true);
+    action(actions,school?"Ride along":"Stay at the table",()=>finish(true));
+    const noteBtn=pill("✉ Today’s note","Unfold the note on the table",()=>touch("note"));
+    noteBtn.setAttribute("aria-expanded","false");
+    noteBtn.style.cssText+=";background:#ffda9d;color:#302037;font-weight:650;";
+    pill("Room view","Return to the full room",()=>{finished=true;close();again();});
+    const svg=sv("svg",{viewBox:"0 0 360 500",preserveAspectRatio:"xMidYMid meet","aria-label":"Breakfast at "+home},field);
+    svg.style.cssText="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation;";
+    const G=(p=svg,transform)=>sv("g",transform?{transform}:{},p);
+    const at=(p,x,y,k=1,a=0)=>G(p,`translate(${x} ${y}) rotate(${a}) scale(${k})`);
+    const R=(p,x,y,width,height,fill,rx=0)=>sv("rect",{x,y,width,height,fill,rx},p);
+    const E=(p,cx,cy,rx,ry,fill,opacity=1)=>sv("ellipse",{cx,cy,rx,ry,fill,opacity},p);
+    const P=(p,d,fill)=>sv("path",{d,fill},p);
+    const L=(p,d,stroke,w=1.5)=>sv("path",{d,stroke,"stroke-width":w,"stroke-linecap":"round","stroke-linejoin":"round",fill:"none"},p);
+    const T=(p,x,y,text,size,fill,font="Georgia,serif")=>{
+      const t=sv("text",{x,y,fill,"font-family":font,"font-size":size,"text-anchor":"middle"},p);
+      t.textContent=text;return t;
+    };
+    const defs=sv("defs",{},svg);
+    function gradient(id,colors){
+      const gr=sv("linearGradient",{id,x2:0,y2:1},defs);
+      colors.forEach((v,i)=>sv("stop",{offset:i/(colors.length-1),"stop-color":v},gr));
+      return "url(#"+id+")";
+    }
+    const wood=gradient("bf-wood",by?["#c78c53","#ac693d","#74402a"]:["#a65230","#7c3724","#542419"]);
+    const syrup=gradient("bf-maple",["#f89824","#ae4313"]);
+    const sheen=gradient("bf-glass",["#fff6d3","#fab13b","#e36a1c"]);
+    const heart="M0 6C-16 -4 -6 -11 0 -5C6 -11 16 -4 0 6Z";
+    // Reuse the room's wallpaper, window, light fixtures and clothes patterns.
+    const scenery=G();
+    R(scenery,-1000,-250,2400,820,by?"#5b5032":"#7d3a27");
+    const back=G(scenery,by?"translate(-145 -72) scale(1.62)":"translate(-117 -76) scale(1.65)");
+    back.setAttribute("pointer-events","none");back.setAttribute("aria-hidden","true");
+    while(room.firstChild)back.appendChild(room.firstChild);
+    for(const n of back.querySelectorAll("rect")) if(n.getAttribute("role")==="button")n.setAttribute("tabindex","-1");
+    R(scenery,-1000,-220,2400,510,"#33141e").setAttribute("opacity",.19);
+    const people=G(), table=G(), arms=G(), meal=G(), talk=G(), front=G();
+    R(table,-1000,256,2400,620,wood);
+    L(table,"M-980 256H1180","#f1b079",4);
+    for(let i=0;i<58;i++){
+      const y=260+i*6;
+      L(table,`M-300 ${y}q86 -4 128 0t146 0 93 0 169 0 178 0 204 0`,"#512634",.9).setAttribute("opacity",.19);
+    }
+    const cloth=by?"#2d6e64":"#a0403d";
+    for(const x of [98,262]){
+      const mat=at(table,x,331,1,x===98?-3:3);
+      R(mat,-76,-48,152,100,"#46211f",10).setAttribute("opacity",.36);
+      R(mat,-76,-50,152,99,cloth,8);
+      for(let j=0;j<7;j++)L(mat,`M${-66+j*22} -50v99`,paper,10).setAttribute("opacity",.13);
+      for(let j=0;j<5;j++)L(mat,`M-76 ${j*21-44}h152`,paper,10).setAttribute("opacity",.14);
+      for(const s of [-1,1])L(mat,`M-68 ${s*44}h136`,paper,1);
+    }
+    const rig={a:{sl:[-21,5],sr:[21,5]},b:{sl:[-24,5],sr:[24,5]}};
+    const {headA,headB,torsoA,torsoB,drawArm}=ctx.lib.figures.bsKit(sv,anim,rig);
+    function pose(feeling){
+      people.replaceChildren();arms.replaceChildren();
+      for(const will of [true,false]){
+        const d=will?1:-1, key=will?"a":"b",x=will?106:252,y=will?217:211;
+        const body=at(people,x,y,2.1), sleeves=at(arms,x,y,2.1);
+        (will?torsoA:torsoB)(body);
+        const happy=feeling==="note", eating=feeling===key;
+        (will?headA:headB)(body,{head:[d,0,d*(happy?7:3)],turn:d,turnAmt:.18,turnW:.93,look:d,
+          eyes:happy||eating?"happy":"open",mood:eating?"o":happy?"grin":will?"smile":"smirk",blush:happy});
+        for(const side of [-1,1]){
+          const up=eating&&side===d;
+          const hand=up?[side*9,-8]:[side*19,will?29:32];
+          drawArm(sleeves,key,side<0,hand,0,0,0,null,[side*(up?27:30),up?12:21]);
+          if(up){
+            const g=at(sleeves,side*6,-10,.6,-d*18);
+            if(by){
+              R(g,-6,-5,12,10,"#a85026",2);R(g,-5,-4,10,8,"#ffcf7e",2);
+              if(served)R(g,-4,-3,8,6,berry,2);
+            }else{
+              E(g,0,1,7,5,"#af5a27");E(g,0,-1,7,4.4,"#f2b155");
+              if(served)E(g,0,-1,5,2,syrup);
+            }
+          }
+        }
+      }
+    }
+    function hotspot(parent,x,y,w,h,label,fn){
+      const hit=R(parent,x,y,w,h,"transparent",12);
+      hit.setAttribute("role","button");hit.setAttribute("aria-label",label);hit.setAttribute("tabindex","0");
+      hit.style.cursor="pointer";
+      hit.addEventListener("click",fn);
+      hit.addEventListener("keydown",ev=>{
+        if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();fn();}
+      });
+    }
+    const mealLook=G(meal), controls=G(meal);
+    talk.setAttribute("aria-live","polite");
+    function plate(will){
+      const x=will?98:262, g=at(mealLook,x,330,1,will?-4:3);
+      E(g,2,6,63,38,"#241329",.48);
+      E(g,0,3,62,37,"#ccaa8b"); E(g,0,0,62,37,paper);
+      for(const size of [57,54,46])sv("ellipse",{cx:0,cy:0,rx:size,ry:size*.57,fill:"none",stroke:size===46?"#d9b685":rim,"stroke-width":size===54?.8:1.55},g);
+      for(let j=0;j<20;j++){
+        const a=Math.PI*j/10;
+        E(g,50*Math.cos(a),28.4*Math.sin(a),1.25,1,rim);
+      }
+      const eaten=bites&(will?1:2);
+      if(by){
+        const bread=at(g,-15,-1,1,-11);
+        const shape="M-19 18V-6Q-27 -17 -11 -19Q0 -22 14 -19Q28 -17 20 -5V18Z";
+        P(at(bread,0,3),shape,"#8c3d20");P(bread,shape,"#c27934");P(at(bread,0,0,.87),shape,"#f8cb7f");
+        for(let i=0;i<30;i++)E(bread,(i*17%29)-14,(i*11%27)-14,.88,.61,"#ba6e3c",.62);
+        if(served){
+          P(bread,"M-15 -12Q-8 -17 1 -13T15 -10L13 12Q8 16 1 11T-15 10Z",berry);
+          L(bread,"M-10 -7Q-5 -10 8 -6M-6 7L6 4","#e97a73",2);
+          for(let i=0;i<9;i++)E(bread,(i*7%22)-11,(i*4%20)-9,.72,.88,"#f8b263");
+        }
+        if(eaten)for(const y of [-12,-6,0])E(bread,-18,y,6,4.4,paper);
+        const egg=at(g,18,-1);
+        P(egg,"M-17 1C-19 -13 -1 -22 12 -14C17 -10 24 -10 21 3C18 14 2 19 -6 15Q-22 15 -17 1","#e4bc86");
+        P(egg,"M-17 -1C-19 -15 -1 -24 12 -16C17 -12 24 -12 21 1C18 12 2 17 -6 13Q-22 13 -17 -1","#fffcf2");
+        E(egg,0,-3,10,8,"#f59d1b");E(egg,0,-5,9,6.6,"#ffca3b");E(egg,-3,-8,3,1.3,paper,.88);
+      }else{
+        const layers=eaten?1:3;
+        for(let j=0;j<layers;j++){
+          const cake=at(g,j%2?2:-1,6-j*6);
+          E(cake,0,2,40,19,"#9f4d28");E(cake,0,0,40,19,"#f3bb64");
+          E(cake,0,-2,39,18,"#de8836");E(cake,-1,-3,36,16,"#f4af53");
+          for(let k=0;k<25;k++)E(cake,Math.cos(k*11)*30,Math.sin(k*11)*12-3,1.5,.71,"#be642d",.53);
+        }
+        const top=at(g,0,eaten?5:-7);
+        if(served){
+          P(top,"M-24 -10Q-4 -18 13 -13T30 -4Q34 1 26 6Q22 8 21 18Q20 21 17 20L14 12Q4 17 -7 11Q-14 9 -15 20Q-19 27 -21 19L-22 9Q-41 0 -24 -10",syrup);
+          L(top,"M-23 -7Q-15 -12 -3 -12M-19 10V17","#ffdd8a",1.3);
+        }
+        const butter=at(top,3,-4,1,-14);
+        R(butter,-10,-6,20,13,"#eead3e",2);R(butter,-10,-8,20,12,"#fff198",2);
+      }
+      const fruit=at(g,will?35:-35,12,1,will?10:-12);
+      if(index%3===0){
+        for(const x of [-5,3]){
+          E(fruit,x,0,6,5,"#e7ab65");E(fruit,x,-1.2,6,5,"#fff3ba");
+          for(let i=0;i<3;i++)E(fruit,x+i*1.6-1.6,-1.6,.6,.7,"#b98754");
+        }
+      }else if(index%3===1){
+        P(fruit,"M-9 -4Q0 -10 8 -4Q9 2 0 8Q-10 3 -9 -4","#d6423f");
+        P(fruit,"M-7 -7L0 -5L5 -9L4 -4L8 -3L-2 -2Z","#40734c");
+        for(const x of [-4,0,4])E(fruit,x,0,.7,1,"#ffdb89");
+      }else{
+        for(const [x,y] of [[-6,1],[4,2],[0,-4]]){
+          E(fruit,x,y,4.8,4.3,"#444367");E(fruit,x-1,y-1.4,1.6,1.1,"#8e98ba");
+        }
+      }
+      const fork=at(g,will?-67:67,0,1,will?4:-4);
+      R(fork,-1.9,-12,3.8,43,"#c9bbad",2);
+      for(let j=-1;j<=1;j++) L(fork,`M${j*3} -24v11l${-j*3} 4`,"#f1dfca",1.6);
+      if(eaten)for(let k=0;k<6;k++)E(g,26-k*6,20+k%3,1.5,.86,"#b46c37");
+    }
+    function tumbler(x){
+      const g=at(mealLook,x,300);
+      E(g,0,4,14,4,ink,.5);
+      P(g,"M-14 -34H14L11 0Q0 6 -11 0Z","#ffe2bd").setAttribute("opacity",.47);
+      if(poured){
+        P(g,"M-12 -26H12L10 -1Q0 4 -10 -1Z",sheen);
+        E(g,0,-26,12,3,"#ffe096");
+        L(g,"M3 -22L7 -43l7 -4",berry,2.6);
+      }
+      L(g,"M-14 -34L-11 0Q0 6 11 0L14 -34M-10 -29L-8 -8",paper,1.4);
+      sv("ellipse",{cx:0,cy:-34,rx:14,ry:3,stroke:paper,"stroke-width":1.5,fill:"none"},g);
+    }
+    function tag(x,title,done){
+      const g=at(mealLook,x,465);
+      R(g,-45,-13,90,27,done?"#ffe09f":paper,13);
+      T(g,0,4,(done?"✓ ":"")+title,12.5,ink,"system-ui,sans-serif").setAttribute("font-weight","600");
+    }
+    function stillLife(){
+      mealLook.replaceChildren();
+      plate(true);plate(false);tumbler(26);tumbler(334);
+      const jug=at(mealLook,70,428,1.04,-6);
+      E(jug,0,10,36,7,ink,.42);
+      L(jug,"M18 -33C51 -48 43 -2 23 -6","#f6d8b8",6);
+      const glass="M-32 -44L20 -44Q19 -31 26 -18Q33 12 1 11Q-36 11 -23 -25L-22 -35Z";
+      P(jug,glass,"#ffe9d0").setAttribute("opacity",.64);
+      P(jug,poured?"M-23 -10Q-26 8 1 8Q27 8 24 -10Z":"M-20 -33H18Q38 9 2 8Q-29 9 -20 -33",sheen);
+      E(jug,-1,poured?-10:-33,poured?23:19,3,"#ffdc84");
+      E(jug,-4,-44,25,4,"#fff2cd");E(jug,-4,-44,21,2.7,"#daaa7b");
+      L(jug,"M-16 -32Q-23 -12 -16 -4",paper,2.7);
+      const jar=at(mealLook,288,426);
+      E(jar,0,9,30,7,ink,.44);
+      if(by){
+        R(jar,-24,-35,48,44,"#f8cda0",8);R(jar,-22,-32,44,39,"#8f2938",7);
+        R(jar,-24,-42,48,11,"#be514b",3);
+        for(let i=-21;i<24;i+=8)R(jar,i,-41,4,9,paper);
+        R(jar,-20,-25,40,24,paper,4);P(at(jar,0,-12),heart,berry);
+        L(jar,"M-5 -20L0 -16L5 -20","#5c895c",3);
+      }else{
+        L(jar,"M13 -43C42 -53 35 -17 19 -19","#f4bf83",5);
+        const bottle="M-10 -49H10V-35Q26 -25 24 2Q18 14 -18 9Q-29 8 -23 -16Q-21 -29 -10 -35Z";
+        P(jar,bottle,"#df9f5d");P(at(jar,0,1,.91),bottle,"#793011");
+        R(jar,-12,-53,24,10,"#de8553",3);
+        E(jar,0,-10,17,14,"#ffdda0");
+        P(jar,"M0 -21L4 -15L9 -16L7 -11L13 -12L9 -6L1 -6V-2H-1V-6L-9 -6L-13 -12L-7 -11L-9 -16L-4 -15Z",berry);
+      }
+      const letter=at(mealLook,180,414,1,-6);
+      R(letter,-43,-21,87,53,ink,3).setAttribute("opacity",.38);
+      R(letter,-45,-26,90,54,paper,3);
+      P(letter,"M-45 -25L0 9L45 -25","#ead2ac");
+      L(letter,"M-44 27L-9 0M44 27L10 0","#c39c79",1);
+      P(letter,"M-45 -26L0 5L45 -26","#fff9e6");P(at(letter,0,4,1.16),heart,berry);
+      tag(67,"Juice",poured);tag(180,"Note",unfolded);tag(292,by?"Jam":"Syrup",served);
+    }
+    const doodles={
+      bike:"M-19 13a10 10 0 1 0 .1 0M20 13a10 10 0 1 0 .1 0M-19 23L-6 3H13L0 23H-19M0 23L-9 -4H-15H-5M20 23L11 -7H18",
+      star:"M0 -22L7 -6L25 -6L11 5L15 22L0 12L-15 22L-11 5L-25 -6L-7 -6ZM-6 0v2M6 0v2M-3 6q3 3 6 0",
+      heart:"M0 23C-53 -9 -18 -33 0 -11C18 -33 53 -9 0 23M-29 -17l58 31m-1 -8l1 8 -8 1",
+      dragon:"M-21 -4L-24 -22L-10 -13Q-2 -18 7 -14L18 -23L14 -8Q32 -3 20 9Q10 19 -10 11L-19 21L-24 13L-31 16Z M-9 -7v3M5 -7v3M4 5q6 4 12 -1M27 -4q11 -6 4 -12",
+      tape:"M-29 -17H29V19H-29ZM-23 -10H23V6H-23ZM-10 -2a4 4 0 1 0 -8 0a4 4 0 1 0 8 0M10 -2a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M-18 18l4 -8h28l4 8",
+      boat:"M-28 7H28L17 20H-15ZM-2 5V-25L-25 3ZM3 -20L23 3H3ZM-30 24q6 5 12 0t12 0t12 0t12 0t12 0",
+      dice:"M0 -26L24 -12V13L0 27L-24 13V-12ZM0 27V1L-24 -12M0 1L24 -12M0 -26L-13 9H13ZM-13 9L-24 -12M13 9L24 -12M-13 9L0 27L13 9",
+      crown:"M-25 -14L-12 0L0 -20L12 0L25 -14L19 15H-19ZM-18 9H18M0 -4l4 5 -4 5 -4 -5Z",
+      moon:"M10 -23C-28 -27 -32 28 8 22Q20 20 24 10C-2 22 -13 -14 10 -23ZM19 -21v12M13 -15h12",
+      cat:"M-19 -3L-21 -22L-8 -12Q0 -15 9 -12L22 -22L20 -3C37 31 -38 31 -19 -3ZM-9 -3v4M9 -3v4M-6 7q3 5 6 0q3 5 6 0M-13 6l-16 -3m16 7l-14 3M13 6l16 -3m-16 7l14 3",
+      sun:"M13 0a13 13 0 1 0 -26 0a13 13 0 1 0 26 0M0 -20v-6M0 20v6M20 0h6M-20 0h-6M14 -14l5 -5M14 14l5 5M-14 -14l-5 -5M-14 14l-5 5M-6 2q6 8 12 0",
+      flower:"M0 23V-5M0 20Q-13 21 -20 9Q-3 7 0 20M0 14Q16 15 19 5Q5 3 0 14M0 -19C-13 -34 -19 -11 -10 -10C-22 6 -1 5 0 -4C13 8 22 -9 10 -11C19 -24 3 -30 0 -19ZM4 -12a4 4 0 1 0 -8 0a4 4 0 1 0 8 0"
+    };
+    function wrap(text,max){
+      const lines=[""];
+      for(const word of text.split(" ")){
+        const n=lines.length-1, full=(lines[n]+" "+word).trim();
+        if(full.length>max && lines[n])lines.push(word);else lines[n]=full;
+      }
+      return lines;
+    }
+    function pair(lines){
+      talk.replaceChildren();
+      lines.forEach((text,i)=>{
+        const x=i?264:96, y=i?87:80, g=at(talk,x,y);
+        const row=wrap(text,18),h=19*row.length+19;
+        R(g,-78,-h+3,156,h,ink,15).setAttribute("opacity",.27);
+        P(g,i?"M-6 -4L-16 12L-24 -4Z":"M6 -4L16 12L24 -4Z",paper);
+        R(g,-78,-h,156,h,paper,15);
+        row.forEach((s,j)=>T(g,0,-h+22+j*19,s,15,ink).setAttribute("font-style","italic"));
+        if(!reduce)g.animate?.([{opacity:0},{opacity:1}],{duration:200,delay:i*280,fill:"backwards"});
+      });
+    }
+    function showNote(){
+      const n=at(front,180,391,1,-2);
+      R(n,-155,-81,310,173,ink,7).setAttribute("opacity",.4);
+      R(n,-157,-86,310,173,"#fff5d9",5);
+      for(let j=0;j<7;j++)L(n,`M-155 ${j*22-60}h305`,"#d1d8ce",.9);
+      L(n,"M-137 -85V86","#e3af98",1);
+      R(at(n,-16,-84,1,6),-34,-7,68,16,"#eaca8c").setAttribute("opacity",.8);
+      const sketch=at(n,-90,-4,1.35,-8);
+      L(sketch,doodles[note[0]],"#433964",1.9);
+      P(at(n,-54,-53,.72,12),heart,berry);
+      const [msg,sign]=note[1].split(" — ");
+      const rows=wrap(msg,17);
+      rows.forEach((s,i)=>T(n,49,-7-(rows.length-1)*11+i*22,s,18,"#39385c").setAttribute("font-style","italic"));
+      T(n,94,58,"— "+sign,18,berry).setAttribute("font-style","italic");
+      T(n,126,-58,"×",24,ink);
+      const signature=at(n,-75,57);
+      if(signed){
+        L(signature,"M-36 7Q-12 4 22 7","#8f4552",1);
+        for(const [x,y,k] of [[-13,0,1.3],[6,-4,1]])P(at(signature,x,y,k,x),heart,berry);
+      }else{
+        R(signature,-59,-16,118,32,"#963c50",16);
+        T(signature,0,5,"♡  Add a heart",14,"#fff8dd");
+      }
+      if(!reduce)n.animate?.([{opacity:0},{opacity:1}],{duration:200});
+    }
+    function touch(kind){
+      if(finished)return;
+      const isNote=kind==="note";
+      if(isNote)unfolded=true;
+      if(kind==="juice")poured=true;
+      if(kind==="syrup"||kind==="jam")served=true;
+      if(kind==="a"||kind==="b")bites|=kind==="a"?1:2;
+      if(isNote && front.firstChild){
+        front.replaceChildren();noteBtn.textContent="✉ Today’s note";
+        noteBtn.setAttribute("aria-expanded","false");
+        controls.style.display="";
+        noteBtn.title="Unfold the note on the table";
+        narr.textContent=note[1].endsWith("W")?"Mike slips the note into his pocket. A corner sticks out.":"Will saves the note between two pages of his sketchbook.";
+        noteBtn.focus({preventScroll:true});
+        return;
+      }
+      const pool=meals[kind]||meals.bites;
+      const alt=replies[kind]||0;
+      const lines=isNote?note.slice(2):pool[(index+(kind==="b"?2:0)+alt)%pool.length];
+      replies[kind]=alt+1;
+      pose(kind);stillLife();pair(lines);
+      if(isNote){
+        showNote();
+        controls.style.display="none";
+        noteBtn.textContent="✉ Fold note";
+        noteBtn.title="Fold the note";
+        noteBtn.setAttribute("aria-expanded","true");
+        hotspot(front,0,281,360,219,"Fold note",()=>touch("note"));
+        if(!signed)hotspot(front,37,423,140,51,"Add a heart",()=>{
+          signed=true;
+          try{localStorage.setItem(markKey,date);}catch{}
+          front.replaceChildren();showNote();
+          hotspot(front,0,281,360,219,"Fold note",()=>touch("note"));
+          const answers=[
+            ["Can I keep this?","It’s yours."],["You drew two.","One for luck."],
+            ["I see that smile.","What smile?"],["You’re getting good.","I had a good teacher."],
+            ["Right here?","A little closer."],["I love you.","I love you, too."]
+          ];
+          pair(answers[index%answers.length]);
+          narr.textContent="One little heart in the margin. A second one appears beside it.";
+          noteBtn.focus({preventScroll:true});
+        });
+        narr.textContent=note[1].endsWith("W")?"Mike traces the pencil lines with his thumb.":"Will unfolds the paper and smooths out every crease.";
+      }else{
+        const captions={
+          juice:"Two glasses of orange juice. They clink them very carefully.",
+          syrup:"Warm maple syrup runs down both stacks.",
+          jam:"A spoonful of strawberry jam for each slice.",
+          a:by?"Will takes a bite of toast. Three crumbs land in his lap.":"Will saves the last pancake for later.",
+          b:by?"Mike crunches through the corner of his toast.":"Mike folds a pancake in half and takes a bite."
+        };
+        narr.textContent=captions[kind]||"Tap a plate, pour the juice or unfold today’s note.";
+      }
+    }
+    for(const [x,y,w,h,title,key] of [
+      [16,285,159,92,by?"Will tries his toast":"Will tries his pancakes","a"],
+      [185,285,159,92,by?"Mike tries his toast":"Mike tries his pancakes","b"],
+      [12,378,108,116,"Pour orange juice","juice"],[126,378,108,116,"Read today’s note","note"],
+      [240,378,108,116,by?"Spread jam":"Pour syrup",by?"jam":"syrup"]
+    ])hotspot(controls,x,y,w,h,title,()=>touch(key));
+    function fit(){
+      const ratio=field.clientWidth/field.clientHeight;
+      if(!Number.isFinite(ratio)||!ratio)return;
+      const h=Math.min(676,Math.max(500,360/ratio)),w=Math.max(360,h*ratio);
+      const top=(500-h)*.68;
+      svg.setAttribute("viewBox",[(360-w)/2,top,w,h].join(" "));
+    }
+    const observer=window.ResizeObserver&&new ResizeObserver(fit);
+    const previous=sh.onClose;
+    sh.onClose=()=>{
+      observer?.disconnect();window.removeEventListener("resize",fit);
+      if(!finished && routine && school && canLeave())hkSchool.start();
+      finished=true;previous?.();
+    };
+    document.body.appendChild(sh.back);
+    observer?.observe(field);window.addEventListener("resize",fit);fit();
+    touch(by?"toast":"cakes");
+  }
+  return {show};
+};
+
+
 // ════════ wheelers-dining.js ════════
 // wheelers-dining.js — 🍽️ the Wheelers' dining room (openWheelersDining).
 // Part of the keepsake world: see world.js for how the files fit together.
@@ -26579,47 +27016,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       ["m", "How do you know how to do that?", { b: { mood: "o", look: 1 } }],
       ["w", "Mom does them at Christmas. Jonathan and I used to race.", { a: { mood: "smile" } }],
       ["n", "Mike holds the napkin in both hands, as carefully as a bird. He has decided not to use it.", { hearts: 2, a: { eyes: "happy", mood: "smile", R: [9, 22] }, b: { mood: "smile", blush: true } }]] },
-    // the scripted breakfast, played once when they come down from Mike's room after waking (keep it last: it is not in the random pool)
-    { name: "breakfast", breakfast: true, intro: "Breakfast at the Wheelers’: the chandelier on, everything laid out, and two people who have only just woken up.", beats: [
-      ["n", "Down the stairs, hair still flat on one side, they follow the smell of bacon into the dining room."],
-      ["n", "From the kitchen, muffled by the wall: Mrs. Wheeler. “Sit down and start! And use the napkins!”", { voice: "karen", a: { look: -1 }, b: { mood: "o", look: 1 } }],
-      ["m", "Good morning to you too.", { b: { mood: "smirk" } }],
-      ["w", "She made pancakes. Be nice.", { a: { mood: "smile", look: 1 } }],
-      ["m", "I’m always nice. I’m nice and I’m starving.", { b: { mood: "grin", look: -1, R: [12, 22, "plate"] } }],
-      ["w", "You said you weren’t hungry on the stairs.", { a: { mood: "smirk" } }],
-      ["m", "That was stairs me. Table me has needs.", { b: { mood: "cheer" }, jig: true }],
-      ["n", "Mike pours two glasses of juice and only spills a little. He slides the fuller one across to Will.", { a: { L: [-9, 22] }, b: { L: [-12, 6, "glass"] } }],
-      ["w", "Thanks.", { a: { mood: "smile", R: [12, 6, "glass"] }, b: { L: [-9, 22] } }],
-      ["m", "Don’t make it a thing. The other one had pulp.", { b: { mood: "smirk" } }],
-      ["w", "They’ve both got pulp.", { a: { mood: "grin" } }],
-      ["m", "Then yours has the good pulp.", { b: { mood: "grin" } }],
-      ["n", "Will laughs into his glass. There are plenty of pancakes left, and the whole day to get through them.", { hearts: 2, a: { eyes: "happy", mood: "grin" }, b: { mood: "smile" } }]] },
-    // on a weekday the breakfast scene is followed by this one, and then they leave for school (keep it right after the breakfast scene: it is not in the random pool)
-    { name: "school talk", school: true, intro: "The last pancake, the clock in the hall, and a weekday that is not going to skip itself.", beats: [
-      ["n", "The clock in the hall chimes the quarter. Neither of them has moved, and there is one pancake left between them.", { a: { look: -1 }, b: { look: -1 } }],
-      ["m", "Is it that late? It can’t be that late.", { b: { mood: "o", look: 1 } }],
-      ["w", "Quarter to eight. We have to be on the bikes in ten minutes.", { a: { mood: "smirk", look: 1 } }],
-      ["m", "We could be sick. We could both be sick. Together.", { b: { mood: "smirk" } }],
-      ["w", "You had three helpings of bacon.", { a: { mood: "grin" }, hearts: 1 }],
-      ["m", "Sick people have appetites. It’s a documented thing.", { b: { mood: "grin", R: [12, 22, "plate"] } }],
-      ["n", "From the kitchen, through the wall: Mrs. Wheeler. “Michael! Will! Shoes! Bikes! Now!”", { voice: "karen", a: { look: -1 }, b: { mood: "o", look: 1 } }],
-      ["m", "She’s psychic. I’ve always said it.", { b: { mood: "smirk" } }],
-      ["w", "Take the pancake. I’ll get your backpack.", { a: { mood: "smile", look: 1 } }],
-      ["m", "You’re the best person I know.", { b: { mood: "calm", look: 1, blush: true }, hearts: 1 }],
-      ["w", "I’m the only person who knows where you left it.", { a: { mood: "smirk", blush: true } }],
-      ["n", "Two chairs scrape back at once. Mike takes the last pancake with him, folded in a napkin, and does not look at all sorry.", { hearts: 2, a: { eyes: "happy", mood: "grin" }, b: { mood: "grin", jig: true } }]] }
   ];
 
-  function openWheelersDining() {
+  function openWheelersDining(visit) {
     const sh = hkShell("ao3-wheelers-dining", "\u{1F37D}️ The dining room");
     const { sv, rnd, anim, el } = sh.kit;
     const { sub, field, caption, pill, close, later } = sh;
     const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const asleep = hkSleep.get(), mine = !asleep && hkWhere.here("dining"), away = !asleep && !mine, empty = !mine;   // Will and Mike are at the table only when this is where they are
     const say = t => { caption.textContent = t; };
-    let leaving = false, tid = 0, voice = null, gone = false, nextPill = null, anotherPill = null;   // gone: they have left for school
-    const NR = DN_MOMENTS.findIndex(m => m.breakfast), SCHOOL = NR + 1;                     // the random moments come first; then the breakfast scene and, on a weekday, the school talk
-    const breakfast = !!ctx.world.dnBreakfast && Date.now() - ctx.world.dnBreakfast < 180000; ctx.world.dnBreakfast = 0;
+    let leaving = false, tid = 0, voice = null;
+    const NR = DN_MOMENTS.length;
     sub.textContent = "the wheelers’ · chandelier on";
     caption.textContent = "The Wheelers’ dining room. Breakfast is laid out, the chairs are pulled back, and nobody has sat down yet.";
     sh.box.style.background = "#1a0f08";
@@ -27080,7 +27487,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const step = () => {
       clearTimeout(tid);
       const M = DN_MOMENTS[mi];
-      if (bi >= M.beats.length) { playing = false; hideBubble(); say(M.school ? "The dining room goes quiet. Two chairs are still pushed back." : M.breakfast ? "Breakfast winds down. Neither of them is in any hurry to leave the table." : "The moment settles. Tap either of them for another."); if (M.breakfast) tid = setTimeout(() => (hkSchool.open() ? play(SCHOOL) : another()), reduce ? 2500 : 7000); else if (M.school) tid = setTimeout(leaveForSchool, reduce ? 2000 : 4500); return; }
+      if (bi >= M.beats.length) { playing=false; hideBubble(); say("The moment settles. Tap either of them for another."); return; }
       const [who, text, patch] = M.beats[bi++];
       setPose(patch || {});
       if (who === "n") { hideBubble(); say(text); } else speak(who, text);
@@ -27091,16 +27498,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       : ["Nobody at the table. Two chairs are pulled in at the far end, and the syrup jug is suspiciously low.", "An empty dining room. The chandelier tinkles once, as if somebody just walked out.", "Breakfast is laid out for nobody. A napkin has been folded into a very sad boat."];
     let nEmpty = 0;
     const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(DN_KEY, String(mi)); } catch {} say(DN_MOMENTS[mi].intro || "In the dining room: Will and Mike at the far end of the table, with the whole breakfast to themselves."); tid = setTimeout(step, reduce ? 300 : 1100); };
-    const leaveForSchool = () => {                                                         // after the school talk they just disappear: no room, Hawkins High until 3 pm Prague
-      if (gone || empty) return; gone = true; playing = false; clearTimeout(tid); hideBubble(); if (voice) voice.stop();
-      hkSchool.start();
-      bodyL.setAttribute("display", "none"); armL.setAttribute("display", "none");
-      if (nextPill) nextPill.style.display = "none"; if (anotherPill) anotherPill.style.display = "none";
-      say("The front door bangs, two bikes rattle down the drive and then nothing. The dining room is empty until after three.");
-      sh.later(() => bfFade(sh, () => openBikeRide({ onDone: () => openHawkinsHigh({ arrival: true }) })), reduce ? 1500 : 3600);   // then they ride to school (bike-ride.js), and the ride ends outside Hawkins High
+    const another = () => {
+      if(empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; }
+      const n=Math.floor(Math.random()*(NR-1)); play(n>=mi?n+1:n);
     };
-    const another = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (mi >= NR && (mi === SCHOOL || hkSchool.open())) { if (playing) step(); else if (mi === SCHOOL) leaveForSchool(); else play(SCHOOL); return; } const pool = mi < NR ? NR - 1 : NR; let n = Math.floor(Math.random() * pool); if (mi < NR && n >= mi) n++; play(n); };
-    const next = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
+    const next = () => { if(playing) step(); else another(); };
     sh.onClose = () => { clearTimeout(tid); hideBubble(); if (voice) voice.stop(); };
     let first = Math.floor(Math.random() * NR);
     try { const last = parseInt(localStorage.getItem(DN_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < NR) first = (last + 1 + Math.floor(Math.random() * (NR - 1))) % NR; } catch {}
@@ -27120,19 +27522,28 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     { const cp = P(0, 0.9, CZ); A("ellipse", { cx: cp[0], cy: cp[1], rx: 200, ry: 170, fill: "url(#dn-glow2)", opacity: 0.32, "pointer-events": "none" }); }
     A("rect", { x: 0, y: 0, width: W, height: H, fill: "url(#dn-vig)", "pointer-events": "none" });
 
+    const morning=!!ctx.world.dnBreakfast && Date.now()-ctx.world.dnBreakfast<180000;
+    ctx.world.dnBreakfast=0;
+    if(!empty && (morning || visit==="breakfast")) {
+      return ctx.lib["morning-table"].show(sh,svg,false,morning);
+    }
+    if(!empty) pill("🍳 Breakfast","Sit down together for today’s breakfast",()=>{
+      if(leaving)return;
+      leaving=true; close(); openWheelersDining("breakfast");
+    });
     wrap.appendChild(svg); wrap.appendChild(ov); field.appendChild(wrap);
     pill("\u{1F373} kitchen", "Back through to the kitchen", () => { if (leaving) return; leaving = true; close(); openKitchen(); });
     pill("\u{1F3E1} outside", "Out to the front lawn", () => { if (leaving) return; leaving = true; close(); openWheelers(); });
     if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
     if (away && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike to the table", () => { if (leaving) return; leaving = true; hkWhere.call("dining"); say("You call through the doorway. Two chairs scrape, and somebody says “Pancakes?”…"); bfFade(sh, () => ctx.world.openWheelersDining()); });
-    nextPill = pill("\u{1F4AC} next", "Hear the next line sooner", next);
-    anotherPill = pill("\u{1F501} another", "A different moment", another);
+    pill("\u{1F4AC} next", "Hear the next line sooner", next);
+    pill("\u{1F501} another", "A different moment", another);
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { close(); openHawkins(false); });
     document.body.appendChild(sh.back);
     if (empty) {
       bodyL.setAttribute("display", "none"); armL.setAttribute("display", "none");
       say(asleep ? "The Wheelers’ dining room, in the quiet: the chandelier is off, the table is cleared of everything but crumbs, and nobody is up. Everyone is asleep " + hkSleep.up() + "." : "The Wheelers’ dining room. Breakfast is laid out, the chairs are pulled in, and nobody has sat down just now." + hkWhere.hint());
-    } else { say("The Wheelers’ dining room: breakfast laid out, and Will and Mike at the far end of the table."); play(breakfast ? NR : first); }
+    } else { say("The Wheelers’ dining room: breakfast laid out, and Will and Mike at the far end of the table."); play(first); }
   }
 
   return { openWheelersDining };
@@ -28412,37 +28823,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       ["w", "Honestly? This. Just this.", { a: { mood: "smile", blush: true, eyes: "happy" } }],
       ["m", "Okay. Same.", { b: { mood: "smile", eyes: "happy" } }],
       ["n", "They don’t say anything else for a while. The lamp hums, the house creaks, and nobody minds.", { hearts: 3 }]] },
-    { name: "breakfast", breakfast: true, intro: "Breakfast at the Byers’: the lamp already on, eggs and toast waiting, and two people who have just woken up in the same house.", props: [["jug", 172, 288, 0.8], ["cup", 194, 287, 0.85], ["jam", 211, 287, 0.85], ["scramble", 186, 299, 0.9], ["toast", 234, 299, 0.9]], beats: [
-      ["n", "Down the hall, hair still wild, still half in their dreams, they follow the smell of toast into the Byers’ kitchen. The lamp is already on."],
-      ["n", "From somewhere near the front door, muffled: Joyce. “Eggs are on the table! I’m late. Eat, both of you!”", { voice: "joyce", a: { look: -1 }, b: { mood: "o", look: 1 } }],
-      ["m", "She said both of you. About me. Out loud.", { b: { mood: "smile", blush: true, look: -1 } }],
-      ["w", "She’s been saying it for weeks. Sit down before the eggs get cold.", { a: { mood: "smirk", look: 1 } }],
-      ["n", "Scrambled eggs, a stack of toast, the jam, a jug of orange juice. The flowery cup has been filled anyway. Nobody is going to mention it.", { hearts: 1, a: { R: [164, 292], eyes: "happy" } }],
-      ["m", "At my house, breakfast is a bowl and a lecture about posture.", { b: { mood: "smirk", L: [236, 288, "toast"] } }],
-      ["w", "Here it’s burnt toast and a speech about the budget.", { a: { mood: "grin", R: [174, 284, "toast"] } }],
-      ["m", "Burnt toast is the best toast. It’s got character.", { b: { mood: "grin" }, jig: true }],
-      ["w", "You’re only saying that because it’s Mom’s.", { a: { mood: "smirk" } }],
-      ["n", "Mike steals the last piece off Will’s plate and gets jam on his thumb. Will watches him lick it off, and both of them look very hard at the eggs.", { hearts: 2, a: { blush: true, R: [200, 288] }, b: { blush: true, L: [222, 288] } }],
-      ["w", "Stay for dinner. Mom said so.", { a: { mood: "smile", look: 1 } }],
-      ["m", "Your mom says a lot of things.", { b: { mood: "smirk" } }],
-      ["w", "She means every one of them.", { a: { eyes: "happy", mood: "smile" }, hearts: 2 }],
-      ["n", "The front door clicks shut. The lamp hums, the juice goes gold, and there is one more slice of toast and nowhere either of them has to be.", { hearts: 1, b: { mood: "smile", look: -1 } }]] },
-    { name: "school talk", school: true, intro: "The last of the toast, the clock over the stove, and a weekday that is not going to skip itself.", props: [["jug", 172, 288, 0.8], ["cup", 194, 287, 0.85], ["jam", 211, 287, 0.85], ["toast", 234, 299, 0.9]], beats: [
-      ["n", "The clock over the stove says ten to eight. Neither of them has moved.", { a: { look: -1 }, b: { look: -1 } }],
-      ["m", "Do we have a test today? Tell me we don’t have a test today.", { b: { mood: "o", look: 1 } }],
-      ["w", "Math. Second period. I told you yesterday.", { a: { mood: "smirk", look: 1 } }],
-      ["m", "You told me while I was explaining a paladin.", { b: { mood: "smirk" } }],
-      ["w", "I wasn’t going to interrupt a paladin.", { a: { mood: "grin" }, hearts: 1 }],
-      ["m", "Okay. Can I copy your notes?", { b: { mood: "calm", look: 1 } }],
-      ["w", "No. But you can sit next to me, and I’ll tilt my paper a little.", { a: { mood: "smirk", eyes: "happy" } }],
-      ["m", "That’s basically copying.", { b: { mood: "grin" } }],
-      ["w", "That’s sitting next to me.", { a: { mood: "smile", blush: true }, b: { blush: true } }],
-      ["n", "Backpacks come off the chair backs. Mike’s is hanging open; Will zips it for him without saying anything about it.", { hearts: 1, a: { R: [248, 290] }, b: { blush: true, look: -1 } }],
-      ["m", "Lucas is going to ask about the campaign. All day. Before first bell, probably.", { b: { mood: "o" } }],
-      ["w", "Dustin will have saved us seats and told the whole bus about it.", { a: { mood: "smile", look: 1 } }],
-      ["m", "If we’re late, it’s your fault.", { b: { mood: "smirk", look: 1 } }],
-      ["w", "It’s always my fault. Come on.", { a: { mood: "grin", eyes: "happy" }, hearts: 2 }],
-      ["n", "The front door shuts behind them. The lamp hums over two empty chairs, and Hawkins High is waiting until three.", { hearts: 1 }]] }
   ];
 
   // ── THE BYERS' KITCHEN ──
@@ -28453,7 +28833,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   // Lamp always on (no time of day, weather or sound yet). When Will and Mike are here (hkWhere place "byerskitchen") they sit at the rear chairs and play BK_MOMENTS; otherwise the table keeps its still life.
   // Every number below is in the photo's own pixels, so to move something, measure it on the photo. The picture is drawn on a
   // slightly taller canvas (extra ceiling above and rug below) so it fills a phone screen.
-  function openByersKitchen() {
+  function openByersKitchen(visit) {
     const sh = hkShell("ao3-byers-kitchen", "\u{1F373} The Byers’ kitchen");
     const { sv, rnd, anim, el } = sh.kit;
     const { box, sub, field, caption, pill, close, later } = sh;
@@ -28822,9 +29202,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       ov.appendChild(bub);
     };
     const PS = { a: null, b: null }, KEYS = ["a", "b"];
-    let voice = null, gone = false, nextPill = null, anotherPill = null;                     // gone: they have left for school; Joyce calling from the front door in the breakfast scene
-    const NR = BK_MOMENTS.findIndex(m => m.breakfast), SCHOOL = NR + 1;                  // the random moments come first; then the breakfast scene (played when they come in from Will’s room) and, on a weekday, the school talk
-    const breakfast = !!ctx.world.byBreakfast && Date.now() - ctx.world.byBreakfast < 180000; ctx.world.byBreakfast = 0;
+    let voice = null;
+    const NR = BK_MOMENTS.length;
     const setPose = patch => {
       KEYS.forEach(k => { if (patch[k] && PS[k]) { PS[k] = Object.assign({}, PS[k], patch[k]); drawFig(k, PS[k]); } });
       if (patch.voice) { if (voice) voice.stop(); voice = hkVoice(patch.voice); }
@@ -28843,7 +29222,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const step = () => {
       clearTimeout(tid);
       const M = BK_MOMENTS[mi];
-      if (bi >= M.beats.length) { playing = false; hideBubble(); say(M.school ? "The kitchen goes quiet. Two chairs are still warm." : M.breakfast ? "Breakfast winds down. The two of them linger over the last of the toast." : "The moment settles. Tap either of them for another."); if (M.breakfast) tid = setTimeout(() => (hkSchool.open() ? play(SCHOOL) : another()), reduce ? 2500 : 7000); else if (M.school) tid = setTimeout(leaveForSchool, reduce ? 2000 : 4500); return; }
+      if (bi >= M.beats.length) { playing=false; hideBubble(); say("The moment settles. Tap either of them for another."); return; }
       const [who, text, patch0] = M.beats[bi++];
       let patch = patch0 || {};
       if (counter && (who === "w" || who === "m")) patch = Object.assign({}, patch, { a: Object.assign({ turn: who === "w" ? 1 : 0 }, patch.a || {}), b: Object.assign({ turn: who === "m" ? -1 : 0 }, patch.b || {}) });   // seen from behind, the speaker turns their head a little towards the other
@@ -28856,16 +29235,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const NOBODY = asleep ? ASLEEP_SAY : AWAY_SAY;
     let nEmpty = 0;
     const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(BK_KEY, String(mi)); } catch {} say(BK_MOMENTS[mi].intro || "The Byers’ kitchen: Will and Mike at the round table, with the whole house to themselves."); tid = setTimeout(step, reduce ? 300 : 1100); };
-    const leaveForSchool = () => {                                                         // after the school talk they just disappear: no room, Hawkins High until 3 pm Prague
-      if (gone || empty) return; gone = true; playing = false; clearTimeout(tid); hideBubble(); if (voice) voice.stop();
-      hkSchool.start(); drawProps([]);
-      bodyL.setAttribute("display", "none"); armL.setAttribute("display", "none"); standL.setAttribute("display", "none"); tableStatic.removeAttribute("display");
-      if (nextPill) nextPill.style.display = "none"; if (anotherPill) anotherPill.style.display = "none";
-      say("The front door shuts. Two backpacks, two sets of footsteps and then nothing. The kitchen is empty until after three.");
-      sh.later(() => bfFade(sh, () => openBikeRide({ onDone: () => openHawkinsHigh({ arrival: true }) })), reduce ? 1500 : 3600);   // then they ride to school (bike-ride.js), and the ride ends outside Hawkins High
+    const another = () => {
+      if(empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; }
+      const n=Math.floor(Math.random()*(NR-1)); play(n>=mi?n+1:n);
     };
-    const another = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (mi >= NR && (mi === SCHOOL || hkSchool.open())) { if (playing) step(); else if (mi === SCHOOL) leaveForSchool(); else play(SCHOOL); return; } const pool = mi < NR ? NR - 1 : NR; let n = Math.floor(Math.random() * pool); if (mi < NR && n >= mi) n++; play(n); };
-    const next = () => { if (empty || gone) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
+    const next = () => { if(playing) step(); else another(); };
     sh.onClose = () => { clearTimeout(tid); hideBubble(); if (voice) voice.stop(); };
     let first = Math.floor(Math.random() * NR);
     try { const last = parseInt(localStorage.getItem(BK_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < NR) first = (last + 1 + Math.floor(Math.random() * (NR - 1))) % NR; } catch {}
@@ -28892,6 +29266,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const hitG = G(), hitRect = {};
     hits.slice().reverse().forEach(([x, y, w, h, label, fn]) => { const r = sv("rect", { x, y, width: w, height: h, fill: "transparent" }, hitG); hitRect[label] = r; r.style.cursor = "pointer"; r.setAttribute("role", "button"); r.setAttribute("aria-label", label); r.addEventListener("click", fn); });
     R(VX, VY, VW, VH, "url(#ky-vig)", { "pointer-events": "none" });
+    const morning=!!ctx.world.byBreakfast && Date.now()-ctx.world.byBreakfast<180000;
+    ctx.world.byBreakfast=0;
+    if(!empty && (morning || visit==="breakfast")) {
+      return ctx.lib["morning-table"].show(sh,svg,true,morning);
+    }
+    if(!empty) pill("🍳 Breakfast","Sit down together for today’s breakfast",()=>{
+      if(leaving)return;
+      leaving=true; close(); openByersKitchen("breakfast");
+    });
     field.appendChild(svg); field.appendChild(ov);
     // ways through: quiet arrows to the living room (left) and down the hall to Will's room (right)
     const goTo = (line, open) => { if (leaving) return; leaving = true; say(line); bfFade(sh, () => open()); };
@@ -28900,7 +29283,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     pill("\u{1F6CB}️ living room", "Through to the living room", () => { if (leaving) return; leaving = true; close(); openByersLivingRoom(); });
     pill("\u{1F6CF}️ Will’s room", "Down the hall to Will’s room", () => { if (leaving) return; leaving = true; close(); openWillsRoom(); });
     pill("\u{1F3DA}️ outside", "Out to the front of Will’s house", () => { if (leaving) return; leaving = true; close(); openWillsHouse(); });
-    if (!empty) { nextPill = pill("\u{1F4AC} next", "Hear the next line sooner", next); anotherPill = pill("\u{1F501} another", "A different moment", another); }
+    if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); }
     if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
     if (away && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike over to the Byers’ kitchen", () => { if (leaving) return; leaving = true; hkWhere.call("byerskitchen"); say("You knock on the door. Two voices: “It’s open!”"); bfFade(sh, () => ctx.world.openByersKitchen()); });
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { if (leaving) return; leaving = true; close(); openHawkins(); });
@@ -28908,7 +29291,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if (empty) {
       bodyL.setAttribute("display", "none"); armL.setAttribute("display", "none");
       say(asleep ? "The Byers’ kitchen. The lamp over the table is on, and Will and Mike are fast asleep " + (hkSleep.at() === "wills" ? "down the hall" : "across town") + "." : "The Byers’ kitchen. The lamp over the table is on, and nobody is home just now." + hkWhere.hint());
-    } else { tableStatic.setAttribute("display", "none"); play(breakfast ? NR : first); }
+    } else { tableStatic.setAttribute("display", "none"); play(first); }
   }
 
   return { openByersKitchen };
