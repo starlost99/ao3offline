@@ -166,15 +166,18 @@ window.__ao3WillClothes = (function clothesFor(key) {
 
   const BELL_HOUR = { freq: 130.81, len: 4.8, bright: 0.45, hue: 42 };   // the hour bell: low and slow
   let bellAC = null, bellNoise = null;
-  const bellMuted = () => { try { return localStorage.getItem(BELL_MUTE_KEY) === "1"; } catch { return false; } };
-  const setBellMuted = m => { try { localStorage.setItem(BELL_MUTE_KEY, m ? "1" : "0"); } catch {} };
+  const bellMuted = () => { try { return ctx.storage.getItem(BELL_MUTE_KEY) === "1"; } catch { return false; } };
+  const setBellMuted = m => { try { ctx.storage.setItem(BELL_MUTE_KEY, m ? "1" : "0"); } catch {} };
 
   // Call from a tap. Creates the audio context the first time and wakes it up if the browser put it to sleep.
   function bellUnlock() {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
-      if (!bellAC) bellAC = new AC();
+      if (!bellAC) {
+        bellAC = new AC();
+        if(ctx.preview)ctx.preview.audio=bellAC;
+      }
       if (bellAC.state === "suspended") bellAC.resume();
       return bellAC;
     } catch { return null; }
@@ -261,13 +264,14 @@ window.__ao3WillClothes = (function clothesFor(key) {
   // The buttons set an override that lasts for the session only: it lives in memory, so closing and reopening (or reloading) the app
   // drops it and the live values (real Prague time and weather) take over again.
   const ENV_KEY = "ao3-hk-env", HOUR = 3600000;
-  let envMem = {};
+  let envMem = ctx.preview ? {wx:0,wxUntil:Infinity} : {};
   const hkEnvRead = () => envMem;
-  const skyChanged = () => window.dispatchEvent?.(new Event("ao3-hawkins-sky"));
+  const skyChanged = () => !ctx.preview && window.dispatchEvent?.(new Event("ao3-hawkins-sky"));
   const hkEnvWrite = patch => { envMem = Object.assign({}, envMem, patch); skyChanged(); };
-  try { localStorage.removeItem(ENV_KEY); } catch {}                                      // an override saved by an older version
+  try { ctx.storage.removeItem(ENV_KEY); } catch {}                                      // an override saved by an older version
   // Prague clock (Europe/Prague, whatever the phone's own zone says). Prague date as YYYY-MM-DD and minutes since midnight.
   const hkPrague = (at) => {
+    if(ctx.preview)return {...ctx.preview.clock};
     const p = {};
     try { new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Prague", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(at || new Date()).forEach(x => { if (x.type !== "literal") p[x.type] = Number(x.value); }); } catch {}
     if (!p.year) { const d = at || new Date(); return { date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, min: d.getHours() * 60 + d.getMinutes(), month: d.getMonth() }; }
@@ -276,9 +280,10 @@ window.__ao3WillClothes = (function clothesFor(key) {
   // Real Rožnov pod Radhoštěm sky (the weather place is 49.4585, 18.1430; the clock stays Prague time, same zone): current weather and today's sunrise and sunset from Open-Meteo (free, no key), cached in ao3-hk-live-rp (a new key, so old Prague answers are dropped) and refreshed every
   // 20 minutes. Offline or before the first answer: the old fixed clock bands and the seasonal dice are the fallback.
   const LIVE_KEY = "ao3-hk-live-rp", LIVE_FRESH = 20 * 60000, LIVE_MAX = 3 * HOUR;
-  const hkLiveRead = () => { try { return JSON.parse(localStorage.getItem(LIVE_KEY) || "null"); } catch { return null; } };
+  const hkLiveRead = () => { try { return JSON.parse(ctx.storage.getItem(LIVE_KEY) || "null"); } catch { return null; } };
   let liveBusy = false, liveRetry = 0;
   function hkLiveRefresh() {
+    if(ctx.preview)return;
     const c = hkLiveRead();
     if (liveBusy || Date.now() < liveRetry || (c && Date.now() - c.at < LIVE_FRESH)) return;
     liveBusy = true;
@@ -290,7 +295,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
         ((j.daily && j.daily.time) || []).forEach((d, i) => { if (j.daily.weather_code) days[d] = [j.daily.weather_code[i], j.daily.temperature_2m_max[i], j.daily.temperature_2m_min[i]]; });   // each day's forecast, for the bedtime summary
         ((j.daily && j.daily.time) || []).forEach((d, i) => { sun[d] = [toMin(j.daily.sunrise[i]), toMin(j.daily.sunset[i])]; });
         if (!j.current || typeof j.current.weather_code !== "number") throw 0;
-        localStorage.setItem(LIVE_KEY, JSON.stringify({ at: Date.now(), code: j.current.weather_code, wind: j.current.wind_speed_10m || 0, sun, days }));
+        ctx.storage.setItem(LIVE_KEY, JSON.stringify({ at: Date.now(), code: j.current.weather_code, wind: j.current.wind_speed_10m || 0, sun, days }));
         skyChanged();
       })
       .catch(() => { liveRetry = Date.now() + 5 * 60000; })
@@ -336,7 +341,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
 
   // The frame both Hawkins scenes share (same look as the village). Set shell.onClose to clean up timers.
   function hkShell(id, titleText) {
-    const old = document.getElementById(id);
+    const old = !ctx.preview && document.getElementById(id);
     if (old) old.remove();
     if (!document.getElementById("ao3-hk-css")) {
       const st = document.createElement("style");
@@ -361,7 +366,8 @@ window.__ao3WillClothes = (function clothesFor(key) {
     }
     const kit = hkKit(), el = kit.el;
     const back = el("div", "position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:1000002;");
-    back.id = id;
+    back.id = ctx.preview?"ao3-school-preview":id;
+    if(ctx.preview)back.dataset.previewScene=id;
     // Browsers keep sound switched off until a tap. Wake the audio up as the scene opens, and again on the first tap anywhere in it,
     // so the knock, the walkie-talkie and the radio all work even when you come straight in (e.g. from the main page button).
     bellUnlock();
@@ -375,7 +381,13 @@ window.__ao3WillClothes = (function clothesFor(key) {
     ttl.appendChild(sub);
     const xBtn = el("button", "background:none;border:none;color:rgba(217,208,245,0.7);cursor:pointer;font-size:16px;line-height:1;padding:2px 6px;border-radius:6px;", "\u2715");
     xBtn.type = "button"; xBtn.setAttribute("aria-label", "Close");
-    topbar.appendChild(ttl); topbar.appendChild(xBtn);
+    topbar.appendChild(ttl);
+    if(ctx.preview){
+      const badge=el("span","flex:none;text-align:center;border-radius:9px;padding:4px 8px;background:#ffdc9b19;color:#ffdc9b;font:600 10px/1.35 system-ui;white-space:pre-line","Preview\nNot saved");
+      topbar.appendChild(badge);
+      xBtn.setAttribute("aria-label","Close school preview");
+    }
+    topbar.appendChild(xBtn);
     box.appendChild(topbar);
     const tools = el("div", "flex:0 0 auto;display:flex;gap:6px;padding:7px 14px;overflow-x:auto;-webkit-overflow-scrolling:touch;border-bottom:1px solid rgba(190,170,255,0.12);background:rgba(8,6,22,0.4);z-index:3;");
     box.appendChild(tools);
@@ -416,7 +428,9 @@ window.__ao3WillClothes = (function clothesFor(key) {
       const stopFit = () => { try { ro.disconnect(); mo.disconnect(); } catch {} };
       back.addEventListener("ao3-hk-closed", stopFit);
     } catch {}
-    window.addEventListener("orientationchange", () => setTimeout(fitScene, 250));
+    const orient=()=>setTimeout(fitScene,250);
+    window.addEventListener("orientationchange",orient);
+    back.addEventListener("ao3-hk-closed",()=>window.removeEventListener("orientationchange",orient),{once:true});
     const pill = (label, title, fn) => {
       const b = el("button", "flex:0 0 auto;border:1px solid rgba(190,170,255,0.3);background:rgba(255,255,255,0.06);color:#e6dcf5;border-radius:999px;padding:5px 11px;font:500 12px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap;", label);
       b.type = "button"; b.title = title; b.onclick = fn; tools.appendChild(b); return b;
@@ -424,6 +438,14 @@ window.__ao3WillClothes = (function clothesFor(key) {
     const timers = new Set();
     const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); };
     const shell = { back, box, sub, field, caption, pill, later, onClose: null, close: null, kit };
+    if(ctx.preview){
+      ctx.preview.active=shell;
+      back.addEventListener("ao3-hk-closed",()=>{
+        // Scene changes open the next shell synchronously after closing this one.
+        if(ctx.preview.active===shell)ctx.preview.active=null;
+        queueMicrotask(()=>{if(!ctx.preview.active)ctx.preview.finish();});
+      },{once:true});
+    }
     const onKey = e => { if (e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); shell.close(); } };
     shell.close = () => {
       timers.forEach(clearTimeout); timers.clear();
@@ -515,8 +537,8 @@ window.__ao3WillClothes = (function clothesFor(key) {
   // so the house always has the same night / dusk / dawn, the same weather and the same season as the grounds
   function hkPrefs() {
     let p = {};
-    try { p = JSON.parse(localStorage.getItem("ao3-gg-prefs") || "{}") || {}; } catch { p = {}; }
-    try { const s = JSON.parse(localStorage.getItem("ao3_gg_sync_v1") || "null"); if (s && typeof s === "object" && "hw" in s) p.hw = s.hw; } catch {}
+    try { p = JSON.parse(ctx.storage.getItem("ao3-gg-prefs") || "{}") || {}; } catch { p = {}; }
+    try { const s = JSON.parse(ctx.storage.getItem("ao3_gg_sync_v1") || "null"); if (s && typeof s === "object" && "hw" in s) p.hw = s.hw; } catch {}
     return p;
   }
   const HK_WX = [["clear", "\u2600\uFE0F clear"], ["rain", "\u{1F327}\uFE0F rain"], ["fog", "\u{1F32B}\uFE0F fog"], ["snow", "\u2744\uFE0F snow"], ["leaves", "\u{1F342} leaves"], ["storm", "\u26C8\uFE0F storm"]];
@@ -556,7 +578,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       hkEnvWrite({ season, wx: weather[season], wxUntil: Infinity });
   }
   // An iPhone can revive the old document from the back-forward cache.
-  window.addEventListener("pageshow", e => {
+  if(!ctx.preview)window.addEventListener("pageshow", e => {
     if (e.persisted && (hkSeasonChoice() || envMem.wxUntil)) hkChooseSeason(null);
   });
   function hkSeason() {
@@ -963,44 +985,44 @@ window.__ao3WillClothes = (function clothesFor(key) {
   const SLEEP_KEY = "ao3-hk-asleep";
   // one diary night per day (a day runs 5am to 5am), belonging to whichever room they last went to sleep in; entry one is already written
   const NIGHTS_KEY = "ao3-diary-nights";
-  const diaryNights = () => { try { const v = JSON.parse(localStorage.getItem(NIGHTS_KEY)); if (Array.isArray(v) && v.length) return v; } catch {} return [{ d: "2026-12-25", r: "room" }]; };
+  const diaryNights = () => { try { const v = JSON.parse(ctx.storage.getItem(NIGHTS_KEY)); if (Array.isArray(v) && v.length) return v; } catch {} return [{ d: "2026-12-25", r: "room" }]; };
   const diaryNight = where => {
     const t = new Date(Date.now() - 5 * 3600e3), d = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"), all = diaryNights();
     const had = all.find(n => n.d === d && !n.extra);
-    if (!had || had.r !== where) { if (had) had.r = where; else all.push({ d, r: where }); try { localStorage.setItem(NIGHTS_KEY, JSON.stringify(all)); } catch {} }
+    if (!had || had.r !== where) { if (had) had.r = where; else all.push({ d, r: where }); try { ctx.storage.setItem(NIGHTS_KEY, JSON.stringify(all)); } catch {} }
   };
   // Tonight's pajamas. w: Will's (1 stripes, 2 stars, 3 plaid, 4 Mike's shirt, 5–8 seasons, 9–10 oversized); m: Mike's ("tee" is his shirt, or "green"), never the shirt on both.
   // ready: Will was got ready from Mike's closet, so they are already changed and in bed. Kept until they wake; an unused ready night ends at 5 am.
   const PJ_KEY = "ao3-night-pj", pjDay = () => new Date(Date.now() - 5 * 3600e3).toDateString();
   const hkPj = {
-    get() { try { const v = JSON.parse(localStorage.getItem(PJ_KEY) || "null"); return v && (hkSleep.at() || v.day === pjDay()) ? v : null; } catch { return null; } },
+    get() { try { const v = JSON.parse(ctx.storage.getItem(PJ_KEY) || "null"); return v && (hkSleep.at() || v.day === pjDay()) ? v : null; } catch { return null; } },
     ready() { const v = hkPj.get(); return !!v && !!v.ready; },
-    move(place) { const v = hkPj.get(); if (!v) return; if (!v.ready && HK_HANGOUTS.mike.includes(place)) return; if (place !== "room" && place !== "wills") return hkPj.end(); v.room = place; try { localStorage.setItem(PJ_KEY, JSON.stringify(v)); } catch {} },
+    move(place) { const v = hkPj.get(); if (!v) return; if (!v.ready && HK_HANGOUTS.mike.includes(place)) return; if (place !== "room" && place !== "wills") return hkPj.end(); v.room = place; try { ctx.storage.setItem(PJ_KEY, JSON.stringify(v)); } catch {} },
     pick(chosen, room, bedtime) {      // chosen: what you put Will in at the closet; without it, both are random
       const w = chosen || 1 + Math.floor(Math.random() * 4), v = { w, m: w === 4 || Math.random() < 0.5 ? "green" : "tee", ready: !!chosen, room: room || "room", day: pjDay() };
       if(bedtime?.water)v.water=true;
       if(chosen&&bedtime?.routine)v.routine=bedtime.routine;
       if(bedtime?.match&&w!==4)v.m="match";
       else if(bedtime?.m==="green"||bedtime?.m==="tee"&&w!==4)v.m=bedtime.m;
-      try { localStorage.setItem(PJ_KEY, JSON.stringify(v)); } catch {}
+      try { ctx.storage.setItem(PJ_KEY, JSON.stringify(v)); } catch {}
       return v;
     },
     wear(w) {      // closet shut without "all ready": in pajamas, but free to be anywhere in the house (an "all ready" night stays one)
       const old = hkPj.get(), m = w === 4 ? "green" : old && old.m || (Math.random() < 0.5 ? "green" : "tee");
-      try { localStorage.setItem(PJ_KEY, JSON.stringify({ ...(old?.ready?old:{}), w, m, ready: !!(old && old.ready), room: "room", day: pjDay() })); } catch {}
+      try { ctx.storage.setItem(PJ_KEY, JSON.stringify({ ...(old?.ready?old:{}), w, m, ready: !!(old && old.ready), room: "room", day: pjDay() })); } catch {}
     },
     rememberFloor(night, bits) {
       // Read afresh so that table visits and lights-out changes are retained.
       const v=hkPj.get(), r=v?.routine;
       if(!r||v.day!==night.day||v.room!==night.room||r.quilt!==night.routine.quilt||r.toy!==night.routine.toy)return;
       r.floor=bits;
-      try{localStorage.setItem(PJ_KEY,JSON.stringify(v));}catch{}
+      try{ctx.storage.setItem(PJ_KEY,JSON.stringify(v));}catch{}
     },
     rememberTable(room, details) {
       const v=hkPj.get();
       if(!v?.ready||!v.routine||v.room!==room||hkSleep.at())return;
       Object.assign(v.routine,details);
-      try{localStorage.setItem(PJ_KEY,JSON.stringify(v));}catch{}
+      try{ctx.storage.setItem(PJ_KEY,JSON.stringify(v));}catch{}
     },
     bedside(sv,parent,x,y,room){
       const v=hkPj.get();
@@ -1011,12 +1033,12 @@ window.__ao3WillClothes = (function clothesFor(key) {
       sv("path",{d:"M-3.7 -5Q0 -4 3.7 -5L3.2 -1Q0 .1 -3.2 -1Z",fill:"#8fcae0"},glass);
       sv("ellipse",{cy:-11,rx:4.6,ry:1,stroke:"#e5f6ff","stroke-width":.65,fill:"#dff4ff66"},glass);
     },
-    end() { try { localStorage.removeItem(PJ_KEY); } catch {} }
+    end() { try { ctx.storage.removeItem(PJ_KEY); } catch {} }
   };
   const hkSleep = {
-    at: () => { try { const v = localStorage.getItem(SLEEP_KEY); return v === "1" ? "room" : v === "w" ? "wills" : null; } catch { return null; } },
+    at: () => { try { const v = ctx.storage.getItem(SLEEP_KEY); return v === "1" ? "room" : v === "w" ? "wills" : null; } catch { return null; } },
     get: () => hkSleep.at() !== null,
-    set: (on, where) => { try { if (on) { localStorage.setItem(SLEEP_KEY, where === "wills" ? "w" : "1"); hkSchool.end(); diaryNight(where === "wills" ? "wills" : "room"); } else { hkPj.end(); localStorage.removeItem(SLEEP_KEY); localStorage.removeItem("ao3-ws-tucked"); } } catch {} },
+    set: (on, where) => { try { if (on) { ctx.storage.setItem(SLEEP_KEY, where === "wills" ? "w" : "1"); hkSchool.end(); diaryNight(where === "wills" ? "wills" : "room"); } else { hkPj.end(); ctx.storage.removeItem(SLEEP_KEY); ctx.storage.removeItem("ao3-ws-tucked"); } } catch {} },
     up: () => hkSleep.at() === "wills" ? "at Will\u2019s" : "upstairs"                                         // for the empty rooms' captions: where everyone is asleep
   };
 
@@ -1040,12 +1062,12 @@ window.__ao3WillClothes = (function clothesFor(key) {
     let day = n.date;
     if (n.min < 2 * 60) { const [y, m, d] = day.split("-").map(Number); day = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10); }
     else if (n.min < SCHOOL_END && hkSchool.weekday(day)) return null;
-    let log = []; try { const v = JSON.parse(localStorage.getItem(HOUSE_KEY) || "[]"); if (Array.isArray(v)) log = v.filter(e => e && HK_HANGOUTS[e.h]); } catch {}
+    let log = []; try { const v = JSON.parse(ctx.storage.getItem(HOUSE_KEY) || "[]"); if (Array.isArray(v)) log = v.filter(e => e && HK_HANGOUTS[e.h]); } catch {}
     const today = log.find(e => e.d === day);
     if (today) return today.h;
     const last = log.slice(-HOUSE_STREAK), worn = last.length === HOUSE_STREAK && last.every(e => e.h === last[0].h) ? last[0].h : null;
     const opts = Object.keys(HK_HANGOUTS).filter(h => h !== worn), h = opts[Math.floor(Math.random() * opts.length)];
-    try { localStorage.setItem(HOUSE_KEY, JSON.stringify([...log, { d: day, h }].slice(-7))); } catch {}
+    try { ctx.storage.setItem(HOUSE_KEY, JSON.stringify([...log, { d: day, h }].slice(-7))); } catch {}
     return h;
   }
   const HK_HINTS = { backyard: "Behind the Wheelers’ kitchen, a swing creaks and two voices count down from three.", video: "Two bikes are parked under the green awning at Family Video.", arcade: "Two bikes are leaning against the brick wall outside the Palace Arcade.", lake: "Down at Lover’s Lake, two pairs of sneakers swing over the water.", castle: "Out in the woods behind Will’s house, two voices are debating the password.", room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, the school bell rings." };
@@ -1054,7 +1076,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     set(p, lo, hi) {
       const a=lo||12, b=hi||40, from=Date.now();
       const visit={p,from,until:from+(a+Math.random()*(b-a))*60000};
-      try { localStorage.setItem(WHERE_KEY,JSON.stringify(visit)); offlineVisit=null; }
+      try { ctx.storage.setItem(WHERE_KEY,JSON.stringify(visit)); offlineVisit=null; }
       catch { offlineVisit=visit; }
     },
     get() {
@@ -1063,7 +1085,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       if (hkSchool.on()) return "school";                                                                              // weekday morning: at Hawkins High, in no room at all
       if (hkPj.ready()) return hkPj.get().room || "room";                                                                 // got ready from the closet: they stay in bed
       let st=offlineVisit;
-      if(!st)try { st=JSON.parse(localStorage.getItem(WHERE_KEY)||"null"); } catch {}
+      if(!st)try { st=JSON.parse(ctx.storage.getItem(WHERE_KEY)||"null"); } catch {}
       const now=hkPrague(), weekday=hkSchool.weekday(now.date);
       const free=!weekday || now.min>=SCHOOL_END;
       // Do not carry a pre-dismissal room into the first after-school draw.
@@ -1082,7 +1104,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
     },
     visitUntil() {
       if(offlineVisit)return offlineVisit.until;
-      try { return JSON.parse(localStorage.getItem(WHERE_KEY)||"null")?.until||0; } catch { return 0; }
+      try { return JSON.parse(ctx.storage.getItem(WHERE_KEY)||"null")?.until||0; } catch { return 0; }
     },
     here: place => hkWhere.get() === place,
     school: () => hkSchool.on(),                                                                                       // true while they are at school: the "call them here" pills hide
@@ -1103,14 +1125,14 @@ window.__ao3WillClothes = (function clothesFor(key) {
   const hkSchool = {
     weekday(date) { const d = String(date || hkPrague().date).split("-").map(Number), w = new Date(d[0], d[1] - 1, d[2]).getDay(); return w >= 1 && w <= 5; },
     open() { const n = hkPrague(); return hkSchool.weekday(n.date) && n.min < SCHOOL_END; },
-    on() { try { const n = hkPrague(); return localStorage.getItem(SCHOOL_KEY) === n.date && n.min < SCHOOL_END && hkSchool.weekday(n.date); } catch { return false; } },
+    on() { try { const n = hkPrague(); return ctx.storage.getItem(SCHOOL_KEY) === n.date && n.min < SCHOOL_END && hkSchool.weekday(n.date); } catch { return false; } },
     start() {
       try {
-        localStorage.setItem(SCHOOL_KEY,hkPrague().date);
-        if(hkSchool.open()){offlineVisit=null;localStorage.removeItem(WHERE_KEY);}
+        ctx.storage.setItem(SCHOOL_KEY,hkPrague().date);
+        if(hkSchool.open()){offlineVisit=null;ctx.storage.removeItem(WHERE_KEY);}
       } catch {}
     },
-    end() { try { localStorage.removeItem(SCHOOL_KEY); } catch {} }
+    end() { try { ctx.storage.removeItem(SCHOOL_KEY); } catch {} }
   };
 
   // Visiting your cottage: separate from hkWhere. When you call Will and Mike to the living room they are ALSO there, "outside of reality": hkWhere is not touched,
@@ -1118,9 +1140,9 @@ window.__ao3WillClothes = (function clothesFor(key) {
   // send them away), saved under "ao3-hk-visit". Only while awake: if they are asleep in Hawkins the visit does not show (hkVisit.on() is false).
   const VISIT_KEY = "ao3-hk-visit";
   const hkVisit = {
-    on() { if (hkSleep.get()) return false; try { const u = +localStorage.getItem(VISIT_KEY); return !!u && Date.now() < u; } catch { return false; } },
-    call() { try { localStorage.setItem(VISIT_KEY, String(Date.now() + (20 + Math.random() * 25) * 60000)); } catch {} },
-    end() { try { localStorage.removeItem(VISIT_KEY); } catch {} }
+    on() { if (hkSleep.get()) return false; try { const u = +ctx.storage.getItem(VISIT_KEY); return !!u && Date.now() < u; } catch { return false; } },
+    call() { try { ctx.storage.setItem(VISIT_KEY, String(Date.now() + (20 + Math.random() * 25) * 60000)); } catch {} },
+    end() { try { ctx.storage.removeItem(VISIT_KEY); } catch {} }
   };
 
   // "Find them": the pill every room where the boys can be carries while they are somewhere else. Takes you to wherever they are right now
@@ -1193,6 +1215,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
   }
   // Keeps a scene in step with the live values if you stay (a new hour, fresh weather, an override running out). Stops when `box` leaves the page.
   function hkEnvWatch(box, onChange) {
+    if(ctx.preview)return;
     const tick = () => { if (!document.body.contains(box)) { clearInterval(iv); return; } onChange(hkTimeGet(), hkWxGet()); };
     const iv = setInterval(tick, 60000);
     setTimeout(tick, 2500);                                                         // the first live answer may land just after the scene opens
@@ -1390,7 +1413,7 @@ window.__ao3WillClothes = (function clothesFor(key) {
       sv("path", { d: "M-10.4 -5.4 Q0 4.6 10.4 -5.4 L9 -10.4 Q0 -3.8 -9 -10.4 Z", fill: "#2b3862" }, g);
       sv("path", { d: "M-9 -9 Q0 -2.6 9 -9", stroke: "#4a5a8a", "stroke-width": 0.5, fill: "none", opacity: 0.6 }, g);
       sv("path", { d: "M-17 12 Q-19.4 34 -17.6 58 M17 12 Q19.4 34 17.6 58", stroke: "#7a6a5e", "stroke-width": 0.7, fill: "none", opacity: 0.5 }, g);
-      dayClothes.detail(g,dayIndex);
+      if(!ctx.preview)dayClothes.detail(g,dayIndex);
     };
     const torsoB = g => {
       if (pj) { if(mPj==="match")torsoA(sv("g",{transform:"scale(1.11 1.07)","data-twins":wPj},g));else if (mPj === "green") altTorsoB(g); else pjTorsoB(g); return; }                                   // a chunky dark knit with maroon patches, a ribbed navy crew neck over a white tee
@@ -26543,17 +26566,50 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     juice:[["Cheers.","To five more minutes."],["You got more.","You got the first sip."],["To us?","To us."],["You poured mine first.","I always do."],["No pulp?","I used the tea strainer."]],
     bites:[["You’ve got a crumb.","Where?"],["That was fast.","What was?"],["Good?","Can’t talk. Chewing."],["Just one bite?","That was one."],["How’s yours?","Try it."]]
   };
+  // One pair of lunches for this Prague date, shared by both homes and school.
+  const lunchKey="ao3-hawkins-lunch-v1";
+  const fillings=["Cheese","Lettuce","Ham","Tomato"];
+  const items=[...fillings,"Apple","Cookie","Carrots","Note"];
+  const defaults=[["Cheese","Tomato","Apple"],["Ham","Lettuce","Cookie"]];
+  function readLunch(){
+    try{
+      const data=JSON.parse(ctx.storage.getItem(lunchKey));
+      if(data?.date===hkPrague().date && Array.isArray(data.boxes)&&data.boxes.length===2 &&
+        data.boxes.every(list=>Array.isArray(list)&&list.every(k=>items.includes(k))&&list.some(k=>fillings.includes(k))))return data.boxes;
+    }catch{}
+    return null;
+  }
+  function lunchLines(boxes){
+    const food=list=>fillings.filter(k=>list.includes(k)).join(" & ").toLowerCase();
+    const [a,b]=boxes;
+    const note=a.includes("Note")||b.includes("Note");
+    const shared=a.includes("Cookie")!==b.includes("Cookie");
+    return [
+      ["n","Two clasps click open. Will has "+food(a)+", Mike has "+food(b)+".",{food:{a:{packed:a},b:{packed:b}}}],
+      ...(note?[
+        ["w","There’s a heart on the paper.",{a:{mood:"smile",blush:true}}],
+        ["m","I’m keeping that.",{b:{mood:"grin",blush:true},hearts:2}]
+      ]:shared?[
+        [a.includes("Cookie")?"w":"m","Half my cookie?"],
+        ["n","They break it in two and split the crumbs, too.",{hearts:1}]
+      ]:[
+        ["w","Trade a triangle?"],
+        ["m","I was hoping you’d ask.",{b:{mood:"grin"},hearts:1}]
+      ])
+    ];
+  }
+
   function show(sh,room,by,routine){
     const {el,sv,anim}=sh.kit, {field,caption,sub,pill,close}=sh;
     const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const date=hkPrague().date, today=day(), index=today+(by?13:0), note=notes[index%notes.length];
+    const date=hkPrague().date, today=ctx.preview?.note ?? day(), index=today+(by?13:0), note=notes[index%notes.length];
     const school=hkSchool.open(), home=by?"The Byers’":"The Wheelers’";
     const place=by?"byerskitchen":"dining";
-    let served=false, poured=false, unfolded=false, bites=0, finished=false;
+    let served=0, poured=0, unfolded=false, bites=0, finished=false;
     const replies={};
     const markKey="ao3-breakfast-heart-"+place;
     let signed=false;
-    try{signed=localStorage.getItem(markKey)===date;}catch{}
+    try{signed=ctx.storage.getItem(markKey)===date;}catch{}
     const paper="#fff4d6",ink="#392737",berry="#b43a47",rim=by?"#38746a":"#9d4240";
     sub.textContent=home+" · "+(school?"before school":"slow morning");
     field.style.cssText="position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:#592e20;";
@@ -26572,6 +26628,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const finish=ride=>{
       if(finished)return;
       finished=true;
+      if(ctx.preview){
+        close();
+        ctx.preview.clock.min=ride?465:480;
+        if(ride)ctx.world.openBikeRide({onDone:()=>ctx.world.openHawkinsHigh({arrival:true})});
+        else ctx.world.openHawkinsHighHall();
+        return;
+      }
       const going=school&&canLeave();
       if(going)hkSchool.start();
       close();
@@ -26583,9 +26646,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const noteBtn=pill("✉ Today’s note","Unfold the note on the table",()=>touch("note"));
     noteBtn.setAttribute("aria-expanded","false");
     noteBtn.style.cssText+=";background:#ffda9d;color:#302037;font-weight:650;";
-    pill("Room view","Return to the full room",()=>{finished=true;close();again();});
+    const boxBtn=pill("🥪 Lunchbox","Prepare sandwiches and pack both lunches",()=>packing?exitLunch():openLunch());
+    boxBtn.setAttribute("aria-expanded","false");
+    if(ctx.preview){
+      pill(by?"The Wheelers’":"The Byers’","Try breakfast at the other house",()=>{
+        finished=true;close();ctx.preview.breakfast(!by);
+      });
+    }else pill("Room view","Return to the full room",()=>{finished=true;close();again();});
     const svg=sv("svg",{viewBox:"0 0 360 500",preserveAspectRatio:"xMidYMid meet","aria-label":"Breakfast at "+home},field);
-    svg.style.cssText="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation;";
+    svg.style.cssText="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;";
     const G=(p=svg,transform)=>sv("g",transform?{transform}:{},p);
     const at=(p,x,y,k=1,a=0)=>G(p,`translate(${x} ${y}) rotate(${a}) scale(${k})`);
     const R=(p,x,y,width,height,fill,rx=0)=>sv("rect",{x,y,width,height,fill,rx},p);
@@ -26609,12 +26678,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // Reuse the room's wallpaper, window, light fixtures and clothes patterns.
     const scenery=G();
     R(scenery,-1000,-250,2400,820,by?"#5b5032":"#7d3a27");
-    const back=G(scenery,by?"translate(-145 -72) scale(1.62)":"translate(-117 -76) scale(1.65)");
+    const back=G(scenery,by?"translate(-145 -72) scale(1.62)":"translate(-132 -256) scale(1.74)");
     back.setAttribute("pointer-events","none");back.setAttribute("aria-hidden","true");
     while(room.firstChild)back.appendChild(room.firstChild);
     for(const n of back.querySelectorAll("rect")) if(n.getAttribute("role")==="button")n.setAttribute("tabindex","-1");
     R(scenery,-1000,-220,2400,510,"#33141e").setAttribute("opacity",.19);
     const people=G(), table=G(), arms=G(), meal=G(), talk=G(), front=G();
+    const lunch=G(), floating=G();
+    floating.setAttribute("pointer-events","none");
+    const breakfastLayers=[scenery,people,table,arms,meal,talk,front];
+    let packing=false, drag=null, pourTimer=null;
+    const containers={};
     R(table,-1000,256,2400,620,wood);
     L(table,"M-980 256H1180","#f1b079",4);
     for(let i=0;i<58;i++){
@@ -26649,10 +26723,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             const g=at(sleeves,side*6,-10,.6,-d*18);
             if(by){
               R(g,-6,-5,12,10,"#a85026",2);R(g,-5,-4,10,8,"#ffcf7e",2);
-              if(served)R(g,-4,-3,8,6,berry,2);
+              if(served & (will?1:2))R(g,-4,-3,8,6,berry,2);
             }else{
               E(g,0,1,7,5,"#af5a27");E(g,0,-1,7,4.4,"#f2b155");
-              if(served)E(g,0,-1,5,2,syrup);
+              if(served & (will?1:2))E(g,0,-1,5,2,syrup);
             }
           }
         }
@@ -26662,10 +26736,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const hit=R(parent,x,y,w,h,"transparent",12);
       hit.setAttribute("role","button");hit.setAttribute("aria-label",label);hit.setAttribute("tabindex","0");
       hit.style.cursor="pointer";
-      hit.addEventListener("click",fn);
+      hit.addEventListener("click",ev=>{if(!drag && !(ev.detail && suppressClick===hit))fn();});
       hit.addEventListener("keydown",ev=>{
         if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();fn();}
       });
+      return hit;
     }
     const mealLook=G(meal), controls=G(meal);
     talk.setAttribute("aria-live","polite");
@@ -26684,7 +26759,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const shape="M-19 18V-6Q-27 -17 -11 -19Q0 -22 14 -19Q28 -17 20 -5V18Z";
         P(at(bread,0,3),shape,"#8c3d20");P(bread,shape,"#c27934");P(at(bread,0,0,.87),shape,"#f8cb7f");
         for(let i=0;i<30;i++)E(bread,(i*17%29)-14,(i*11%27)-14,.88,.61,"#ba6e3c",.62);
-        if(served){
+        if(served & (will?1:2)){
           P(bread,"M-15 -12Q-8 -17 1 -13T15 -10L13 12Q8 16 1 11T-15 10Z",berry);
           L(bread,"M-10 -7Q-5 -10 8 -6M-6 7L6 4","#e97a73",2);
           for(let i=0;i<9;i++)E(bread,(i*7%22)-11,(i*4%20)-9,.72,.88,"#f8b263");
@@ -26703,7 +26778,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           for(let k=0;k<25;k++)E(cake,Math.cos(k*11)*30,Math.sin(k*11)*12-3,1.5,.71,"#be642d",.53);
         }
         const top=at(g,0,eaten?5:-7);
-        if(served){
+        if(served & (will?1:2)){
           P(top,"M-24 -10Q-4 -18 13 -13T30 -4Q34 1 26 6Q22 8 21 18Q20 21 17 20L14 12Q4 17 -7 11Q-14 9 -15 20Q-19 27 -21 19L-22 9Q-41 0 -24 -10",syrup);
           L(top,"M-23 -7Q-15 -12 -3 -12M-19 10V17","#ffdd8a",1.3);
         }
@@ -26734,7 +26809,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const g=at(mealLook,x,300);
       E(g,0,4,14,4,ink,.5);
       P(g,"M-14 -34H14L11 0Q0 6 -11 0Z","#ffe2bd").setAttribute("opacity",.47);
-      if(poured){
+      if(poured & (x<180?1:2)){
         P(g,"M-12 -26H12L10 -1Q0 4 -10 -1Z",sheen);
         E(g,0,-26,12,3,"#ffe096");
         L(g,"M3 -22L7 -43l7 -4",berry,2.6);
@@ -26750,28 +26825,29 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     function stillLife(){
       mealLook.replaceChildren();
       plate(true);plate(false);tumbler(26);tumbler(334);
-      const jug=at(mealLook,70,428,1.04,-6);
-      E(jug,0,10,36,7,ink,.42);
+      E(mealLook,70,438,36,7,ink,.42);
+      const jug=containers.juice=at(mealLook,70,428,1.04,-6);
       L(jug,"M18 -33C51 -48 43 -2 23 -6","#f6d8b8",6);
       const glass="M-32 -44L20 -44Q19 -31 26 -18Q33 12 1 11Q-36 11 -23 -25L-22 -35Z";
       P(jug,glass,"#ffe9d0").setAttribute("opacity",.64);
-      P(jug,poured?"M-23 -10Q-26 8 1 8Q27 8 24 -10Z":"M-20 -33H18Q38 9 2 8Q-29 9 -20 -33",sheen);
-      E(jug,-1,poured?-10:-33,poured?23:19,3,"#ffdc84");
+      const level=poured===3?-10:poured?-22:-33, half=poured===3?23:poured?22:19;
+      P(jug,`M${-half-1} ${level}H${half-1}Q${poured?32:38} 9 2 8Q-29 9 ${-half-1} ${level}`,sheen);
+      E(jug,-1,level,half,3,"#ffdc84");
       E(jug,-4,-44,25,4,"#fff2cd");E(jug,-4,-44,21,2.7,"#daaa7b");
       L(jug,"M-16 -32Q-23 -12 -16 -4",paper,2.7);
-      const jar=at(mealLook,288,426);
-      E(jar,0,9,30,7,ink,.44);
+      E(mealLook,288,435,30,7,ink,.44);
+      const jar=containers[by?"jam":"syrup"]=at(mealLook,288,426);
       if(by){
         R(jar,-24,-35,48,44,"#f8cda0",8);R(jar,-22,-32,44,39,"#8f2938",7);
-        R(jar,-24,-42,48,11,"#be514b",3);
-        for(let i=-21;i<24;i+=8)R(jar,i,-41,4,9,paper);
+        const lid=G(jar);lid.setAttribute("data-cap","");R(lid,-24,-42,48,11,"#be514b",3);
+        for(let i=-21;i<24;i+=8)R(lid,i,-41,4,9,paper);
         R(jar,-20,-25,40,24,paper,4);P(at(jar,0,-12),heart,berry);
         L(jar,"M-5 -20L0 -16L5 -20","#5c895c",3);
       }else{
         L(jar,"M13 -43C42 -53 35 -17 19 -19","#f4bf83",5);
         const bottle="M-10 -49H10V-35Q26 -25 24 2Q18 14 -18 9Q-29 8 -23 -16Q-21 -29 -10 -35Z";
         P(jar,bottle,"#df9f5d");P(at(jar,0,1,.91),bottle,"#793011");
-        R(jar,-12,-53,24,10,"#de8553",3);
+        R(jar,-12,-53,24,10,"#de8553",3).setAttribute("data-cap","");
         E(jar,0,-10,17,14,"#ffdda0");
         P(jar,"M0 -21L4 -15L9 -16L7 -11L13 -12L9 -6L1 -6V-2H-1V-6L-9 -6L-13 -12L-7 -11L-9 -16L-4 -15Z",berry);
       }
@@ -26781,7 +26857,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       P(letter,"M-45 -25L0 9L45 -25","#ead2ac");
       L(letter,"M-44 27L-9 0M44 27L10 0","#c39c79",1);
       P(letter,"M-45 -26L0 5L45 -26","#fff9e6");P(at(letter,0,4,1.16),heart,berry);
-      tag(67,"Juice",poured);tag(180,"Note",unfolded);tag(292,by?"Jam":"Syrup",served);
+      tag(67,"Juice",poured===3);tag(180,"Note",unfolded);tag(292,by?"Jam":"Syrup",served===3);
     }
     const doodles={
       bike:"M-19 13a10 10 0 1 0 .1 0M20 13a10 10 0 1 0 .1 0M-19 23L-6 3H13L0 23H-19M0 23L-9 -4H-15H-5M20 23L11 -7H18",
@@ -26842,12 +26918,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       if(!reduce)n.animate?.([{opacity:0},{opacity:1}],{duration:200});
     }
-    function touch(kind){
-      if(finished)return;
+    function touch(kind,side=3){
+      if(finished || packing)return;
+      cancelDrag(); clearPour();
       const isNote=kind==="note";
       if(isNote)unfolded=true;
-      if(kind==="juice")poured=true;
-      if(kind==="syrup"||kind==="jam")served=true;
+      if(kind==="juice")poured|=side;
+      if(kind==="syrup"||kind==="jam")served|=side;
       if(kind==="a"||kind==="b")bites|=kind==="a"?1:2;
       if(isNote && front.firstChild){
         front.replaceChildren();noteBtn.textContent="✉ Today’s note";
@@ -26872,7 +26949,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         hotspot(front,0,281,360,219,"Fold note",()=>touch("note"));
         if(!signed)hotspot(front,37,423,140,51,"Add a heart",()=>{
           signed=true;
-          try{localStorage.setItem(markKey,date);}catch{}
+          try{ctx.storage.setItem(markKey,date);}catch{}
           front.replaceChildren();showNote();
           hotspot(front,0,281,360,219,"Fold note",()=>touch("note"));
           const answers=[
@@ -26893,15 +26970,341 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           a:by?"Will takes a bite of toast. Three crumbs land in his lap.":"Will saves the last pancake for later.",
           b:by?"Mike crunches through the corner of his toast.":"Mike folds a pancake in half and takes a bite."
         };
-        narr.textContent=captions[kind]||"Tap a plate, pour the juice or unfold today’s note.";
+        const whose=side===1?"Will’s":"Mike’s";
+        if(side!==3 && kind==="juice")narr.textContent="Orange juice fills "+whose+" glass.";
+        else if(side!==3)narr.textContent=(by?"Strawberry jam on ":"A ribbon of maple syrup on ")+whose+(by?" toast.":" pancakes.");
+        else narr.textContent=captions[kind]||("Drag the juice to a glass or the "+(by?"jam":"syrup")+" to a plate.");
+
       }
     }
+    // Pointer coordinates stay in the table's units even when the phone resizes.
+    let suppressClick=false, clickTimer;
+    function point(ev){
+      const m=svg.getScreenCTM();
+      if(!m)return null;
+      const det=m.a*m.d-m.b*m.c;
+      if(!det)return null;
+      const u=ev.clientX-m.e,v=ev.clientY-m.f;
+      return [(m.d*u-m.c*v)/det,(m.a*v-m.b*u)/det];
+    }
+    function clearPour(){
+      clearTimeout(pourTimer);pourTimer=null;
+      for(const b of Object.values(containers))b.style.display="";
+      floating.replaceChildren();
+    }
+    function cancelDrag(){
+      if(drag)drag.cancel();
+    }
+    function movable(hit,make,finish){
+      hit.style.touchAction="none";
+      hit.style.cursor="grab";
+      hit.addEventListener("pointerdown",ev=>{
+        if(finished||drag||ev.button!==0||ev.isPrimary===false)return;
+        const start=point(ev);if(!start)return;
+        clearTimeout(clickTimer);suppressClick=false;
+        const id=ev.pointerId;
+        let item=null;
+        const move=e=>{
+          if(e.pointerId!==id)return;
+          const p=point(e);if(!p)return;
+          const dx=p[0]-start[0],dy=p[1]-start[1];
+          if(!item && Math.hypot(dx,dy)<5)return;
+          if(!item){
+            clearPour();item=make();
+            hit.style.cursor="grabbing";
+          }
+          item.move(p,dx,dy);
+          e.preventDefault();
+        };
+        const release=(e,aborted)=>{
+          if(e && e.pointerId!==id)return;
+          for(const [type,fn] of hooks)hit.removeEventListener(type,fn);
+          drag=null;hit.style.cursor="grab";
+          if(hit.hasPointerCapture?.(id))hit.releasePointerCapture(id);
+          if(!item)return;
+          suppressClick=hit;
+          clickTimer=setTimeout(()=>{suppressClick=false;},450);
+          const p=!aborted&&point(e);
+          item.reset();
+          if(p)finish(p,item);
+        };
+        const hooks=[["pointermove",move],["pointerup",e=>release(e,false)],["pointercancel",e=>release(e,true)],["lostpointercapture",e=>release(e,true)]];
+        try{hit.setPointerCapture(id);}catch{return;}
+        drag={cancel:()=>release(null,true)};
+        for(const [type,fn] of hooks)hit.addEventListener(type,fn);
+      });
+    }
+    function serveDrag(hit,key){
+      const juice=key==="juice", jam=key==="jam";
+      const target=([x,y])=>{
+        if(juice){
+          if(y<216||y>329)return 0;
+          return x>=-23&&x<=74?1:x>=286&&x<=383?2:0;
+        }
+        if(y<267||y>378)return 0;
+        return x>=23&&x<179?1:x>=181&&x<=337?2:0;
+      };
+      movable(hit,()=>{
+        const bottle=containers[key], original=bottle.getAttribute("transform");
+        const x=juice?70:288,y=juice?406:404;
+        floating.appendChild(bottle);
+        return {
+          bottle,
+          move(p,dx,dy){
+            const over=target(p), tilt=over?(over===1?-33:33):(juice?-6:0);
+            const cx=Math.max(26,Math.min(334,x+dx));
+            bottle.setAttribute("transform",`translate(${cx} ${y+dy-9}) rotate(${tilt}) scale(1.09) translate(0 22)`);
+          },
+          reset(){bottle.setAttribute("transform",original);mealLook.appendChild(bottle);}
+        };
+      },(p,item)=>{
+        const side=target(p);
+        if(!side){
+          narr.textContent=juice?"Try pouring into either glass.":"Set the "+key+" over either plate.";
+          return;
+        }
+        touch(key,side);
+        if(reduce)return;
+        // Tip the spout toward the chosen setting, including the two edge glasses.
+        const x=juice?(side===1?26:334):(side===1?98:262),y=juice?268:321;
+        const sign=side===1?1:-1;
+        const stream=at(floating,x,y);
+        const fluid=L(stream,"M0 -28Q-2 -18 0 0",juice?"#ffa624":jam?berry:"#c26421",juice?5:3.5);
+        fluid.setAttribute("stroke-dasharray","32");
+        fluid.animate?.([{strokeDashoffset:"32"},{strokeDashoffset:"0",offset:.42},{strokeDashoffset:"0",offset:.72},{strokeDashoffset:"-32"}],{duration:480,fill:"forwards"});
+        const bottle=item.bottle;
+        containers[key].style.display="none";
+        floating.appendChild(bottle);
+        if(!juice)for(const part of bottle.children)if(part.getAttribute("data-cap")!==null)part.style.display="none";
+        const tip=juice?"rotate(-67) translate(32 44)":jam?"rotate(-107) translate(18 35)":"rotate(-118) translate(0 49)";
+        bottle.setAttribute("transform",`translate(${x} ${y-28}) scale(${sign} 1) ${tip}`);
+        pourTimer=setTimeout(()=>{containers[key].style.display="";clearPour();},500);
+      });
+    }
+
+    // The lunch view temporarily covers the table, preserving every bite and note.
+    let packed=readLunch(), boxes=(packed||[[],[]]).map(b=>b.slice()), selected=0;
+    let savedCaption="";
+    const lunchActions=el("div",actions.style.cssText);
+    const lunchArt=G(lunch), lunchHits=G(lunch);
+    const colors=["#24716c","#9f393d"];
+    const peopleNames=["Will","Mike"];
+    const xs=[94,266];
+    function lunchLabel(){
+      boxBtn.textContent=packing?"Breakfast":packed?"🥪 Lunchbox ✓":"🥪 Lunchbox";
+      boxBtn.title=packing?"Back to breakfast":"Prepare Will’s and Mike’s lunches";
+      boxBtn.setAttribute("aria-expanded",String(packing));
+    }
+    function openLunch(){
+      if(finished)return;
+      cancelDrag();clearPour();
+      packing=true;
+      savedCaption=narr.textContent;
+      for(const layer of breakfastLayers)layer.style.display="none";
+      lunch.style.display="";
+      sub.textContent=home+" · lunch for two";
+      noteBtn.style.display="none";
+      caption.replaceChildren(narr,lunchActions);
+      lunchLabel();drawLunch();
+      narr.textContent=packed?"Lunch is packed. Tap a box to change it.":"Drag food into either box, or tap a name and pick the fillings.";
+    }
+    function exitLunch(){
+      cancelDrag();clearPour();
+      packing=false;
+      lunch.style.display="none";
+      for(const layer of breakfastLayers)layer.style.display="";
+      noteBtn.style.display="";
+      sub.textContent=home+" · "+(school?"before school":"slow morning");
+      caption.replaceChildren(narr,actions);
+      narr.textContent=savedCaption;
+      lunchLabel();
+    }
+    function seal(){
+      if(!packing)return;
+      // A quick pack fills untouched boxes but respects any custom fillings.
+      const ready=boxes.map((b,i)=>{
+        if(!b.length)return defaults[i].slice();
+        return b.some(k=>fillings.includes(k))?b.slice():[defaults[i][0],...b];
+      });
+      try{ctx.storage.setItem(lunchKey,JSON.stringify({date,boxes:ready}));}catch{}
+      packed=ready;boxes=ready.map(b=>b.slice());
+      if(front.firstChild){front.replaceChildren();controls.style.display="";noteBtn.setAttribute("aria-expanded","false");noteBtn.textContent="✉ Today’s note";noteBtn.title="Unfold the note on the table";}
+      exitLunch();
+      pose("note");
+      if(ready.some(b=>b.includes("Note")))pair(["Don’t peek yet.","I’ll wait till lunch."]);
+      else if(ready[0].includes("Cookie")||ready[1].includes("Cookie"))pair(["Save me a bite?","I’ll save you two."]);
+      else pair(["Triangles?","Always."]);
+      narr.textContent=school&&readLunch()?"Both lunches are packed. Open them in the cafeteria.":"Two lunchboxes snap shut, ready for later.";
+    }
+    action(lunchActions,"Pack both",seal,true);
+    action(lunchActions,"Back to breakfast",exitLunch);
+    function ingredient(p,k){
+      switch(k){
+        case "Cheese":
+          P(p,"M-23 -16L18 -20L24 15L-19 21Z","#d47b29");
+          P(p,"M-23 -19L18 -23L24 12L-19 18Z","#ffd461");
+          for(const [x,y,r] of [[-13,-10,3],[8,-13,4],[-1,3,3.8],[15,7,2],[-12,10,2]])E(p,x,y,r,r,"#e69938");
+          L(p,"M-18 -16l25 -3","#fff0a0",1.8);
+          break;
+        case "Lettuce":
+          for(let i=0;i<8;i++){
+            const l=at(p,0,0,1,45*i);
+            E(l,0,-12,10,14,i%2?"#57843b":"#739e46");
+            E(l,1,-13,9,11,i%2?"#98bd53":"#b3cc62");
+            L(l,"M0 -3V-18L-4 -21M0 -12L5 -16","#e1ea92",1.4);
+          }
+          E(p,0,0,8,7,"#a4bf50");break;
+        case "Ham":
+          for(const [x,y] of [[-5,-4],[4,4]]){
+            E(p,x,y,21,17,"#b44641");E(p,x,y-1,20,16,"#ffcfb3");E(p,x,y-1,17,14,"#ee9284");
+            L(p,`M${x-13} ${y-1}q9 -7 18 2t12 -3`,"#ffc5aa",2);
+          }
+          break;
+        case "Tomato":
+          for(const [x,y] of [[-9,-6],[8,6]]){
+            E(p,x,y,17,16,"#ae372a");E(p,x,y-1,15,14,"#f46c4c");E(p,x,y-1,11,11,"#cd3f30");
+            for(let i=0;i<3;i++){
+              const seg=at(p,x,y-1,1,120*i);
+              L(seg,"M0 0V-10","#ff9973",3);
+              E(seg,5,-5,1.3,1.9,"#ffda80");E(seg,8,-2,1.2,1.6,"#ffda80");
+            }
+          }
+          break;
+        case "Apple":
+          P(p,"M0 -13C-17 -25 -29 -9 -19 11Q-13 25 0 20Q15 25 21 7C28 -16 11 -22 0 -13","#b03837");
+          E(p,-6,0,14,17,"#e2533e");
+          L(p,"M0 -11Q-1 -21 5 -25","#6c3a2a",3);
+          P(p,"M2 -17Q6 -29 20 -22Q15 -13 2 -17","#4d8437");
+          L(p,"M-13 -6Q-10 -12 -6 -10","#ffb984",3);break;
+        case "Cookie":
+          E(p,0,3,23,21,"#9f5126");E(p,0,0,23,21,"#dc9048");E(p,0,-2,21,18,"#f3bb6a");
+          for(const [x,y] of [[-5,-12],[10,-10],[-14,-3],[2,-1],[15,4],[-7,9],[5,14]]){
+            E(p,x,y,3.5,3.1,"#613126");E(p,x-.7,y-.8,1.9,1.1,"#935039");
+          }
+          break;
+        case "Carrots":
+          for(let j=-1;j<2;j++){
+            const c=at(p,j*13,0,1,j*10+12);
+            R(c,-6,-22,12,43,"#d95d21",5);R(c,-5,-22,10,41,"#f88b32",5);
+            L(c,"M-2 -18V12M-4 -9h4M0 3h4","#ffc063",1.8);
+          }
+          break;
+        case "Note":
+          P(p,"M-24 -15H24V16H-24Z","#c69661");
+          R(p,-24,-17,48,31,"#fffae5",2);
+          L(p,"M-23 -16L0 3L23 -16M-23 13L-7 -3M23 13L7 -3","#d6ae77",1.5);
+          P(at(p,0,1,1.1),heart,berry);break;
+      }
+    }
+    function bread(p){
+      const shape="M-32 31V-7C-45 -19 -33 -36 -15 -33Q0 -37 15 -33C34 -36 45 -19 32 -7V31Q0 35 -32 31Z";
+      P(at(p,0,3),shape,"#8d4829");P(p,shape,"#d88b42");P(at(p,0,0,.89),shape,"#ffe7ac");
+      for(let j=0;j<20;j++)E(p,j*17%51-24,j*13%47-22,1.15,.85,"#e6b778");
+    }
+    function tin(i){
+      const x=xs[i],who=peopleNames[i], list=boxes[i],on=selected===i, paint=colors[i], dark=i?"#6e292e":"#184949";
+      const p=at(lunchArt,x,0);
+      R(p,-76,24,158,259,"#361923",20).setAttribute("opacity",.48);
+      if(on)R(p,-82,15,164,267,"#ffdd8a",22);
+      R(p,-78,19,156,83,dark,18);
+      R(p,-78,17,156,81,paint,18);
+      R(p,-71,24,142,67,dark,14);R(p,-69,26,138,63,i?"#343455":"#448688",13);
+      if(i){
+        for(let j=0;j<18;j++)E(p,(j*23)%121-60,(j*17)%47+33,j%4?1:1.75,1.2,paper,.82);
+        P(p,"M49 32A11 11 0 1 0 60 48Q45 48 49 32","#ffdda0");
+        P(p,"M-68 75L-44 61L-12 75L12 62L34 73L63 55L68 78Q68 89 56 89H-58Q-68 89 -68 75","#22223e");
+      }else{
+        E(p,-44,50,16,16,"#ffd17f");
+        P(p,"M-69 69L-40 50L-15 66L10 43L46 61L69 48V76H-69Z","#2b6269");
+        P(p,"M-69 77L-40 63L-13 79L24 61L45 77L69 66V79Q69 89 57 89H-57Q-69 89 -69 77",dark);
+      }
+      R(p,-38,43,76,28,paper,5);
+      T(p,0,63,who,19,ink).setAttribute("font-weight","bold");
+      R(p,-78,102,156,174,dark,18);
+      R(p,-78,99,156,172,paint,18);
+      for(const u of [-48,48]){
+        R(p,u-10,93,20,11,"#8c7865",3);R(p,u-10,94,20,5,"#f8e6bb",2);
+      }
+      R(p,-70,108,140,99,"#d4b28b",12);R(p,-68,110,136,95,"#fff0cd",12);
+      for(let j=0;j<11;j++)R(p,-64+j*12,113,6,89,paint).setAttribute("opacity",.12);
+      for(let j=0;j<7;j++)R(p,-66,116+j*12,132,6,paint).setAttribute("opacity",.12);
+      const slice=at(p,0,158,1.06,-6);
+      bread(slice);
+      for(const [j,k] of ["Lettuce","Ham","Cheese","Tomato"].entries())if(list.includes(k)){
+        ingredient(at(slice,[0,3,-4,4][j],[-1,2,-3,1][j],[1.54,1.35,1.35,1.1][j],j*11-10),k);
+      }
+      if(list.includes("Note"))ingredient(at(p,43,179,.78,15),"Note");
+      for(const [j,k] of ["Apple","Cookie","Carrots"].entries()){
+        const u=(j-1)*46;
+        R(p,u-21,213,42,47,dark,9);R(p,u-21,215,42,45,"#f6dfb4",9);
+        if(list.includes(k))ingredient(at(p,u,238,.76,j*13-9),k);
+        else {const slot=at(p,u,238,.56);slot.setAttribute("opacity",.2);ingredient(slot,k);}
+      }
+      R(p,-13,265,26,12,"#aa8e6e",3);R(p,-12,265,24,8,"#f4e3bf",2);
+    }
+    const grid=i=>[51+86*(i%4),346+Math.floor(i/4)*91];
+    function drawLunch(){
+      lunchArt.replaceChildren();
+      R(lunchArt,-1000,-280,2360,1200,wood);
+      for(let k=0;k<52;k++)L(lunchArt,`M-480 ${k*14-130}q144 8 268 0t230 2t309 -1t340 0`,"#572733",2).setAttribute("opacity",.19);
+      tin(0);tin(1);
+      const ribbon=at(lunchArt,180,302);
+      R(ribbon,-106,-14,212,28,paper,13);
+      E(ribbon,-87,0,5,5,colors[selected]);
+      T(ribbon,4,5,"Packing for "+peopleNames[selected],15,ink).setAttribute("font-weight","bold");
+      items.forEach((k,i)=>{
+        const [x,y]=grid(i),g=at(lunchArt,x,y),checked=boxes[selected].includes(k);
+        R(g,-39,-23,78,82,"#482126",11);
+        R(g,-39,-26,78,82,checked?"#ffdb93":paper,11);
+        E(g,0,8,29,25,"#d6a86e",.38);
+        E(g,0,6,29,25,"#fffaeb");
+        ingredient(at(g,0,6,.86),k);
+        T(g,0,47,k,13,ink,"system-ui,sans-serif").setAttribute("font-weight","600");
+        if(checked){
+          E(g,27,-15,10,10,colors[selected]);
+          L(g,"M22 -15l3 3 6 -7",paper,2);
+        }
+        foodHits[i].setAttribute("aria-pressed",String(checked));
+      });
+      personHits.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===selected)));
+    }
+    function selectBox(i){
+      selected=i;drawLunch();
+      const list=boxes[i];
+      narr.textContent=peopleNames[i]+"’s lunchbox · "+(list.length?list.join(", "):"Choose fillings and a snack.");
+    }
+    function addFood(k,i,drop){
+      if(!packing)return;
+      const list=boxes[i],j=list.indexOf(k);
+      selected=i;
+      if(j<0)list.push(k);else if(!drop)list.splice(j,1);
+      drawLunch();
+      const who=peopleNames[i];
+      narr.textContent=j>=0&&!drop?k+" removed from "+who+"’s box.":k==="Note"?"A tiny folded heart for "+who+".":who+"’s lunchbox · "+list.join(", ");
+    }
+    const personHits=xs.map((x,i)=>hotspot(lunchHits,x-80,12,160,270,"Pack for "+peopleNames[i],()=>selectBox(i)));
+    const foodHits=items.map((k,i)=>{
+      const [x,y]=grid(i),hit=hotspot(lunchHits,x-40,y-27,80,84,k,()=>addFood(k,selected,false));
+      movable(hit,()=>{
+        const lifted=G(floating);ingredient(lifted,k);
+        return {move:([u,v])=>lifted.setAttribute("transform",`translate(${u} ${v-18}) scale(1.28)`),reset:()=>lifted.remove()};
+      },([x,y])=>{
+        if(x>=0&&x<=360&&y>=0&&y<295)addFood(k,x<180?0:1,true);
+        else narr.textContent="Drop the food inside Will’s or Mike’s box.";
+      });
+      return hit;
+    });
+    lunch.style.display="none";
+
     for(const [x,y,w,h,title,key] of [
       [16,285,159,92,by?"Will tries his toast":"Will tries his pancakes","a"],
       [185,285,159,92,by?"Mike tries his toast":"Mike tries his pancakes","b"],
-      [12,378,108,116,"Pour orange juice","juice"],[126,378,108,116,"Read today’s note","note"],
-      [240,378,108,116,by?"Spread jam":"Pour syrup",by?"jam":"syrup"]
-    ])hotspot(controls,x,y,w,h,title,()=>touch(key));
+      [12,372,108,122,"Pour orange juice","juice"],[126,378,108,116,"Read today’s note","note"],
+      [240,370,108,124,by?"Spread jam":"Pour syrup",by?"jam":"syrup"]
+    ]){
+      const hit=hotspot(controls,x,y,w,h,title,()=>touch(key));
+      if(["juice","syrup","jam"].includes(key))serveDrag(hit,key);
+    }
     function fit(){
       const ratio=field.clientWidth/field.clientHeight;
       if(!Number.isFinite(ratio)||!ratio)return;
@@ -26912,15 +27315,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const observer=window.ResizeObserver&&new ResizeObserver(fit);
     const previous=sh.onClose;
     sh.onClose=()=>{
+      cancelDrag();clearPour();clearTimeout(clickTimer);
       observer?.disconnect();window.removeEventListener("resize",fit);
-      if(!finished && routine && school && canLeave())hkSchool.start();
+      if(!ctx.preview && !finished && routine && school && canLeave())hkSchool.start();
       finished=true;previous?.();
     };
     document.body.appendChild(sh.back);
     observer?.observe(field);window.addEventListener("resize",fit);fit();
-    touch(by?"toast":"cakes");
+    touch(by?"toast":"cakes"); lunchLabel();
   }
-  return {show};
+  return {show,readLunch,lunchLines};
 };
 
 
@@ -27023,7 +27427,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const { sv, rnd, anim, el } = sh.kit;
     const { sub, field, caption, pill, close, later } = sh;
     const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const asleep = hkSleep.get(), mine = !asleep && hkWhere.here("dining"), away = !asleep && !mine, empty = !mine;   // Will and Mike are at the table only when this is where they are
+    const asleep = hkSleep.get(), mine = !!ctx.preview || (!asleep && hkWhere.here("dining")), away = !asleep && !mine, empty = !mine;   // Will and Mike are at the table only when this is where they are
     const say = t => { caption.textContent = t; };
     let leaving = false, tid = 0, voice = null;
     const NR = DN_MOMENTS.length;
@@ -27112,7 +27516,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     [[3, 3, "#a8452e"], [9, 8, "#c89a3c"], [9, 2, "#4a6a8a"], [2, 9, "#7a2c3c"]].forEach(([x, y, c]) => A("ellipse", { cx: x, cy: y, rx: 2.4, ry: 1.7, fill: c, opacity: 0.85, transform: `rotate(35 ${x} ${y})` }, pais));
     const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);   // Will's striped sweater (bsKit asks for this id)
     sv("rect", { width: 16, height: 16, fill: "#d8c9b0" }, plaid); sv("rect", { y: 0, width: 16, height: 1.1, fill: "#8a2c44" }, plaid); sv("rect", { y: 2.1, width: 16, height: 3, fill: "#2b3862" }, plaid); sv("rect", { y: 5.9, width: 16, height: 1, fill: "#8a2c44" }, plaid);
-    window.__ao3WillClothes.style(plaid);
+    if(!ctx.preview)window.__ao3WillClothes.style(plaid);
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit); sv("path", { d: "M4 6 h3 M20 20 h3 M9 22 h2 M22 5 h2", stroke: "#8a4050", "stroke-width": 0.6, opacity: 0.6 }, knit);
@@ -27417,7 +27821,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     // ── the chandelier: a brass baluster, six curved arms, six white pleated shades, every bulb lit ──
     const CZ = 1.75, CH = 2.0;
-    { const cp = P(0, CH + 0.1, CZ);
+    const morning=!!ctx.world.dnBreakfast && Date.now()-ctx.world.dnBreakfast<180000;
+    ctx.world.dnBreakfast=0;
+    if(!(mine && (morning || visit==="breakfast"))){ const cp = P(0, CH + 0.1, CZ);
       C(cp[0], cp[1], 170, "url(#dn-glow)", { opacity: 0.85 });
       ring3(0, CEIL, CZ, 0.4, 0.4, "#e2d0a6"); ring3(0, CEIL - 0.002, CZ, 0.28, 0.28, "none", { stroke: "#b09a6a", "stroke-width": 0.9 }); ring3(0, CEIL - 0.003, CZ, 0.16, 0.16, "#f0e2bc");
       path3([[0, CEIL, CZ], [0, CH + 0.42, CZ]], "#a07c34", 0.014);                                                              // the chain
@@ -27497,7 +27903,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       ? ["The dining room, in the dark: the chandelier is off and the table is just a shape. Everyone is asleep " + hkSleep.up() + ".", "Nobody here. The hutch glints faintly, and the good china keeps its secrets. Everyone is asleep " + hkSleep.up() + "."]
       : ["Nobody at the table. Two chairs are pulled in at the far end, and the syrup jug is suspiciously low.", "An empty dining room. The chandelier tinkles once, as if somebody just walked out.", "Breakfast is laid out for nobody. A napkin has been folded into a very sad boat."];
     let nEmpty = 0;
-    const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(DN_KEY, String(mi)); } catch {} say(DN_MOMENTS[mi].intro || "In the dining room: Will and Mike at the far end of the table, with the whole breakfast to themselves."); tid = setTimeout(step, reduce ? 300 : 1100); };
+    const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { ctx.storage.setItem(DN_KEY, String(mi)); } catch {} say(DN_MOMENTS[mi].intro || "In the dining room: Will and Mike at the far end of the table, with the whole breakfast to themselves."); tid = setTimeout(step, reduce ? 300 : 1100); };
     const another = () => {
       if(empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; }
       const n=Math.floor(Math.random()*(NR-1)); play(n>=mi?n+1:n);
@@ -27505,7 +27911,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const next = () => { if(playing) step(); else another(); };
     sh.onClose = () => { clearTimeout(tid); hideBubble(); if (voice) voice.stop(); };
     let first = Math.floor(Math.random() * NR);
-    try { const last = parseInt(localStorage.getItem(DN_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < NR) first = (last + 1 + Math.floor(Math.random() * (NR - 1))) % NR; } catch {}
+    try { const last = parseInt(ctx.storage.getItem(DN_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < NR) first = (last + 1 + Math.floor(Math.random() * (NR - 1))) % NR; } catch {}
     // what you can tap
     const SAY = {
       chandelier: ["Six white pleated shades on a brass frame. It is always on at breakfast, whatever the sun is doing.", "The chandelier tinkles whenever somebody crosses the floor upstairs."],
@@ -27514,7 +27920,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const cnt = {}; const tapSay = k => () => { cnt[k] = (cnt[k] || 0) + 1; say(SAY[k][(cnt[k] - 1) % SAY[k].length]); };
     const hitG = G();
     const hit = (x, y, w, h, label, fn) => { const r = sv("rect", { x, y, width: w, height: h, fill: "transparent" }, hitG); r.style.cursor = "pointer"; r.setAttribute("role", "button"); r.setAttribute("aria-label", label); r.addEventListener("click", fn); };
-    hit(110, 66, 140, 84, "The chandelier", tapSay("chandelier"));
+    if(!(mine && (morning || visit==="breakfast")))hit(110, 66, 140, 84, "The chandelier", tapSay("chandelier"));
     hit(96, 300, 168, 150, "The table", tapSay("table"));
     if (mine) { hit(FIG.a.cx - 16, FIG.a.sy - 38, 32, 62, "Will", next); hit(FIG.b.cx - 16, FIG.b.sy - 38, 32, 62, "Mike", next); }
 
@@ -27522,8 +27928,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     { const cp = P(0, 0.9, CZ); A("ellipse", { cx: cp[0], cy: cp[1], rx: 200, ry: 170, fill: "url(#dn-glow2)", opacity: 0.32, "pointer-events": "none" }); }
     A("rect", { x: 0, y: 0, width: W, height: H, fill: "url(#dn-vig)", "pointer-events": "none" });
 
-    const morning=!!ctx.world.dnBreakfast && Date.now()-ctx.world.dnBreakfast<180000;
-    ctx.world.dnBreakfast=0;
     if(!empty && (morning || visit==="breakfast")) {
       return ctx.lib["morning-table"].show(sh,svg,false,morning);
     }
@@ -28839,7 +29243,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const { box, sub, field, caption, pill, close, later } = sh;
     sub.textContent = "the byers’ · lamp on";
     const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const asleep = hkSleep.get(), away = !asleep && !hkWhere.here("byerskitchen"), empty = asleep || away;      // asleep or elsewhere: the table is empty
+    const asleep = hkSleep.get(), away = !ctx.preview && !asleep && !hkWhere.here("byerskitchen"), empty = asleep || away;      // asleep or elsewhere: the table is empty
     const say = t => { caption.textContent = t; };
     let leaving = false, tid = 0;
     say("The Byers’ kitchen. The lamp over the table is on.");
@@ -28885,7 +29289,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     rad("ky-lamp", [["0%", "#fff", 1], ["50%", "#fff2c0", 0.8], ["100%", "#ffd070", 0]]);
     const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);   // Will's striped sweater (bsKit asks for this id)
     sv("rect", { width: 16, height: 16, fill: "#d8c9b0" }, plaid); sv("rect", { y: 0, width: 16, height: 1.1, fill: "#8a2c44" }, plaid); sv("rect", { y: 2.1, width: 16, height: 3, fill: "#2b3862" }, plaid); sv("rect", { y: 5.9, width: 16, height: 1, fill: "#8a2c44" }, plaid);
-    window.__ao3WillClothes.style(plaid);
+    if(!ctx.preview)window.__ao3WillClothes.style(plaid);
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit);
@@ -29234,7 +29638,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const ASLEEP_SAY = ["The kitchen is quiet, the lamp on low. Will and Mike are fast asleep " + (hkSleep.at() === "wills" ? "down the hall" : "across town") + ".", "Nobody is up. The chairs are tucked in, and the house is holding its breath."];
     const NOBODY = asleep ? ASLEEP_SAY : AWAY_SAY;
     let nEmpty = 0;
-    const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(BK_KEY, String(mi)); } catch {} say(BK_MOMENTS[mi].intro || "The Byers’ kitchen: Will and Mike at the round table, with the whole house to themselves."); tid = setTimeout(step, reduce ? 300 : 1100); };
+    const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { ctx.storage.setItem(BK_KEY, String(mi)); } catch {} say(BK_MOMENTS[mi].intro || "The Byers’ kitchen: Will and Mike at the round table, with the whole house to themselves."); tid = setTimeout(step, reduce ? 300 : 1100); };
     const another = () => {
       if(empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; }
       const n=Math.floor(Math.random()*(NR-1)); play(n>=mi?n+1:n);
@@ -29242,7 +29646,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const next = () => { if(playing) step(); else another(); };
     sh.onClose = () => { clearTimeout(tid); hideBubble(); if (voice) voice.stop(); };
     let first = Math.floor(Math.random() * NR);
-    try { const last = parseInt(localStorage.getItem(BK_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < NR) first = (last + 1 + Math.floor(Math.random() * (NR - 1))) % NR; } catch {}
+    try { const last = parseInt(ctx.storage.getItem(BK_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < NR) first = (last + 1 + Math.floor(Math.random() * (NR - 1))) % NR; } catch {}
 
     // ── what you can tap ──
     const SAY = {
@@ -35349,33 +35753,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   const names={hall:"Main hall",classroom:"Room 104",dining:"Cafeteria"};
   const lunch=11*60+30,backToClass=12*60+30;
   const memory=new Map();
-  const read=k=>{try{return localStorage.getItem(k)??memory.get(k);}catch{return memory.get(k);}};
-  const save=(k,v)=>{memory.set(k,v);try{localStorage.setItem(k,v);}catch{}};
+  const read=k=>{try{return ctx.storage.getItem(k)??memory.get(k);}catch{return memory.get(k);}};
+  const save=(k,v)=>{memory.set(k,v);try{ctx.storage.setItem(k,v);}catch{}};
   const arrivalKey="ao3-hh-arrival-date";
-  let current=null,previewDate="";
-  // A preview never changes attendance or uses up the real morning scene.
-  const preview=()=>!!window.__ao3HhPreview&&!hkSchool.on();
+  let current=null;
   const where=()=>{
-    const n=hkPrague(),demo=preview();
-    if(!demo&&(!hkSchool.on()||hkSleep.get()))return null;
+    if(ctx.preview)return current?.room || "hall";
+    const n=hkPrague();
+    if(!hkSchool.on()||hkSleep.get())return null;
     if(n.min>=lunch&&n.min<backToClass)return "dining";
-    if(!demo&&n.min>=backToClass)return "classroom";
-    if(current?.arrival===n.date&&current.demo===demo)return "hall";
-    return (demo?previewDate:read(arrivalKey))===n.date?"classroom":"hall";
+    if(n.min>=backToClass)return "classroom";
+    if(current?.arrival===n.date)return "hall";
+    return read(arrivalKey)===n.date?"classroom":"hall";
   };
   const open=room=>ctx.world[routes[room]]();
   const follow=()=>open(where()||"hall");
   function enter(sh,room){
-    // Close any earlier school view even if a shortcut opened this one directly.
     if(current)current.sh.close();
-    const location=where(),demo=preview(),empty=location!==room;
-    const visit={sh,room,demo,location,empty,asleep:!demo&&hkSleep.get()};
+    if(ctx.preview)ctx.preview.clock.min={hall:480,classroom:555,dining:705}[room];
+    const location=ctx.preview?room:where(),empty=location!==room;
+    const visit={sh,room,location,empty,asleep:!ctx.preview&&hkSleep.get()};
     current=visit;
-    if(!empty&&room==="hall"){
-      // Claim this one scene on entry. Leaving early or reloading counts as skipping it.
+    if(!ctx.preview&&!empty&&room==="hall"){
       visit.arrival=hkPrague().date;
-      if(demo)previewDate=visit.arrival;
-      else save(arrivalKey,visit.arrival);
+      save(arrivalKey,visit.arrival);
     }
     sh.back.addEventListener("ao3-hk-closed",()=>{if(current===visit)current=null;},{once:true});
     return visit;
@@ -35423,9 +35824,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       bell();
       sh.later(watch,60050-Date.now()%60000);
     };
-    document.addEventListener("visibilitychange",bell);
-    window.addEventListener("focus",bell);
-    window.addEventListener("storage",bell);
+    if(!ctx.preview){
+      document.addEventListener("visibilitychange",bell);
+      window.addEventListener("focus",bell);
+      window.addEventListener("storage",bell);
+    }
     sh.back.addEventListener("ao3-hk-closed",()=>{
       document.removeEventListener("visibilitychange",bell);
       window.removeEventListener("focus",bell);
@@ -35433,7 +35836,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       modal?.dismiss(false);
     },{once:true});
     showTime();
-    sh.later(watch,0);
+    if(!ctx.preview)sh.later(watch,0);
     const find=()=>{
       if(leaving)return;
       if(where())navigate(follow);
@@ -35508,6 +35911,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       pill(label,title,fn);
       if(box)hit(box,title,fn);
     };
+    if(ctx.preview&&room==="classroom")pill("Cafeteria","Preview lunchtime",()=>navigate(()=>open("dining")));
+    if(ctx.preview&&room==="dining")pill("Room 104","Preview class",()=>navigate(()=>open("classroom")));
     if(empty)pill("🔍 find them","Go to Will and Mike’s current location",find);
     if(room==="hall"){
       const stickerKey="ao3-hh-locker-sticker",icons=["★","☾","♥"],colors=["#ffdb75","#c6d6ff","#ffacac"];
@@ -36202,7 +36607,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       entering=true;
       bfFade(sh,opts.arrival?day.follow:openHawkinsHighHall);
     };
-    if(day.where()&&!opts.arrival)pill("🔍 find them","Go straight to Will and Mike",()=>{if(!entering){entering=true;bfFade(sh,day.follow);}});
+    if(!ctx.preview&&day.where()&&!opts.arrival)pill("🔍 find them","Go straight to Will and Mike",()=>{if(!entering){entering=true;bfFade(sh,day.follow);}});
     // The main door always lets a visitor explore the hall.
     {
       const hit = R(146, 322, 68, 46, "transparent", { "pointer-events": "all" });
@@ -36211,7 +36616,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
 
     field.appendChild(svg);
-    pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
+    if(ctx.preview)pill("🍳 Breakfast","Return to breakfast in this preview",()=>{close();ctx.preview.breakfast();});
+    else pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
     applyTime(true);
     paintWeather();
 
@@ -36460,7 +36866,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     rad("hhh-spill", [[0, "#ffe6a8", 0.55], [1, "#ffe6a8", 0]]);
     const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);   // Will's striped sweater (bsKit asks for this id)
     sv("rect", { width: 16, height: 16, fill: "#d8c9b0" }, plaid); sv("rect", { y: 0, width: 16, height: 1.1, fill: "#8a2c44" }, plaid); sv("rect", { y: 2.1, width: 16, height: 3, fill: "#2b3862" }, plaid); sv("rect", { y: 5.9, width: 16, height: 1, fill: "#8a2c44" }, plaid);
-    window.__ao3WillClothes.style(plaid);
+    if(!ctx.preview)window.__ao3WillClothes.style(plaid);
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit);
@@ -36733,7 +37139,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(empty||leaving||departing)return;
       departing=true;clearTimeout(tid);hideBubble();
       say("The bell rings. Mike holds the door to Room 104 for Will.");
-      tid=setTimeout(()=>controls.navigate(day.follow),reduce?450:1550);
+      tid=setTimeout(()=>controls.navigate(ctx.preview?openHawkinsHighClassroom:day.follow),reduce?450:1550);
     };
     const next=()=>{
       if(empty||departing||leaving)return;
@@ -36748,13 +37154,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const play=i=>{
       mi=i;
       KEYS.forEach(k=>{PS[k]={...HH_BASE[k]};drawFig(k,PS[k]);});
-      try{localStorage.setItem(HH_KEY,String(i));}catch{}
+      try{ctx.storage.setItem(HH_KEY,String(i));}catch{}
       say("One last stop at the lockers before class.");
       tid=setTimeout(next,reduce?300:1000);
     };
     sh.onClose = () => { leaving=true; clearTimeout(tid); hideBubble(); };
     let first = Math.floor(Math.random() * HH_MOMENTS.length);
-    try { const last = parseInt(localStorage.getItem(HH_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < HH_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (HH_MOMENTS.length - 1))) % HH_MOMENTS.length; } catch {}
+    try { const last = parseInt(ctx.storage.getItem(HH_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < HH_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (HH_MOMENTS.length - 1))) % HH_MOMENTS.length; } catch {}
     if (empty) [bodyL, armL, heartsG].forEach(n => n.setAttribute("display", "none"));
 
     // ── a yellow wet-floor sign near you ──
@@ -36776,7 +37182,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       pause:()=>clearTimeout(tid),
       resume:()=>{
         if(empty){say(controls.hint());return;}
-        tid=setTimeout(departing?()=>controls.navigate(day.follow):next,departing?500:2500);
+        tid=setTimeout(departing?()=>controls.navigate(ctx.preview?openHawkinsHighClassroom:day.follow):next,departing?500:2500);
       }
     });
     // classroom door 104, the first one on the left wall, leads into the classroom: an invisible tap area over it (added last)
@@ -36805,7 +37211,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     pill("Room 104","Enter the classroom",()=>controls.navigate(openHawkinsHighClassroom));
     pill("Cafeteria","Enter the cafeteria",()=>controls.navigate(openHawkinsHighDining));
     pill("\u{1F3EB} outside", "Back out through the front doors", () => { close(); openHawkinsHigh(); });
-    pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
+    if(ctx.preview)pill("🍳 Breakfast","Return to breakfast in this preview",()=>{close();ctx.preview.breakfast();});
+    else pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { close(); openHawkins(); });
     document.body.appendChild(sh.back);
     if(empty)say(controls.hint());
     else play(first);
@@ -36976,7 +37383,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const DESK = "#d9c598", DESK_E = "#a8905e", METAL = "#7f8892", CHAIR = "#d08a42", CHAIR_D = "#a96a2c";
     const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);   // Will's striped sweater (bsKit asks for this id)
     sv("rect", { width: 16, height: 16, fill: "#d8c9b0" }, plaid); sv("rect", { y: 0, width: 16, height: 1.1, fill: "#8a2c44" }, plaid); sv("rect", { y: 2.1, width: 16, height: 3, fill: "#2b3862" }, plaid); sv("rect", { y: 5.9, width: 16, height: 1, fill: "#8a2c44" }, plaid);
-    window.__ao3WillClothes.style(plaid);
+    if(!ctx.preview)window.__ao3WillClothes.style(plaid);
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);   // Mike's chunky patterned sweater
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit);
@@ -37321,7 +37728,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if (who === "n") { hideBubble(); say(text); } else speak(who, text);
       tid = setTimeout(step, readTime(text));
     };
-    const play = (i,beats=null) => { activityBeats=beats?{beats}:null; if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); if(beats){step();return;} try { localStorage.setItem(HC_KEY, String(mi)); } catch {} say("The classroom: Will and Mike in the second row, pencils out."); tid = setTimeout(step, reduce ? 300 : 1100); };
+    const play = (i,beats=null) => { activityBeats=beats?{beats}:null; if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); if(beats){step();return;} try { ctx.storage.setItem(HC_KEY, String(mi)); } catch {} say("The classroom: Will and Mike in the second row, pencils out."); tid = setTimeout(step, reduce ? 300 : 1100); };
     const NOBODY = asleep
       ? ["The classroom. Nobody here: Will and Mike are fast asleep " + hkSleep.up() + ".", "Chairs pushed in, chalk dust in the light. Both boys are asleep."]
       : ["A classroom. Chalk dust in the light, chairs pushed in, nobody here.", "An empty classroom. One of the tubes buzzes, and nobody minds."];
@@ -37333,7 +37740,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const next = () => { if (empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; } if (playing) step(); else another(); };
     sh.onClose = () => { leaving=true; clearTimeout(tid); hideBubble(); };
     let first = Math.floor(Math.random() * HC_MOMENTS.length);
-    try { const last = parseInt(localStorage.getItem(HC_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < HC_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (HC_MOMENTS.length - 1))) % HC_MOMENTS.length; } catch {}
+    try { const last = parseInt(ctx.storage.getItem(HC_KEY), 10); if (Number.isFinite(last) && last >= 0 && last < HC_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (HC_MOMENTS.length - 1))) % HC_MOMENTS.length; } catch {}
     if (empty) { seatG.setAttribute("display", "none"); heartsG.setAttribute("display", "none"); }
 
     // Will and Mike: tap either for the next line (invisible areas added last)
@@ -37352,7 +37759,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       story:beats=>play(mi,beats)
     });
     pill("\u{1F6AA} hallway", "Back out to the hallway", () => { leaving = true; close(); openHawkinsHighHall(); });
-    pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { leaving = true; close(); world.openHawkins(); });
+    if(ctx.preview)pill("🍳 Breakfast","Return to breakfast in this preview",()=>{close();ctx.preview.breakfast();});
+    else pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { leaving = true; close(); world.openHawkins(); });
     document.body.appendChild(sh.back);
     if(empty)say(controls.hint());
     else play(first);
@@ -37725,7 +38133,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // ── Will and Mike at their table, up front ──
     const plaid = sv("pattern", { id: "bs-plaid", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);
     sv("rect", { width: 16, height: 16, fill: "#d8c9b0" }, plaid); sv("rect", { y: 0, width: 16, height: 1.1, fill: "#8a2c44" }, plaid); sv("rect", { y: 2.1, width: 16, height: 3, fill: "#2b3862" }, plaid); sv("rect", { y: 5.9, width: 16, height: 1, fill: "#8a2c44" }, plaid);
-    window.__ao3WillClothes.style(plaid);
+    if(!ctx.preview)window.__ao3WillClothes.style(plaid);
     const knit = sv("pattern", { id: "bs-knit", width: 30, height: 30, patternUnits: "userSpaceOnUse" }, defs);
     sv("rect", { width: 30, height: 30, fill: "#272d41" }, knit); sv("rect", { x: 2, y: 3, width: 13, height: 10, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 15, width: 11, height: 12, fill: "#6a2c3a" }, knit); sv("rect", { x: 17, y: 2, width: 9, height: 9, fill: "#1c2030" }, knit); sv("rect", { x: 3, y: 18, width: 10, height: 8, fill: "#1c2030" }, knit);
     sv("path", { d: "M0 14.5 H30 M15.5 0 V30", stroke: "#74703f", "stroke-width": 0.7, "stroke-dasharray": "2 1.2", opacity: 0.5 }, knit);
@@ -37761,6 +38169,38 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       clear(foodL);
       KEYS.forEach(k => {
         const x = TRAY[k], f = FOOD[k], y = TOPY + 3, E = (tag, a) => sv(tag, a, foodL);
+        if(f.packed){
+          const box=f.packed, paint=k==="a"?"#24716c":"#9f393d", dark=k==="a"?"#173f43":"#622130";
+          const tin=E("g",{transform:`translate(${x} ${y})`,"data-lunch":box.join(", ")});
+          const add=(tag,attrs)=>sv(tag,attrs,tin);
+          const rec=(x,y,width,height,fill,rx=1)=>add("rect",{x,y,width,height,fill,rx});
+          const dot=(cx,cy,r,fill)=>add("circle",{cx,cy,r,fill});
+          const shape=(d,fill)=>add("path",{d,fill});
+          rec(-26,-13,52,21,dark,4);rec(-26,-14,52,19,paint,4);rec(-24,-12,48,15,"#f7ddae",3);
+          rec(-4,4,8,3,"#f6d990");
+          const hues={Lettuce:"#82a546",Tomato:"#c95037",Cheese:"#ffba34",Ham:"#de8273"};
+          const layers=box.filter(k=>hues[k]);
+          for(const u of [-21,-8]){
+            rec(u,0,13,2,"#b9713b");
+            layers.forEach((v,j)=>rec(u,-1.2*j-1,13,1.3,hues[v]));
+            const h=-layers.length*1.2;
+            shape(`M${u} ${h}l6 -8 7 8Z`,"#ac5b2a");
+            shape(`M${u+.7} ${h-.5}l5.5 -6 5.5 6Z`,"#fff1c4");
+          }
+          if(box.includes("Apple")){
+            dot(10,-6,4.6,"#c93631");dot(8,-7,1.5,"#f77954");shape("M10 -10Q10 -15 15 -13Q14 -10 10 -10","#46753a");
+          }
+          if(box.includes("Cookie")){
+            dot(18,-2,4.6,"#b17535");dot(18,-3,4.3,"#e8ad61");
+            for(const [u,v] of [[16,-5],[20,-4],[17,-1]])dot(u,v,.85,"#632d23");
+          }
+          if(box.includes("Carrots"))for(let j=0;j<3;j++)rec(14+j,-12+j*2,7,1.8,"#ec7428");
+          if(box.includes("Note")){
+            rec(-25,-15,11,8,"#fffcdd");
+            shape("M-20 -9C-26 -13 -21 -15 -20 -12C-18 -15 -14 -13 -20 -9","#b63543");
+          }
+          return;
+        }
         E("path", { d: `M${x - 25} ${y - 7} H${x + 25} L${x + 29} ${y + 9} H${x - 29} Z`, fill: k === "a" ? "#3c6e9a" : "#c8503c", stroke: "#2a2630", "stroke-width": 0.6 });
         E("path", { d: `M${x - 18} ${y + 1} q8 -11 16 0 z`, fill: "#d99a4a" }); E("rect", { x: x - 19, y: y + 1, width: 18, height: 2.6, fill: "#8a3a24" }); E("rect", { x: x - 18, y: y + 3.4, width: 16, height: 2.4, rx: 1, fill: "#c8853c" });
         for (let n = 0; n < f.tots; n++) E("rect", { x: x + 1 + (n % 3) * 5.6, y: y + 2 - Math.floor(n / 3) * 4.4, width: 5, height: 4, rx: 1.6, fill: "#d8a042", stroke: "#9a6a22", "stroke-width": 0.5 });
@@ -37838,7 +38278,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble();
       FOOD = { a: Object.assign({}, FOOD0.a), b: Object.assign({}, FOOD0.b) }; ON = []; drawFood();
       KEYS.forEach(k => { PS[k] = Object.assign({}, BASE[k]); drawFig(k); });
-      if(beats){step();return;} try { localStorage.setItem(HD_KEY, String(mi)); } catch {}
+      if(beats){step();return;} try { ctx.storage.setItem(HD_KEY, String(mi)); } catch {}
       say("Lunch. Will and Mike have the table up front to themselves.");
       tid = setTimeout(step, reduce ? 300 : 1100);
     };
@@ -37859,18 +38299,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     field.appendChild(svg); field.appendChild(ov);
     if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); }
+    if(!empty){
+      const homeLunch=ctx.lib["morning-table"], boxes=homeLunch.readLunch();
+      if(boxes)pill("🥪 Lunchboxes","Open the lunches packed this morning",()=>{
+        if(!leaving)play(mi,homeLunch.lunchLines(boxes));
+      });
+    }
     const controls=day.mount(visit,{A,say,drawClock,
       pause:()=>clearTimeout(tid),
       resume:()=>{if(empty)say(controls.hint());else tid=setTimeout(playing?step:another,playing?2600:6000);},
       story:beats=>play(mi,beats)
     });
     pill("\u{1F6AA} hallway", "Back out to the hallway", () => { close(); openHawkinsHighHall(); });
-    pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { close(); world.openHawkins(); });
+    if(ctx.preview)pill("🍳 Breakfast","Return to breakfast in this preview",()=>{close();ctx.preview.breakfast();});
+    else pill("\u{1F5FA}\uFE0F map", "Back to the map of Hawkins", () => { close(); world.openHawkins(); });
     document.body.appendChild(sh.back);
     if(empty)say(controls.hint());
     else {
       let first = Math.floor(Math.random() * HD_MOMENTS.length);
-      try { const last = parseInt(localStorage.getItem(HD_KEY), 10); if (last >= 0 && last < HD_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (HD_MOMENTS.length - 1))) % HD_MOMENTS.length; } catch {}
+      try { const last = parseInt(ctx.storage.getItem(HD_KEY), 10); if (last >= 0 && last < HD_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (HD_MOMENTS.length - 1))) % HD_MOMENTS.length; } catch {}
       play(first);
     }
   }
@@ -45001,7 +45448,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     };
     sh.later(finish, reduce ? 3000 : RIDE_MS);
     pill("\u23ED skip", "Skip the ride", finish);
-    pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { over = true; close(); openHawkins(); });
+    if(ctx.preview)pill("🍳 Breakfast","Return to breakfast in this preview",()=>{close();ctx.preview.breakfast();});
+    else pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { over = true; close(); openHawkins(); });
     sh.onClose = () => { over = true; cancelAnimationFrame(raf); };
     document.body.appendChild(sh.back);
   }
@@ -45030,7 +45478,26 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 //   ctx.lib     the shared lib/ modules, started the first time something asks for them
 //   ctx.world   the router: every scene's opener. The scenes open each other, so a scene must look an opener up when it is
 //               called (world.openChapel()), never when it starts.
-window.__ao3WorldInit = function (core) {
+window.__ao3OpenSchoolPreview = function () {
+  if (document.getElementById("ao3-school-preview")) return;
+  const values = new Map();
+  const preview = {
+    storage: {
+      getItem: key => values.get(key) ?? null,
+      setItem: (key,value) => values.set(key,String(value)),
+      removeItem: key => values.delete(key)
+    },
+    clock: {date:"1986-09-08", month:8, min:435},
+    note: Math.floor(Math.random()*31), byers:false, active:null,
+    finish(){
+      values.clear();
+      this.audio?.close?.().catch?.(()=>{});
+      this.audio=null;
+    }
+  };
+  return window.__ao3WorldInit({},preview);
+};
+window.__ao3WorldInit = function (core, preview) {
   'use strict';
   const mods = window.__ao3WorldModules || {};
 
@@ -45041,7 +45508,13 @@ window.__ao3WorldInit = function (core) {
   // ── the router ──
   const world = {};
   const libs = {}, starting = {};
-  const ctx = { core, shared, world, lib: {} };
+  // Defer access to browser storage until a live scene actually needs it.
+  const storage=preview?.storage || {
+    getItem:key=>localStorage.getItem(key),
+    setItem:(key,value)=>localStorage.setItem(key,value),
+    removeItem:key=>localStorage.removeItem(key)
+  };
+  const ctx = { core, shared, world, lib: {}, preview, storage };
   const start = key => {
     try { return mods[key](ctx); }
     catch (e) { e.message = "world: could not start " + key + ": " + e.message; throw e; }
@@ -45057,6 +45530,21 @@ window.__ao3WorldInit = function (core) {
       return libs[name];
     } });
   });
+  if(preview){
+    // No dashboard helpers, live environment, map or ordinary house routes.
+    for(const key of ["wheelers-dining","byers-kitchen","bike-ride","hawkins-high",
+      "hawkins-high-hall","hawkins-high-classroom","hawkins-high-dining"]){
+      Object.assign(world,start(key));
+    }
+    preview.breakfast=(by=preview.byers)=>{
+      preview.byers=by;
+      preview.clock.min=435;
+      (by?world.openByersKitchen:world.openWheelersDining)("breakfast");
+    };
+    try { preview.breakfast(); }
+    catch(err){preview.active?.close();throw err;}
+    return;
+  }
   Object.keys(mods).filter(k => k.indexOf("lib/") !== 0).forEach(k => Object.assign(world, start(k)));
 
   // ── 🪟 STAINED GLASS ──

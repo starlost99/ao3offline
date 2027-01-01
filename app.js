@@ -2498,24 +2498,27 @@ try {
   // doesn't wait for it. `keepsakes.openX()` is what every button in the app calls.
   const WORLD_NAMES = ["openHawkinsHighHall","openGraveyard","openGraveyardGrounds","openCelebration","openConstellation","openAquarium","openBookshelf","openGarden","openStainedGlass","openHollowbrook","openChapel","openWheelers","openSoftLanding","openHome","openTonight","openWillReady"];
   const WORLD_URL = (document.currentScript && document.currentScript.src) ? new URL("world.js", document.currentScript.src).href : "world.js";
-  let worldPromise = null;
+  // Loading the scene definitions is separate from starting live Hawkins.
+  // A preview can be the very first scene opened on the dashboard.
+  let scriptPromise=null, worldPromise=null;
+  function loadWorldCode() {
+    if (window.__ao3WorldInit) return Promise.resolve();
+    if (!scriptPromise) {
+      scriptPromise=new Promise((resolve,reject)=>{
+        const s=document.createElement("script");
+        s.src=WORLD_URL;
+        s.onload=()=>resolve();
+        s.onerror=()=>reject(new Error("world.js could not be loaded"));
+        document.head.appendChild(s);
+      }).catch(err=>{scriptPromise=null;throw err;});
+    }
+    return scriptPromise;
+  }
   function loadWorld() {
-    if (worldPromise) return worldPromise;
-    worldPromise = new Promise((resolve, reject) => {
-      const done = () => {
-        try {
-          // Everything world.js borrows from the tracker, handed over explicitly.
-          resolve(window.__ao3WorldInit({ READ_LOG_KEY, wordsToReadMinutes, formatReadTime, readChapterFor, getTracked, setManualAbandoned, nvEnsureCss, daysSince, fmtWords, isWip, renderDashboard, gyStore, ccStore, GY2_KEY, CC_KEY, GY_FLOWERS_KEY }));
-        } catch (err) { reject(err); }
-      };
-      if (window.__ao3WorldInit) return done();
-      const s = document.createElement("script");
-      s.src = WORLD_URL;
-      s.onload = done;
-      s.onerror = () => reject(new Error("world.js could not be loaded"));
-      document.head.appendChild(s);
-    });
-    worldPromise.catch(() => { worldPromise = null; });   // let a later tap try again
+    if (!worldPromise) {
+      worldPromise=loadWorldCode().then(()=>window.__ao3WorldInit({ READ_LOG_KEY, wordsToReadMinutes, formatReadTime, readChapterFor, getTracked, setManualAbandoned, nvEnsureCss, daysSince, fmtWords, isWip, renderDashboard, gyStore, ccStore, GY2_KEY, CC_KEY, GY_FLOWERS_KEY }))
+        .catch(err=>{worldPromise=null;throw err;});
+    }
     return worldPromise;
   }
   function keepsakeToast(msg) {
@@ -2531,6 +2534,10 @@ try {
       console.error("[AO3 keepsakes]", err);
       keepsakeToast("Couldn\u2019t open that \u2014 the keepsakes need a connection the first time.");
     });
+  });
+  keepsakes.openSchoolPreview = () => loadWorldCode().then(() => window.__ao3OpenSchoolPreview()).catch(err=>{
+    console.error("[School preview]",err);
+    keepsakeToast("Couldn’t open School preview. Refresh to load the latest world.js.");
   });
   window.__ao3Extras = keepsakes;   // the app's Keepsakes menu and Grounds button call these
 
@@ -25376,19 +25383,14 @@ try {
     homeLi.appendChild(homeNavBtn);
     wheelersLi.after(homeLi);
 
-    // TEMPORARY: look at the Hawkins High scenes outside school hours (delete this block, and the __ao3HhPreview checks in world.js, when done)
+    // Each visit starts with a fresh breakfast and ends on close.
     const schoolPreviewLi = document.createElement("li");
     const schoolPreviewBtn = document.createElement("a");
     schoolPreviewBtn.textContent = "School preview";
     schoolPreviewBtn.href = "javascript:void(0)";
     schoolPreviewBtn.style.cursor = "pointer";
-    schoolPreviewBtn.onclick = () => {
-      if (!window.__ao3Extras) return;
-      window.__ao3HhPreview = true;                       // Will and Mike are "at school" until you leave the building
-      window.__ao3Extras.openHawkinsHighHall().then(() => {
-        const watch = setInterval(() => { if (!document.querySelector('[id^="ao3-hawkins-high"]')) { window.__ao3HhPreview = false; clearInterval(watch); } }, 500);
-      });
-    };
+    schoolPreviewBtn.title = "Try breakfast and a school day without saving anything";
+    schoolPreviewBtn.onclick = () => window.__ao3Extras?.openSchoolPreview();
     schoolPreviewLi.appendChild(schoolPreviewBtn);
     homeLi.after(schoolPreviewLi);
 
