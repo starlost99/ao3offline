@@ -19239,10 +19239,11 @@ try {
     return 1;
   }
 
-  // Tallies every logged feeding by food and returns the one with the
-  // highest average reaction tier, once there's enough history to make
-  // that meaningful. Ties go to whichever food was fed more often, then
-  // whichever was fed first.
+  // Tallies every logged feeding by food and returns the best-scoring one,
+  // once there's enough history. Each food's average is blended with a few
+  // "average" reactions, so one lucky feeding can't outrank a food that has
+  // gone down well repeatedly. Ties go to whichever food was fed more often,
+  // then whichever was fed most recently.
   function getFavoriteFood() {
     const log = getFeedLog();
     if (log.length < FAVORITE_FOOD_MIN_FEEDINGS) return null;
@@ -19250,23 +19251,24 @@ try {
     const byFood = {};
     log.forEach(e => {
       if (!COMPANION_FOODS[e.foodIndex] || !COMPANION_FOOD_REACTIONS[e.reactionIndex]) return;
-      if (!byFood[e.foodIndex]) byFood[e.foodIndex] = { count: 0, scoreSum: 0, firstDate: e.date };
+      if (!byFood[e.foodIndex]) byFood[e.foodIndex] = { count: 0, scoreSum: 0, lastDate: e.date };
       const bucket = byFood[e.foodIndex];
       bucket.count++;
       bucket.scoreSum += reactionTierScore(e.reactionIndex);
-      if (e.date < bucket.firstDate) bucket.firstDate = e.date;
+      if (e.date > bucket.lastDate) bucket.lastDate = e.date;
     });
 
     let best = null;
     Object.keys(byFood).forEach(idxStr => {
       const idx = Number(idxStr);
       const b = byFood[idx];
-      const avg = b.scoreSum / b.count;
-      const candidate = { foodIndex: idx, avg, count: b.count, firstDate: b.firstDate };
+      // 2.65 is the average tier across all 40 reactions; 3 is its weight.
+      const avg = (b.scoreSum + 2.65 * 3) / (b.count + 3);
+      const candidate = { foodIndex: idx, avg, count: b.count, lastDate: b.lastDate };
       if (!best
           || candidate.avg > best.avg
           || (candidate.avg === best.avg && candidate.count > best.count)
-          || (candidate.avg === best.avg && candidate.count === best.count && candidate.firstDate < best.firstDate)) {
+          || (candidate.avg === best.avg && candidate.count === best.count && candidate.lastDate > best.lastDate)) {
         best = candidate;
       }
     });
