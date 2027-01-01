@@ -26568,35 +26568,326 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   };
   // One pair of lunches for this Prague date, shared by both homes and school.
   const lunchKey="ao3-hawkins-lunch-v1";
-  const fillings=["Cheese","Lettuce","Ham","Tomato"];
-  const items=[...fillings,"Apple","Cookie","Carrots","Note"];
+  const fillings=["Cheese","Lettuce","Ham","Tomato","Turkey","Egg","Pickles"];
+  const kinds=["Sandwich","Fruit","Treats","Sides","Note"];
+  const foods=[
+    [...fillings,"Top slice"],
+    ["Apple","Banana","Orange","Grapes","Berries","Pear","Cherries","Melon"],
+    ["Cookie","Brownie","Donut","Muffin","Chocolate","Cupcake","Pie","Pudding"],
+    ["Carrots","Chips","Pretzel","Crackers","Celery","Cucumber","Popcorn","Yogurt"]
+  ];
+  const items=[...fillings,...foods.slice(1).flat(),"Note"];
   const defaults=[["Cheese","Tomato","Apple"],["Ham","Lettuce","Cookie"]];
-  function readLunch(){
+  const names=["Will","Mike"];
+  const ideas={
+    heart:["I saved you a seat. It’s the one next to me.","You’ve got my favorite smile."],
+    dragon:["You owe me one dragon drawing. No deadline.","The dragon says it’s your turn to pick the movie."],
+    bike:["Race you home? I’ll give you a head start.","Take the long way home with me."],
+    star:["You’re going to ace that quiz. I know it.","Meet me outside tonight. I’ll bring the telescope."],
+    tape:["Side B is all yours. Listen after school?","I drew a cover for our tape. Come see it later."],
+    cat:["This cat is guarding your sandwich.","I drew us a cat. You get to name him."]
+  };
+  function readPack(){
     try{
       const data=JSON.parse(ctx.storage.getItem(lunchKey));
-      if(data?.date===hkPrague().date && Array.isArray(data.boxes)&&data.boxes.length===2 &&
-        data.boxes.every(list=>Array.isArray(list)&&list.every(k=>items.includes(k))&&list.some(k=>fillings.includes(k))))return data.boxes;
-    }catch{}
-    return null;
+      if(data?.date!==hkPrague().date || !Array.isArray(data.boxes)||data.boxes.length!==2 ||
+        !data.boxes.every(b=>Array.isArray(b)&&b.length<=11&&b.every(k=>items.includes(k))&&b.some(k=>fillings.includes(k))))return null;
+      const letters=data.boxes.map((b,i)=>{
+        if(!b.includes("Note"))return null;
+        const v=data.letters?.[i], stamp=Object.hasOwn(ideas,v?.stamp)?v.stamp:"heart";
+        return {stamp,text:typeof v?.text==="string"&&v.text.trim()?v.text.slice(0,120):ideas[stamp][i]};
+      });
+      return {boxes:data.boxes,letters};
+    }catch{return null;}
   }
+  const readLunch=()=>readPack()?.boxes||null;
   function lunchLines(boxes){
     const food=list=>fillings.filter(k=>list.includes(k)).join(" & ").toLowerCase();
     const [a,b]=boxes;
-    const note=a.includes("Note")||b.includes("Note");
-    const shared=a.includes("Cookie")!==b.includes("Cookie");
-    return [
-      ["n","Two clasps click open. Will has "+food(a)+", Mike has "+food(b)+".",{food:{a:{packed:a},b:{packed:b}}}],
-      ...(note?[
-        ["w","There’s a heart on the paper.",{a:{mood:"smile",blush:true}}],
-        ["m","I’m keeping that.",{b:{mood:"grin",blush:true},hearts:2}]
-      ]:shared?[
-        [a.includes("Cookie")?"w":"m","Half my cookie?"],
-        ["n","They break it in two and split the crumbs, too.",{hearts:1}]
-      ]:[
-        ["w","Trade a triangle?"],
-        ["m","I was hoping you’d ask.",{b:{mood:"grin"},hearts:1}]
-      ])
-    ];
+    const lines=[["n","Two clasps click open. Will has "+food(a)+", Mike has "+food(b)+".",{food:{a:{packed:a},b:{packed:b}}}]];
+    const describe=k=>({
+      Apple:"an apple",Banana:"a banana",Orange:"an orange",Grapes:"grapes",Berries:"strawberries",
+      Pear:"a pear",Cherries:"cherries",Melon:"a slice of melon",Cookie:"a cookie",Brownie:"a brownie",
+      Donut:"a donut",Muffin:"a blueberry muffin",Chocolate:"a chocolate bar",Cupcake:"a cupcake",
+      Pie:"a slice of pie",Pudding:"chocolate pudding",Pretzel:"a pretzel",Yogurt:"yogurt",Cucumber:"cucumber slices"
+    })[k]||k.toLowerCase();
+    for(const [i,b] of boxes.entries()){
+      const sides=foods.slice(1).map(group=>b.find(k=>group.includes(k))).filter(Boolean).map(describe);
+      if(!sides.length)continue;
+      const last=sides.pop();
+      lines.push(["n",names[i]+" finds "+(sides.length?sides.join(", ")+" and ":"")+last+" tucked beside his sandwich."]);
+    }
+    const letters=boxes.filter(b=>b.includes("Note")).length;
+    if(letters)lines.push(["n",letters===2?"Two little envelopes. One in each box.":"A little envelope peeks out of "+(a.includes("Note")?"Will":"Mike")+"’s box."]);
+    else {
+      const t=boxes.map(b=>b.find(k=>foods[2].includes(k)));
+      if(t[0]||t[1])lines.push([t[0]?"w":"m","Want a bite of my "+(t[0]||t[1]).toLowerCase()+"?"],[t[0]?"m":"w","I was hoping you’d ask.",{hearts:1}]);
+      else lines.push(["w","Trade a triangle?"],["m","I was hoping you’d ask.",{hearts:1}]);
+    }
+    return lines;
+  }
+  function sketch(sv,parent,key,size=48){
+    const s=sv("svg",{width:size,height:size,viewBox:"-35 -35 70 70","aria-hidden":"true"},parent);
+    sv("path",{d:doodles[key],stroke:key==="heart"?"#b13447":"#443d68","stroke-width":2.5,"stroke-linecap":"round","stroke-linejoin":"round",fill:"none"},s);
+    return s;
+  }
+    const doodles={
+      bike:"M-19 13a10 10 0 1 0 .1 0M20 13a10 10 0 1 0 .1 0M-19 23L-6 3H13L0 23H-19M0 23L-9 -4H-15H-5M20 23L11 -7H18",
+      star:"M0 -22L7 -6L25 -6L11 5L15 22L0 12L-15 22L-11 5L-25 -6L-7 -6ZM-6 0v2M6 0v2M-3 6q3 3 6 0",
+      heart:"M0 23C-53 -9 -18 -33 0 -11C18 -33 53 -9 0 23M-29 -17l58 31m-1 -8l1 8 -8 1",
+      dragon:"M-21 -4L-24 -22L-10 -13Q-2 -18 7 -14L18 -23L14 -8Q32 -3 20 9Q10 19 -10 11L-19 21L-24 13L-31 16Z M-9 -7v3M5 -7v3M4 5q6 4 12 -1M27 -4q11 -6 4 -12",
+      tape:"M-29 -17H29V19H-29ZM-23 -10H23V6H-23ZM-10 -2a4 4 0 1 0 -8 0a4 4 0 1 0 8 0M10 -2a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M-18 18l4 -8h28l4 8",
+      boat:"M-28 7H28L17 20H-15ZM-2 5V-25L-25 3ZM3 -20L23 3H3ZM-30 24q6 5 12 0t12 0t12 0t12 0t12 0",
+      dice:"M0 -26L24 -12V13L0 27L-24 13V-12ZM0 27V1L-24 -12M0 1L24 -12M0 -26L-13 9H13ZM-13 9L-24 -12M13 9L24 -12M-13 9L0 27L13 9",
+      crown:"M-25 -14L-12 0L0 -20L12 0L25 -14L19 15H-19ZM-18 9H18M0 -4l4 5 -4 5 -4 -5Z",
+      moon:"M10 -23C-28 -27 -32 28 8 22Q20 20 24 10C-2 22 -13 -14 10 -23ZM19 -21v12M13 -15h12",
+      cat:"M-19 -3L-21 -22L-8 -12Q0 -15 9 -12L22 -22L20 -3C37 31 -38 31 -19 -3ZM-9 -3v4M9 -3v4M-6 7q3 5 6 0q3 5 6 0M-13 6l-16 -3m16 7l-14 3M13 6l16 -3m-16 7l14 3",
+      sun:"M13 0a13 13 0 1 0 -26 0a13 13 0 1 0 26 0M0 -20v-6M0 20v6M20 0h6M-20 0h-6M14 -14l5 -5M14 14l5 5M-14 -14l-5 -5M-14 14l-5 5M-6 2q6 8 12 0",
+      flower:"M0 23V-5M0 20Q-13 21 -20 9Q-3 7 0 20M0 14Q16 15 19 5Q5 3 0 14M0 -19C-13 -34 -19 -11 -10 -10C-22 6 -1 5 0 -4C13 8 22 -9 10 -11C19 -24 3 -30 0 -19ZM4 -12a4 4 0 1 0 -8 0a4 4 0 1 0 8 0"
+    };
+  function foodArt(sv){
+    const paper="#fff4d6",berry="#b43a47",heart="M0 6C-16 -4 -6 -11 0 -5C6 -11 16 -4 0 6Z";
+    const G=(p,transform)=>sv("g",transform?{transform}:{},p);
+    const at=(p,x,y,k=1,a=0)=>G(p,`translate(${x} ${y}) rotate(${a}) scale(${k})`);
+    const R=(p,x,y,width,height,fill,rx=0)=>sv("rect",{x,y,width,height,fill,rx},p);
+    const E=(p,cx,cy,rx,ry,fill,opacity=1)=>sv("ellipse",{cx,cy,rx,ry,fill,opacity},p);
+    const P=(p,d,fill)=>sv("path",{d,fill},p);
+    const L=(p,d,stroke,w=1.5)=>sv("path",{d,stroke,"stroke-width":w,"stroke-linecap":"round","stroke-linejoin":"round",fill:"none"},p);
+    function ingredient(p,k){
+      switch(k){
+        case "Top slice":
+          bread(at(p,0,1,.65,-6));break;
+        case "Turkey":
+          for(const [x,y,a] of [[-5,-4,-14],[5,4,14]]){
+            const u=at(p,x,y,1,a);
+            E(u,0,0,20,16,"#ad6a48");E(u,0,-1,18.5,15,"#f5c99d");
+            L(u,"M-15 -4Q-4 -14 12 -6M-12 4Q4 -2 14 4","#fff0c7",2.4);
+            for(const t of [-9,-3,6])E(u,t,7,1,1,"#be815e");
+          }break;
+        case "Egg":
+          for(const [x,y,a] of [[-8,-5,-26],[8,6,25]]){
+            const u=at(p,x,y,1,a);
+            E(u,0,1,14,18,"#c18a51");E(u,0,-1,13.7,17.5,"#fff9df");
+            E(u,0,2,9,10,"#ed9235");E(u,0,0,8.5,9,"#ffc33e");E(u,-2,-4,4,2,"#ffeaa1");
+          }break;
+        case "Pickles":
+        case "Cucumber":{
+          const green=k==="Pickles";
+          for(const [x,y] of [[-10,-9],[11,-6],[0,9]]){
+            const u=at(p,x,y);
+            E(u,0,2,14,14,green?"#506726":"#216248");E(u,0,0,13,13,green?"#8eac3b":"#6caa47");
+            E(u,0,0,11,11,green?"#cadd67":"#d7ed9f");
+            for(let a=0;a<6;a++)E(at(u,0,0,1,60*a),0,-5,1.3,3,green?"#889939":"#89af5d");
+          }break;
+        }
+        case "Banana":
+          P(p,"M-22 -15L-15 -18Q-9 12 23 0Q15 25 -9 14Q-21 7 -22 -15","#ce7524");
+          P(p,"M-22 -15L-15 -18Q-9 9 23 0Q8 18 -10 8Q-21 1 -22 -15","#ffcf38");
+          L(p,"M-17 -12Q-10 9 14 4","#fff397",3);L(p,"M-19 -15l-1 -5M21 1l2 -1","#755336",4);
+          break;
+        case "Orange":
+          E(p,-4,-3,19,19,"#dd7020");E(p,-6,-5,17,17,"#ff9b26");
+          P(p,"M-6 -19Q-2 -30 12 -22Q5 -15 -6 -19","#68923d");
+          for(const [x,y] of [[-17,-8],[-14,-12],[-12,-7]])E(p,x,y,1.7,1.7,"#ffda71");
+          P(p,"M-11 7H25A18 17 0 0 1 -11 7","#dd741f");
+          P(p,"M-10 7H24A17 15 0 0 1 -10 7","#fff4c9");
+          P(p,"M-8 8H22A15 12 0 0 1 -8 8","#ffad2a");
+          L(p,"M-4 16L7 8V21M7 8L18 16","#fff4c9",1.3);break;
+        case "Grapes":
+          L(p,"M-2 -9Q0 -20 9 -23","#704226",3);
+          P(p,"M2 -17Q-5 -28 -20 -21Q-13 -9 2 -17","#729f43");
+          for(const [x,y] of [[-12,-8],[0,-9],[12,-8],[-7,3],[7,4],[0,15]]){
+            E(p,x,y,8.4,8.6,"#573553");E(p,x,y-1.6,7.8,7.2,"#86568d");E(p,x-2,y-4,2,2,"#cb95bb");
+          }break;
+        case "Berries":
+          for(const [x,y,a] of [[-10,-4,-23],[10,4,22]]){
+            const u=at(p,x,y,1,a);
+            P(u,"M0 -12C-25 -18 -9 14 0 18C9 14 25 -18 0 -12","#d93643");
+            P(u,"M0 -12L-9 -18L-6 -12L-13 -7L-3 -8L0 -3L4 -9L12 -7L6 -13L9 -19Z","#40783f");
+            for(const t of [-7,0,7])E(u,t,0,1.1,2,"#ffe497");
+            for(const t of [-3,3])E(u,t,7,1,1.7,"#ffe497");
+          }break;
+        case "Pear":
+          P(p,"M0 -18C-12 -18 -7 -8 -16 2C-35 31 35 31 16 2C7 -8 12 -18 0 -18","#9aaa38");
+          E(p,-3,8,15,12,"#c3d34c");E(p,-3,-5,7,12,"#c3d34c");
+          L(p,"M-11 9Q-12 5 -8 2","#fcf198",3);
+          L(p,"M0 -16L5 -25","#744027",3);P(p,"M2 -20Q10 -26 19 -16Q12 -12 2 -20","#528343");break;
+        case "Cherries":
+          L(p,"M-13 6Q1 -10 5 -22Q8 -7 13 3","#568048",2.5);
+          P(p,"M5 -20Q-11 -28 -18 -11Q-1 -10 5 -20","#699142");
+          for(const [x,y] of [[-11,10],[11,7]]){
+            E(p,x,y,11.8,12,"#8a2340");E(p,x-1,y-2,10,9,"#cd3148");E(p,x-4,y-6,3,2,"#ff9c95");
+          }break;
+        case "Melon":
+          P(p,"M0 -21L26 9Q0 35 -26 9Z","#338653");
+          P(p,"M0 -21L24 7Q0 31 -24 7Z","#e2ee98");
+          P(p,"M0 -21L21 4Q0 26 -21 4Z","#ed5350");
+          for(const [x,y] of [[-5,-6],[4,-5],[-11,3],[0,7],[11,3]])E(p,x,y,1.4,2.4,"#67352b");break;
+        case "Brownie":
+          P(p,"M-21 -12L9 -20L23 -9V13L-7 22L-21 11Z","#562c27");
+          P(p,"M-21 -12L9 -20L23 -9L-7 0Z","#a75634");
+          P(p,"M-7 0L23 -9V12L-7 21Z","#773e2e");
+          L(p,"M-18 -9l10 8 28 -8M-5 9L20 1","#c2885e",2);
+          for(const [x,y] of [[-8,-12],[4,-14],[12,-9],[-2,-6],[4,12],[12,7]])R(p,x,y,5,4,"#442029",1);break;
+        case "Donut":
+          for(const [y,c,w] of [[3,"#a95427",17],[0,"#ec9540",17],[-2,"#f18a9a",15]]){
+            sv("ellipse",{cx:0,cy:y,rx:16,ry:14,fill:"none",stroke:c,"stroke-width":w},p);
+          }
+          for(let j=0;j<14;j++)L(at(p,0,-2,1,j*26),"M-2 -14l3 -3",["#fff3d4","#93404a","#5aa993"][j%3],2.2);break;
+        case "Muffin":
+        case "Cupcake":{
+          const pink=k==="Cupcake";
+          P(p,"M-20 -3H20L14 22H-14Z",pink?"#4a8c91":"#a7623c");
+          for(let j=-2;j<=2;j++)L(p,"M"+j*7+" 0L"+j*5+" 19",pink?"#9dd2c6":"#ecb071",3);
+          E(p,0,-5,23,10,pink?"#a75e39":"#c8793f");
+          E(p,0,-9,21,12,pink?"#e67883":"#e9a458");
+          if(pink){
+            E(p,0,-13,17,9,"#ffbec1");E(p,0,-21,6,6,"#be313d");
+            L(p,"M-17 -9Q0 -3 16 -9","#fff0d6",3);
+          }else for(const [x,y] of [[-12,-7],[-6,-15],[6,-8],[13,-13]])E(p,x,y,3.8,3.7,"#53415d");
+          break;
+        }
+        case "Chocolate":
+          R(p,-17,-24,34,48,"#502627",3);
+          for(let j=0;j<6;j++){
+            const t=at(p,-15+16*(j%2),-22+15*Math.floor(j/2));
+            R(t,0,0,14,13,"#844631",2);L(t,"M2 10V2H11","#c07a53",1.8);
+          }
+          P(p,"M-19 2L5 9L19 3V24H-19Z","#bc3444");L(p,"M-19 2L5 9L19 3","#ffefcd",3);P(at(p,0,16,.8),heart,paper);break;
+        case "Pie":
+          P(p,"M-23 13L12 -20Q27 -10 24 6L-23 21Z","#913642");
+          P(p,"M-23 12L12 -21Q25 -15 23 -4Z","#eb9d42");
+          L(p,"M-21 20L22 7M10 -20Q23 -14 23 -2","#e8ad61",4);
+          L(p,"M0 -4l6 1M6 -11l7 2","#954933",2.5);break;
+        case "Pudding":
+        case "Yogurt":{
+          const sweet=k==="Pudding";
+          P(p,"M-21 -13H21L16 17Q0 25 -16 17Z",sweet?"#753f2e":"#4f9196");
+          L(p,"M-17 -4Q0 0 17 -4M-14 12Q0 16 14 12","#f2deaa",3);
+          E(p,0,-13,23,9,paper);E(p,0,-13,19,6,sweet?"#7b4028":"#eab3bc");
+          P(at(p,0,6,.86),heart,"#fff4d6");break;
+        }
+        case "Chips":
+          for(let j=0;j<4;j++){
+            const z=at(p,0,1,1,j*90+18);
+            E(z,0,-9,12,16,"#c3782f");E(z,1,-10,11,15,"#ffd262");
+            L(z,"M-6 -12Q-2 -17 0 -21M-3 -8Q4 -14 5 -19","#eba443",2);
+          }break;
+        case "Pretzel":{
+          const knot="M-16 12C-32 -6 -12 -30 0 -9C12 -30 32 -6 16 12C10 22 -17 17 -16 12C-12 5 0 4 0 -9C0 4 12 5 16 12";
+          L(p,knot,"#974322",10);L(p,knot,"#da8138",6);
+          for(const [x,y] of [[-18,-7],[-8,-14],[15,-12],[0,0],[12,15],[-5,15]])E(p,x,y,1.4,1.7,paper);break;
+        }
+        case "Crackers":
+          for(const [x,y,a] of [[-5,-6,-10],[5,6,8]]){
+            const u=at(p,x,y,1,a);R(u,-17,-16,34,34,"#b87539",5);R(u,-17,-18,34,33,"#efb860",5);
+            for(let j=0;j<9;j++)E(u,j%3*9-9,Math.floor(j/3)*9-10,1.5,1.5,"#bc6d2d");
+          }break;
+        case "Celery":
+          for(let j=-1;j<2;j++){
+            const z=at(p,j*11,0,1,18+j*6);R(z,-5,-21,10,42,"#628941",3);R(z,-4,-21,8,40,"#b3cc5c",3);
+            L(z,"M-1 -18V15","#e1e99a",2);P(z,"M-4 -16L-10 -25L-3 -23L0 -27L7 -22L3 -15","#659840");
+          }break;
+        case "Popcorn":
+          P(p,"M-22 -5H22L15 23H-15Z","#ba373b");
+          for(let j=-1;j<2;j++)L(p,"M"+j*13+" -4L"+j*10+" 21",paper,6);
+          for(const [x,y] of [[-16,-8],[-8,-14],[5,-16],[16,-9],[-2,-8]]){
+            E(p,x,y,10,9,"#dfa24c");E(p,x-1,y-3,8,7,"#ffdd82");E(p,x+2,y,6,5,paper);
+          }break;
+        case "Cheese":
+          P(p,"M-23 -16L18 -20L24 15L-19 21Z","#d47b29");
+          P(p,"M-23 -19L18 -23L24 12L-19 18Z","#ffd461");
+          for(const [x,y,r] of [[-13,-10,3],[8,-13,4],[-1,3,3.8],[15,7,2],[-12,10,2]])E(p,x,y,r,r,"#e69938");
+          L(p,"M-18 -16l25 -3","#fff0a0",1.8);
+          break;
+        case "Lettuce":
+          for(let i=0;i<8;i++){
+            const l=at(p,0,0,1,45*i);
+            E(l,0,-12,10,14,i%2?"#57843b":"#739e46");
+            E(l,1,-13,9,11,i%2?"#98bd53":"#b3cc62");
+            L(l,"M0 -3V-18L-4 -21M0 -12L5 -16","#e1ea92",1.4);
+          }
+          E(p,0,0,8,7,"#a4bf50");break;
+        case "Ham":
+          for(const [x,y] of [[-5,-4],[4,4]]){
+            E(p,x,y,21,17,"#b44641");E(p,x,y-1,20,16,"#ffcfb3");E(p,x,y-1,17,14,"#ee9284");
+            L(p,`M${x-13} ${y-1}q9 -7 18 2t12 -3`,"#ffc5aa",2);
+          }
+          break;
+        case "Tomato":
+          for(const [x,y] of [[-9,-6],[8,6]]){
+            E(p,x,y,17,16,"#ae372a");E(p,x,y-1,15,14,"#f46c4c");E(p,x,y-1,11,11,"#cd3f30");
+            for(let i=0;i<3;i++){
+              const seg=at(p,x,y-1,1,120*i);
+              L(seg,"M0 0V-10","#ff9973",3);
+              E(seg,5,-5,1.3,1.9,"#ffda80");E(seg,8,-2,1.2,1.6,"#ffda80");
+            }
+          }
+          break;
+        case "Apple":
+          P(p,"M0 -13C-17 -25 -29 -9 -19 11Q-13 25 0 20Q15 25 21 7C28 -16 11 -22 0 -13","#b03837");
+          E(p,-6,0,14,17,"#e2533e");
+          L(p,"M0 -11Q-1 -21 5 -25","#6c3a2a",3);
+          P(p,"M2 -17Q6 -29 20 -22Q15 -13 2 -17","#4d8437");
+          L(p,"M-13 -6Q-10 -12 -6 -10","#ffb984",3);break;
+        case "Cookie":
+          E(p,0,3,23,21,"#9f5126");E(p,0,0,23,21,"#dc9048");E(p,0,-2,21,18,"#f3bb6a");
+          for(const [x,y] of [[-5,-12],[10,-10],[-14,-3],[2,-1],[15,4],[-7,9],[5,14]]){
+            E(p,x,y,3.5,3.1,"#613126");E(p,x-.7,y-.8,1.9,1.1,"#935039");
+          }
+          break;
+        case "Carrots":
+          for(let j=-1;j<2;j++){
+            const c=at(p,j*13,0,1,j*10+12);
+            R(c,-6,-22,12,43,"#d95d21",5);R(c,-5,-22,10,41,"#f88b32",5);
+            L(c,"M-2 -18V12M-4 -9h4M0 3h4","#ffc063",1.8);
+          }
+          break;
+        case "Note":
+          P(p,"M-24 -15H24V16H-24Z","#c69661");
+          R(p,-24,-17,48,31,"#fffae5",2);
+          L(p,"M-23 -16L0 3L23 -16M-23 13L-7 -3M23 13L7 -3","#d6ae77",1.5);
+          P(at(p,0,1,1.1),heart,berry);break;
+      }
+    }
+    function bread(p){
+      const shape="M-32 31V-7C-45 -19 -33 -36 -15 -33Q0 -37 15 -33C34 -36 45 -19 32 -7V31Q0 35 -32 31Z";
+      P(at(p,0,3),shape,"#8d4829");P(p,shape,"#d88b42");P(at(p,0,0,.89),shape,"#ffe7ac");
+      for(let j=0;j<20;j++)E(p,j*17%51-24,j*13%47-22,1.15,.85,"#e6b778");
+    }
+    return {bread,ingredient};
+  }
+  function traySnacks(sv,parent,box){
+    const {ingredient}=foodArt(sv);
+    for(const [j,g] of foods.slice(1).entries()){
+      const k=g.find(v=>box.includes(v));
+      if(k)ingredient(sv("g",{transform:["translate(9 -6) scale(.19)","translate(18 -1) scale(.16)","translate(19 -9) scale(.145)"][j],"data-food":k},parent),k);
+    }
+  }
+  function unfold(controls,pack,index,sv){
+    const who=names[index],author=names[1-index],v=pack.letters[index];
+    const character=index?"m":"w",other=index?"w":"m";
+    controls.activity(who+"’s lunch note","paper",({card,add,button,play})=>{
+      const letter=add(card,"div","text-align:left;color:#44365d;font:italic 18px/25px Georgia,serif;padding:4px 12px 10px;overflow-wrap:anywhere");
+      add(letter,"div","color:#963c50","Dear "+who+",");
+      add(letter,"div","white-space:pre-wrap;max-height:30vh;overflow-y:auto",v.text);
+      const sign=add(letter,"div","display:flex;align-items:center;justify-content:space-between;color:#963c50");
+      sketch(sv,sign,v.stamp,64);add(sign,"span","","— "+author);
+      const buttons=add(card,"div","display:flex;gap:6px;flex-wrap:wrap;");
+      const reply=heart=>{
+        const lines=heart?[
+          ["n",who+" draws a little heart beside the "+v.stamp+" and slides the note back.",{food:{a:{packed:pack.boxes[0]},b:{packed:pack.boxes[1]}},hearts:2}],
+          [other,"You added something."],[character,"Turn it over."],
+          ["n","On the back, two tiny figures hold hands.",{hearts:2}]
+        ]:[
+          ["n",who+" folds the note along its creases and slips it into "+(index?"his campaign notebook.":"his sketchbook."),{food:{a:{packed:pack.boxes[0]},b:{packed:pack.boxes[1]}}}],
+          [other,"You keep those?"],[character,"Every single one.",{hearts:2}]
+        ];
+        play(lines);
+      };
+      button(buttons,"Keep it",()=>reply(false),"flex:1;background:#fff9e6;");
+      button(buttons,"Send a heart",()=>reply(true),"flex:1;background:#963c50;color:#fff4da;");
+    });
   }
 
   function show(sh,room,by,routine){
@@ -26859,20 +27150,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       P(letter,"M-45 -26L0 5L45 -26","#fff9e6");P(at(letter,0,4,1.16),heart,berry);
       tag(67,"Juice",poured===3);tag(180,"Note",unfolded);tag(292,by?"Jam":"Syrup",served===3);
     }
-    const doodles={
-      bike:"M-19 13a10 10 0 1 0 .1 0M20 13a10 10 0 1 0 .1 0M-19 23L-6 3H13L0 23H-19M0 23L-9 -4H-15H-5M20 23L11 -7H18",
-      star:"M0 -22L7 -6L25 -6L11 5L15 22L0 12L-15 22L-11 5L-25 -6L-7 -6ZM-6 0v2M6 0v2M-3 6q3 3 6 0",
-      heart:"M0 23C-53 -9 -18 -33 0 -11C18 -33 53 -9 0 23M-29 -17l58 31m-1 -8l1 8 -8 1",
-      dragon:"M-21 -4L-24 -22L-10 -13Q-2 -18 7 -14L18 -23L14 -8Q32 -3 20 9Q10 19 -10 11L-19 21L-24 13L-31 16Z M-9 -7v3M5 -7v3M4 5q6 4 12 -1M27 -4q11 -6 4 -12",
-      tape:"M-29 -17H29V19H-29ZM-23 -10H23V6H-23ZM-10 -2a4 4 0 1 0 -8 0a4 4 0 1 0 8 0M10 -2a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M-18 18l4 -8h28l4 8",
-      boat:"M-28 7H28L17 20H-15ZM-2 5V-25L-25 3ZM3 -20L23 3H3ZM-30 24q6 5 12 0t12 0t12 0t12 0t12 0",
-      dice:"M0 -26L24 -12V13L0 27L-24 13V-12ZM0 27V1L-24 -12M0 1L24 -12M0 -26L-13 9H13ZM-13 9L-24 -12M13 9L24 -12M-13 9L0 27L13 9",
-      crown:"M-25 -14L-12 0L0 -20L12 0L25 -14L19 15H-19ZM-18 9H18M0 -4l4 5 -4 5 -4 -5Z",
-      moon:"M10 -23C-28 -27 -32 28 8 22Q20 20 24 10C-2 22 -13 -14 10 -23ZM19 -21v12M13 -15h12",
-      cat:"M-19 -3L-21 -22L-8 -12Q0 -15 9 -12L22 -22L20 -3C37 31 -38 31 -19 -3ZM-9 -3v4M9 -3v4M-6 7q3 5 6 0q3 5 6 0M-13 6l-16 -3m16 7l-14 3M13 6l16 -3m-16 7l14 3",
-      sun:"M13 0a13 13 0 1 0 -26 0a13 13 0 1 0 26 0M0 -20v-6M0 20v6M20 0h6M-20 0h-6M14 -14l5 -5M14 14l5 5M-14 -14l-5 -5M-14 14l-5 5M-6 2q6 8 12 0",
-      flower:"M0 23V-5M0 20Q-13 21 -20 9Q-3 7 0 20M0 14Q16 15 19 5Q5 3 0 14M0 -19C-13 -34 -19 -11 -10 -10C-22 6 -1 5 0 -4C13 8 22 -9 10 -11C19 -24 3 -30 0 -19ZM4 -12a4 4 0 1 0 -8 0a4 4 0 1 0 8 0"
-    };
     function wrap(text,max){
       const lines=[""];
       for(const word of text.split(" ")){
@@ -27083,7 +27360,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
 
     // The lunch view temporarily covers the table, preserving every bite and note.
-    let packed=readLunch(), boxes=(packed||[[],[]]).map(b=>b.slice()), selected=0;
+    const originalPack=readPack();
+    const letters=originalPack?.letters || [null,null];
+    let packed=originalPack?.boxes, boxes=(packed||[[],[]]).map(b=>b.slice()), selected=0;
     let savedCaption="";
     const lunchActions=el("div",actions.style.cssText);
     const lunchArt=G(lunch), lunchHits=G(lunch);
@@ -27126,7 +27405,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if(!b.length)return defaults[i].slice();
         return b.some(k=>fillings.includes(k))?b.slice():[defaults[i][0],...b];
       });
-      try{ctx.storage.setItem(lunchKey,JSON.stringify({date,boxes:ready}));}catch{}
+      try{ctx.storage.setItem(lunchKey,JSON.stringify({date,boxes:ready,letters}));}catch{}
+      covered.fill(true);
       packed=ready;boxes=ready.map(b=>b.slice());
       if(front.firstChild){front.replaceChildren();controls.style.display="";noteBtn.setAttribute("aria-expanded","false");noteBtn.textContent="✉ Today’s note";noteBtn.title="Unfold the note on the table";}
       exitLunch();
@@ -27138,72 +27418,93 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     action(lunchActions,"Pack both",seal,true);
     action(lunchActions,"Back to breakfast",exitLunch);
-    function ingredient(p,k){
-      switch(k){
-        case "Cheese":
-          P(p,"M-23 -16L18 -20L24 15L-19 21Z","#d47b29");
-          P(p,"M-23 -19L18 -23L24 12L-19 18Z","#ffd461");
-          for(const [x,y,r] of [[-13,-10,3],[8,-13,4],[-1,3,3.8],[15,7,2],[-12,10,2]])E(p,x,y,r,r,"#e69938");
-          L(p,"M-18 -16l25 -3","#fff0a0",1.8);
-          break;
-        case "Lettuce":
-          for(let i=0;i<8;i++){
-            const l=at(p,0,0,1,45*i);
-            E(l,0,-12,10,14,i%2?"#57843b":"#739e46");
-            E(l,1,-13,9,11,i%2?"#98bd53":"#b3cc62");
-            L(l,"M0 -3V-18L-4 -21M0 -12L5 -16","#e1ea92",1.4);
-          }
-          E(p,0,0,8,7,"#a4bf50");break;
-        case "Ham":
-          for(const [x,y] of [[-5,-4],[4,4]]){
-            E(p,x,y,21,17,"#b44641");E(p,x,y-1,20,16,"#ffcfb3");E(p,x,y-1,17,14,"#ee9284");
-            L(p,`M${x-13} ${y-1}q9 -7 18 2t12 -3`,"#ffc5aa",2);
-          }
-          break;
-        case "Tomato":
-          for(const [x,y] of [[-9,-6],[8,6]]){
-            E(p,x,y,17,16,"#ae372a");E(p,x,y-1,15,14,"#f46c4c");E(p,x,y-1,11,11,"#cd3f30");
-            for(let i=0;i<3;i++){
-              const seg=at(p,x,y-1,1,120*i);
-              L(seg,"M0 0V-10","#ff9973",3);
-              E(seg,5,-5,1.3,1.9,"#ffda80");E(seg,8,-2,1.2,1.6,"#ffda80");
-            }
-          }
-          break;
-        case "Apple":
-          P(p,"M0 -13C-17 -25 -29 -9 -19 11Q-13 25 0 20Q15 25 21 7C28 -16 11 -22 0 -13","#b03837");
-          E(p,-6,0,14,17,"#e2533e");
-          L(p,"M0 -11Q-1 -21 5 -25","#6c3a2a",3);
-          P(p,"M2 -17Q6 -29 20 -22Q15 -13 2 -17","#4d8437");
-          L(p,"M-13 -6Q-10 -12 -6 -10","#ffb984",3);break;
-        case "Cookie":
-          E(p,0,3,23,21,"#9f5126");E(p,0,0,23,21,"#dc9048");E(p,0,-2,21,18,"#f3bb6a");
-          for(const [x,y] of [[-5,-12],[10,-10],[-14,-3],[2,-1],[15,4],[-7,9],[5,14]]){
-            E(p,x,y,3.5,3.1,"#613126");E(p,x-.7,y-.8,1.9,1.1,"#935039");
-          }
-          break;
-        case "Carrots":
-          for(let j=-1;j<2;j++){
-            const c=at(p,j*13,0,1,j*10+12);
-            R(c,-6,-22,12,43,"#d95d21",5);R(c,-5,-22,10,41,"#f88b32",5);
-            L(c,"M-2 -18V12M-4 -9h4M0 3h4","#ffc063",1.8);
-          }
-          break;
-        case "Note":
-          P(p,"M-24 -15H24V16H-24Z","#c69661");
-          R(p,-24,-17,48,31,"#fffae5",2);
-          L(p,"M-23 -16L0 3L23 -16M-23 13L-7 -3M23 13L7 -3","#d6ae77",1.5);
-          P(at(p,0,1,1.1),heart,berry);break;
+    const {bread,ingredient}=foodArt(sv);
+    function writeLetter(i){
+      if(!packing||sh.box.inert)return;
+      const who=names[i],other=names[1-i],prior=letters[i];
+      let stamp=prior?.stamp||"heart",edited=!!prior;
+      const add=(parent,tag,style,text)=>{
+        const node=el(tag,style,text);parent.appendChild(node);return node;
+      };
+      const shade=add(sh.back,"div","position:absolute;inset:0;z-index:60;display:flex;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;background:#130b20b8;padding:16px 12px 30px;");
+      sh.box.inert=true;
+      const card=add(shade,"section","margin:auto;width:min(100%,356px);padding:17px 14px;box-sizing:border-box;background:#fff2d6;color:#392737;border-radius:16px;box-shadow:0 12px 32px #0006;text-align:center;font:16px/1.35 Georgia,serif;");
+      card.setAttribute("role","dialog");card.setAttribute("aria-modal","true");card.setAttribute("aria-label","Lunch note for "+who);
+      const row=()=>add(card,"div","display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px");
+      const button=(p,label,fn,style="")=>{
+        const b=add(p,"button","min-height:44px;font:600 13px system-ui;color:#493349;cursor:pointer;border:1px solid #dcb692;border-radius:12px;padding:8px 10px;background:#fff9e8;touch-action:manipulation;"+style,label);
+        b.type="button";b.onclick=fn;return b;
+      };
+      const done=()=>{
+        window.removeEventListener("keydown",key,true);shade.remove();sh.box.inert=false;
+        sh.back.removeEventListener("ao3-hk-closed",done);
+        if(sh.back.isConnected)tabHits[4].focus?.({preventScroll:true});
+      };
+      const key=e=>{
+        if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();done();}
+        if(e.key==="Tab"){
+          const all=card.querySelectorAll("button"),last=all[all.length-1];
+          if(document.activeElement===input&&e.shiftKey){e.preventDefault();last.focus();}
+          else if(document.activeElement===last&&!e.shiftKey){e.preventDefault();input.focus();}
+        }
+      };
+      add(card,"div","font:bold 20px Georgia,serif;margin:0 0 12px","A note for "+who);
+      const pad=add(card,"div","background:repeating-linear-gradient(#fffaf0 0 23px,#ced9dc 23px 24px);text-align:left;border-radius:4px;padding:0 14px 0 20px;box-shadow:0 3px 4px #89482725;color:#44365d;font:italic 17px/24px Georgia,serif;");
+      add(pad,"div","height:24px;color:#963c50","Dear "+who+",");
+      const input=add(pad,"textarea","display:block;margin:0;padding:0;box-sizing:border-box;width:100%;height:120px;background:transparent;color:inherit;resize:none;border:0;font:inherit;line-height:24px;outline-color:#a44d59;");
+      input.setAttribute("aria-label","Message for "+who);input.maxLength=120;
+      input.placeholder="Write a little message…";input.value=prior?.text||ideas[stamp][i];
+      const signature=add(pad,"div","height:60px;display:flex;align-items:center;justify-content:space-between;color:#963c50");
+      const drawing=add(signature,"span","display:flex");
+      add(signature,"span","","— "+other);
+      const tools=row(),count=add(tools,"span","color:#795553;font:12px system-ui;flex:1;");
+      let ideaIndex=Object.keys(ideas).indexOf(stamp);
+      button(tools,"Another idea",()=>{
+        const keys=Object.keys(ideas);
+        ideaIndex=(ideaIndex+1)%keys.length;stamp=keys[ideaIndex];
+        edited=false;input.value=ideas[stamp][i];refresh();
+      });
+      add(card,"div","font:600 13px system-ui;margin-top:14px","Pick a doodle");
+      const doodleRow=row();
+      const stamps=Object.keys(ideas).map(k=>{
+        const b=button(doodleRow,"",()=>{
+          stamp=k;ideaIndex=Object.keys(ideas).indexOf(k);
+          if(!edited||!input.value.trim()){input.value=ideas[k][i];edited=false;}
+          refresh();
+        },"padding:1px;flex:1;min-width:40px;display:grid;place-items:center;");
+        b.setAttribute("aria-label",k+" doodle");sketch(sv,b,k,34);return b;
+      });
+      const cmds=row();
+      button(cmds,"Cancel",done);
+      const fold=button(cmds,"Fold note",()=>{
+        const text=input.value.trim().slice(0,120);
+        if(!text)return;
+        letters[i]={stamp,text};
+        if(!boxes[i].includes("Note"))boxes[i].push("Note");
+        drawLunch();done();narr.textContent="A folded note for "+who+". Pack both to tuck it in.";
+      },"background:"+colors[i]+";color:#fff7e2;flex:1;border:0;");
+      if(prior)button(cmds,"Remove",()=>{
+        letters[i]=null;boxes[i]=boxes[i].filter(k=>k!=="Note");
+        drawLunch();done();narr.textContent="The note is out of "+who+"’s box.";
+      });
+      function refresh(){
+        count.textContent=input.value.length+" / 120";fold.disabled=!input.value.trim();fold.style.opacity=fold.disabled ? .5 : 1;
+        drawing.replaceChildren();sketch(sv,drawing,stamp,50);
+        stamps.forEach((b,j)=>{
+          const on=stamp===Object.keys(ideas)[j];
+          b.setAttribute("aria-pressed",String(on));b.style.background=on?"#ffdb93":"#fffaf0";
+        });
       }
+      input.onfocus=()=>{if(!edited)input.select();};
+      input.oninput=()=>{edited=true;refresh();};
+      sh.back.addEventListener("ao3-hk-closed",done);
+      window.addEventListener("keydown",key,true);
+      refresh();stamps[ideaIndex].focus({preventScroll:true});
     }
-    function bread(p){
-      const shape="M-32 31V-7C-45 -19 -33 -36 -15 -33Q0 -37 15 -33C34 -36 45 -19 32 -7V31Q0 35 -32 31Z";
-      P(at(p,0,3),shape,"#8d4829");P(p,shape,"#d88b42");P(at(p,0,0,.89),shape,"#ffe7ac");
-      for(let j=0;j<20;j++)E(p,j*17%51-24,j*13%47-22,1.15,.85,"#e6b778");
-    }
+
     function tin(i){
       const x=xs[i],who=peopleNames[i], list=boxes[i],on=selected===i, paint=colors[i], dark=i?"#6e292e":"#184949";
-      const p=at(lunchArt,x,0);
+      const p=sv("g",{transform:"translate("+x+" -4) scale(1 .925)"},lunchArt);
       R(p,-76,24,158,259,"#361923",20).setAttribute("opacity",.48);
       if(on)R(p,-82,15,164,267,"#ffdd8a",22);
       R(p,-78,19,156,83,dark,18);
@@ -27228,68 +27529,130 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       R(p,-70,108,140,99,"#d4b28b",12);R(p,-68,110,136,95,"#fff0cd",12);
       for(let j=0;j<11;j++)R(p,-64+j*12,113,6,89,paint).setAttribute("opacity",.12);
       for(let j=0;j<7;j++)R(p,-66,116+j*12,132,6,paint).setAttribute("opacity",.12);
-      const slice=at(p,0,158,1.06,-6);
+      const slice=at(p,0,164,1.02,-6);
       bread(slice);
-      for(const [j,k] of ["Lettuce","Ham","Cheese","Tomato"].entries())if(list.includes(k)){
-        ingredient(at(slice,[0,3,-4,4][j],[-1,2,-3,1][j],[1.54,1.35,1.35,1.1][j],j*11-10),k);
+      const fillingsHere=list.filter(k=>fillings.includes(k));
+      const arrangement={
+        Lettuce:[-2,0,1.50,5],Ham:[5,1,1.32,-14],Turkey:[-6,1,1.3,12],
+        Cheese:[-2,-3,1.42,22],Egg:[5,2,1.25,8],Tomato:[-6,4,1.11,18],Pickles:[5,-7,.99,5]
+      };
+      for(const k of Object.keys(arrangement))if(list.includes(k)){
+        ingredient(at(slice,...arrangement[k]),k);
       }
-      if(list.includes("Note"))ingredient(at(p,43,179,.78,15),"Note");
-      for(const [j,k] of ["Apple","Cookie","Carrots"].entries()){
-        const u=(j-1)*46;
+      if(covered[i]&&fillingsHere.length){
+        // Keep the filling visible along the cut edge.
+        const top=at(p,-2,149,.96,-5);
+        top.setAttribute("data-top-slice",who);
+        bread(top);
+        L(top,"M-30 -21L28 29","#c98343",2.5);
+        L(top,"M-30 -23L28 27","#fff2c3",1.4);
+        for(const [x,y,a] of [[-12,-19,20],[13,-11,52],[17,-16,80],[-14,9,20],[-9,15,120]]){
+          E(at(top,x,y,1,a),0,0,3.8,1.7,"#fffae4");
+        }
+      }
+      if(list.includes("Note")){
+        const slip=at(p,45,177,.79,13);
+        ingredient(slip,"Note");
+      }
+      for(let j=0;j<3;j++){
+        const u=(j-1)*46,choices=foods[j+1],k=choices.find(v=>list.includes(v));
         R(p,u-21,213,42,47,dark,9);R(p,u-21,215,42,45,"#f6dfb4",9);
-        if(list.includes(k))ingredient(at(p,u,238,.76,j*13-9),k);
-        else {const slot=at(p,u,238,.56);slot.setAttribute("opacity",.2);ingredient(slot,k);}
+        if(k)ingredient(at(p,u,238,.74),k);
+        else {const slot=at(p,u,238,.56);slot.setAttribute("opacity",.21);ingredient(slot,choices[0]);}
       }
       R(p,-13,265,26,12,"#aa8e6e",3);R(p,-12,265,24,8,"#f4e3bf",2);
     }
     const grid=i=>[51+86*(i%4),346+Math.floor(i/4)*91];
+    const tabs=[[8,88],[100,56],[160,63],[227,58],[289,63]];
+    const covered=boxes.map(b=>b.some(k=>fillings.includes(k)));
+    let section=0;
     function drawLunch(){
       lunchArt.replaceChildren();
       R(lunchArt,-1000,-280,2360,1200,wood);
-      for(let k=0;k<52;k++)L(lunchArt,`M-480 ${k*14-130}q144 8 268 0t230 2t309 -1t340 0`,"#572733",2).setAttribute("opacity",.19);
+      for(let k=0;k<52;k++)L(lunchArt,"M-480 "+(k*14-130)+"q144 8 268 0t230 2t309 -1t340 0","#572733",2).setAttribute("opacity",.19);
       tin(0);tin(1);
-      const ribbon=at(lunchArt,180,302);
-      R(ribbon,-106,-14,212,28,paper,13);
-      E(ribbon,-87,0,5,5,colors[selected]);
-      T(ribbon,4,5,"Packing for "+peopleNames[selected],15,ink).setAttribute("font-weight","bold");
-      items.forEach((k,i)=>{
-        const [x,y]=grid(i),g=at(lunchArt,x,y),checked=boxes[selected].includes(k);
+      const who=peopleNames[selected];
+      for(const [j,label] of kinds.entries()){
+        const [x,w]=tabs[j],on=j===section;
+        const g=at(lunchArt,x,264);
+        R(g,0,3,w,45,"#542523",11);
+        R(g,0,0,w,45,on?colors[selected]:paper,11);
+        if(on)sv("rect",{x:1,y:1,width:w-2,height:43,rx:10,stroke:"#ffe09c","stroke-width":2,fill:"none"},g);
+        const title=j===4?(letters[selected]?"Edit note":"Note"):label;
+        T(g,w/2,27,title,title==="Edit note"?11.4:12.6,on?"#fff6df":ink,"system-ui,sans-serif").setAttribute("font-weight","650");
+        if(j<4)tabHits[j].setAttribute("aria-pressed",String(on));
+        else tabHits[j].setAttribute("aria-label",(letters[selected]?"Edit note for ":"Write note for ")+who);
+      }
+      foods[section].forEach((k,i)=>{
+        const lid=k==="Top slice";
+        const [x,y]=grid(i),g=at(lunchArt,x,y),checked=lid?covered[selected]:boxes[selected].includes(k);
         R(g,-39,-23,78,82,"#482126",11);
         R(g,-39,-26,78,82,checked?"#ffdb93":paper,11);
         E(g,0,8,29,25,"#d6a86e",.38);
         E(g,0,6,29,25,"#fffaeb");
         ingredient(at(g,0,6,.86),k);
-        T(g,0,47,k,13,ink,"system-ui,sans-serif").setAttribute("font-weight","600");
+        const title=lid&&checked?"Lift bread":k;
+        T(g,0,47,title,title.length>8?11.8:13,ink,"system-ui,sans-serif").setAttribute("font-weight","600");
         if(checked){
           E(g,27,-15,10,10,colors[selected]);
           L(g,"M22 -15l3 3 6 -7",paper,2);
         }
+        foodHits[i].setAttribute("aria-label",title);
         foodHits[i].setAttribute("aria-pressed",String(checked));
       });
       personHits.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===selected)));
     }
+    function cover(i){
+      covered[i]=boxes[i].some(k=>fillings.includes(k));
+    }
     function selectBox(i){
+      if(selected!==i)cover(selected);
       selected=i;drawLunch();
       const list=boxes[i];
       narr.textContent=peopleNames[i]+"’s lunchbox · "+(list.length?list.join(", "):"Choose fillings and a snack.");
     }
     function addFood(k,i,drop){
       if(!packing)return;
-      const list=boxes[i],j=list.indexOf(k);
+      const list=boxes[i],j=list.indexOf(k),who=peopleNames[i];
+      if(selected!==i)cover(selected);
       selected=i;
-      if(j<0)list.push(k);else if(!drop)list.splice(j,1);
+      if(k==="Top slice"){
+        if(!list.some(v=>fillings.includes(v)))narr.textContent="Pick a filling for "+who+" first.";
+        else{
+          covered[i]=drop||!covered[i];
+          narr.textContent=covered[i]?who+"’s sandwich is ready.":who+"’s sandwich · "+list.filter(v=>fillings.includes(v)).join(", ");
+        }
+        drawLunch();return;
+      }
+      const wasOpen=!covered[i]&&list.some(v=>fillings.includes(v));
+      if(j>=0&&!drop)list.splice(j,1);
+      else if(j<0){
+        if(section!==0){
+          const old=list.findIndex(v=>foods[section].includes(v));
+          if(old>=0)list.splice(old,1);
+        }
+        list.push(k);
+      }
+      if(!wasOpen||section!==0)cover(i);
+      if(!list.some(v=>fillings.includes(v)))covered[i]=false;
       drawLunch();
-      const who=peopleNames[i];
-      narr.textContent=j>=0&&!drop?k+" removed from "+who+"’s box.":k==="Note"?"A tiny folded heart for "+who+".":who+"’s lunchbox · "+list.join(", ");
+      const chosen=list.filter(v=>foods[section].includes(v));
+      narr.textContent=who+"’s "+["sandwich","fruit","treat","side"][section]+" · "+(chosen.length?chosen.join(", "):"Nothing selected.");
     }
-    const personHits=xs.map((x,i)=>hotspot(lunchHits,x-80,12,160,270,"Pack for "+peopleNames[i],()=>selectBox(i)));
-    const foodHits=items.map((k,i)=>{
-      const [x,y]=grid(i),hit=hotspot(lunchHits,x-40,y-27,80,84,k,()=>addFood(k,selected,false));
+    const personHits=xs.map((x,i)=>hotspot(lunchHits,x-80,5,160,252,"Pack for "+peopleNames[i],()=>selectBox(i)));
+    const tabHits=tabs.map(([x,w],j)=>hotspot(lunchHits,x,262,w,50,kinds[j],()=>{
+      cancelDrag();cover(0);cover(1);
+      if(j===4){drawLunch();writeLetter(selected);return;}
+      section=j;drawLunch();
+      narr.textContent=peopleNames[selected]+" · "+["Pick fillings or lift the top slice.","Pick a fruit. Tap again to remove it.","Pick a treat. Tap again to remove it.","Pick a side. Tap again to remove it."][section];
+    }));
+    const foodHits=foods[0].map((_,i)=>{
+      const [x,y]=grid(i),hit=hotspot(lunchHits,x-40,y-27,80,84,foods[0][i],()=>addFood(foods[section][i],selected,false));
       movable(hit,()=>{
-        const lifted=G(floating);ingredient(lifted,k);
-        return {move:([u,v])=>lifted.setAttribute("transform",`translate(${u} ${v-18}) scale(1.28)`),reset:()=>lifted.remove()};
+        const lifted=G(floating);ingredient(lifted,foods[section][i]);
+        return {move:([u,v])=>lifted.setAttribute("transform","translate("+u+" "+(v-18)+") scale(1.28)"),reset:()=>lifted.remove()};
       },([x,y])=>{
-        if(x>=0&&x<=360&&y>=0&&y<295)addFood(k,x<180?0:1,true);
+        if(x>=0&&x<=360&&y>=0&&y<262)addFood(foods[section][i],x<180?0:1,true);
         else narr.textContent="Drop the food inside Will’s or Mike’s box.";
       });
       return hit;
@@ -27324,7 +27687,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     observer?.observe(field);window.addEventListener("resize",fit);fit();
     touch(by?"toast":"cakes"); lunchLabel();
   }
-  return {show,readLunch,lunchLines};
+  return {show,readLunch,readPack,lunchLines,unfold,traySnacks};
 };
 
 
@@ -27682,6 +28045,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         PA(`M${b[0].toFixed(1)} ${b[1].toFixed(1)}Q${((b[0] + p[0]) / 2 - 8).toFixed(1)} ${((b[1] + p[1]) / 2).toFixed(1)} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`, "none", { stroke: "#2c5a24", "stroke-width": 0.7 });
         A("ellipse", { cx: p[0], cy: p[1], rx: 0.13 * p[2], ry: 0.065 * p[2], fill: i % 3 ? "#3f7a34" : "#52923c", transform: `rotate(${(-40 + rnd("pa" + i) * 80).toFixed(0)} ${p[0].toFixed(1)} ${p[1].toFixed(1)})` }); } }
 
+    const morning=!!ctx.world.dnBreakfast && Date.now()-ctx.world.dnBreakfast<180000;
+    ctx.world.dnBreakfast=0;
+    const breakfastView=mine && (morning || visit==="breakfast");
     // ── six cane-back chairs, pulled out a little (three each side) ──
     const chair = (side, zs) => {
       const g = G(), xin = side * 0.7, xb = side * 1.12, z0 = zs - 0.21, z1 = zs + 0.21;
@@ -27700,7 +28066,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       poly3([[xin, 0.5, z0 - 0.01], [xb, 0.5, z0 - 0.01], [xb, 0.5, z1 + 0.01], [xin, 0.5, z1 + 0.01]], "#fff", { opacity: 0.07 }, g);
       [z0, z1].forEach(z => path3([[xin, 0, z], [xin, 0.4, z]], "#4a2412", 0.04, {}, g));                                          // front legs
     };
-    [[-1, 2.75], [1, 2.75], [-1, 2.0], [1, 2.0], [-1, 1.25], [1, 1.25]].forEach(([s, z]) => chair(s, z));
+    if(!breakfastView)[[-1, 2.75], [1, 2.75], [-1, 2.0], [1, 2.0], [-1, 1.25], [1, 1.25]].forEach(([s, z]) => chair(s, z));
 
     // ── Will and Mike at the far end of the table: front view, side by side on two chairs pulled up to the tip of the oval ──
     // Their hips sit behind the table's far tip, which hides them (so only head, shoulders and a little sweater show), and their arms are drawn over the tabletop.
@@ -27821,9 +28187,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     // ── the chandelier: a brass baluster, six curved arms, six white pleated shades, every bulb lit ──
     const CZ = 1.75, CH = 2.0;
-    const morning=!!ctx.world.dnBreakfast && Date.now()-ctx.world.dnBreakfast<180000;
-    ctx.world.dnBreakfast=0;
-    if(!(mine && (morning || visit==="breakfast"))){ const cp = P(0, CH + 0.1, CZ);
+    if(!breakfastView){ const cp = P(0, CH + 0.1, CZ);
       C(cp[0], cp[1], 170, "url(#dn-glow)", { opacity: 0.85 });
       ring3(0, CEIL, CZ, 0.4, 0.4, "#e2d0a6"); ring3(0, CEIL - 0.002, CZ, 0.28, 0.28, "none", { stroke: "#b09a6a", "stroke-width": 0.9 }); ring3(0, CEIL - 0.003, CZ, 0.16, 0.16, "#f0e2bc");
       path3([[0, CEIL, CZ], [0, CH + 0.42, CZ]], "#a07c34", 0.014);                                                              // the chain
@@ -27920,7 +28284,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const cnt = {}; const tapSay = k => () => { cnt[k] = (cnt[k] || 0) + 1; say(SAY[k][(cnt[k] - 1) % SAY[k].length]); };
     const hitG = G();
     const hit = (x, y, w, h, label, fn) => { const r = sv("rect", { x, y, width: w, height: h, fill: "transparent" }, hitG); r.style.cursor = "pointer"; r.setAttribute("role", "button"); r.setAttribute("aria-label", label); r.addEventListener("click", fn); };
-    if(!(mine && (morning || visit==="breakfast")))hit(110, 66, 140, 84, "The chandelier", tapSay("chandelier"));
+    if(!breakfastView)hit(110, 66, 140, 84, "The chandelier", tapSay("chandelier"));
     hit(96, 300, 168, 150, "The table", tapSay("table"));
     if (mine) { hit(FIG.a.cx - 16, FIG.a.sy - 38, 32, 62, "Will", next); hit(FIG.b.cx - 16, FIG.b.sy - 38, 32, 62, "Mike", next); }
 
@@ -35997,7 +36361,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }));
       action("¢ lunch money","Count out exact change at the menu",[96,182,168,82],()=>activity("Lunch money","blue",change));
     }
-    return {hint,navigate,hotspot};
+    return {hint,navigate,hotspot,activity};
   }
   function circuit({add,card,text,button},sv,complete){
     text("Turn the six wire pieces to connect the battery to the bulb.");
@@ -38178,23 +38542,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const shape=(d,fill)=>add("path",{d,fill});
           rec(-26,-13,52,21,dark,4);rec(-26,-14,52,19,paint,4);rec(-24,-12,48,15,"#f7ddae",3);
           rec(-4,4,8,3,"#f6d990");
-          const hues={Lettuce:"#82a546",Tomato:"#c95037",Cheese:"#ffba34",Ham:"#de8273"};
+          const hues={Lettuce:"#82a546",Tomato:"#c95037",Cheese:"#ffba34",Ham:"#de8273",Egg:"#ffcb61",Turkey:"#cc8154",Pickles:"#769239"};
           const layers=box.filter(k=>hues[k]);
           for(const u of [-21,-8]){
             rec(u,0,13,2,"#b9713b");
-            layers.forEach((v,j)=>rec(u,-1.2*j-1,13,1.3,hues[v]));
-            const h=-layers.length*1.2;
+            const gap=Math.min(1.2,4.8/layers.length);
+            layers.forEach((v,j)=>rec(u,-gap*j-gap,13,gap+.1,hues[v]));
+            const h=-layers.length*gap;
             shape(`M${u} ${h}l6 -8 7 8Z`,"#ac5b2a");
             shape(`M${u+.7} ${h-.5}l5.5 -6 5.5 6Z`,"#fff1c4");
           }
-          if(box.includes("Apple")){
-            dot(10,-6,4.6,"#c93631");dot(8,-7,1.5,"#f77954");shape("M10 -10Q10 -15 15 -13Q14 -10 10 -10","#46753a");
-          }
-          if(box.includes("Cookie")){
-            dot(18,-2,4.6,"#b17535");dot(18,-3,4.3,"#e8ad61");
-            for(const [u,v] of [[16,-5],[20,-4],[17,-1]])dot(u,v,.85,"#632d23");
-          }
-          if(box.includes("Carrots"))for(let j=0;j<3;j++)rec(14+j,-12+j*2,7,1.8,"#ec7428");
+          ctx.lib["morning-table"].traySnacks(sv,tin,box);
           if(box.includes("Note")){
             rec(-25,-15,11,8,"#fffcdd");
             shape("M-20 -9C-26 -13 -21 -15 -20 -12C-18 -15 -14 -13 -20 -9","#b63543");
@@ -38298,13 +38656,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     });
 
     field.appendChild(svg); field.appendChild(ov);
-    if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); }
     if(!empty){
-      const homeLunch=ctx.lib["morning-table"], boxes=homeLunch.readLunch();
-      if(boxes)pill("🥪 Lunchboxes","Open the lunches packed this morning",()=>{
-        if(!leaving)play(mi,homeLunch.lunchLines(boxes));
-      });
+      const homeLunch=ctx.lib["morning-table"], pack=homeLunch.readPack();
+      if(pack){
+        pill("🥪 Lunchboxes","Open the lunches packed this morning",()=>{
+          if(!leaving)play(mi,homeLunch.lunchLines(pack.boxes));
+        });
+        pack.letters.forEach((letter,i)=>{
+          if(letter)pill(i?"✉ Mike’s note":"✉ Will’s note","Unfold the lunch note",()=>{
+            if(!leaving)homeLunch.unfold(controls,pack,i,sv);
+          });
+        });
+      }
     }
+    if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); }
     const controls=day.mount(visit,{A,say,drawClock,
       pause:()=>clearTimeout(tid),
       resume:()=>{if(empty)say(controls.hint());else tid=setTimeout(playing?step:another,playing?2600:6000);},
