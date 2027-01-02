@@ -1715,6 +1715,151 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
       for(const {lid} of eyes)anim(lid,'transform-box:fill-box;transform-origin:center;animation:hkBlink '+blink+'s ease-in-out -'+delay+'s infinite;');
       return {set,root,rear};
     };
+    // Will Close-Up | dormant reusable rig in lib/figures, not mounted in any scene.
+    // const will = bsKit(sv, anim, rig).willPortrait(parent, {reduce});
+    // will.set({head:[1,0,4], look:1, turn:.8, mood:"smile", open:.4});
+    // will.set() resets his pose. For seated gestures pass a matching foreground
+    // SVG group and optional prop(group) for food. Drive bite or reach from 0 to 1.
+    // Will close-up. The drawing stays in its own 1199 × 1312 reference frame.
+    // Origin at the collar in bsKit units. Pass a matching foreground group
+    // for a seated pose when scenery needs to pass between chest and hands.
+    function willPortrait(parent,{foreground,prop,reduce=false}={}){
+      const group=(p,t)=>sv("g",t?{transform:t}:{},p);
+      const space=p=>group(p,"scale(.06896551724) translate(-599 -793)");
+      const dot=(p,cx,cy,rx,ry,fill)=>sv("ellipse",{cx,cy,rx,ry,fill},p);
+      const line=(p,d,stroke,w)=>sv("path",{d,stroke,"stroke-width":w,"stroke-linecap":"round","stroke-linejoin":"round",fill:"none"},p);
+      const limit=(v,min,max)=>Math.max(min,Math.min(max,v));
+      const art=space(parent), shirt=group(art), body=jPaint(shirt);
+      const cream=jShade(shirt,["#ffdfb9","#ffdfbb","#f5cda3"]);
+      const shade="#e5b98f", seam="#ca9973", wine="#68233e";
+      body(cream,"M171 1520C172 1118 154 980 212 889C258 816 347 819 448 759Q483 738 526 744H683Q723 742 765 771C878 828 950 816 998 920Q1027 967 1026 1128L1031 1520Z");
+      body(shade,"M335 846C444 808 464 923 478 1024Q406 874 335 846M862 846Q742 799 718 1025Q790 876 862 846M401 990L553 1315L495 1420ZM794 990L647 1315L699 1420Z",.48);
+      body(shade,"M434 757C459 944 742 955 762 770Q788 884 601 914Q442 900 434 757",.52);
+      body(wine,"M472 777C465 724 737 722 726 777C711 887 489 887 472 777");
+      body(jShade(shirt,["#da835b","#ffb78d","#ffc79f"]),"M503 579Q510 716 493 771C494 835 654 866 704 789Q706 770 697 749Q686 711 696 574Z");
+      body("#d47e55","M504 658L505 711Q592 784 691 710L692 648Z",.55);
+      const pendant=group(art);
+      line(pendant,"M497 748C455 768 562 1000 599 1018C635 1008 744 774 700 750","#ae7452",11).setAttribute("opacity",.38);
+      line(pendant,"M499 745C455 772 569 1007 599 1015C631 1007 744 772 700 748","#693824",6);
+      line(pendant,"M600 1010V1024","#63311f",12);
+      dot(pendant,599,1050,23,30,"#dfae88");
+      dot(pendant,600,1046,21,28,"#81442b");dot(pendant,600,1046,15,20,"#633121");
+      dot(pendant,602,1047,11,15,"#6e3824");
+      const sleeves=[];
+      for(const side of [-1,1]){
+        const sleeve=group(art,side===1?"translate(1198 0) scale(-1 1)":"");
+        const upper=group(sleeve),p=jPaint(upper);sleeves.push(upper);
+        p(cream,"M341 815Q265 826 219 878Q176 928 174 1030L170 1318H408Q390 1140 372 1058Q360 949 341 815");
+        p("#ecc49c","M207 1147Q219 1221 296 1335H199Q195 1233 207 1147M223 974Q278 1105 388 1252L398 1313Q212 1147 223 974",.74);
+        p("#d9ac84","M176 1010Q202 917 312 1010Q351 1043 365 1092C343 1016 268 849 299 893C358 930 379 1072 409 1326L396 1324Q378 1094 246 984Q199 934 176 1063",.65);
+      }
+      const head=group(art), h=jPaint(head);
+      const dark="#401d16",base="#532017",brown="#6e301d",copper="#8c4026",lit="#9a482b";
+      // Outer cap and nape are one surface so tilting never exposes a gap behind the ears.
+      h(jShade(head,["#562418","#481b14","#3b1a14"]),"M298 242Q293 153 383 119Q415 56 496 50Q547 18 614 47Q662 19 716 51Q783 56 817 119Q902 153 899 241Q960 331 920 394Q917 444 879 479L819 554Q799 604 750 627L438 623Q398 592 378 558L318 478Q281 434 279 394Q237 331 298 242Z");
+      const skin=jShade(head,["#f2a275","#ffc298","#ffc59e","#ffbf93"]);
+      for(const side of [-1,1]){
+        const ear=group(head,side<0?"":"translate(1198 0) scale(-1 1)"),e=jPaint(ear);
+        e(skin,"M405 558C334 594 279 452 350 443Q389 438 414 508Z");
+        e("#e78b62","M335 490Q330 456 360 470Q378 477 384 502C367 493 359 520 383 529C387 541 355 535 352 510Q348 490 369 489Q347 473 335 490",.61);
+      }
+      h(skin,"M402 302L622 225L798 294Q811 422 799 526C791 644 683 723 599 723C510 723 405 641 398 522Q389 416 402 302Z");
+      h("#dc815b","M395 465L388 340L778 284L810 372L798 466L791 402Q751 383 737 345Q716 373 684 387L684 366Q657 396 639 388L643 368Q602 402 558 393L560 363Q517 396 498 387L505 368Q481 393 451 387L457 365Q435 389 405 402L403 466",.41);
+      // Rounded fringe with four distinct points across the forehead.
+      h(jShade(head,["#552217","#491b13","#381810"]),"M354 431Q340 355 366 271L460 117L708 88L823 177L870 329L839 444Q818 505 799 522L804 453L795 462L800 392Q750 377 739 320Q730 357 684 380L695 353Q667 381 642 382L657 345Q612 391 561 385L567 345Q538 380 501 381L513 352Q478 381 455 381L472 345Q435 386 399 391Q396 429 403 462L394 453L398 522Q375 503 354 431");
+      h(brown,"M303 247Q288 161 391 120Q437 26 542 57Q608 50 626 100Q560 56 459 99Q400 118 360 211Q425 173 467 170Q329 228 300 298Q269 358 290 409Q247 341 303 247M609 62Q707 5 810 123Q899 146 897 248Q871 172 800 158Q861 229 899 267Q950 336 914 395Q913 304 822 264Q789 139 702 122Z");
+      h(copper,"M312 246Q324 145 402 139Q467 74 562 97C442 91 352 155 312 246M404 151C432 67 484 46 554 57Q604 66 616 93C551 69 466 52 404 151M644 91C694 33 781 76 808 148Q739 63 644 91M795 136Q875 138 884 251Q861 184 795 174Z");
+      h("#612617","M307 417Q261 347 302 277Q341 208 430 185L374 282Q431 226 481 157Q448 221 460 293Q471 358 394 385Q411 345 403 305Q343 348 367 438L402 463L361 444Q327 426 315 392ZM900 418Q950 318 857 243L792 196C835 258 814 275 856 325L832 427Q855 370 873 325Q915 381 900 418");
+      h("#7b331d","M296 405C252 275 358 281 396 210Q370 264 338 291Q278 336 296 405M337 356C353 276 390 287 414 229Q425 303 337 356M389 383Q427 330 433 263Q461 334 389 383M826 243C862 269 939 288 911 389Q910 335 863 304Q838 282 826 243M804 257Q906 320 827 423Q849 342 804 257");
+      h(brown,"M539 301Q479 278 510 199Q450 250 500 320C440 282 459 187 551 136Q521 140 478 181Q533 75 636 107C520 179 560 223 575 267Q602 339 523 371Q582 321 543 220Q497 267 539 301M626 101C736 55 835 146 822 247Q803 161 732 154Q822 256 751 328Q763 197 685 160Q729 268 603 315Q668 259 626 101");
+      h("#803820","M452 247C393 211 437 111 563 99C477 118 424 190 452 247M500 320Q417 220 527 164Q475 201 492 276ZM561 385Q567 358 567 345Q540 382 501 381Q547 355 555 323Q551 359 569 321Q606 296 628 303Z",.48);
+      h(copper,"M452 246C361 172 503 78 586 101Q493 108 499 184C456 222 522 281 538 301Q491 286 487 217Q485 191 497 171Q440 186 452 246M499 185Q507 123 578 101Q519 111 488 143Q455 177 452 202Z");
+      h(lit,"M538 301C486 274 499 196 584 142Q535 160 500 185Q487 200 488 227Q486 277 538 301M449 207Q447 123 565 99Q483 100 447 148C422 174 430 225 452 245Z",.8);
+      h("#72321f","M639 104C712 75 845 172 814 252Q803 167 682 122Q784 216 666 287Q747 191 639 104M611 315Q701 275 707 208Q688 317 611 315M738 323Q776 253 710 163Q825 210 751 339ZM560 385Q620 348 651 348Q614 389 560 385",.78);
+      h("#874026","M635 104C535 122 551 290 668 246Q578 245 603 137Q614 118 635 104M653 102Q765 127 742 208Q727 265 666 289Q755 178 653 102M682 108Q820 128 815 251Q799 153 682 108");
+      h(dark,"M595 135Q625 104 652 101Q613 128 634 182Q645 209 681 223Q621 218 616 150Q608 164 614 185Q596 159 595 135M537 295Q496 216 575 158Q511 222 555 306Q571 352 504 381Q554 339 537 295",.65);
+      const cheeks=group(head),gaze=group(head),eyes=[];
+      const period=(4.5+Math.random()*1.7).toFixed(2);
+      for(const side of [-1,1]){
+        const x=side<0?497:700;
+        dot(cheeks,side<0?467:729,578,46,34,"#f4807d");
+        const eye=group(gaze,"translate("+x+" 480)"),lid=group(eye);
+        dot(lid,0,0,33.5,40.5,"#381712");dot(lid,13,-16,8.5,9.5,"#f7d8b8");
+        if(!reduce)anim(lid,"transform-box:fill-box;transform-origin:center;animation:hkBlink "+period+"s ease-in-out infinite;");
+        const closed=line(eye,"M-30 6Q0 -24 30 6","#411d16",13);
+        const brow=h("#471e16",side<0?"M422 412C431 381 546 383 545 410Q545 422 532 419Q478 406 433 423Q418 425 422 412":"M654 410C654 383 766 381 776 414Q777 428 763 423Q720 407 666 420Q653 421 654 410");
+        eyes.push({side,x,lid,closed,brow});
+      }
+      const lips=group(head),mouth=line(lips,"","#a4402e",14);
+      const inside=jPaint(lips)("#7b2924",""),teeth=jPaint(lips)("#fff1da","");
+      const cheek=group(head,"translate(510 613)");
+      dot(cheek,0,0,25,17,"inherit");dot(cheek,-21,-8,13,11,"inherit");dot(cheek,-8,-6,6,5,"#ffd28d");
+      function stain(color){cheek.setAttribute("display",color?"inline":"none");if(color)cheek.setAttribute("fill",color);}
+      stain(null);
+      // Forearms are drawn over the table. The elbow and cuff share a
+      // continuous curve. The eating hand carries the utensil up to the lips.
+      const limbs=[];
+      if(foreground){
+        const layer=space(foreground);
+        for(const side of [-1,1]){
+          const g=group(layer),outer=line(g,"",seam,166),cloth=line(g,"","#ffdeba",153),fold=line(g,"","#edbd93",12);
+          const cuff=line(g,"",shade,150),wrist=line(g,"","#70263e",141);
+          for(const trim of [cuff,wrist])trim.setAttribute("stroke-linecap","butt");
+          const palm=group(g),hand=jPaint(palm);
+          hand("#ca8059","M-64 -13Q-60 -66 3 -68C52 -71 81 -35 74 9Q68 67 1 71Q-67 67 -64 -13");
+          hand("#ffc49c","M-61 -15Q-56 -64 3 -64C49 -65 76 -32 70 8Q62 61 2 65Q-62 62 -61 -15");
+          const item=group(palm),thumb=group(palm);
+          jPaint(thumb)("#ec986f","M-41 -27C-24 -69 51 -68 50 -30Q48 -8 19 -13L-18 -14Z");
+          jPaint(thumb)("#ffc49c","M-48 -20C-24 -72 48 -68 47 -32Q44 -16 15 -18L-21 -10Z");
+          limbs.push({side,outer,cloth,fold,cuff,wrist,palm,item,thumb});
+        }
+      }
+      const food=limbs[1]&&group(limbs[1].item,"translate(-101 -94)");
+      if(food&&prop)prop(food);
+      function set({head:position=[0,0,0],turn=0,look=0,lookY=0,mood="smile",eyes:state="open",wink=0,open=0,blush=0,raise=0,bite=0,gesture=0,reach=0}={}){
+        const [dx,dy]=headShift({head:position}),tilt=limit(position[2],-10,10);
+        head.setAttribute("transform","translate("+dx*14.5+" "+dy*14.5+") rotate("+tilt+" 599 689)");
+        pendant.setAttribute("transform","rotate("+(tilt*.23)+" 600 770)");
+        const yaw=limit(turn,-1,1),shift=24*yaw,smile=mood==="grin"||mood==="cheer";
+        const offset=shift+limit(look,-1.5,1.5)*12;
+        gaze.setAttribute("transform","translate("+(599+offset)+" "+(limit(lookY,-1,2)*10)+") scale("+(1-.065*Math.abs(yaw))+" 1) translate(-599 0)");
+        cheeks.setAttribute("opacity",.79+.2*Number(blush));
+        cheeks.setAttribute("transform","translate("+(shift*.46)+" "+(smile?-6:0)+")");
+        for(const {side,x,lid,closed,brow} of eyes){
+          const shut=state==="happy"||state==="closed"||wink===side;
+          lid.setAttribute("display",shut?"none":"inline");closed.setAttribute("display",shut?"inline":"none");
+          closed.setAttribute("d",state==="closed"?"M-31 -3Q0 21 31 -3":"M-31 7Q0 -24 31 7");
+          const lift=limit(raise+(mood==="o"?8:mood==="smirk"&&side>0?12:0),-12,13);
+          brow.setAttribute("transform","translate("+offset*.52+" "+((shut?6:0)-lift)+") rotate("+(mood==="sad"?side*13:0)+" "+x+" 402)");
+        }
+        lips.setAttribute("transform","translate("+(598+shift)+" 635)");
+        const u=limit(Math.max(open,smile?.78:0),0,1);
+        const curved=mood==="sad"?"M-44 17Q0 -13 44 17":mood==="neutral"?"M-34 7Q0 10 34 7":mood==="smirk"?"M-43 7Q12 27 51 -6":"M-49 0C-30 24 28 26 49 0";
+        const o=mood==="o"||mood==="chew";
+        mouth.setAttribute("d",o||u>0?"M0 0":curved);
+        mouth.style.display=o||u>0?"none":"";
+        inside.setAttribute("d",o?"M-19 8A19 21 0 1 0 19 8A19 21 0 1 0 -19 8":u>0?"M-53 -3Q0 "+(29-39*u)+" 53 -3Q0 "+(54+58*u)+" -53 -3Z":"M0 0");
+        teeth.setAttribute("d",!o&&u>.2?"M-43 0Q0 "+(26-30*u)+" 43 0Q0 "+(30+5*u)+" -43 0Z":"M0 0");
+        for(const b of limbs){
+          const right=b.side>0,v=right?limit(bite,0,1):0,w=right?gesture:0;
+          const extend=right?limit(reach,0,1):0;
+          const ex=right?991+18*v-12*extend:207,ey=1196-169*v-23*w-44*extend;
+          const x=right?830-129*v+26*w+255*extend-155*Math.sin(Math.PI*extend):368,y=1300-548*v-106*w-386*extend-25*Math.sin(Math.PI*extend);
+          const angle=Math.atan2(y-ey,x-ex),cos=Math.cos(angle),sin=Math.sin(angle);
+          const pt=(a,z=0)=>(x-a*cos-z*sin)+" "+(y-a*sin+z*cos);
+          const path="M"+ex+" "+ey+"L"+pt(65);
+          b.outer.setAttribute("d",path);b.cloth.setAttribute("d",path);
+          b.fold.setAttribute("d","M"+pt(126,-35)+"L"+pt(142,12));
+          b.cuff.setAttribute("d","M"+pt(111)+"L"+pt(62));
+          b.wrist.setAttribute("d","M"+pt(98)+"L"+pt(52));
+          b.palm.setAttribute("transform","translate("+x+" "+y+")");
+          b.item.setAttribute("display",v>.01?"inline":"none");
+          b.thumb.setAttribute("transform","scale("+(right?1:-1)+" 1)");
+          sleeves[right?1:0].setAttribute("transform","rotate("+(v*5+w*2-extend*3)+" 308 932)");
+        }
+      }
+      set();return {set,head,cheek,stain,food};
+    }
     // Steve • traced in the 1199 × 1312 reference frame. The hair sits behind
     // the collar, the face above the neck, and the watch travels with the arms.
     function steveRig(parent){
@@ -2000,7 +2145,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
       ["base", "mid", "light"].forEach(tone => sv("path", { d: H.hair[tone], "fill-rule": "evenodd", stroke: fill, "stroke-width": 0.25, "stroke-linejoin": "round" }, hair));
       return { root, head };
     };
-    return { WPJ, pjPrint, solveArm, drawArm, face, torsoA, torsoB, torsoC, torsoJ, joyceRig, steveRig, headA, headB, headC, headJ, torsoBackA, torsoBackB, headBackA, headBackB, headShift, silhouette, setPj: (v, o) => { pj = !!v; const n = o === true ? { w: 4, m: "green" } : o || {}; wPj = Number.isInteger(n.w) && WPJ[n.w] ? n.w : 1; mPj = n.m || "tee"; } };
+    return { WPJ, pjPrint, solveArm, drawArm, face, torsoA, torsoB, torsoC, torsoJ, joyceRig, steveRig, willPortrait, headA, headB, headC, headJ, torsoBackA, torsoBackB, headBackA, headBackB, headShift, silhouette, setPj: (v, o) => { pj = !!v; const n = o === true ? { w: 4, m: "green" } : o || {}; wPj = Number.isInteger(n.w) && WPJ[n.w] ? n.w : 1; mPj = n.m || "tee"; } };
   }
 
   return { bsKit };
