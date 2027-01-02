@@ -28012,7 +28012,28 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const bagArt=G(bagView),bagHits=G(bagView);
     const shelves=[["Books",bagChoices.slice(0,4).concat("Library book")],["Supplies",["Notebooks","Pencil case","Homework folder","Sketchbook"]],["Extras",["Walkie-talkie","Lunchbox","Water bottle","Spare sweater"]]];
     let bagWho=0,shelf=0;
-    function bagItem(g,name){
+    // Backpack colours: Will's yellow, Mike's blue.
+    const bagColors=["#e3ae2b","#2f62a8"],bagDarks=["#9c6b14","#1d3f73"];
+    // Each lunchbox is a closed copy of that person's tin from the lunch view.
+    function bagLunchbox(g,i){
+      const p=G(g,"translate(0 2) scale(.33) translate(0 -66)"),paint=colors[i],dark=i?"#6e292e":"#184949";
+      L(p,"M-22 19q0 -24 22 -24t22 24",dark,11);
+      R(p,-78,19,156,106,dark,18);R(p,-78,17,156,104,paint,18);
+      R(p,-71,24,142,67,dark,14);R(p,-69,26,138,63,i?"#343455":"#448688",13);
+      if(i){
+        for(let j=0;j<18;j++)E(p,(j*23)%121-60,(j*17)%47+33,j%4?1:1.75,1.2,paper,.82);
+        P(p,"M49 32A11 11 0 1 0 60 48Q45 48 49 32","#ffdda0");
+        P(p,"M-68 75L-44 61L-12 75L12 62L34 73L63 55L68 78Q68 89 56 89H-58Q-68 89 -68 75","#22223e");
+      }else{
+        E(p,-44,50,16,16,"#ffd17f");
+        P(p,"M-69 69L-40 50L-15 66L10 43L46 61L69 48V76H-69Z","#2b6269");
+        P(p,"M-69 77L-40 63L-13 79L24 61L45 77L69 66V79Q69 89 57 89H-57Q-69 89 -69 77",dark);
+      }
+      R(p,-38,43,76,28,paper,5);T(p,0,63,peopleNames[i],19,ink).setAttribute("font-weight","bold");
+      for(const u of [-48,48]){R(p,u-10,93,20,11,"#8c7865",3);R(p,u-10,94,20,5,"#f8e6bb",2);}
+    }
+    function bagItem(g,name,folded,who=bagWho){
+      const [wool,rib,deep]=who?["#4f6fae","#93abd9","#34508a"]:["#7b8f55","#a9bd7c","#61743f"];
       E(g,3,25,25,5,"#3a1d25",.22);
       const book={"Math textbook":["#3f6fb0","1+2"],"English book":["#a8434b","Aa"],"Science book":["#3d8a5f","⚛"],"History book":["#8a5a34","1776"],"Library book":["#6d4f91","▤"],"Sketchbook":["#2f3244","✎"]}[name];
       if(book){R(g,-18,-23,37,47,"#fff1cf",3);R(g,-21,-25,36,46,book[0],3);L(g,"M-15 -24V20","#0004",3);R(g,-12,-19,25,18,"#d6a86e",3);R(g,-10,-17,21,14,"#fff4d6",2);T(g,.5,-6.5,book[1],9,ink);L(g,"M-9 5H11M-9 9H6","#ffe09c",1.5);L(g,"M-21 14h36M-21 -20h36","#ffffff55",2);P(g,"M3 21v11l4 -4 4 4V21z","#ffd270");}
@@ -28020,9 +28041,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       else if(name==="Pencil case"){L(g,"M-12 -10L-18 -26","#f2b632",5);L(g,"M2 -10L6 -27","#c8485a",5);R(g,-25,-12,50,27,"#3c8c91",11);L(g,"M-18 -4H18","#ffe09c",2);E(g,18,0,3,5,"#ffe09c");P(g,"M-21 -25l1 -8 6 7z","#f6d7a8");P(g,"M4 -27l5 -6 1 8z","#f6d7a8");L(g,"M-18 6H18","#ffffff66",2);for(const u of [-12,0,12])E(g,u,6,2,2,"#ffe09c");}
       else if(name==="Homework folder"){P(g,"M-24 -19h18l5 6h25v34h-48z","#c9783d");R(g,-18,-17,36,30,"#fffaeb",1);P(g,"M-24 -7h48v29h-48z","#e79a4f");R(g,-14,2,28,15,"#fff4d6",3);T(g,0,13,"HW",10,ink);L(g,"M-12 -12H12M-12 -9H6","#b9a58a",1);L(g,"M-21 25H21","#a95c30",2);}
       else if(name==="Walkie-talkie"){L(g,"M8 -14V-29","#2b2a33",4);R(g,-14,-16,28,43,"#4b4d58",6);R(g,-9,-10,18,11,"#9fd0b0",2);for(let y=7;y<21;y+=5)L(g,"M-8 "+y+"H8","#1f1d28",2);E(g,-8,-18,4,3,"#c8485a");E(g,7,-18,3,2,"#ffd270");L(g,"M-10 -12V23","#ffffff44",2);}
-      else if(name==="Lunchbox"){L(g,"M-10 -12q0 -13 10 -13t10 13","#6b2c30",5);R(g,-25,-13,50,35,"#c8454a",7);L(g,"M-25 -1H25","#ffd7a0",3);R(g,-5,-5,10,8,"#f4e2b8",2);L(g,"M-19 -7H-4","#ffffff88",3);for(const u of [-18,18])E(g,u,12,2,2,"#f4e2b8");P(g,"M0 18C-10 11 -4 6 0 10C4 6 10 11 0 18Z","#ffd7a0");}
+      else if(name==="Lunchbox")bagLunchbox(g,who);
       else if(name==="Water bottle"){R(g,-7,-27,14,10,"#33506e",3);R(g,-13,-18,26,46,"#6fb7cf",9);R(g,-13,-3,26,15,"#e9f6f4");L(g,"M-7 -12V-7M-8 16V22","#fff",3);T(g,0,8,"H₂O",9,"#33506e");}
-      else{P(g,"M-11 -21q11 8 22 0l18 11 -7 16 -7 -4v24h-30V2l-7 4 -7 -16z","#7b8f55");L(g,"M-11 -21q11 13 22 0M-15 20H15","#f2daae",3);L(g,"M-14 -2H14M-14 7H14","#a9bd7c",2);L(g,"M-10 20v4M0 20v4M10 20v4","#61743f",2);}
+      else if(folded){R(g,-22,-16,44,38,wool,5);L(g,"M-10 -15q10 11 20 0M-19 16H19","#f2daae",3);L(g,"M-13 -13V15M13 -13V15",deep,2);L(g,"M-12 -1H12M-12 7H12",rib,2);}
+      else{P(g,"M-11 -21q11 8 22 0l18 11 -7 16 -7 -4v24h-30V2l-7 4 -7 -16z",wool);L(g,"M-11 -21q11 13 22 0M-15 20H15","#f2daae",3);L(g,"M-14 -2H14M-14 7H14",rib,2);L(g,"M-10 20v4M0 20v4M10 20v4",deep,2);}
     }
     // Room 104's week. On a weekend the bags are packed for Monday.
     const weekday=new Date(date+"T12:00:00Z").getUTCDay(), dayNo=weekday===0||weekday===6?0:weekday-1;
@@ -28038,11 +28060,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const x=xs[i],side=i?1:-1;
       if(name==="Water bottle")return [x+side*72,190,.85,0];
       if(name==="Walkie-talkie")return [x-side*72,185,.8,-side*8];
-      if(name==="Pencil case")return [x,194,.8,-5];
-      if(name==="Lunchbox")return [x-22,165,.86,-4];
-      if(name==="Spare sweater")return [x+27,166,.8,8];
-      const row=bagState[i].filter(n=>!upFront.includes(n)).sort((a,b)=>bagChoices.indexOf(a)-bagChoices.indexOf(b)),k=row.indexOf(name),m=row.length;
-      return [x+(k-(m-1)/2)*Math.min(32,100/Math.max(1,m-1)),k%2?131:139,.95,(k-(m-1)/2)*3];
+      // Stacked inside the main compartment; the front pocket hides the bottoms.
+      if(name==="Lunchbox")return [x-27,156,.9,-5];
+      if(name==="Spare sweater")return [x+28,163,.82,8];
+      if(name==="Pencil case")return [x+13,173,.8,-6];
+      const row=drawOrder.filter(n=>!upFront.includes(n)&&bagState[i].includes(n)),j=row.indexOf(name),m=row.length;
+      const top=m>4?Math.min(3,Math.floor(m/2)):0,high=j<top,here=high?top:m-top,c=high?j:j-top;
+      const gap=high?28:Math.min(30,88/Math.max(1,here-1)),off=c-(here-1)/2;
+      return [x+off*gap,(high?121:m>4?149:153)+(c%2?-3:3),.9,off*3.5];
     }
     const shelfAt=n=>{const count=shelves[shelf][1].length,top=count<5?2:3,row=n<top?0:1,here=row?count-top:top;return [180+((row?n-top:n)-(here-1)/2)*112,350+row*90];};
     function saveBags(){try{ctx.storage.setItem(bagKey,JSON.stringify({date,bags:bagState}));}catch{}}
@@ -28052,9 +28077,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       saveBags();drawBags();
       narr.textContent=to!=null?name+" is in "+peopleNames[to]+"’s bag.":name+" is out of "+peopleNames[from]+"’s bag.";
     }
-    function dragBagItem(hit,pick,drop){
+    function dragBagItem(hit,pick,drop,owner=()=>bagWho){
       movable(hit,()=>{
-        const name=pick(),lifted=G(floating);bagItem(lifted,name);
+        const name=pick(),lifted=G(floating);bagItem(lifted,name,false,owner());
         return {name,move:([u,v])=>lifted.setAttribute("transform",`translate(${u} ${v-20}) scale(1.15)`),reset:()=>lifted.remove()};
       },drop);
     }
@@ -28062,7 +28087,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const bagSelect=xs.map((x,i)=>hotspot(bagHits,x-80,60,160,200,"Choose "+peopleNames[i]+"’s bag",()=>{bagWho=i;drawBags();narr.textContent=peopleNames[i]+(missing(i).length?" still needs: "+missing(i).join(", ")+".":" has everything for "+dayName+".");}));
     const packedHits=xs.map((_,i)=>drawOrder.map(name=>{
       const hit=hotspot(bagHits,0,0,36,42,"Take out "+name,()=>put(name,null,i));
-      dragBagItem(hit,()=>name,(p,item)=>{const to=bagOf(p);if(to!==i)put(item.name,to,i);});
+      dragBagItem(hit,()=>name,(p,item)=>{const to=bagOf(p);if(to!==i)put(item.name,to,i);},()=>i);
       return hit;
     }));
     const shelfTabs=shelves.map(([title],j)=>hotspot(bagHits,14+j*113,268,106,40,title,()=>{shelf=j;drawBags();}));
@@ -28088,11 +28113,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         T(g,40,18,(ok?"✓ ":k+1+". ")+title,11.5,ink,"system-ui,sans-serif").setAttribute("font-weight","650");
       });
       xs.forEach((x,i)=>{
-        const g=at(bagArt,x,0),c=colors[i],dark=i?"#6e292e":"#184949";
+        const g=at(bagArt,x,0),c=bagColors[i],dark=bagDarks[i];
         const body="M-66 260Q-80 260 -80 244V134Q-80 66 0 66T80 134V244Q80 260 66 260Z";
         E(g,3,261,86,8,"#241329",.45);
         L(g,"M-24 70q0 -16 24 -16t24 16",dark,9);
-        if(i===bagWho)L(g,body,"#ffdd8a",10);
+        if(i===bagWho)L(g,body,i?"#ffdd8a":"#fff4d6",10);
         P(g,body,c);
         P(g,"M-68 184V136Q-68 77 0 77T68 136V184Z","#2a1a2b");
         L(g,"M-68 184V136Q-68 77 0 77T68 136V184",dark,7);
@@ -28101,29 +28126,31 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if(!bagState[i].length)T(g,0,132,"Drag things in",13,"#f5d9b8");
         drawOrder.forEach((name,n)=>{
           const inside=bagState[i].includes(name),hit=packedHits[i][n];hit.style.display=inside?"":"none";
-          if(name==="Pencil case"){
-            // front panel goes on before the things that sit in its pocket and on the sides
-            P(g,"M-80 172Q0 188 80 172V244Q80 260 66 260H-66Q-80 260 -80 244Z",c);
-            L(g,"M-80 172Q0 188 80 172",dark,5);L(g,"M-76 178Q0 194 76 178","#ffe0ae88",1.3).setAttribute("stroke-dasharray","4 3");
+          if(name==="Water bottle"){
+            // front panel goes on after the main compartment, before the side pockets
+            const lip=at(bagArt,x,0);
+            P(lip,"M-80 172Q0 188 80 172V244Q80 260 66 260H-66Q-80 260 -80 244Z",c);
+            L(lip,"M-80 172Q0 188 80 172",dark,5);L(lip,"M-76 178Q0 194 76 178","#ffe0ae88",1.3).setAttribute("stroke-dasharray","4 3");
           }
           const [u,v,k,turn]=spot(i,name);
-          if(inside)bagItem(at(bagArt,u,v,k,turn),name);
+          if(inside)bagItem(at(bagArt,u,v,k,turn),name,true,i);
           if(name==="Water bottle"||name==="Walkie-talkie"){const p=at(bagArt,u,0);R(p,-17,194,34,42,dark,9);L(p,"M-15 198H15","#ffe09c",2);}
           if(!inside)return;
-          const low=name==="Water bottle"||name==="Walkie-talkie"||name==="Pencil case";
-          hit.setAttribute("x",u-18);hit.setAttribute("y",v-(low?28:24));hit.setAttribute("aria-label","Take "+name+" out of "+peopleNames[i]+"’s bag");
+          const side=name==="Water bottle"||name==="Walkie-talkie";
+          hit.setAttribute("x",u-(side?18:14));hit.setAttribute("y",v-(side?28:18));hit.setAttribute("width",side?36:28);hit.setAttribute("height",side?42:28);hit.setAttribute("aria-label","Take "+name+" out of "+peopleNames[i]+"’s bag");
         });
-        R(g,-52,201,104,53,dark,14);R(g,-50,204,100,48,c,13);
-        L(g,"M-44 204H44","#ffe09c",2.5);L(g,"M30 204v10","#f8e6bb",3);
-        R(g,-33,217,66,26,paper,7);T(g,0,235,peopleNames[i],17,ink).setAttribute("font-weight","bold");
-        if(i)P(g,"M38 225a7 7 0 1 0 8 9q-9 1 -8 -9","#ffdda0");else E(g,-42,231,6,6,"#ffd17f");
+        const f=at(bagArt,x,0);
+        R(f,-52,201,104,53,dark,14);R(f,-50,204,100,48,c,13);
+        L(f,"M-44 204H44","#ffe09c",2.5);L(f,"M30 204v10","#f8e6bb",3);
+        R(f,-33,217,66,26,paper,7);T(f,0,235,peopleNames[i],17,ink).setAttribute("font-weight","bold");
+        if(i)P(f,"M38 225a7 7 0 1 0 8 9q-9 1 -8 -9","#ffdda0");else E(f,-42,231,6,6,"#fff4d6");
         bagSelect[i].setAttribute("aria-pressed",String(i===bagWho));
       });
       shelves.forEach(([title],j)=>{
         const g=at(bagArt,14+j*113,268),on=j===shelf;
-        R(g,0,3,106,40,"#542523",11);R(g,0,0,106,40,on?colors[bagWho]:paper,11);
+        R(g,0,3,106,40,"#542523",11);R(g,0,0,106,40,on?bagColors[bagWho]:paper,11);
         if(on)sv("rect",{x:1,y:1,width:104,height:38,rx:10,stroke:"#ffe09c","stroke-width":2,fill:"none"},g);
-        T(g,53,25,title,13,on?"#fff6df":ink,"system-ui,sans-serif").setAttribute("font-weight","650");
+        T(g,53,25,title,13,on&&bagWho?"#fff6df":ink,"system-ui,sans-serif").setAttribute("font-weight","650");
         shelfTabs[j].setAttribute("aria-pressed",String(on));
       });
       shelfHits.forEach((b,n)=>{
@@ -28135,7 +28162,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         bagItem(at(g,0,0,.9),name);
         if(needed.includes(name)&&!on)T(g,-38,-17,"★",17,"#c98a1e");
         T(g,0,43,name,11,ink,"system-ui,sans-serif").setAttribute("font-weight","600");
-        if(on){E(g,39,-22,10,10,colors[bagWho]);L(g,"M34 -22l3 3 6 -7",paper,2);}
+        if(on){E(g,39,-22,10,10,bagColors[bagWho]);L(g,"M34 -22l3 3 6 -7",bagWho?paper:ink,2);}
         b.setAttribute("x",x-50);b.setAttribute("y",y-33);b.setAttribute("aria-label",name);b.setAttribute("aria-pressed",String(on));
       });
     }
