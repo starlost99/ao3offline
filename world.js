@@ -14951,7 +14951,11 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     pill("\u{1F3F0} Castle Byers", "Walk out to Castle Byers", () => { close(); openCastleByers(); });
     pill("\u{1F332} Lover\u2019s Lake", "Walk down to Lover\u2019s Lake", () => { close(); openLoversLake(); });
     pill("\u{1F3EB} Hawkins High", "Walk up to Hawkins High", () => { close(); openHawkinsHigh(); });
-    pill("\u{1F6B2} ride + arrival", "Preview the ride to school, then the arrival and the hall (temporary)", () => { close(); openBikeRide({ onDone: () => openHawkinsHigh({ arrival: true }) }); });   // TEMPORARY preview pill: remove it when you are happy
+    pill("\u{1F6B2} ride + arrival", "Preview the ride to school, then the arrival and the hall (temporary)", () => {   // TEMPORARY preview pill: remove it when you are happy
+      const sky = HK_WX[hkWxGet()][0], season = hkSeason(), cold = sky === "snow" || season === "winter";
+      const outfit = [0, 1].map(() => ({ jacket: cold || sky !== "clear" || season === "autumn" || season === "halloween", scarf: cold }));
+      close(); openBikeRide({ outfit, onDone: () => openHawkinsHigh({ arrival: true, outfit }) });
+    });
     pill("\u{1F68C} bus stop", "Take the bus back to Hollowbrook", () => { close(); openHollowbrook(); });
     applyTime(true);
     document.body.appendChild(sh.back);
@@ -27286,7 +27290,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const date=hkPrague().date, today=ctx.preview?.note ?? day(), index=today+(by?13:0), note=notes[index%notes.length];
     const school=hkSchool.open(), home=by?"The Byers’":"The Wheelers’";
     const place=by?"byerskitchen":"dining";
-    let served=0, poured=0, unfolded=false, finished=false, biteTimer, leaving=false;
+    let served=0, poured=0, unfolded=false, finished=false, biteTimer, leaving=false, schoolOutfit=null;
     const bites={a:0,b:0}, fruitDay=(day()+(by?1:0))%5;
     const clean=()=> (bites.a===3?1:0)|(bites.b===3?2:0);
     const replies={};
@@ -27297,12 +27301,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     sub.textContent=home+" · "+(school?"before school":"slow morning");
     const env=ctx.lib["hawkins-kit"];
     function forecast(){
-      const sky=env.HK_WX[env.hkWxGet()][0],wet=["rain","storm"].includes(sky);
-      const cold=sky==="snow"||env.hkSeason()==="winter";
-      const coat=cold||wet||sky!=="clear"||["halloween","autumn"].includes(env.hkSeason());
+      const sky=env.HK_WX[env.hkWxGet()][0],wet=["rain","storm"].includes(sky),season=env.hkSeason();
+      const cold=sky==="snow"||season==="winter";
+      const coat=cold||wet||sky!=="clear"||["halloween","autumn"].includes(season);
       const advice=[coat?"jackets":"light layers",cold?"scarves":"",wet?"umbrellas":""].filter(Boolean).join(" + ");
-      return {wet,cold,coat,sky,advice};
+      return {wet,cold,coat,sky,advice,season};
     }
+    // What the forecast says they will be wearing, per boy: the ride and the arrival dress from this
+    // unless the entryway recorded what they actually put on (schoolOutfit, set as they walk out).
+    const forecastOutfit=()=>{const f=forecast();return [0,1].map(()=>({jacket:f.coat,scarf:f.cold}));};
     const menus=["Pancakes","Waffles","French toast","Cereal","Scrambled eggs","Muffins","Toast & eggs"];
     let menu=((ctx.preview?.menu??today)+(by?3:0))%menus.length,smudge=false,wiped=false;
     const spread=()=>["syrup","syrup","syrup","milk","pepper","jam","jam"][menu];
@@ -27409,17 +27416,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       sh.back.style.pointerEvents="";
       if(school&&!outTheDoor){openEntry();return;}
       finished=true;
+      // The jackets and scarves they walked out in stay on for the ride and the arrival.
+      const outfit=schoolOutfit||forecastOutfit();
       if(ctx.preview){
         close();
         ctx.preview.clock.min=ride?465:480;
-        if(ride)ctx.world.openBikeRide({onDone:()=>ctx.world.openHawkinsHigh({arrival:true})});
+        if(ride)ctx.world.openBikeRide({outfit,onDone:()=>ctx.world.openHawkinsHigh({arrival:true,outfit})});
         else ctx.world.openHawkinsHighHall();
         return;
       }
       const going=school&&canLeave();
       if(going)hkSchool.start();
       close();
-      if(ride && going)ctx.world.openBikeRide({onDone:()=>ctx.world.openHawkinsHigh({arrival:true})});
+      if(ride && going)ctx.world.openBikeRide({outfit,onDone:()=>ctx.world.openHawkinsHigh({arrival:true,outfit})});
       else if(going)ctx.world.openHawkinsHighHall();
       else if(ride)again();
     };
@@ -27463,7 +27472,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       ridePreview=pill("🚲 ride + arrival","Preview the ride to school, then the arrival and the hall",()=>{
         if(finished||packing||leaving)return;
         finished=true;close();ctx.preview.clock.min=465;
-        ctx.world.openBikeRide({onDone:()=>ctx.world.openHawkinsHigh({arrival:true})});
+        const outfit=forecastOutfit();
+        ctx.world.openBikeRide({outfit,onDone:()=>ctx.world.openHawkinsHigh({arrival:true,outfit})});
       });
     }else pill("Room view","Return to the full room",()=>{finished=true;close();again();});
     const svg=sv("svg",{viewBox:"0 0 360 500",preserveAspectRatio:"xMidYMid meet","aria-label":"Breakfast at "+home},field);
@@ -27485,6 +27495,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       return "url(#"+id+")";
     }
     const wood=gradient("bf-wood",by?["#c78c53","#ac693d","#74402a"]:["#a65230","#7c3724","#542419"]);
+    // The entryway's view outside: a morning sky that warms toward the horizon, and a lawn with depth.
+    const entrySky={clear:gradient("bf-entry-clear",["#7fb6d4","#bcdcd8","#f6d9ae"]),
+      wet:gradient("bf-entry-wet",["#7189a3","#a7b8c0","#d8d0ba"]),
+      snow:gradient("bf-entry-snow",["#b9cbdf","#e2ebf1","#f7ead2"])};
+    const entryLawn={green:gradient("bf-entry-lawn",["#a9b877","#7f9a5c","#5c7a4a"]),
+      snow:gradient("bf-entry-snowlawn",["#f6f8f8","#e0eaed","#c7d7dc"])};
+    const entryClip=sv("clipPath",{id:"bf-entry-view"},defs);
+    sv("rect",{x:38,y:-8,width:284,height:341},entryClip);
     const syrup=gradient("bf-maple",["#f89824","#ae4313"]);
     const sheen=gradient("bf-glass",["#fff6d3","#fab13b","#e36a1c"]);
     const heart="M0 6C-16 -4 -6 -11 0 -5C6 -11 16 -4 0 6Z";
@@ -28692,24 +28710,96 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const art=G(porch),hits=G(porch),hints=[],legs=[];
       const has=k=>ready.has(k),coat=weather.coat,scarf=weather.cold;
       const outside=weather.wet?"umb":"bike";
+      const season=weather.season,snowy=weather.sky==="snow"||season==="winter";
+      const autumn=season==="autumn"||season==="halloween";
+      // The hall itself: a warm wall with panel moulding either side of the door, and a plank floor
+      // catching a little of the morning light from the glass.
       R(art,-800,-400,2000,1100,by?"#8e7757":"#bc8857");
-      for(let x=-80;x<440;x+=16)L(art,"M"+x+" -200V340","#f8daa030",4);
+      for(let x=-80;x<440;x+=16)L(art,"M"+x+" -200V340","#f8daa026",4);
+      for(const px of [-158,-66,378,470]){
+        L(art,"M"+px+" 22h78v256h-78Z","#4a2c1e33",3);
+        L(art,"M"+(px+5)+" 27h68v246h-68Z","#ffe2b433",2);
+      }
       R(art,-800,336,2000,400,wood);L(art,"M-300 339H680","#673a2b",12);
       for(let y=349;y<610;y+=25)L(art,"M-300 "+y+"h960","#572d2966",2);
-      const sky=weather.sky==="snow"?"#dce4ec":weather.wet?"#91a7bc":"#add6db";
-      R(art,21,-24,318,367,"#573223",7);
-      R(art,31,-16,298,353,"#ffdfaa",5);R(art,38,-8,284,341,sky);
-      E(art,200,92,32,32,paper,.7);
-      for(let x=56;x<305;x+=44){
-        P(art,"M"+x+" 108l-18 87h36Z","#547769");
-        R(art,x-3,191,6,45,"#82563c");
+      for(let j=0;j<14;j++)L(art,"M"+(-40+j*37)+" "+(349+(j%4)*25)+"v25","#572d294d",2);
+      P(art,"M76 342H284L344 520H16Z","#ffdfaa").setAttribute("opacity",".10");
+      // Outside the door, clipped to the frame: dawn sky, low sun, clouds, far hills, a layered
+      // tree line, then the lawn and the stone path running to the vanishing point the walk follows.
+      const sky=weather.sky==="snow"?entrySky.snow:weather.wet?entrySky.wet:entrySky.clear;
+      R(art,18,-27,324,373,"#3d2118",9);
+      R(art,24,-21,312,359,"#8a5a3c",7);
+      R(art,31,-16,298,353,"#ffdfaa",5);
+      const view=G(art);view.setAttribute("clip-path","url(#bf-entry-view)");
+      R(view,38,-8,284,341,sky);
+      const sunX=222,sunY=82;
+      E(view,sunX,sunY,66,66,"#fff0c4",weather.wet?.10:.20);
+      E(view,sunX,sunY,44,44,"#fff0c4",weather.wet?.14:.28);
+      E(view,sunX,sunY,26,26,"#fff6da",weather.wet?.55:.92);
+      const cloud=weather.wet?"#93a7b8":"#fff4e2";
+      for(const [cx,cy,k] of [[92,54,1],[262,38,.8],[148,104,.62]]){
+        E(view,cx,cy,34*k,10*k,cloud,weather.wet?.65:.55);
+        E(view,cx-18*k,cy+4*k,20*k,7*k,cloud,weather.wet?.55:.45);
+        E(view,cx+19*k,cy+4*k,22*k,7.5*k,cloud,weather.wet?.55:.45);
+        E(view,cx+2*k,cy-6*k,18*k,8*k,cloud,weather.wet?.6:.5);
       }
-      R(art,38,215,284,118,weather.sky==="snow"?"#e9edf0":"#94a369");
-      P(art,"M160 215H200L312 333H48Z","#d9bf9f");
+      if(!weather.wet&&weather.sky!=="snow"){
+        L(view,"M74 86q5 -5 10 0q5 -5 10 0M104 70q4 -4 8 0q4 -4 8 0","#3d4a55",1.6).setAttribute("opacity",".45");
+      }
+      P(view,"M38 196Q96 148 154 182Q214 150 262 178Q300 160 322 176V215H38Z",snowy?"#b9c9d4":"#7d9a92").setAttribute("opacity",".55");
+      P(view,"M38 214Q110 176 178 202Q252 176 322 202V215H38Z",snowy?"#a7bcc9":"#688a7c").setAttribute("opacity",".55");
+      // Pines in three tiers, varied heights, with a lit side; a round tree or two for the season.
+      const pine=snowy?["#3f5f63","#4d7268","#38555c"]:["#4d7263","#5d8270","#426655"];
+      const roundCols=autumn?["#c4642a","#d98a2e","#a6402a"]:season==="spring"?["#e8b7c8","#9fbf7a","#f2d3dc"]:["#6f9a58","#86ad66","#5c874c"];
+      const roundTree=(x,base,k,cols)=>{
+        L(view,"M"+x+" "+base+"v-34","#6d4630",5*k);
+        L(view,"M"+x+" "+(base-24)+"l-12 -12M"+x+" "+(base-28)+"l13 -13","#6d4630",3*k);
+        E(view,x,base-52*k,27*k,24*k,cols[0]);
+        E(view,x-17*k,base-40*k,18*k,16*k,cols[1]);
+        E(view,x+18*k,base-41*k,19*k,17*k,cols[2]);
+        E(view,x-6*k,base-62*k,15*k,13*k,cols[1]).setAttribute("opacity",".8");
+        if(snowy)E(view,x-4*k,base-68*k,17*k,6*k,"#f4f8fa",.9);
+      };
+      if(!snowy){roundTree(66,222,.82,roundCols);roundTree(300,224,.9,roundCols);}
+      [[56,118],[100,96],[144,126],[188,104],[232,120],[276,98]].forEach(([x,h],j)=>{
+        const base=218,w=21+(j%3)*3,col=pine[j%3];
+        R(view,x-3,base-24,6,28,"#75503a");
+        P(view,"M"+x+" "+(base-h)+"l-"+(w*.52)+" "+(h*.42)+"h"+(w*1.04)+"Z",col);
+        P(view,"M"+x+" "+(base-h*.74)+"l-"+(w*.78)+" "+(h*.42)+"h"+(w*1.56)+"Z",col);
+        P(view,"M"+x+" "+(base-h*.46)+"l-"+w+" "+(h*.44)+"h"+(w*2)+"Z",col);
+        P(view,"M"+x+" "+(base-h)+"l"+(w*.52)+" "+(h*.42)+"h-"+(w*.52)+"Z","#ffffff").setAttribute("opacity",".13");
+        if(snowy)P(view,"M"+x+" "+(base-h)+"l-8 14h16Z","#f4f8fa").setAttribute("opacity",".92");
+      });
+      R(view,38,215,284,118,snowy?entryLawn.snow:entryLawn.green);
+      if(autumn&&!snowy)R(view,38,215,284,118,"#c98a3a").setAttribute("opacity",".16");
+      for(let j=0;j<6;j++)P(view,"M"+(38+j*48)+" 215h24L"+(6+j*62)+" 333H"+(-34+j*62)+"Z","#ffffff").setAttribute("opacity",".05");
+      // Hedges and bushes softening the horizon and the path edges.
+      for(const [bx,by2,br] of [[52,222,17],[92,228,13],[268,228,14],[310,221,18],[118,246,11],[244,248,11]]){
+        E(view,bx,by2,br,br*.52,snowy?"#5d7a72":"#55754e");
+        E(view,bx-br*.35,by2-br*.22,br*.55,br*.3,snowy?"#eef4f6":"#74935f",snowy?.9:.8);
+      }
+      // The stone path: warm slabs with perspective joints and a lit centre.
+      P(view,"M160 215H200L312 333H48Z","#d9bf9f");
+      P(view,"M172 215H188L252 333H108Z","#f2dfc0").setAttribute("opacity",".35");
+      L(view,"M160 215L48 333M200 215L312 333","#a98a68",3);
+      for(const [y,x1,x2] of [[232,142,218],[254,122,238],[282,96,264],[314,66,294]])
+        L(view,"M"+x1+" "+y+"H"+x2,"#b59a76",2.4);
+      L(view,"M180 215V333","#b59a7655",2);
+      if(weather.wet){
+        E(view,132,286,30,6,"#cfe0ea",.5);E(view,238,306,38,7,"#cfe0ea",.45);E(view,182,246,20,4,"#cfe0ea",.4);
+      }
+      // What the season leaves on the ground.
+      for(let j=0;j<42;j++){
+        const x=46+(j*53)%268,y=224+(j*37)%104;
+        if(autumn&&!snowy)E(view,x,y,3.2,1.7,roundCols[j%3],.75);
+        else if(season==="spring"&&!snowy)E(view,x,y,1.8,1.8,["#fff4f8","#f6c9d8","#ffe89a"][j%3],.9);
+        else if(snowy)E(view,x,y,5+(j%4)*2,1.6,"#ffffff",.55);
+      }
+      if(weather.wet)R(view,38,-8,284,341,"#6d87a0").setAttribute("opacity",".10");
       if(weather.wet||weather.sky==="snow")for(let j=0;j<68;j++){
         const x=45+j*47%267,y=j*29%242;
-        if(weather.wet)L(art,"M"+x+" "+y+"l-3 10","#eff6fb99",1.3);
-        else E(art,x,y,2,2,"#fff");
+        if(weather.wet)L(view,"M"+x+" "+y+"l-3 10","#eff6fb99",1.3);
+        else E(view,x,y,2,2,"#fff");
       }
       // Project both the soles and the tyre contact patches onto the same ground line.
       const walkScale=step=>1/(1+step*1.52);
@@ -28724,15 +28814,35 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       for(let i=0;i<2;i++){
         const door=G(art);doors.push(door);
         const leaf=at(door,109+i*142,0);
-        R(leaf,-71,-10,142,344,by?"#43645d":"#754032");
-        for(const y of [8,176]){R(leaf,-60,y,120,143,"#301c263d",3);R(leaf,-56,y+5,112,135,y===8?sky:by?"#4f7567":"#93523b",3);}
-        for(let y of [54,98])L(leaf,"M-56 "+y+"H56","#f7dfb0",5);
-        L(leaf,"M0 12V148","#f7dfb0",5);
-        E(leaf,i?-54:54,216,7,7,"#edbd63");
+        const leafBody=R(leaf,-71,-10,142,344,by?"#43645d":"#754032");
+        leafBody.setAttribute("stroke",by?"#2e4a44":"#4e2a20");leafBody.setAttribute("stroke-width","2");
+        // Glass you can actually see the morning through, with a soft sheen across it.
+        R(leaf,-60,8,120,143,"#301c263d",3);
+        R(leaf,-56,13,112,135,sky,3).setAttribute("opacity",".42");
+        P(leaf,"M-56 148L-6 13H34L-16 148Z","#ffffff").setAttribute("opacity",".13");
+        P(leaf,"M22 148L56 62V148Z","#ffffff").setAttribute("opacity",".08");
+        for(let y of [54,98]){L(leaf,"M-56 "+(y+2)+"H56","#8a5a3c66",5);L(leaf,"M-56 "+y+"H56","#f7dfb0",5);}
+        L(leaf,"M2 12V148","#8a5a3c66",5);L(leaf,"M0 12V148","#f7dfb0",5);
+        L(leaf,"M-60 8h120v143h-120Z","#f7dfb0",3).setAttribute("opacity",".8");
+        // The lower panel: inset moulding and a whisper of wood grain.
+        R(leaf,-60,176,120,143,"#301c263d",3);
+        R(leaf,-56,181,112,135,by?"#4f7567":"#93523b",3);
+        L(leaf,"M-46 191h92v115h-92Z",by?"#38584f":"#75402c",3);
+        L(leaf,"M-42 195h84v107h-84Z","#ffe2b42e",2);
+        for(const gx of [-34,-18,18,34])L(leaf,"M"+gx+" 196q3 52 0 104","#0000001f",2);
+        E(leaf,i?-54:54,216,7.5,7.5,"#b98a3e");
+        E(leaf,i?-54:54,216,6,6,"#edbd63");
+        E(leaf,(i?-54:54)-2,214,2,2,"#fff0bc");
       }
+      // The rug: a bordered runner with a diamond row, sitting in the light from the door.
+      R(art,18,349,324,49,"#4a2026",21);
       R(art,20,347,320,49,"#6e292c",21);R(art,27,351,306,39,"#b85840",17);
-      for(let x=44;x<330;x+=18)L(art,"M"+x+" 356l7 14 -7 14","#f8bd8055",3);
+      L(art,"M36 356h288v31H36Z","#f8bd8073",2);
+      for(let x=54;x<320;x+=36)P(art,"M"+x+" 363l9 8.5-9 8.5-9 -8.5Z","#f8bd8059");
+      for(let x=44;x<330;x+=18)L(art,"M"+x+" 356l7 14 -7 14","#f8bd8033",3);
+      R(art,28,2,308,37,"#5a342866",14);
       R(art,26,-2,308,37,paper,14);
+      L(art,"M34 3h292v27H34Z","#c99a5b66",1.6);
       T(art,180,21,"Hawkins FM · "+weather.sky+" · "+weather.advice,13,ink).setAttribute("font-weight","bold");
       const pairG=G(art),armsG=G(pairG),positions=[[108,179],[252,168]];
       function task(key,x,y,w,h,label,advice,test,update,priority=1){
@@ -28928,6 +29038,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       };
       function walk(){
         walking=true;cancelDrag();hits.replaceChildren();rack.replaceChildren();
+        // Record what they actually put on, so the ride and the arrival keep the same jackets and scarves.
+        schoolOutfit=[0,1].map(i=>({jacket:has("coat"+i),scarf:has("scarf"+i)}));
         narr.textContent="One last squeeze and they’re out the door together.";
         go.disabled=true;
         const start=performance.now();
@@ -28955,11 +29067,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           });
           if(reduce){sh.later(()=>{outTheDoor=true;finish(true);},400);return;}
           if(elapsed<4200){
-            // Linger a little at the open door before the ride: the doors swing shut behind them
-            // and the pair fade down the path, then it cuts to the bikes.
+            // Linger a little at the open door before the ride: the pair slip behind the doors and
+            // the doors swing shut in front of them, solid to the last glimpse, then it cuts to the bikes.
             if(elapsed>=2800){
               if(!lingered){
                 lingered=true;
+                art.insertBefore(pairG,doors[0]);
                 narr.textContent=weather.wet?"Hoods up — they ride anyway. Hawkins High is across town.":"Bikes ready. Hawkins High is across town.";
               }
               const shut=Math.min(1,(elapsed-2800)/1400);
@@ -28967,7 +29080,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
                 const a=i?322:38;
                 g.setAttribute("transform","translate("+a+" 0) scale("+Math.max(.018,Math.sin(shut*Math.PI/2))+" 1) translate("+(-a)+" 0)");
               });
-              pairG.style.opacity=String(1-shut);
             }
             requestAnimationFrame(frame);return;
           }
@@ -39365,9 +39477,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         { sweater: "url(#hh-ws)", hair: "#5d4132", bag: "#c9a23a", jeans: "#3f5f86", bike: "#b04a3a", scarf: "#a83a30" },
         { sweater: "#2f3a52", hair: "#3b2b27", bag: "#2b5f9e", jeans: "#2d3040", bike: "#3a5f7a", scarf: "#c4c8d0" }
       ];
-      if (season === "winter") { BOYS[0].sweater = "#66763f"; BOYS[1].sweater = "#8a2f34"; }                        // winter: the same padded jackets and scarves as in the ride
-      const COLD = season === "winter";
-      if(!COLD&&!ctx.preview){
+      // The jackets and scarves they walked out in stay on for the arrival; opened on its own, the
+      // arrival follows the entryway forecast for the day, the same as the ride does.
+      const wxKind = HK_WX[wxI][0], COLD = wxKind === "snow" || season === "winter";
+      const OUTFIT = Array.isArray(opts.outfit) && opts.outfit.length === 2 ? opts.outfit
+        : [0, 1].map(() => ({ jacket: COLD || wxKind !== "clear" || season === "autumn" || season === "halloween", scarf: COLD }));
+      const JACKETS = [{ coat: "#a54838", trim: "#63352e" }, { coat: "#355c83", trim: "#1d334c" }];   // the entryway jackets: Will's rust, Mike's blue
+      BOYS.forEach((B, i) => { if (OUTFIT[i] && OUTFIT[i].jacket) B.sweater = JACKETS[i].coat; });
+      if(!(OUTFIT[1] && OUTFIT[1].jacket)&&!ctx.preview){
         const wardrobe=window.__ao3WillClothes.mike, id=wardrobe.today();
         if(wardrobe.outfits[id]){
           const print=sv("pattern",{id:"hh-mike-knit",patternUnits:"userSpaceOnUse",patternTransform:"scale(.24)"},defs);
@@ -39388,7 +39505,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const tau=2*Math.PI;
       BOYS.forEach((B,i)=>Object.assign(B,{
         mike:!!i, neck:i?"#dcb090":"#d9ae8e",
-        trim:COLD?(i?"#5e2634":"#3f512e"):(i?"#1d253d":"#273454"),
+        jacket:!!(OUTFIT[i]&&OUTFIT[i].jacket), scarfOn:!!(OUTFIT[i]&&OUTFIT[i].scarf),
+        trim:(OUTFIT[i]&&OUTFIT[i].jacket)?JACKETS[i].trim:(i?"#1d253d":"#273454"),
         denim:i?"#353952":"#46688f",shade:i?"#20253a":"#2d4566",
         shoe:i?"#1d2032":"#fff2d6",sole:i?"#c2afac":"#c4b5aa",
         piping:i?"#8fc7da":"#ffe39a",edge:i?"#162f58":"#854829",
@@ -39421,10 +39539,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       function collar(p,B,x,y){
         const band=group(p,"translate("+x+" "+y+")");
-        if(COLD){
-          path(band,"M-1 -.8Q-6 -1.2 -8 3L-6 4.4Q-4 1 -1 1Z",B.scarf);
+        if(B.scarfOn){
+          path(band,"M-1 -.8Q-6 -1.2 -8 3L-6 4.4Q-4 1 -1 1Z",B.scarf,"#00000038",.3);
+          line(band,"M-3.1 -1Q-.5 .7 3.4 -.6",B.trim,3.1).setAttribute("opacity",".45");
           line(band,"M-3.1 -1.4Q-.5 .3 3.4 -1",B.scarf,2.9);
           line(band,"M-3 -1.7Q0 -.6 3.2 -1.6","#ffffff55",.55);
+        }else if(B.jacket){
+          line(band,"M-3.2 -.6Q0 1.6 3.3 -.4",B.trim,2.2);
+          line(band,"M-3 -1.1Q0 .9 3.1 -.9","#ffffff40",.5);
         }else{
           line(band,"M-2.7 -.35Q0 1.3 2.8 -.2",B.trim,1.55);
           line(band,"M-2.5 -.8Q0 .65 2.6 -.7","#fff4d8",.45);
@@ -39461,13 +39583,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function sleeve(p,B,d){
         line(p,d,"#211c2c66",5.05);
         line(p,d,B.sweater,4.38);
-        if(B.mike&&!COLD)line(p,d,"#7584a633",.5);
+        if(B.mike&&!B.jacket)line(p,d,"#7584a633",.5);
       }
       function wrist(p,B,x,y,a,watch=true){
         const w=group(p,"translate("+x+" "+y+") rotate("+a+")");
         oval(w,0,.1,1.7,1.8,B.hand);
         round(w,-2.05,-2.45,4.1,1.42,.4,B.trim);
-        if(watch&&!B.mike&&!COLD){
+        if(watch&&!B.mike&&!B.jacket){
           round(w,-2,-3.3,4,.9,.16,"#302534");
           oval(w,-.2,-2.85,1.06,1.05,"#d4b188");oval(w,-.2,-2.85,.78,.76,"#34425a");
         }
@@ -39492,7 +39614,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         path(body,"M6.5 -19Q7 -27 12 -32Q15 -34 18.5 -31Q20 -29 18.8 -26L14.4 -17.9Z",B.sweater,B.trim,.45);
         path(body,"M6.8 -19L12 -30Q10 -23 11 -18Z","#2b1d3344");
         line(body,"M7 -19.2L14.2 -18.3",B.trim,1.42);
-        if(COLD)line(body,"M8.8 -24L16 -22M10 -28L17.6 -26",B.trim,.5);
+        if(B.jacket){line(body,"M17.4 -30Q19 -24 15.2 -18.2",B.trim,.85);line(body,"M11.5 -20.5l4.5 -2.6",B.trim,.7);}   // the jacket zip and pocket
         line(body,"M9 -29Q13 -34 15.6 -30Q18 -27 10 -21",B.edge,1.5);
         line(body,"M9.3 -29Q12.4 -32.6 14.8 -30.4",B.piping,.63);
         const face=group(body);
@@ -39529,7 +39651,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const w=rear?6:5;
           path(trunk,"M-"+w+" -15.75L-"+w+" -27Q-"+w+" -32 -2 -32H2Q"+w+" -32 "+w+" -27L"+w+" -15.75Z",B.sweater,B.trim,.45);
           round(trunk,-w,-17.2,2*w,1.85,.45,B.trim);
-          if(COLD)line(trunk,"M-5 -21H5M-5 -25H5",B.trim,.52);
+          if(B.jacket&&!rear){line(trunk,"M4.1 -30.5V-17.5",B.trim,.9);line(trunk,"M1.8 -20.5l2.6 -2.2",B.trim,.7);}   // zip and pocket, side view
+          if(B.jacket&&rear)line(trunk,"M0 -31V-17.5",B.trim,.6);                                                              // the back seam
           if(!rear){
             line(trunk,"M-5 -29Q3 -36 2.8 -27Q3 -20 -4 -19",B.edge,1.45);
             line(trunk,"M-4 -29.8Q1 -33 2.2 -29",B.piping,.6);
@@ -48163,6 +48286,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     // ── the live Hawkins environment (hawkins-kit): time of day, weather and season, read once when the ride starts ──
     const TN = HK_TIMES[hkTimeGet()].name, KIND = HK_WX[hkWxGet()][0], SEASON = hkSeason();
+    // What they are wearing: the entryway hands over what they actually put on; opened on its own,
+    // the ride follows the same forecast the entryway uses (jackets unless a clear spring/summer
+    // morning, scarves when it is cold), so the scenes never disagree about the day.
+    const COLD = KIND === "snow" || SEASON === "winter";
+    const OUTFIT = Array.isArray(opts.outfit) && opts.outfit.length === 2 ? opts.outfit
+      : [0, 1].map(() => ({ jacket: COLD || KIND !== "clear" || SEASON === "autumn" || SEASON === "halloween", scarf: COLD }));
     const SNOWY = KIND === "snow" || (SEASON === "winter" && KIND !== "rain" && KIND !== "storm" && KIND !== "leaves");        // winter without rain is a snowy street
     const SKY = { night: ["#0b0d2a", "#1b2150", "#2c3566"], dusk: ["#2f2a5e", "#a8628a", "#f0a070"], dawn: ["#8fb6d8", "#f0cfc0", "#f7d9a8"], day: ["#5aa4e6", "#a9d4f0", "#e6f1f4"] }[TN];
     const SUNAT = { dawn: [66, 262, "#fff4cc"], day: [96, 150, "#fffbe0"], dusk: [292, 300, "#ffb878"], night: null }[TN];
@@ -48293,10 +48422,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       { const top = F.earAt[1] - 20.5, bot = F.bot != null ? F.bot : F.earAt[1] - 1.5; h.insertBefore(sv("ellipse", { cx: F.earAt[0] + 2.2, cy: ((top + bot) / 2).toFixed(2), rx: 6.2, ry: ((bot - top) / 2).toFixed(2), fill: H.skin }), g); }                      // skin behind the ear, so the bay round the ear never shows the street through it
       ["base", "dark", "light"].forEach((tone, i) => A("path", { d: D[tone], fill: D.fill[i], "fill-opacity": i ? 0.6 : 1, "fill-rule": "evenodd" }, g));            // the strands are soft in the picture, so they sit lightly on the base
     };
-    const COATS = { will: { coat: "#66763f", coatD: "#4a5830", scarf: "#a83a30", glove: "#3a3028" }, mike: { coat: "#8a2f34", coatD: "#6a2226", scarf: "#c4c8d0", glove: "#26242c" } };
+    // The entryway jackets themselves (Will's rust, Mike's blue, same trims), and their scarves.
+    const JACKETS = { will: { coat: "#a54838", coatD: "#63352e", scarf: "#a83a30", glove: "#3a3028" }, mike: { coat: "#355c83", coatD: "#1d334c", scarf: "#c4c8d0", glove: "#26242c" } };
     const makeRider = (who, x, y, s, C) => {
-      const WC = SEASON === "winter" ? COATS[C.who] : null;                                                                // in winter they wear padded jackets, gloves and scarves
-      if (WC) C = Object.assign({}, C, { sweater: WC.coat, sleeve: WC.coat, foreCol: WC.coat, cuff: WC.coatD, hem: WC.coatD, collar: WC.scarf, knit: false, glove: WC.glove });
+      const wear = OUTFIT[C.who === "mike" ? 1 : 0] || {};
+      const JK = wear.jacket ? JACKETS[C.who] : null;                                                                             // the jacket they walked out in, if they are wearing one today
+      const SCARF = wear.scarf ? JACKETS[C.who].scarf : null;
+      if (JK) C = Object.assign({}, C, { sweater: JK.coat, sleeve: JK.coat, foreCol: JK.coat, cuff: JK.coatD, hem: JK.coatD, collar: SCARF || JK.coatD, knit: false, glove: COLD ? JK.glove : undefined });
+      else if (SCARF) C = Object.assign({}, C, { collar: SCARF, glove: COLD ? JACKETS[C.who].glove : undefined });
       const g = A("g", { transform: `translate(${x} ${y}) scale(${s})` });
       g.style.filter = `brightness(${{ night: 0.62, dusk: 0.86, dawn: 0.96, day: 1 }[TN]}) saturate(${GREY > 0.3 ? 0.85 : 1})`;                       // the hour dims them a little, the weather does not wash them out
       const body = A("g", {}, g);
@@ -48329,14 +48462,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       A("path", { d: torso, fill: C.sweater, stroke: C.knit ? "#232b40" : "#5a4a3a", "stroke-width": 0.8 }, rider);
       if (C.knit) { for (let k = 0; k < 4; k++) A("path", { d: `M${HIP[0] - 8 + k * 4} ${HIP[1] + 2} L${SHO[0] - 8 + k * 4} ${SHO[1] + 4}`, stroke: "#46527a", "stroke-width": 1, opacity: 0.6, fill: "none" }, rider); }
       A("path", { d: `M${HIP[0] - 11.5} ${HIP[1] + 3} L${HIP[0] + 9.5} ${HIP[1] + 4} L${HIP[0] + 9} ${HIP[1] + 8} L${HIP[0] - 11} ${HIP[1] + 8} Z`, fill: C.hem }, rider);                       // ribbed hem
-      if (WC) [0.3, 0.55, 0.78].forEach(f => A("path", { d: `M${HIP[0] - 12 + (SHO[0] - HIP[0]) * f} ${HIP[1] + 4 + (SHO[1] - HIP[1]) * f} q9 -3 22 -1`, stroke: WC.coatD, "stroke-width": 1, fill: "none", opacity: 0.55, "stroke-linecap": "round" }, rider));   // the quilted seams of the puffer
+      if (JK) {                                                                                                                   // the jacket's zip, a pocket slash and a soft shoulder seam
+        A("path", { d: `M${SHO[0] + 10} ${SHO[1] + 2} Q${SHO[0] + 13} ${HIP[1] - 18} ${HIP[0] + 9} ${HIP[1] + 5}`, stroke: JK.coatD, "stroke-width": 1.6, fill: "none", opacity: 0.75, "stroke-linecap": "round" }, rider);
+        A("path", { d: `M${SHO[0] + 8} ${SHO[1] + 4} Q${SHO[0] + 11} ${HIP[1] - 18} ${HIP[0] + 7} ${HIP[1] + 4}`, stroke: "#f6d290", "stroke-width": 0.7, fill: "none", opacity: 0.6, "stroke-linecap": "round" }, rider);
+        A("path", { d: `M${HIP[0] + 1} ${HIP[1] - 8} l9 -6`, stroke: JK.coatD, "stroke-width": 1.4, fill: "none", opacity: 0.7, "stroke-linecap": "round" }, rider);
+        A("path", { d: `M${SHO[0] - 12} ${SHO[1] + 8} q10 -6 22 -4`, stroke: JK.coatD, "stroke-width": 1, fill: "none", opacity: 0.45, "stroke-linecap": "round" }, rider);
+      }
       const arm = limb(rider, C.sleeve), fore = limb(rider, C.foreCol || C.skin), cuff = C.cuff ? limb(rider, C.cuff) : null;
       A("circle", { cx: HAND[0], cy: HAND[1], r: 4, fill: C.glove || C.skin }, rider);
       // the head is the real Will / Mike head (lib/figures.js, same traced hair and face as the kitchens), turned three-quarters to the right and tipped forward a little
       const HS = 0.88, hk = bsKit(sv, anim, {}), hg = A("g", { transform: `translate(${SHO[0] + 6} ${(SHO[1] + 24 * HS - 21).toFixed(1)}) scale(${HS})` }, rider);
       (C.who === "will" ? hk.headA : hk.headB)(hg, { head: [3, 0, 7], turn: 1, hairFn: drawHair(C.who), turnAmt: 0.4, turnW: 0.74, mood: "neutral", look: 1.2, eyes: "open" });
-      A("ellipse", { cx: SHO[0] + 4.5, cy: SHO[1] - 4.4, rx: WC ? 7.6 : 6.2, ry: WC ? 3.6 : 2.4, fill: C.collar || C.hem }, rider);
-      if (WC) { A("path", { d: `M${SHO[0] - 1} ${SHO[1] - 3} q-9 1 -14 9 q4 2 7 -1 q3 -4 9 -5 Z`, fill: C.collar }, rider); A("path", { d: `M${SHO[0] - 3} ${SHO[1] - 2} q-5 3 -8 8`, stroke: "#00000033", "stroke-width": 0.8, fill: "none" }, rider); }   // the scarf, with a tail blowing back                                     // crew collar
+      A("ellipse", { cx: SHO[0] + 4.5, cy: SHO[1] - 4.4, rx: SCARF ? 7.6 : JK ? 6.9 : 6.2, ry: SCARF ? 3.6 : JK ? 3 : 2.4, fill: C.collar || C.hem, stroke: SCARF ? "#00000038" : "none", "stroke-width": 0.8 }, rider);   // scarf wrap, jacket collar, or crew collar
+      if (SCARF) { A("path", { d: `M${SHO[0] - 1} ${SHO[1] - 3} q-9 1 -14 9 q4 2 7 -1 q3 -4 9 -5 Z`, fill: SCARF, stroke: "#00000038", "stroke-width": 0.8 }, rider); A("path", { d: `M${SHO[0] - 3} ${SHO[1] - 2} q-5 3 -8 8`, stroke: "#00000033", "stroke-width": 0.8, fill: "none" }, rider); }   // the scarf, with a tail blowing back
       rigs.push({ g, body, rider, crank, farLeg, farShin, farFoot, nearLeg, nearShin, nearFoot, arm, fore, cuff, ph: C.ph, rate: C.rate, bob: C.bob });
     };
     const WILL = { who: "will", jeans: "#3f5f86", jeansD: "#2f4a6c", shoe: "#efe8d8", shoeD: "#cfc7b4", sweater: "url(#br-stripe)", sleeve: "url(#br-stripe)", foreCol: "url(#br-stripe)", cuff: "#26345a", hem: "#26345a", bag: "#c9a23a", skin: "#f3caa6", neck: "#dfb391", bike: "#b04a3a", ph: 0, rate: 1.12, bob: 0.9,
