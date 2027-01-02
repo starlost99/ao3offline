@@ -27407,7 +27407,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         eat();return;
       }
       sh.back.style.pointerEvents="";
-      if(school&&!outTheDoor){openEntry(ride);return;}
+      if(school&&!outTheDoor){openEntry();return;}
       finished=true;
       if(ctx.preview){
         close();
@@ -27423,8 +27423,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       else if(going)ctx.world.openHawkinsHighHall();
       else if(ride)again();
     };
-    action(actions,school?"Entryway":"Done",()=>finish(false),true);
-    action(actions,school?(forecast().wet?"Walk together":"Ride along"):"Stay at the table",()=>finish(true));
+    // On a school morning there is one way out, and it always runs the whole way: entryway, walk out,
+    // a little linger at the door, the ride to school, arriving there, then the hall. No button skips the ride.
+    action(actions,school?"Entryway":"Done",()=>finish(school),true);
+    if(!school)action(actions,"Stay at the table",()=>finish(true));
     const noteBtn=pill("✉ Today’s note","Unfold the note on the table",()=>touch("note"));
     noteBtn.setAttribute("aria-expanded","false");
     noteBtn.style.cssText+=";background:#ffda9d;color:#302037;font-weight:650;";
@@ -27443,10 +27445,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       openBags();
     });
     bagBtn.setAttribute("aria-expanded","false");
-    let switchHouse,nextMenu;
+    let switchHouse,ridePreview,nextMenu;
     function packingNav(active){
       noteBtn.style.display=active?"none":"";
       if(switchHouse)switchHouse.style.display=active?"none":"";
+      if(ridePreview)ridePreview.style.display=active?"none":"";
       if(nextMenu)nextMenu.style.display=active?"none":"";
       noteBtn.parentElement.scrollLeft=0;
     }
@@ -27454,6 +27457,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       switchHouse=pill(by?"The Wheelers’":"The Byers’","Try breakfast at the other house",()=>{
         if(finished||packing||leaving)return;
         finished=true;close();ctx.preview.breakfast(!by);
+      });
+      // The dashboard preview has no Hawkins map, so the ride and the arrival get their own way in here,
+      // the same pill the map carries. Preview only: nothing is saved.
+      ridePreview=pill("🚲 ride + arrival","Preview the ride to school, then the arrival and the hall",()=>{
+        if(finished||packing||leaving)return;
+        finished=true;close();ctx.preview.clock.min=465;
+        ctx.world.openBikeRide({onDone:()=>ctx.world.openHawkinsHigh({arrival:true})});
       });
     }else pill("Room view","Return to the full room",()=>{finished=true;close();again();});
     const svg=sv("svg",{viewBox:"0 0 360 500",preserveAspectRatio:"xMidYMid meet","aria-label":"Breakfast at "+home},field);
@@ -28599,15 +28609,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // Each entry is [main, edge, highlight, fold]: the main colour is the later scenes' exactly, the rest is shading so the
     // scarf reads as wrapped cloth sitting on the coat (Will's red is close to his rust jacket, so it needs the edge most).
     const scarves=[["#a83a30","#73241f","#c65a4a","#9c342b"],["#c4c8d0","#8b94a3","#eef1f5","#b6bcc6"]];
-    let outTheDoor=false,weather,rideAfter=false,walking=false;
+    let outTheDoor=false,weather,walking=false;
     const hallActions=el("div",actions.style.cssText);
     const toolsRow=noteBtn.parentElement,heading=sub.previousElementSibling,roomLabel=heading.textContent;
-    function openEntry(ride){
+    function openEntry(){
       cancelDrag();clearPour();clearTimeout(biteTimer);
       front.replaceChildren();controls.style.display="";
       noteBtn.setAttribute("aria-expanded","false");noteBtn.textContent="✉ Today’s note";
       for(const layer of breakfastLayers)layer.style.display="none";
-      weather=forecast();rideAfter=ride;
+      weather=forecast();
       toolsRow.style.display="none";caption.replaceChildren(narr,hallActions);
       heading.textContent="The entryway";sub.textContent=home+" · before school";
       porch.style.display="";dress();
@@ -28908,7 +28918,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       hints.sort((a,b)=>a[0]-b[0]);
       narr.textContent=hints[0]?.[1]||"Ready! They squeeze each other’s hands.";
-      go.textContent=rideAfter&&!weather.wet?"Ride along":"Walk out";
+      go.textContent="Walk out";
       go.disabled=!!hints.length;
       go.style.opacity=hints.length?".58":"1";
       go.onclick=()=>{
@@ -28921,10 +28931,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         narr.textContent="One last squeeze and they’re out the door together.";
         go.disabled=true;
         const start=performance.now();
-        let facingOut=false;
+        let facingOut=false,lingered=false;
         function frame(now){
           if(finished)return;
-          const t=reduce?1:Math.min(1,(now-start)/2800);
+          const elapsed=now-start,t=reduce?1:Math.min(1,elapsed/2800);
           // Open the door, cut to the rear pose, then follow the path toward
           // its vanishing point. Shoes cross the threshold at y=333.
           const open=Math.min(1,t/.27),step=Math.max(0,(t-.23)/.77);
@@ -28943,8 +28953,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             const f=cycle*side*(i?-1:1);
             leg.setAttribute("transform","translate("+(-f*2)+" "+(-Math.max(0,f)*11)+") rotate("+(f*3)+" 0 -85)");
           });
-          if(t<1)requestAnimationFrame(frame);
-          else sh.later(()=>{outTheDoor=true;finish(rideAfter&&!weather.wet);},400);
+          if(reduce){sh.later(()=>{outTheDoor=true;finish(true);},400);return;}
+          if(elapsed<4200){
+            // Linger a little at the open door before the ride: the doors swing shut behind them
+            // and the pair fade down the path, then it cuts to the bikes.
+            if(elapsed>=2800){
+              if(!lingered){
+                lingered=true;
+                narr.textContent=weather.wet?"Hoods up — they ride anyway. Hawkins High is across town.":"Bikes ready. Hawkins High is across town.";
+              }
+              const shut=Math.min(1,(elapsed-2800)/1400);
+              doors.forEach((g,i)=>{
+                const a=i?322:38;
+                g.setAttribute("transform","translate("+a+" 0) scale("+Math.max(.018,Math.sin(shut*Math.PI/2))+" 1) translate("+(-a)+" 0)");
+              });
+              pairG.style.opacity=String(1-shut);
+            }
+            requestAnimationFrame(frame);return;
+          }
+          outTheDoor=true;finish(true);
         }
         requestAnimationFrame(frame);
       }
