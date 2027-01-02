@@ -29028,7 +29028,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const [x,y]=positions[i],d=i?-1:1,wear=has("coat"+i),bag=has("bag"+i),c=wear?jacket[i]:i?"url(#bs-knit)":"url(#bs-plaid)",dark=trim[i];
         const person=at(pairG,x,y),body=G(person);
         E(person,0,195+i*11,46,7,ink,.24);
-        if(bag){R(body,-50,-1,100,95,bagDarks[i],21);R(body,-47,2,94,89,bagColors[i],19);}
+        if(bag){R(body,-53,-3,106,99,bagDarks[i],22);R(body,-50,0,100,95,bagColors[i],20);}
         for(const side of [-1,1]){
           const foot=at(person,side*20,365-y),leg=G(foot);legs.push({leg,side,i});
           const h=365-y-82,denim=i?"#3c475f":"#55728b";
@@ -29077,17 +29077,29 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           }
           bend(inner&&joined?1:0);if(inner)wrists.push(bend);
           if(bag){
-            const k="strap"+i+side,strap=at(body,side*27,1),slack=has(k)?0:16;
-            L(strap,"M0 0Q"+side*12+" 26 0 64",bagDarks[i],12);
-            L(strap,"M0 0Q"+side*12+" 26 0 64",bagColors[i],8);
-            const buckle=at(strap,side*4,28+slack);
+            const k="strap"+i+side,slack=has(k)?0:16;
+            // Lower run, behind the arm: from the chest curve out around the waist to the pack.
+            const lower="M"+side*30+" 62Q"+side*33+" 82 "+side*47+" 92";
+            L(body,lower,bagDarks[i],12);
+            L(body,lower,bagColors[i],8.5);
+            // Upper run, over the shoulder and sleeve: from behind the collar, across the
+            // shoulder slope, and down the chest to meet the lower run.
+            const strap=at(armsG,x,y);
+            const upper="M"+side*25+" -12Q"+side*34+" -9 "+side*32+" 4Q"+side*31+" 24 "+side*29+" 44Q"+side*28+" 56 "+side*30+" 66";
+            L(strap,upper,bagDarks[i],12);
+            L(strap,upper,bagColors[i],8.5);
+            L(strap,upper,paper,2.2).setAttribute("opacity",".22");
+            turnAway.push(()=>strap.remove());
+            const buckle=at(strap,side*29,30+slack);
             R(buckle,-8,-5,16,12,ink,3);R(buckle,-5,-2,10,5,"#ffd588",1);
-            task(k,x+side*31,y+46,41,49,"Tighten "+names[i]+(side<0?"’s left":"’s right")+" strap","Slide the four gold buckles up toward their shoulders.",(_,dx,dy)=>dy< -12,
-              (_,dx,dy)=>buckle.setAttribute("transform","translate("+side*4+" "+Math.max(28,44+dy)+")"),4);
+            task(k,x+side*29,y+42,41,49,"Tighten "+names[i]+(side<0?"’s left":"’s right")+" strap","Slide the four gold buckles up toward their shoulders.",(_,dx,dy)=>dy< -12,
+              (_,dx,dy)=>buckle.setAttribute("transform","translate("+side*29+" "+Math.max(30,46+dy)+")"),4);
           }
         }
         if(bag)style[i].forEach(t=>{
-          const slot=Math.floor(trims.indexOf(t)/2);token(sv,at(body,slot===0?-31:31,slot===2?65:19,.33),t);
+          const slot=Math.floor(trims.indexOf(t)/2);
+          const trimG=at(armsG,x+(slot===0?-30:30),y+(slot===2?60:16),.33);
+          token(sv,trimG,t);turnAway.push(()=>trimG.remove());
         });
         if(wear&&!has("scarf"+i)){
           // The two folds meet at the zip. Mike’s loose fold pivots from that seam.
