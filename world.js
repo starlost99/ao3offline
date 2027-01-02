@@ -28663,8 +28663,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if(weather.wet)L(art,"M"+x+" "+y+"l-3 10","#eff6fb99",1.3);
         else E(art,x,y,2,2,"#fff");
       }
+      // Project both the soles and the tyre contact patches onto the same ground line.
+      const walkScale=step=>1/(1+step*1.52);
+      const ground=k=>215+(381-215)*k;
+      const bikeSize=1.16,parkY=ground(walkScale(1))-22.5*bikeSize;
       if(!weather.wet)for(const i of [0,1])if(has("bike"+i)){
-        gear(at(art,i?285:75,292,1.02),"bike",i);
+        const park=at(art,i?275:85,parkY,bikeSize);
+        E(park,0,22,35,2.4,ink,.18);
+        gear(i?G(park,"scale(-1 1)"):park,"bike",i);
       }
       const doors=[];
       for(let i=0;i<2;i++){
@@ -28688,6 +28694,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const hnd=hotspot(hits,x-w/2,y-h/2,w,h,label,complete);
         movable(hnd,()=>({move(p,dx,dy){update?.(p,dx,dy);},reset(){if(drag===null)update?.([x,y],0,0);}}),
           p=>{if(test(p,p[0]-x,p[1]-y))complete();else{dress();narr.textContent=advice;}});
+      }
+      function coatBody(body,i,c,dark){
+        const half=i?46:43,hem=i?103:99;
+        const shell=at(body,0,0);
+        shell.setAttribute("transform","scale("+(half/43)+" 1)");
+        P(shell,`M-15 -13Q-31 -11 -38 -4Q-44 1 -43 16L-42 ${hem-7}Q-42 ${hem} -34 ${hem}H34Q42 ${hem} 42 ${hem-7}L43 16Q44 1 38 -4Q31 -11 15 -13Z`,c);
+        R(shell,-42,hem-10,84,11,dark,4);
+        L(shell,"M-36 11Q-33 42 -37 86M36 11Q33 42 37 86",dark,1.4);
       }
       const joined=has("hands"),turnAway=[];
       const wrists=[];
@@ -28714,13 +28728,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
         person.appendChild(body);
         R(body,-37,78,74,30,i?"#3c475f":"#55728b",9);
-        const shirt=at(body,0,0,1.61);
-        (i?torsoB:torsoA)(shirt);
-        if(wear){
-          R(body,-43,-4,86,i?105:100,c,12);
-          R(body,-43,86+i*5,86,11,dark,4);
-          L(body,"M0 6V88M-33 70l16 -15M33 70l-16 -15",dark,4);
-          L(body,"M1 14V86","#f6d290",1.6);
+        if(!wear)(i?torsoB:torsoA)(at(body,0,0,1.61));
+        else{
+          coatBody(body,i,c,dark);
+          R(body,-8,-24,16,24,i?"#dcb090":"#d9ae8e",4);
+          P(body,"M-20 -9L-16 -16Q0 -7 16 -16L20 -9L0 6Z",dark);
+          L(body,"M0 1V"+(i?94:90)+"M-33 70l16 -15M33 70l-16 -15",dark,4);
+          L(body,"M1 6V"+(i?93:89),"#f6d290",1.6);
           R(body,-3,25,7,12,"#e3b661",2);
         }
         for(const side of [-1,1]){
@@ -28756,14 +28770,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if(bag)style[i].forEach(t=>{
           const slot=Math.floor(trims.indexOf(t)/2);token(sv,at(body,slot===0?-31:31,slot===2?65:19,.33),t);
         });
-        if((i||wear)&&!has("scarf"+i)){
-          P(body,"M-18 -6L0 2L-10 18L-24 1Z","#edcea2");
-          const collar=at(body,0,0,1,i&&!has("collar")?-52:0);
-          P(collar,"M18 -6L0 2L10 18L24 1Z","#ffdfae");
-          if(i)task("collar",x+13,y,44,41,"Straighten Mike’s collar","Smooth Mike’s turned-up collar down.",(_,dx,dy)=>dy>11,
-            (_,dx,dy)=>collar.setAttribute("transform","rotate("+Math.min(0,-52+dy*3)+")"),2);
+        if(wear&&!has("scarf"+i)){
+          // The two folds meet at the zip. Mike’s loose fold pivots from that seam.
+          const fold="M0 2Q10 -3 16 -14L24 -4L13 13Z";
+          P(G(body,"scale(-1 1)"),fold,"#edc28e");
+          const collar=G(body);
+          const flatten=dy=>collar.setAttribute("transform","rotate("+Math.min(0,-40+Math.max(0,dy)*2.5)+" 0 2)");
+          P(collar,fold,"#ffdda9");
+          L(collar,"M3 2L13 10L21 -3","#e6b781",1);
+          if(i&&!has("collar")){
+            flatten(0);
+            task("collar",x+14,y-4,44,43,"Straighten Mike’s collar","Smooth Mike’s turned-up collar down.",(_,dx,dy)=>dy>11,
+              (_,dx,dy)=>flatten(dy),2);
+          }
         }
-        if(has("scarf"+i)&&i&&!has("collar")){
+        if(wear&&has("scarf"+i)&&i&&!has("collar")){
           const flap=at(body,15,-2,1,-35);P(flap,"M0 -5L17 2L8 16L-5 5Z","#f8daa6");
           task("collar",x+17,y,45,46,"Straighten Mike’s collar","Tuck Mike’s collar down under his scarf.",(_,dx,dy)=>dy>10,
             (_,dx,dy)=>flap.setAttribute("transform","translate(15 "+Math.min(10,dy-2)+") rotate(-35)"),2);
@@ -28776,8 +28797,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         turnAway.push(()=>{
           body.replaceChildren();
           R(body,-37,78,74,30,i?"#3c475f":"#55728b",9);
-          R(body,-43,-4,86,i?105:100,c,12);
-          R(body,-43,86+i*5,86,11,dark,4);
+          if(wear)coatBody(body,i,c,dark);
+          else{
+            R(body,-43,-4,86,i?105:100,c,12);
+            R(body,-43,86+i*5,86,11,dark,4);
+          }
           if(has("scarf"+i))L(body,"M-21 -1Q0 10 21 -1",berry,14);
           const pack=at(body,0,9);
           L(pack,"M-13 6Q0 -13 13 6",bagDarks[i],5);
@@ -28871,8 +28895,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             turnAway.forEach(fn=>fn());
             facingOut=true;
           }
-          const cycle=Math.sin(step*Math.PI*6),k=1/(1+step*1.52);
-          const floor=215+(381-215)*k;
+          const cycle=Math.sin(step*Math.PI*6),k=walkScale(step);
+          const floor=ground(k);
           pairG.setAttribute("transform","translate(180 "+(floor-Math.abs(cycle)*3*k)+") scale("+k+") translate(-180 -381)");
           legs.forEach(({leg,side,i})=>{
             const f=cycle*side*(i?-1:1);
