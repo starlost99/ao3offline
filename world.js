@@ -26936,29 +26936,84 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }catch{return null;}
   }
   const readLunch=()=>readPack()?.boxes||null;
+  const treats=["Chocolate","Love note","Drawing","Bracelet"];
+  const trims=["Sun pin","Heart pin","Pines patch","Moon patch","Star charm","Cat charm"];
+  const trimKey="ao3-hk-bag-style-1",giftKey="ao3-hk-bag-gifts-1";
+  function load(k){try{return JSON.parse(ctx.storage.getItem(k));}catch{return null;}}
+  function store(k,data){try{ctx.storage.setItem(k,JSON.stringify(data));}catch{}}
+  function gifts(){
+    const saved=load(giftKey);
+    return names.map((_,i)=>saved?.date===hkPrague().date&&treats.includes(saved.pair?.[i]?.name)?saved.pair[i]:null);
+  }
+  function discover(){
+    const pair=gifts(),beats=[];
+    pair.forEach((v,i)=>{
+      if(!v||v.seen)return;
+      const who=i?"m":"w",other=i?"w":"m";
+      const text=[
+        ["I found chocolate in my bag!","Half each before math?"],
+        [v.text||"Meet me after class. ♡","You kept my note?"],
+        ["It’s us on our bikes!","I drew it in study hall."],
+        ["You made me a bracelet?","Look. Mine matches."]
+      ][treats.indexOf(v.name)];
+      beats.push(["n","At the lockers, "+names[i]+" unzips his bag and finds "+["a chocolate bar","a folded handwritten note","a little drawing","a braided friendship bracelet"][treats.indexOf(v.name)]+".",{gift:i}],
+        [who,text[0],{hearts:2}],[other,text[1]]);
+    });
+    return beats;
+  }
+  function found(i){
+    const pair=gifts();
+    if(pair[i]){pair[i].seen=true;store(giftKey,{date:hkPrague().date,pair});}
+    return pair[i];
+  }
+  function token(sv,g,name){
+    const part=(tag,a)=>sv(tag,a,g),line=(d,stroke,w=2)=>part("path",{d,stroke,"stroke-width":w,"stroke-linecap":"round",fill:"none"});
+    const circle=(cx,cy,r,fill)=>part("circle",{cx,cy,r,fill}),rect=(x,y,width,height,fill,rx=2)=>part("rect",{x,y,width,height,fill,rx});
+    const cream="#fff1cd",dark="#423045",red="#c74857",gold="#ffc958";
+    const icon=(key,s=1,y=0,c=dark)=>part("path",{d:doodles[key],transform:"translate(0 "+y+") scale("+s+")",stroke:c,"stroke-width":3,"stroke-linejoin":"round",fill:"none"});
+    if(name==="Chocolate"){
+      rect(-16,-25,32,50,"#592a24");
+      for(let j=0;j<3;j++)for(let k=0;k<2;k++)rect(-14+j*10,-23+k*10,8,8,"#a2623a");
+      rect(-17,-5,34,30,red);rect(-17,-7,34,5,cream);icon("heart",.42,11,cream);
+    }else if(name==="Love note"||name==="Drawing"){
+      rect(-26,-18,52,39,"#d4ab83");rect(-26,-20,52,39,"#fffaf0");
+      if(name==="Drawing"){icon("bike",.83,-5);icon("heart",.24,-11,red);}
+      else{line("M-25 -18L0 3L25 -18M-25 16L-6 0M25 16L6 0","#cf9983");circle(0,2,7,red);}
+    }else if(name==="Bracelet"){
+      for(let j=0;j<28;j++)circle(20*Math.cos(j*Math.PI/14),16*Math.sin(j*Math.PI/14),3.7,[red,gold,"#407b90",cream][j%4]);
+      circle(0,17,7,red);icon("heart",.19,17,cream);
+    }else if(trims.indexOf(name)<2){
+      circle(0,0,22,dark);circle(0,-2,21,cream);circle(0,-2,18,name===trims[0]?gold:"#f7abb9");
+      icon(name===trims[0]?"sun":"heart",.56,-2);
+    }else if(trims.indexOf(name)<4){
+      rect(-25,-20,50,40,cream,11);rect(-23,-18,46,36,"#335871",9);
+      part("rect",{x:-21,y:-16,width:42,height:32,rx:7,stroke:cream,"stroke-dasharray":"3 2",fill:"none"});
+      if(name===trims[3])icon("moon",.55,0,gold);
+      else{circle(10,-6,5,gold);part("path",{d:"M-19 10L-7 -12L4 10M-2 10L7 -5L16 10",fill:"#94cfad"});}
+    }else{
+      part("circle",{cx:0,cy:-23,r:6,stroke:dark,"stroke-width":3,fill:"none"});
+      line("M0 -18V-4",dark,4);circle(0,10,19,dark);circle(0,9,17,name===trims[4]?gold:"#ffd4a7");icon(name===trims[4]?"star":"cat",.52,9);
+    }
+  }
   function lunchLines(boxes){
     const food=list=>fillings.filter(k=>list.includes(k)).join(" & ").toLowerCase();
     const [a,b]=boxes;
     const lines=[["n","Two clasps click open. Will has "+food(a)+", Mike has "+food(b)+".",{food:{a:{packed:a},b:{packed:b}}}]];
-    const describe=k=>({
-      Apple:"an apple",Banana:"a banana",Orange:"an orange",Grapes:"grapes",Berries:"strawberries",
-      Pear:"a pear",Cherries:"cherries",Melon:"a slice of melon",Cookie:"a cookie",Brownie:"a brownie",
-      Donut:"a donut",Muffin:"a blueberry muffin",Chocolate:"a chocolate bar",Cupcake:"a cupcake",
-      Pie:"a slice of pie",Pudding:"chocolate pudding",Pretzel:"a pretzel",Yogurt:"yogurt",Cucumber:"cucumber slices"
-    })[k]||k.toLowerCase();
-    for(const [i,b] of boxes.entries()){
-      const sides=foods.slice(1).map(group=>b.find(k=>group.includes(k))).filter(Boolean).map(describe);
-      if(!sides.length)continue;
-      const last=sides.pop();
-      lines.push(["n",names[i]+" finds "+(sides.length?sides.join(", ")+" and ":"")+last+" tucked beside his sandwich."]);
-    }
-    const letters=boxes.filter(b=>b.includes("Note")).length;
-    if(letters)lines.push(["n",letters===2?"Two little envelopes. One in each box.":"A little envelope peeks out of "+(a.includes("Note")?"Will":"Mike")+"’s box."]);
-    else {
-      const t=boxes.map(b=>b.find(k=>foods[2].includes(k)));
-      if(t[0]||t[1])lines.push([t[0]?"w":"m","Want a bite of my "+(t[0]||t[1]).toLowerCase()+"?"],[t[0]?"m":"w","I was hoping you’d ask.",{hearts:1}]);
-      else lines.push(["w","Trade a triangle?"],["m","I was hoping you’d ask.",{hearts:1}]);
-    }
+    const reactions={
+      Cheese:"Cheese all the way to the edges. Perfect.",Lettuce:"Listen to that lettuce crunch!",Ham:"A ham sandwich! Just like the ones we take camping.",
+      Tomato:"You put tomato in mine! I was hoping you would.",Turkey:"Turkey! This tastes like the day after Thanksgiving.",Egg:"Egg sandwich. Good thing I brought a napkin.",Pickles:"Extra crunch from the pickles. Here, listen.",
+      Apple:"I bet I can eat this apple down to the seeds.",Banana:"My banana survived the ride in one piece!",Orange:"Want half my orange? I’ll peel it.",Grapes:"Catch a grape. Ready?",Berries:"Strawberries! You can have the biggest one.",Pear:"This pear is finally ripe!",Cherries:"Think I can tie a cherry stem in a knot?",Melon:"The melon’s still cold. How’d you do that?",
+      Cookie:"I’m breaking this cookie in half. You pick first.",Brownie:"A corner brownie! I love the chewy bit.",Donut:"There’s sugar from my donut on everything.",Muffin:"Look how many blueberries are in this muffin!",Chocolate:"I’m saving a square of chocolate for the walk home.",Cupcake:"How did the frosting stay on my cupcake?",Pie:"A whole slice of pie? Best lunch this week.",Pudding:"Chocolate pudding! I’ve got a spare spoon.",
+      Carrots:"These carrots are louder than the whole cafeteria.",Chips:"I’m putting these chips in my sandwich.",Pretzel:"All the salt’s still on my pretzel!",Crackers:"I got through the whole morning without crushing my crackers.",Celery:"You’ll hear this celery crunch from the hallway.",Cucumber:"Cold cucumber slices. Want one?",Popcorn:"Popcorn at lunch? Feels like movie night.",Yogurt:"My yogurt’s still cold. Pass me a spoon?"
+    };
+    let previous;
+    boxes.forEach((box,i)=>{
+      const choices=box.filter(k=>reactions[k]);
+      const pick=choices[Math.floor(Math.random()*choices.length)];
+      lines.push([i?"m":"w",previous===pick?"Hey, I’ve got "+pick.toLowerCase()+" too!":reactions[pick],{hearts:1}]);
+      previous=pick;
+    });
+    if(a.includes("Note")||b.includes("Note"))lines.push(["n","There’s a folded note tucked inside. Tap the envelope to read it."]);
     return lines;
   }
   function sketch(sv,parent,key,size=48){
@@ -27231,13 +27286,92 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const date=hkPrague().date, today=ctx.preview?.note ?? day(), index=today+(by?13:0), note=notes[index%notes.length];
     const school=hkSchool.open(), home=by?"The Byers’":"The Wheelers’";
     const place=by?"byerskitchen":"dining";
-    let served=0, poured=0, unfolded=false, bites=0, finished=false;
+    let served=0, poured=0, unfolded=false, finished=false, biteTimer, leaving=false;
+    const bites={a:0,b:0}, fruitDay=(day()+(by?1:0))%5;
+    const clean=()=> (bites.a===3?1:0)|(bites.b===3?2:0);
     const replies={};
     const markKey="ao3-breakfast-heart-"+place;
     let signed=false;
     try{signed=ctx.storage.getItem(markKey)===date;}catch{}
     const paper="#fff4d6",ink="#392737",berry="#b43a47",rim=by?"#38746a":"#9d4240";
     sub.textContent=home+" · "+(school?"before school":"slow morning");
+    const env=ctx.lib["hawkins-kit"];
+    function forecast(){
+      const sky=env.HK_WX[env.hkWxGet()][0],wet=["rain","storm"].includes(sky);
+      const cold=sky==="snow"||env.hkSeason()==="winter";
+      const coat=cold||wet||sky!=="clear"||["halloween","autumn"].includes(env.hkSeason());
+      const advice=[coat?"jackets":"light layers",cold?"scarves":"",wet?"umbrellas":""].filter(Boolean).join(" + ");
+      return {wet,cold,coat,sky,advice};
+    }
+    const menus=["Pancakes","Waffles","French toast","Cereal","Scrambled eggs","Muffins","Toast & eggs"];
+    let menu=((ctx.preview?.menu??today)+(by?3:0))%menus.length,smudge=false,wiped=false;
+    const spread=()=>["syrup","syrup","syrup","milk","pepper","jam","jam"][menu];
+    const stain=()=>spread()==="jam"?berry:"#a84d1d";
+    function radio(g){
+      L(g,"M15 0L42 -22","#f3dab6",2);
+      R(g,-24,-14,48,34,"#513239",6);R(g,-24,-17,48,33,"#9f4235",6);
+      R(g,-21,-14,42,18,paper,3);
+      for(let j=-17;j<=-4;j+=3)L(g,"M"+j+" -10v10","#75503c",1.4);
+      R(g,0,-10,18,8,"#413344",1);L(g,"M8 -9v6","#ffbd58",2);
+      T(g,-5,13,"FM 86",9,paper);E(g,15,10,4,4,"#ffe096");
+    }
+    function broadcast(){
+      const f=forecast();
+      pair(["Hawkins FM · "+f.sky,f.cold?"Where’s my scarf?":f.wet?"Grab the umbrellas.":"Race you outside?"]);
+      narr.textContent="Hawkins FM · "+f.sky+" today. Pack for "+f.advice+".";
+    }
+    function napkin(g){
+      R(g,-21,-16,42,35,"#d5af96",3);R(g,-21,-19,42,35,"#fff9e7",3);
+      P(g,"M-21 -18L20 16H-21Z","#f6e1ca");
+      L(g,"M-17 -12V12H13","#ac5158",1.5);P(at(g,-9,4,.5),heart,berry);
+    }
+    function wipe(){
+      if(!smudge){narr.textContent="Will’s cheeks are clean.";return;}
+      smudge=false;wiped=true;stillLife();pair(["Did I get it all?","All gone. ♡"]);
+      narr.textContent="One clean cheek and a sticky little napkin.";
+      sparkle(98,195,6,20);
+    }
+    function special(g,n,seasoned){
+      const size=[1,.85,.58][n],p=at(g,-3,0,size);
+      if(menu===1||menu===2){
+        for(let i=0;i<3-n;i++){
+          const tile=at(p,0,7-i*6,1,i%2?7:-6);
+          R(tile,-34,-15,68,35,"#a45424",7);R(tile,-34,-19,68,35,menu===1?"#ffbf4c":"#ce712b",7);
+          if(menu===1)for(let k=0;k<6;k++)for(let j=0;j<4;j++){
+            R(tile,-30+k*10,-16+j*7.5,8,6,"#bd672b",1);R(tile,-29+k*10,-14+j*7.5,7,4,"#df8835",1);
+          }else{
+            R(tile,-30,-16,60,28,"#f7b762",6);
+            for(let k=0;k<32;k++)E(tile,(k*19)%53-26,k*11%24-14,k%3?1:2,1,k%3?"#ffefcc":"#af5824");
+          }
+        }
+        if(seasoned)L(p,"M-24 -9q9 -7 18 2t18 2t14 1M-22 1q8 -5 16 2t19 2l9 1","#944116",4);
+        R(at(p,2,-9,1,-12),-8,-4,16,9,"#fff4a8",2);
+      }else if(menu===3){
+        P(g,"M-37 -5Q-33 24 0 23Q33 24 37 -5Z",rim);
+        L(g,"M-31 6Q0 24 31 6",paper,2);E(g,0,-5,37,17,paper);E(g,0,-5,33,14,seasoned?"#fffefe":"#e7c89b");
+        for(let j=0;j<36-14*n;j++){
+          const a=j*2.39,d=Math.sqrt((j+.5)/36);
+          const x=28*d*Math.cos(a),y=-5+11*d*Math.sin(a);
+          E(g,x,y,4,2.9,["#dd8752","#d8aa39","#b35357","#84974e"][j%4]);E(g,x,y,1.8,1.2,paper);
+        }
+      }else if(menu===4){
+        for(let j=0;j<29;j++){
+          const a=j*2.39,d=Math.sqrt((j+.5)/29),x=31*d*Math.cos(a),y=15*d*Math.sin(a);
+          E(p,x,y,8,5,"#db8e26");E(p,x,y-2,8,5,j%2?"#ffe68a":"#ffca46");
+          if(j%3===0)L(p,"M"+x+" "+y+"l3 -2","#588047",1.5);
+          if(seasoned)E(p,x-3,y-3,1,.85,ink);
+        }
+      }else{
+        for(let j=0;j<3-n;j++){
+          const m=at(p,[0,-17,15][j],[-9,6,6][j],.92);
+          P(m,"M-16 -2H16L12 15Q0 19 -12 15Z","#934930");
+          for(let x=-10;x<=10;x+=5)L(m,"M"+x+" 0v13","#d89150",2);
+          E(m,0,-4,18,13,"#bf692e");E(m,0,-7,16,11,"#efaa56");
+          for(let x of [-10,-4,3,9])E(m,x,x%5-7,2.6,2,"#52405a");
+          if(seasoned)E(m,0,-8,9,5,berry);
+        }
+      }
+    }
     field.style.cssText="position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:#592e20;";
     caption.style.cssText+=";flex-direction:column;gap:7px;padding:8px 10px 10px;background:#191428;color:#fff4db;font:italic 14px/1.26 Georgia,serif;";
     const narr=el("div","min-height:2.52em;display:flex;align-items:center;justify-content:center;max-width:480px;");
@@ -27252,7 +27386,28 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const again=()=>by?ctx.world.openByersKitchen():ctx.world.openWheelersDining();
     const canLeave=()=>hkSchool.open()&&!hkSleep.get()&&hkWhere.here(place);
     const finish=ride=>{
-      if(finished)return;
+      if(finished||leaving)return;
+      if(smudge){wipe();narr.textContent="Will wipes his cheek before heading out.";}
+      if(clean()!==3){
+        leaving=true;
+        cancelDrag();clearPour();clearTimeout(biteTimer);
+        front.replaceChildren();talk.replaceChildren();
+        sh.back.style.pointerEvents="none";
+        const eat=()=>{
+          if(finished)return;
+          if(clean()===3){
+            leaving=false;finish(ride);return;
+          }
+          const who=clean()===0?"both":clean()===1?"b":"a";
+          for(const k of ["a","b"])if(bites[k]<3)bites[k]++;
+          pose(reduce?"":who);stillLife();
+          narr.textContent=clean()===3?"Two clean plates. Ready to go!":"They finish up breakfast.";
+          biteTimer=setTimeout(()=>{if(!finished){pose("");biteTimer=setTimeout(eat,reduce?50:230);}},reduce?110:400);
+        };
+        eat();return;
+      }
+      sh.back.style.pointerEvents="";
+      if(school&&!outTheDoor){openEntry(ride);return;}
       finished=true;
       if(ctx.preview){
         close();
@@ -27265,10 +27420,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(going)hkSchool.start();
       close();
       if(ride && going)ctx.world.openBikeRide({onDone:()=>ctx.world.openHawkinsHigh({arrival:true})});
+      else if(going)ctx.world.openHawkinsHighHall();
       else if(ride)again();
     };
-    action(actions,school?"Send to school":"Done",()=>finish(false),true);
-    action(actions,school?"Ride along":"Stay at the table",()=>finish(true));
+    action(actions,school?"Entryway":"Done",()=>finish(false),true);
+    action(actions,school?(forecast().wet?"Walk together":"Ride along"):"Stay at the table",()=>finish(true));
     const noteBtn=pill("✉ Today’s note","Unfold the note on the table",()=>touch("note"));
     noteBtn.setAttribute("aria-expanded","false");
     noteBtn.style.cssText+=";background:#ffda9d;color:#302037;font-weight:650;";
@@ -27351,7 +27507,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const d=will?1:-1, key=will?"a":"b",x=will?106:252,y=will?217:211;
         const body=at(people,x,y,2.1), sleeves=at(arms,x,y,2.1);
         (will?torsoA:torsoB)(body);
-        const happy=feeling==="note", eating=feeling===key;
+        const happy=feeling==="note", eating=feeling===key||feeling==="both";
         (will?headA:headB)(body,{head:[d,0,d*(happy?7:3)],turn:d,turnAmt:.18,turnW:.93,look:d,
           eyes:happy||eating?"happy":"open",mood:eating?"o":happy?"grin":will?"smile":"smirk",blush:happy});
         for(const side of [-1,1]){
@@ -27360,7 +27516,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           drawArm(sleeves,key,side<0,hand,0,0,0,null,[side*(up?27:30),up?12:21]);
           if(up){
             const g=at(sleeves,side*6,-10,.6,-d*18);
-            if(by){
+            if(menu===3||menu===4||menu===5){
+              E(g,0,0,7,5,menu===3?"#ffebc1":menu===4?"#ffd470":"#b86637");
+              if(menu===3)E(g,0,0,3,2,"#d69f50");
+            }else if(menu===6){
               R(g,-6,-5,12,10,"#a85026",2);R(g,-5,-4,10,8,"#ffcf7e",2);
               if(served & (will?1:2))R(g,-4,-3,8,6,berry,2);
             }else{
@@ -27392,9 +27551,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const a=Math.PI*j/10;
         E(g,50*Math.cos(a),28.4*Math.sin(a),1.25,1,rim);
       }
-      const eaten=bites&(will?1:2);
-      if(by){
-        const bread=at(g,-15,-1,1,-11);
+      const fork=at(g,will?-67:67,0,1,will?4:-4);
+      R(fork,-1.9,-12,3.8,43,"#c9bbad",2);
+      if(menu===3)E(fork,0,-18,5,8,"#f1dfca");else for(let j=-1;j<=1;j++) L(fork,`M${j*3} -24v11l${-j*3} 4`,"#f1dfca",1.6);
+      const eaten=bites[will?"a":"b"];
+      if(eaten===3)return;
+      if(menu>0&&menu<6)special(g,eaten,served&(will?1:2));
+      else if(menu===6){
+        const bread=at(g,eaten===2?0:-15,-1,eaten===2?.62:1,-11);
         const shape="M-19 18V-6Q-27 -17 -11 -19Q0 -22 14 -19Q28 -17 20 -5V18Z";
         P(at(bread,0,3),shape,"#8c3d20");P(bread,shape,"#c27934");P(at(bread,0,0,.87),shape,"#f8cb7f");
         for(let i=0;i<30;i++)E(bread,(i*17%29)-14,(i*11%27)-14,.88,.61,"#ba6e3c",.62);
@@ -27404,19 +27568,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           for(let i=0;i<9;i++)E(bread,(i*7%22)-11,(i*4%20)-9,.72,.88,"#f8b263");
         }
         if(eaten)for(const y of [-12,-6,0])E(bread,-18,y,6,4.4,paper);
+        if(eaten===2)return;
         const egg=at(g,18,-1);
         P(egg,"M-17 1C-19 -13 -1 -22 12 -14C17 -10 24 -10 21 3C18 14 2 19 -6 15Q-22 15 -17 1","#e4bc86");
         P(egg,"M-17 -1C-19 -15 -1 -24 12 -16C17 -12 24 -12 21 1C18 12 2 17 -6 13Q-22 13 -17 -1","#fffcf2");
         E(egg,0,-3,10,8,"#f59d1b");E(egg,0,-5,9,6.6,"#ffca3b");E(egg,-3,-8,3,1.3,paper,.88);
       }else{
-        const layers=eaten?1:3;
+        const layers=3-eaten;
         for(let j=0;j<layers;j++){
           const cake=at(g,j%2?2:-1,6-j*6);
           E(cake,0,2,40,19,"#9f4d28");E(cake,0,0,40,19,"#f3bb64");
           E(cake,0,-2,39,18,"#de8836");E(cake,-1,-3,36,16,"#f4af53");
           for(let k=0;k<25;k++)E(cake,Math.cos(k*11)*30,Math.sin(k*11)*12-3,1.5,.71,"#be642d",.53);
         }
-        const top=at(g,0,eaten?5:-7);
+        const top=at(g,0,6*eaten-7);
         if(served & (will?1:2)){
           P(top,"M-24 -10Q-4 -18 13 -13T30 -4Q34 1 26 6Q22 8 21 18Q20 21 17 20L14 12Q4 17 -7 11Q-14 9 -15 20Q-19 27 -21 19L-22 9Q-41 0 -24 -10",syrup);
           L(top,"M-23 -7Q-15 -12 -3 -12M-19 10V17","#ffdd8a",1.3);
@@ -27424,31 +27589,51 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const butter=at(top,3,-4,1,-14);
         R(butter,-10,-6,20,13,"#eead3e",2);R(butter,-10,-8,20,12,"#fff198",2);
       }
+      if(eaten===2)return;
+      if(menu===3&&eaten>0)return;
       const fruit=at(g,will?35:-35,12,1,will?10:-12);
-      if(index%3===0){
+      if(fruitDay===0){
         for(const x of [-5,3]){
           E(fruit,x,0,6,5,"#e7ab65");E(fruit,x,-1.2,6,5,"#fff3ba");
           for(let i=0;i<3;i++)E(fruit,x+i*1.6-1.6,-1.6,.6,.7,"#b98754");
         }
-      }else if(index%3===1){
+      }else if(fruitDay===1){
         P(fruit,"M-9 -4Q0 -10 8 -4Q9 2 0 8Q-10 3 -9 -4","#d6423f");
         P(fruit,"M-7 -7L0 -5L5 -9L4 -4L8 -3L-2 -2Z","#40734c");
         for(const x of [-4,0,4])E(fruit,x,0,.7,1,"#ffdb89");
+      }else if(fruitDay===3){
+        for(const x of [-5,5]){
+          L(fruit,"M"+x+" 0Q"+x+" -8 2 -12","#46632e",1.5);
+          E(fruit,x,1,5.6,5.3,"#a3233a");E(fruit,x-1,0,3.9,3.6,"#d93644");E(fruit,x-2,-1,1.3,1,paper);
+        }
+        E(fruit,6,-11,5,2,"#548243");
+      }else if(fruitDay===4){
+        for(const x of [-4,3]){
+          const wedge=at(fruit,x,0,1,x*5);
+          P(wedge,"M-9 -4H10C8 11 -7 11 -9 -4","#ff9224");
+          P(wedge,"M-8 -4H9C7 8 -6 8 -8 -4","#ffdc86");
+          L(wedge,"M-5 1L0 -4V4M0 -4L6 1",paper,1);
+        }
       }else{
         for(const [x,y] of [[-6,1],[4,2],[0,-4]]){
           E(fruit,x,y,4.8,4.3,"#444367");E(fruit,x-1,y-1.4,1.6,1.1,"#8e98ba");
         }
       }
-      const fork=at(g,will?-67:67,0,1,will?4:-4);
-      R(fork,-1.9,-12,3.8,43,"#c9bbad",2);
-      for(let j=-1;j<=1;j++) L(fork,`M${j*3} -24v11l${-j*3} 4`,"#f1dfca",1.6);
-      if(eaten)for(let k=0;k<6;k++)E(g,26-k*6,20+k%3,1.5,.86,"#b46c37");
     }
     function tumbler(x){
       const g=at(mealLook,x,300);
       E(g,0,4,14,4,ink,.5);
+      if(x>180){
+        const full=(poured&2)&&bites.b<3;
+        L(g,"M11 -22C29 -26 26 -6 11 -6","#f5d69f",4);
+        P(g,"M-15 -25H15L13 -5Q12 4 -12 -5Z","#304e74");
+        R(g,-14,-19,28,3,"#efb45e",1);
+        E(g,0,-25,15,4,paper);E(g,0,-25,12.7,2.9,full?"#49251b":"#b99779");
+        if(full)L(g,"M-5 -32q-4 -4 0 -9M4 -32q4 -4 0 -9",paper,1.4);
+        return;
+      }
       P(g,"M-14 -34H14L11 0Q0 6 -11 0Z","#ffe2bd").setAttribute("opacity",.47);
-      if(poured & (x<180?1:2)){
+      if((poured&1)&&bites.a<3){
         P(g,"M-12 -26H12L10 -1Q0 4 -10 -1Z",sheen);
         E(g,0,-26,12,3,"#ffe096");
         L(g,"M3 -22L7 -43l7 -4",berry,2.6);
@@ -27458,25 +27643,46 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     function tag(x,title,done){
       const g=at(mealLook,x,465);
-      R(g,-45,-13,90,27,done?"#ffe09f":paper,13);
+      R(g,-40,-13,80,27,done?"#ffe09f":paper,13);
       T(g,0,4,(done?"✓ ":"")+title,12.5,ink,"system-ui,sans-serif").setAttribute("font-weight","600");
     }
     function stillLife(){
       mealLook.replaceChildren();
       plate(true);plate(false);tumbler(26);tumbler(334);
-      E(mealLook,70,438,36,7,ink,.42);
-      const jug=containers.juice=at(mealLook,70,428,1.04,-6);
+      E(mealLook,44,438,30,7,ink,.42);
+      const jug=containers.juice=at(mealLook,44,428,.86,-6);
       L(jug,"M18 -33C51 -48 43 -2 23 -6","#f6d8b8",6);
       const glass="M-32 -44L20 -44Q19 -31 26 -18Q33 12 1 11Q-36 11 -23 -25L-22 -35Z";
       P(jug,glass,"#ffe9d0").setAttribute("opacity",.64);
-      const level=poured===3?-10:poured?-22:-33, half=poured===3?23:poured?22:19;
-      P(jug,`M${-half-1} ${level}H${half-1}Q${poured?32:38} 9 2 8Q-29 9 ${-half-1} ${level}`,sheen);
+      const level=poured&1?-19:-33, half=poured&1?22:19;
+      P(jug,`M${-half-1} ${level}H${half-1}Q${(poured&1)?32:38} 9 2 8Q-29 9 ${-half-1} ${level}`,sheen);
       E(jug,-1,level,half,3,"#ffdc84");
       E(jug,-4,-44,25,4,"#fff2cd");E(jug,-4,-44,21,2.7,"#daaa7b");
       L(jug,"M-16 -32Q-23 -12 -16 -4",paper,2.7);
-      E(mealLook,288,435,30,7,ink,.44);
-      const jar=containers[by?"jam":"syrup"]=at(mealLook,288,426);
-      if(by){
+      E(mealLook,312,437,31,6,ink,.45);
+      const pot=containers.coffee=at(mealLook,312,428,.92);
+      L(pot,"M16 -36C46 -40 36 -7 21 -9","#272238",6);
+      P(pot,"M-32 -44H18L23 -12Q26 10 0 10Q-29 10 -23 -12L-19 -34Z","#e8bc88");
+      const line=poured&2?-13:-28;
+      P(pot,`M-19 ${line}H19Q27 8 0 7Q-27 8 -19 ${line}`,"#53281f");
+      E(pot,0,line,19,3,"#a35c34");
+      L(pot,"M-14 -27L-16 -10","#ffecd0",2);
+      R(pot,-21,-48,42,10,"#302639",4);R(pot,-6,-53,12,6,"#302639",3);
+      R(pot,-20,3,40,9,"#302639",4);
+      E(mealLook,224,435,30,7,ink,.44);
+      radio(at(mealLook,30,229,1,-4));
+      napkin(at(mealLook,332,236,.93,9));
+      if(smudge){
+        E(mealLook,99,193,4.2,3,stain());E(mealLook,95,191,2.4,2,stain());E(mealLook,98,192,1,1,"#ffcf94");
+      }
+      const jar=containers[spread()]=at(mealLook,224,426,.9);
+      if(spread()==="milk"){
+        R(jar,-21,-38,42,49,paper,3);P(jar,"M-21 -38L-10 -52H11L21 -38Z","#9ec9db");
+        R(jar,-21,-29,42,26,"#5082ad");T(jar,0,-12,"MILK",11,paper);
+      }else if(spread()==="pepper"){
+        R(jar,-15,-35,30,43,"#e7bb82",6);R(jar,-12,-23,24,28,"#4e3431",4);
+        R(jar,-16,-41,32,12,"#c6b8a7",5);T(jar,0,-4,"P",19,paper);
+      }else if(spread()==="jam"){
         R(jar,-24,-35,48,44,"#f8cda0",8);R(jar,-22,-32,44,39,"#8f2938",7);
         const lid=G(jar);lid.setAttribute("data-cap","");R(lid,-24,-42,48,11,"#be514b",3);
         for(let i=-21;i<24;i+=8)R(lid,i,-41,4,9,paper);
@@ -27490,13 +27696,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         E(jar,0,-10,17,14,"#ffdda0");
         P(jar,"M0 -21L4 -15L9 -16L7 -11L13 -12L9 -6L1 -6V-2H-1V-6L-9 -6L-13 -12L-7 -11L-9 -16L-4 -15Z",berry);
       }
-      const letter=at(mealLook,180,414,1,-6);
+      const letter=at(mealLook,134,414,.81,-6);
       R(letter,-43,-21,87,53,ink,3).setAttribute("opacity",.38);
       R(letter,-45,-26,90,54,paper,3);
       P(letter,"M-45 -25L0 9L45 -25","#ead2ac");
       L(letter,"M-44 27L-9 0M44 27L10 0","#c39c79",1);
       P(letter,"M-45 -26L0 5L45 -26","#fff9e6");P(at(letter,0,4,1.16),heart,berry);
-      tag(67,"Juice",poured===3);tag(180,"Note",unfolded);tag(292,by?"Jam":"Syrup",served===3);
+      tag(45,"Juice",poured&1);tag(135,"Note",unfolded);tag(225,spread()[0].toUpperCase()+spread().slice(1),served===3);tag(315,"Coffee",poured&2);
     }
     function wrap(text,max){
       const lines=[""];
@@ -27544,13 +27750,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(!reduce)n.animate?.([{opacity:0},{opacity:1}],{duration:200});
     }
     function touch(kind,side=3){
-      if(finished || packing)return;
+      if(finished || packing || leaving)return;
       cancelDrag(); clearPour();
       const isNote=kind==="note";
       if(isNote)unfolded=true;
-      if(kind==="juice")poured|=side;
-      if(kind==="syrup"||kind==="jam")served|=side;
-      if(kind==="a"||kind==="b")bites|=kind==="a"?1:2;
+      const eating=kind==="a"||kind==="b";
+      if(kind==="juice")side=1;
+      if(kind==="coffee")side=2;
+      if(eating&&bites[kind]===3){
+        narr.textContent=(kind==="a"?"Will":"Mike")+" already finished breakfast.";return;
+      }
+      if(["juice","coffee",spread()].includes(kind)){
+        side&=~clean();
+        if(!side){narr.textContent="Breakfast is already finished there.";return;}
+        if(kind==="juice"||kind==="coffee")poured|=side;
+        else served|=side;
+      }
+      clearTimeout(biteTimer);
+      if(eating)bites[kind]++;
+      if(kind==="a"&&!wiped&&["syrup","jam"].includes(spread())&&((served&1)||today%2===0))smudge=true;
       if(isNote && front.firstChild){
         front.replaceChildren();noteBtn.textContent="✉ Today’s note";
         noteBtn.setAttribute("aria-expanded","false");
@@ -27560,11 +27778,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         noteBtn.focus({preventScroll:true});
         return;
       }
-      const pool=meals[kind]||meals.bites;
+      const pool=kind==="coffee"?[["Smells good.","I needed that."],["Still hot?","Very."],["Awake yet?","Getting there."]]:kind==="menu"?[[""+menus[menu]+"!","I saved you a seat."]]:kind==="milk"?[["Milk first?","Cereal first."]]:kind==="pepper"?[["Just a pinch.","Say when."]]:meals[kind]||meals.bites;
       const alt=replies[kind]||0;
       const lines=isNote?note.slice(2):pool[(index+(kind==="b"?2:0)+alt)%pool.length];
       replies[kind]=alt+1;
-      pose(kind);stillLife();pair(lines);
+      pose(kind);stillLife();pair(eating&&bites[kind]===3?["All done?","Clean plate."]:lines);
+      if(eating)biteTimer=setTimeout(()=>{if(!finished)pose("");},580);
       if(isNote){
         showNote();
         controls.style.display="none";
@@ -27588,18 +27807,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         });
         narr.textContent=note[1].endsWith("W")?"Mike traces the pencil lines with his thumb.":"Will unfolds the paper and smooths out every crease.";
       }else{
-        const captions={
-          juice:"Two glasses of orange juice. They clink them very carefully.",
-          syrup:"Warm maple syrup runs down both stacks.",
-          jam:"A spoonful of strawberry jam for each slice.",
-          a:by?"Will takes a bite of toast. Three crumbs land in his lap.":"Will saves the last pancake for later.",
-          b:by?"Mike crunches through the corner of his toast.":"Mike folds a pancake in half and takes a bite."
-        };
-        const whose=side===1?"Will’s":"Mike’s";
-        if(side!==3 && kind==="juice")narr.textContent="Orange juice fills "+whose+" glass.";
-        else if(side!==3)narr.textContent=(by?"Strawberry jam on ":"A ribbon of maple syrup on ")+whose+(by?" toast.":" pancakes.");
-        else narr.textContent=captions[kind]||("Drag the juice to a glass or the "+(by?"jam":"syrup")+" to a plate.");
-
+        const whose=side===1?"Will’s":side===2?"Mike’s":"both";
+        if(smudge)narr.textContent="A little "+spread()+" on Will’s cheek! Drag the napkin over it.";
+        else if(eating)narr.textContent=clean()===3?"Two clean plates. Every last bite!":(kind==="a"?"Will":"Mike")+(bites[kind]===3?" finishes the last bite.":" takes a bite. Tap again to keep eating.");
+        else if(kind==="coffee")narr.textContent="Hot coffee fills Mike’s mug.";
+        else if(kind==="juice")narr.textContent="Orange juice fills Will’s glass.";
+        else if(kind===spread())narr.textContent="A little "+kind+" for "+whose+(menu===3?" cereal.":" breakfast.");
+        else narr.textContent=menus[menu]+" today. Tap plates to eat or tune the radio for the weather.";
       }
     }
     // Pointer coordinates stay in the table's units even when the phone resizes.
@@ -27660,18 +27874,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       });
     }
     function serveDrag(hit,key){
-      const juice=key==="juice", jam=key==="jam";
+      const coffee=key==="coffee", juice=key==="juice"||coffee, jam=key==="jam";
       const target=([x,y])=>{
         if(juice){
           if(y<216||y>329)return 0;
-          return x>=-23&&x<=74?1:x>=286&&x<=383?2:0;
+          return coffee?(x>=286&&x<=383?2:0):(x>=-23&&x<=74?1:0);
         }
         if(y<267||y>378)return 0;
         return x>=23&&x<179?1:x>=181&&x<=337?2:0;
       };
       movable(hit,()=>{
         const bottle=containers[key], original=bottle.getAttribute("transform");
-        const x=juice?70:288,y=juice?406:404;
+        const x=coffee?312:juice?44:224,y=juice?406:404;
         floating.appendChild(bottle);
         return {
           bottle,
@@ -27685,16 +27899,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       },(p,item)=>{
         const side=target(p);
         if(!side){
-          narr.textContent=juice?"Try pouring into either glass.":"Set the "+key+" over either plate.";
+          narr.textContent=coffee?"Pour coffee into Mike’s mug.":juice?"Pour juice into Will’s glass.":"Set the "+key+" over either plate.";
           return;
         }
+        if(clean()&side){narr.textContent="That side is already finished.";return;}
         touch(key,side);
         if(reduce)return;
         // Tip the spout toward the chosen setting, including the two edge glasses.
-        const x=juice?(side===1?26:334):(side===1?98:262),y=juice?268:321;
+        const x=juice?(side===1?26:334):(side===1?98:262),y=coffee?275:juice?268:321;
         const sign=side===1?1:-1;
         const stream=at(floating,x,y);
-        const fluid=L(stream,"M0 -28Q-2 -18 0 0",juice?"#ffa624":jam?berry:"#c26421",juice?5:3.5);
+        const fluid=L(stream,"M0 -28Q-2 -18 0 0",coffee?"#54291c":juice?"#ffa624":jam?berry:key==="milk"?paper:key==="pepper"?ink:"#c26421",juice?5:3.5);
         fluid.setAttribute("stroke-dasharray","32");
         fluid.animate?.([{strokeDashoffset:"32"},{strokeDashoffset:"0",offset:.42},{strokeDashoffset:"0",offset:.72},{strokeDashoffset:"-32"}],{duration:480,fill:"forwards"});
         const bottle=item.bottle;
@@ -28011,6 +28226,32 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const bagView=G();svg.insertBefore(bagView,floating);
     const bagArt=G(bagView),bagHits=G(bagView);
     const shelves=[["Books",bagChoices.slice(0,4).concat("Library book")],["Supplies",["Notebooks","Pencil case","Homework folder","Sketchbook"]],["Extras",["Walkie-talkie","Lunchbox","Water bottle","Spare sweater"]]];
+    shelves.push(["Gifts",treats],["Style",trims]);
+    const surprises=gifts(),savedStyle=load(trimKey),style=names.map((_,i)=>trims.filter(t=>Array.isArray(savedStyle?.[i])&&savedStyle[i].includes(t)));
+    function bagSelected(i,name){
+      return treats.includes(name)?surprises[i]?.name===name:trims.includes(name)?style[i].includes(name):bagState[i].includes(name);
+    }
+    function customize(i,name,remove){
+      bagWho=i;
+      if(treats.includes(name)){
+        let text="";
+        if(name==="Love note"&&!remove){
+          const message=window.prompt("Write a little note for "+names[i],i?"You make Monday mornings better. ♡":"I saved you a seat. ♡");
+          if(message===null)return;
+          text=message.trim().slice(0,84)||"Meet me after class. ♡";
+        }
+        reopen(i);
+        surprises[i]=remove?null:{name,text};
+        store(giftKey,{date,pair:surprises});saveBags();
+      }else{
+        const slot=Math.floor(trims.indexOf(name)/2);
+        style[i]=style[i].filter(t=>Math.floor(trims.indexOf(t)/2)!==slot);
+        if(!remove)style[i].push(name);
+        store(trimKey,style);
+      }
+      drawBags();sparkle(xs[i],196,8,40);
+      narr.textContent=remove?name+" removed.":treats.includes(name)?"A secret for "+names[i]+" to find at his locker.":name+" attached to "+names[i]+"’s bag.";
+    }
     let bagWho=0,shelf=0;
     // Backpack colours: Will's yellow, Mike's blue.
     const bagColors=["#e3ae2b","#2f62a8"],bagDarks=["#9c6b14","#1d3f73"];
@@ -28033,6 +28274,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       for(const u of [-48,48]){R(p,u-10,93,20,11,"#8c7865",3);R(p,u-10,94,20,5,"#f8e6bb",2);}
     }
     function bagItem(g,name,folded,who=bagWho){
+      if(treats.includes(name)||trims.includes(name))return token(sv,g,name);
       const [wool,rib,deep]=who?["#4f6fae","#93abd9","#34508a"]:["#7b8f55","#a9bd7c","#61743f"];
       E(g,3,25,25,5,"#3a1d25",.22);
       const book={"Math textbook":["#3f6fb0","1+2"],"English book":["#a8434b","Aa"],"Science book":["#3d8a5f","⚛"],"History book":["#8a5a34","1776"],"Library book":["#6d4f91","▤"],"Sketchbook":["#2f3244","✎"]}[name];
@@ -28124,6 +28366,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // Changing what is in the main pocket opens that bag again.
     function reopen(i){zipped[i]=false;zipT[i]=0;zipRun[i]++;}
     function put(name,to,from){
+      if(treats.includes(name)||trims.includes(name))return customize(to??from,name,to==null);
       if(!sideItems.includes(name)){if(to!=null)reopen(to);if(from!=null)reopen(from);}
       if(from!=null)bagState[from]=bagState[from].filter(v=>v!==name);
       if(to!=null){bagWho=to;if(!bagState[to].includes(name))bagState[to].push(name);}
@@ -28144,9 +28387,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       return hit;
     }));
     const zipHits=xs.map((_,i)=>hotspot(bagHits,0,0,36,36,"Zip "+peopleNames[i]+"’s bag",()=>setZip(i,!zipped[i])));
-    const shelfTabs=shelves.map(([title],j)=>hotspot(bagHits,14+j*113,268,106,40,title,()=>{shelf=j;drawBags();}));
-    const shelfHits=[0,1,2,3,4].map(n=>{
-      const hit=hotspot(bagHits,0,0,100,84,"School item",()=>{const name=shelves[shelf][1][n];if(bagState[bagWho].includes(name))put(name,null,bagWho);else put(name,bagWho);});
+    zipHits.forEach((hit,i)=>movable(hit,()=>{
+      zipRun[i]++;
+      const z=zipEls[i],start=zipT[i];
+      let progress=start;
+      return {move([x,y]){
+        let best=Infinity,t=progress;
+        for(let j=0;j<=100;j++){
+          const q=z.path.getPointAtLength(j*z.len/100),d=Math.hypot(q.x+xs[i]-x,q.y+7-y);
+          if(d<best){best=d;t=j/100;}
+        }
+        if(best>55||Math.abs(t-progress)>.32)return;
+        zipT[i]=progress=t;paintZip(i);
+      },get value(){return progress;},reset(){zipT[i]=start;paintZip(i);}};
+    },(_,item)=>{
+      const closed=item.value>.9?true:item.value<.1?false:zipped[i];
+      if(closed!==zipped[i]){zipT[i]=item.value;setZip(i,closed);}
+      else{zipT[i]=+closed;paintZip(i);narr.textContent="Follow the stitched arch all the way around.";}
+    }));
+    const shelfTabs=shelves.map(([title],j)=>hotspot(bagHits,3+j*71,268,69,40,title,()=>{shelf=j;drawBags();narr.textContent=j===3?"Tuck one surprise in each bag. Tap the selected gift to remove it.":j===4?"Drag on a pin, patch and charm. Tap a selected one to remove it.":"Drag items into either bag. Pull the zip around the stitched edge.";}));
+    const shelfHits=[0,1,2,3,4,5].map(n=>{
+      const hit=hotspot(bagHits,0,0,100,84,"School item",()=>{const name=shelves[shelf][1][n];if(bagSelected(bagWho,name))put(name,null,bagWho);else put(name,bagWho);});
       dragBagItem(hit,()=>shelves[shelf][1][n],(p,item)=>{const to=bagOf(p);if(to!=null)put(item.name,to);else narr.textContent="Drop it into Will’s or Mike’s bag.";});
       return hit;
     });
@@ -28207,6 +28468,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         L(f,"M-44 204H44","#ffe09c",2.5);L(f,"M30 204v10","#f8e6bb",3);
         R(f,-33,217,66,26,paper,7);T(f,0,235,peopleNames[i],17,ink).setAttribute("font-weight","bold");
         if(i)P(f,"M38 225a7 7 0 1 0 8 9q-9 1 -8 -9","#ffdda0");else E(f,-42,231,6,6,"#fff4d6");
+        if(surprises[i]&&!zipped[i]){
+          const peek=at(f,-28,165,.58,-15);token(sv,peek,surprises[i].name);
+        }
+        for(const t of style[i]){
+          const slot=Math.floor(trims.indexOf(t)/2);
+          const badge=at(f,[-32,0,42][slot],[196,199,210][slot],slot===2?.63:.54,-6);
+          token(sv,badge,t);
+          if(slot===2&&!reduce)sv("animateTransform",{attributeName:"transform",type:"rotate",additive:"sum",values:"-7 0 -23;7 0 -23;-7 0 -23",dur:"2.8s",repeatCount:"indefinite"},badge);
+        }
         bagSelect[i].setAttribute("aria-pressed",String(i===bagWho));
         paintZip(i);
         zipHits[i].setAttribute("aria-label",(zipped[i]?"Unzip ":"Zip up ")+peopleNames[i]+"’s bag");
@@ -28218,18 +28488,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       });
       zipButton.textContent=zipped[0]&&zipped[1]?"Unzip bags":"Zip up bags 🤐";
       shelves.forEach(([title],j)=>{
-        const g=at(bagArt,14+j*113,268),on=j===shelf;
-        R(g,0,3,106,40,"#542523",11);R(g,0,0,106,40,on?bagColors[bagWho]:paper,11);
-        if(on)sv("rect",{x:1,y:1,width:104,height:38,rx:10,stroke:"#ffe09c","stroke-width":2,fill:"none"},g);
-        T(g,53,25,title,13,on&&bagWho?"#fff6df":ink,"system-ui,sans-serif").setAttribute("font-weight","650");
+        const g=at(bagArt,3+j*71,268),on=j===shelf;
+        R(g,0,3,69,40,"#542523",11);R(g,0,0,69,40,on?bagColors[bagWho]:paper,11);
+        if(on)sv("rect",{x:1,y:1,width:67,height:38,rx:10,stroke:"#ffe09c","stroke-width":2,fill:"none"},g);
+        T(g,34.5,25,title,11.8,on&&bagWho?"#fff6df":ink,"system-ui,sans-serif").setAttribute("font-weight","650");
         shelfTabs[j].setAttribute("aria-pressed",String(on));
       });
       shelfHits.forEach((b,n)=>{
         const name=shelves[shelf][1][n];b.style.display=name?"":"none";
         if(!name)return;
-        const [x,y]=shelfAt(n),g=at(bagArt,x,y),on=bagState[bagWho].includes(name);
+        const [x,y]=shelfAt(n),g=at(bagArt,x,y),on=bagSelected(bagWho,name);
         R(g,-50,-30,100,84,"#482126",13);R(g,-50,-33,100,84,on?"#ffdb93":paper,13);
-        E(g,0,3,33,30,"#d6a86e",.38);E(g,0,1,33,30,"#fffaeb");
+
         bagItem(at(g,0,0,.9),name);
         if(needed.includes(name)&&!on)T(g,-38,-17,"★",17,"#c98a1e");
         T(g,0,43,name,11,ink,"system-ui,sans-serif").setAttribute("font-weight","600");
@@ -28253,7 +28523,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       bagBtn.textContent="Breakfast";bagBtn.setAttribute("aria-expanded","true");
       caption.replaceChildren(narr,bagActions);
       drawBags();
-      narr.textContent="Pack for "+dayName+". ★ marks what’s needed; drag it into a bag.";
+      narr.textContent="★ marks what’s needed. Drag the zipper around the opening.";
     }
     function exitBags(){
       cancelDrag();
@@ -28267,17 +28537,288 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       narr.textContent=savedCaption;
     }
     action(bagActions,"Done packing",()=>{saveBags();exitBags();narr.textContent=[0,1].map(i=>peopleNames[i]+(missing(i).length?" is missing "+missing(i).join(", "):" has everything")).join(". ")+".";},true);
-    action(bagActions,"Empty this bag",()=>{bagState[bagWho]=[];reopen(bagWho);saveBags();drawBags();});
+    action(bagActions,"Empty this bag",()=>{bagState[bagWho]=[];surprises[bagWho]=null;store(giftKey,{date,pair:surprises});reopen(bagWho);saveBags();drawBags();});
     bagView.style.display="none";
 
     for(const [x,y,w,h,title,key] of [
-      [16,285,159,92,by?"Will tries his toast":"Will tries his pancakes","a"],
-      [185,285,159,92,by?"Mike tries his toast":"Mike tries his pancakes","b"],
-      [12,372,108,122,"Pour orange juice","juice"],[126,378,108,116,"Read today’s note","note"],
-      [240,370,108,124,by?"Spread jam":"Pour syrup",by?"jam":"syrup"]
+      [16,285,159,92,"Will takes a bite","a"],
+      [185,285,159,92,"Mike takes a bite","b"],
+      [0,378,90,116,"Pour Will’s orange juice","juice"],[90,378,90,116,"Read today’s note","note"],
+      [270,378,90,116,"Pour Mike’s coffee","coffee"],
+      [180,378,90,116,"Add "+spread(),spread()]
     ]){
       const hit=hotspot(controls,x,y,w,h,title,()=>touch(key));
-      if(["juice","syrup","jam"].includes(key))serveDrag(hit,key);
+      hit.addEventListener("focus",()=>{hit.style.outline=hit.matches(":focus-visible")?"":"none";});
+      if(["juice","coffee",spread()].includes(key))serveDrag(hit,key);
+    }
+    const clothHit=hotspot(controls,304,205,56,59,"Wipe Will’s cheek",wipe);
+    movable(clothHit,()=>{
+      const cloth=G(floating);napkin(cloth);
+      let touched=false;
+      return {move([x,y]){cloth.setAttribute("transform","translate("+x+" "+y+") rotate(-12)");if(Math.hypot(x-100,y-196)<25)touched=true;},
+        get touched(){return touched;},reset(){cloth.remove();}};
+    },(p,o)=>{if(o.touched||Math.hypot(p[0]-100,p[1]-196)<26)wipe();else narr.textContent="Sweep the napkin across Will’s cheek.";});
+    const fm=hotspot(controls,0,193,60,67,"Tune the weather radio",broadcast);
+    movable(fm,()=>{const dial=at(floating,30,227);E(dial,0,0,18,18,ink);L(dial,"M0 -14V-5",paper,3);
+      return {move([x,y]){dial.setAttribute("transform","translate(30 227) rotate("+(Math.atan2(y-227,x-30)*180/Math.PI+90)+")");},reset(){dial.remove();}};
+    },broadcast);
+    if(ctx.preview)pill("Next menu","Preview another breakfast",()=>{
+      ctx.preview.menu=((ctx.preview.menu??today)+1)%menus.length;
+      finished=true;close();ctx.preview.breakfast(by);
+    });
+    // Entryway uses the same SVG coordinates and pointer capture as the breakfast table.
+    const porch=G();svg.insertBefore(porch,floating);
+    const ready=new Set(),jacket=["#a54838","#355c83"],trim=["#63352e","#1d334c"];
+    let outTheDoor=false,weather,rideAfter=false,walking=false;
+    const hallActions=el("div",actions.style.cssText);
+    const toolsRow=noteBtn.parentElement,heading=sub.previousElementSibling,roomLabel=heading.textContent;
+    function openEntry(ride){
+      cancelDrag();clearPour();clearTimeout(biteTimer);
+      front.replaceChildren();controls.style.display="";
+      noteBtn.setAttribute("aria-expanded","false");noteBtn.textContent="✉ Today’s note";
+      for(const layer of breakfastLayers)layer.style.display="none";
+      weather=forecast();rideAfter=ride;
+      toolsRow.style.display="none";caption.replaceChildren(narr,hallActions);
+      heading.textContent="The entryway";sub.textContent=home+" · before school";
+      porch.style.display="";dress();
+    }
+    action(hallActions,"Back to kitchen",()=>{
+      if(walking)return;
+      cancelDrag();porch.style.display="none";toolsRow.style.display="";
+      for(const layer of breakfastLayers)layer.style.display="";
+      heading.textContent=roomLabel;sub.textContent=home+" · before school";caption.replaceChildren(narr,actions);
+      narr.textContent="There’s still time to check the bags.";
+    });
+    const go=action(hallActions,"Walk out",()=>{},true);
+    function gear(g,key,i){
+      const c=jacket[i],d=trim[i];
+      if(key==="coat"){
+        P(g,"M-10 -25L-24 -20L-35 8L-24 13L-18 1V25H18V1L24 13L35 8L24 -20L10 -25Z",c);
+        L(g,"M0 -16V24M-16 21H16M-14 4l5 7M14 4l-5 7",d,3);
+        P(g,"M-11 -26L0 -18L11 -26L14 -19L4 -11L0 -17L-5 -11L-15 -19Z","#f3c898");
+      }else if(key==="scarf"){
+        L(g,"M-11 20L-8 -10Q0 -28 10 -12L14 17",berry,13);
+        L(g,"M-17 8l12 1M7 6l12 -1M-15 -5l11 1M5 -7l11 -2","#ffc675",4);
+      }else if(key==="umb"){
+        L(g,"M0 26V-18q0 -13 10 -8q6 3 2 9",d,4);
+        P(g,"M0 -14Q-9 -4 -10 19L0 23L10 19Q8 -4 0 -14",c);
+        L(g,"M-7 6H7","#ffca72",4);
+      }else if(key==="bike"){
+        for(const x of [-21,21])sv("circle",{cx:x,cy:8,r:13,stroke:ink,"stroke-width":3,fill:"none"},g);
+        L(g,"M-21 8L-8 -9L0 8H-21M0 8L13 -10H-8M21 8L11 -17",c,3);
+        L(g,"M11 -17h9M-14 -14h9",ink,3);E(g,0,8,4,4,d);
+      }else{
+        R(g,-21,-21,42,46,bagColors[i],12);L(g,"M-8 -20q0 -10 16 0",bagDarks[i],4);
+        R(g,-16,3,32,17,bagDarks[i],4);L(g,"M-13 6H13",paper,1.5);
+        T(g,0,17,names[i],10,paper);
+      }
+    }
+    function dress(){
+      porch.replaceChildren();
+      const art=G(porch),hits=G(porch),hints=[],legs=[];
+      const has=k=>ready.has(k),coat=weather.coat,scarf=weather.cold;
+      const outside=weather.wet?"umb":"bike";
+      R(art,-800,-400,2000,1100,by?"#8e7757":"#bc8857");
+      for(let x=-80;x<440;x+=16)L(art,"M"+x+" -200V340","#f8daa030",4);
+      R(art,-800,336,2000,400,wood);L(art,"M-300 339H680","#673a2b",12);
+      for(let y=349;y<610;y+=25)L(art,"M-300 "+y+"h960","#572d2966",2);
+      const sky=weather.sky==="snow"?"#dce4ec":weather.wet?"#91a7bc":"#add6db";
+      R(art,21,-24,318,367,"#573223",7);
+      R(art,31,-16,298,353,"#ffdfaa",5);R(art,38,-8,284,341,sky);
+      E(art,200,92,32,32,paper,.7);
+      for(let x=56;x<305;x+=44){
+        P(art,"M"+x+" 108l-18 87h36Z","#547769");
+        R(art,x-3,191,6,45,"#82563c");
+      }
+      R(art,38,215,284,118,weather.sky==="snow"?"#e9edf0":"#94a369");
+      P(art,"M160 215H200L312 333H48Z","#d9bf9f");
+      if(weather.wet||weather.sky==="snow")for(let j=0;j<68;j++){
+        const x=45+j*47%267,y=j*29%242;
+        if(weather.wet)L(art,"M"+x+" "+y+"l-3 10","#eff6fb99",1.3);
+        else E(art,x,y,2,2,"#fff");
+      }
+      if(!weather.wet)for(const i of [0,1])if(has("bike"+i)){
+        gear(at(art,i?282:78,292,1.15),"bike",i);
+      }
+      const doors=[];
+      for(let i=0;i<2;i++){
+        const door=G(art);doors.push(door);
+        const leaf=at(door,109+i*142,0);
+        R(leaf,-71,-10,142,344,by?"#43645d":"#754032");
+        for(const y of [8,176]){R(leaf,-60,y,120,143,"#301c263d",3);R(leaf,-56,y+5,112,135,y===8?sky:by?"#4f7567":"#93523b",3);}
+        for(let y of [54,98])L(leaf,"M-56 "+y+"H56","#f7dfb0",5);
+        L(leaf,"M0 12V148","#f7dfb0",5);
+        E(leaf,i?-54:54,216,7,7,"#edbd63");
+      }
+      R(art,20,347,320,49,"#6e292c",21);R(art,27,351,306,39,"#b85840",17);
+      for(let x=44;x<330;x+=18)L(art,"M"+x+" 356l7 14 -7 14","#f8bd8055",3);
+      R(art,26,-2,308,37,paper,14);
+      T(art,180,21,"Hawkins FM · "+weather.sky+" · "+weather.advice,13,ink).setAttribute("font-weight","bold");
+      const pairG=G(art),armsG=G(pairG),positions=[[108,179],[252,168]];
+      function task(key,x,y,w,h,label,advice,test,update,priority=1){
+        if(has(key)||walking)return;
+        hints.push([priority,advice]);
+        const complete=()=>{ready.add(key);dress();sparkle(x,y,6,19);};
+        const hnd=hotspot(hits,x-w/2,y-h/2,w,h,label,complete);
+        movable(hnd,()=>({move(p,dx,dy){update?.(p,dx,dy);},reset(){if(drag===null)update?.([x,y],0,0);}}),
+          p=>{if(test(p,p[0]-x,p[1]-y))complete();else{dress();narr.textContent=advice;}});
+      }
+      const joined=has("hands");
+      const wrists=[];
+      for(let i=0;i<2;i++){
+        const [x,y]=positions[i],d=i?-1:1,wear=has("coat"+i),bag=has("bag"+i),c=wear?jacket[i]:i?"url(#bs-knit)":"url(#bs-plaid)",dark=trim[i];
+        const person=at(pairG,x,y),body=G(person);
+        E(person,0,195+i*11,46,7,ink,.24);
+        if(bag){R(body,-50,-1,100,95,bagDarks[i],21);R(body,-47,2,94,89,bagColors[i],19);}
+        for(const side of [-1,1]){
+          const foot=at(person,side*20,365-y),leg=G(foot);legs.push({leg,side,i});
+          const h=365-y-82,denim=i?"#3c475f":"#55728b";
+          R(leg,-18,-h,36,h+2,denim,7);L(leg,"M"+side*14+" "+(-h+13)+"v"+(h-20),"#9bb2bb77",1.5);
+          R(leg,-19,-13,38,10,"#8294a8",2);
+          R(leg,-19,1,38,16,"#f7ddbc",7);R(leg,-18,-5,36,17,i?"#352d37":"#993e33",7);
+          L(leg,"M-9 -3h18M-9 2h18",paper,2);
+          const k="tie"+side;
+          if(i||has(k))L(leg,"M0 0C-22 -13 -14 11 0 0C19 -14 18 10 0 0M-6 8L0 0L6 8",paper,2.4);
+          else{
+            const lace=L(leg,"M0 0q"+side*22+" 3 "+side*25+" 18",paper,2.7);
+            task(k,x+side*25,369,46,51,"Tie Will’s "+(side<0?"left":"right")+" shoe","Pull each loose lace across Will’s shoe.",(_,dx,dy)=>Math.abs(dx)>15||dy< -14,
+              (_,dx,dy)=>lace.setAttribute("d","M0 0Q"+side*18+" -2 "+(dx||dy?dx+side*5:side*25)+" "+(dx||dy?dy+4:18)),3);
+          }
+        }
+        person.appendChild(body);
+        R(body,-37,78,74,30,i?"#3c475f":"#55728b",9);
+        const shirt=at(body,0,0,1.61);
+        (i?torsoB:torsoA)(shirt);
+        if(wear){
+          R(body,-43,-4,86,i?105:100,c,12);
+          R(body,-43,86+i*5,86,11,dark,4);
+          L(body,"M0 6V88M-33 70l16 -15M33 70l-16 -15",dark,4);
+          L(body,"M1 14V86","#f6d290",1.6);
+          R(body,-3,25,7,12,"#e3b661",2);
+        }
+        for(const side of [-1,1]){
+          const inner=side===d,arm=at(armsG,x,y);
+          const sx=side*(i?39:35),sy=9,elx=side*(i?51:48),ely=49;
+          const path=L(arm,"",dark,23),sleeve=L(arm,"",c,20),cuff=L(arm,"",wear?dark:i?"#232535":"#693543",19);
+          const palm=G(arm);E(palm,0,0,9,10,i?"#edbf9f":"#f2c8a4");
+          if(!inner&&has("umb"+i)){
+            const umbrella=at(palm,-d*7,35,1.55);
+            gear(umbrella,"umb",i);
+            L(palm,"M0 -3L"+(-d*7)+" -3",dark,5);
+            E(palm,-d*3,0,6,6,i?"#edbf9f":"#f2c8a4");
+          }
+          function bend(t){
+            const hx=inner?side*48+d*22*t:side*54,hy=inner?90+(259-y-90)*t:89;
+            const ex=elx+(inner?d*5*t:0),ey=ely;
+            const shape="M"+sx+" "+sy+"L"+ex+" "+ey+"L"+hx+" "+hy;
+            for(const line of [path,sleeve])line.setAttribute("d",shape);
+            cuff.setAttribute("d","M"+(hx*.75+ex*.25)+" "+(hy*.75+ey*.25)+"L"+hx+" "+hy);
+            palm.setAttribute("transform","translate("+hx+" "+hy+")");
+          }
+          bend(inner&&joined?1:0);if(inner)wrists.push(bend);
+          if(bag){
+            const k="strap"+i+side,strap=at(body,side*27,1),slack=has(k)?0:16;
+            L(strap,"M0 0Q"+side*12+" 26 0 64",bagDarks[i],12);
+            L(strap,"M0 0Q"+side*12+" 26 0 64",bagColors[i],8);
+            const buckle=at(strap,side*4,28+slack);
+            R(buckle,-8,-5,16,12,ink,3);R(buckle,-5,-2,10,5,"#ffd588",1);
+            task(k,x+side*31,y+46,41,49,"Tighten "+names[i]+(side<0?"’s left":"’s right")+" strap","Slide the four gold buckles up toward their shoulders.",(_,dx,dy)=>dy< -12,
+              (_,dx,dy)=>buckle.setAttribute("transform","translate("+side*4+" "+Math.max(28,44+dy)+")"),4);
+          }
+        }
+        if(bag)style[i].forEach(t=>{
+          const slot=Math.floor(trims.indexOf(t)/2);token(sv,at(body,slot===0?-31:31,slot===2?65:19,.33),t);
+        });
+        if((i||wear)&&!has("scarf"+i)){
+          P(body,"M-18 -6L0 2L-10 18L-24 1Z","#edcea2");
+          const collar=at(body,0,0,1,i&&!has("collar")?-52:0);
+          P(collar,"M18 -6L0 2L10 18L24 1Z","#ffdfae");
+          if(i)task("collar",x+13,y,44,41,"Straighten Mike’s collar","Smooth Mike’s turned-up collar down.",(_,dx,dy)=>dy>11,
+            (_,dx,dy)=>collar.setAttribute("transform","rotate("+Math.min(0,-52+dy*3)+")"),2);
+        }
+        if(has("scarf"+i)&&i&&!has("collar")){
+          const flap=at(body,15,-2,1,-35);P(flap,"M0 -5L17 2L8 16L-5 5Z","#f8daa6");
+          task("collar",x+17,y,45,46,"Straighten Mike’s collar","Tuck Mike’s collar down under his scarf.",(_,dx,dy)=>dy>10,
+            (_,dx,dy)=>flap.setAttribute("transform","translate(15 "+Math.min(10,dy-2)+") rotate(-35)"),2);
+        }
+        if(has("scarf"+i)){L(body,"M-21 1Q0 21 21 1M12 9L9 39",berry,14);L(body,"M4 28h12M3 34h12","#f2ac58",3);}
+        (i?headB:headA)(at(body,0,0,1.61),{head:[0,0,d*2],look:d,eyes:"open",mood:joined?"grin":"smile",blush:joined});
+  
+        if(!i&&!has("hair")){
+          const tuft=at(body,-7,-75);
+          P(tuft,"M-8 7Q-12 -9 -25 -15Q-7 -16 0 -4Q-4 -21 9 -23Q3 -9 11 7Z","#41281f");
+          task("hair",x-8,y-86,70,53,"Smooth Will’s hair","Brush Will’s stray curl down into his hair.",(_,dx,dy)=>dy>12||Math.abs(dx)>24,
+            (_,dx,dy)=>tuft.setAttribute("transform","translate("+(-7+dx*.2)+" "+(-75+Math.max(0,dy*.54))+")"),2);
+        }
+      }
+      pairG.appendChild(armsG);
+      if(joined){
+        const grip=at(armsG,180,259,1,-12);
+        E(grip,0,0,12,9,"#f1c39f");L(grip,"M-7 -5Q-3 -8 3 -3","#d19c7e",1.4);
+        L(grip,"M-8 -6Q-3 -9 3 -4","#f6d2af",4);
+        L(grip,"M-6 3Q-2 0 2 -4M-2 6Q2 4 5 0M3 8L8 4","#cc9074",1.3);
+        L(grip,"M-7 -4L-1 -1","#d59573",1.5);
+        P(at(grip,3,-23,.85),heart,berry);
+      }else for(const i of [0,1]){
+        const x=i?204:156;
+        task("hands",x,i?258:269,46,44,"Join hands from "+names[i],"Drag either inside hand across to the other.",([u,v])=>Math.abs(v-261)<40&&(i?u<182:u>178),
+          ([u])=>wrists.forEach(fn=>fn(Math.min(1,Math.max(0,(u-x)*(i?-1:1)/36)))),6);
+      }
+      const rack=G(art);
+      R(rack,3,400,354,99,"#442631",17);
+      for(let i=0;i<2;i++){
+        const x=positions[i][0],list=["coat","scarf","bag",outside];
+        for(let j=0;j<4;j++){
+          const key=list[j],k=key+i,need=j===0?coat:j===1?scarf:true;
+          const tx=28+43*j+176*i,ty=450;
+          const card=at(rack,tx,ty);
+          R(card,-20,-28,40,58,has(k)?"#afcaad":need?paper:"#dcc1a1",8);
+          gear(at(card,0,-6,.50),key,i);
+          T(card,0,20,has(k)?"✓":["Coat","Scarf","Bag",weather.wet?"☂":"Bike"][j],11,ink);
+          if(has(k))continue;
+          const hint=j===0?"Drag each coat onto its owner.":j===1?"Wrap a scarf around each neck.":j===2?"Lift the bags onto their shoulders.":weather.wet?"Put an umbrella in each outside hand.":"Drag each bike to its rider to get it ready.";
+          if(need)hints.push([j===3?5:1,hint]);
+          const take=()=>{ready.add(k);dress();sparkle(x,200,7,32);};
+          const target=hotspot(hits,tx-21,ty-31,42,65,names[i]+" "+key,take);
+          movable(target,()=>{
+            const model=G(floating);gear(model,key,i);card.style.opacity=".4";
+            return {move([u,v]){model.setAttribute("transform","translate("+u+" "+(v-12)+")");},reset(){card.style.opacity="1";model.remove();}};
+          },([u,v])=>{
+            if(Math.abs(u-x)<85&&v>90&&v<(j===3?392:286))take();
+            else narr.textContent=hint;
+          });
+        }
+        T(rack,92+i*176,416,names[i]+(has("bike"+i)?" · bike ready":""),13,paper);
+      }
+      hints.sort((a,b)=>a[0]-b[0]);
+      narr.textContent=hints[0]?.[1]||"Ready! They squeeze each other’s hands.";
+      go.textContent=rideAfter&&!weather.wet?"Ride along":"Walk out";
+      go.disabled=!!hints.length;
+      go.style.opacity=hints.length?".58":"1";
+      go.onclick=()=>{
+        if(walking)return;
+        if(hints.length){narr.textContent=hints[0][1];return;}
+        walk();
+      };
+      function walk(){
+        walking=true;cancelDrag();hits.replaceChildren();rack.replaceChildren();
+        narr.textContent="One last squeeze and they’re out the door together.";
+        const start=performance.now();
+        function frame(now){
+          if(finished)return;
+          const t=reduce?1:Math.min(1,(now-start)/2250),step=Math.max(0,(t-.22)/.78);
+          doors.forEach((g,i)=>{const a=i?322:38;g.setAttribute("transform","translate("+a+" 0) scale("+Math.max(.03,1-t*3)+" 1) translate("+(-a)+" 0)");});
+          const cycle=Math.sin(step*Math.PI*4),k=1+step*.18;
+          pairG.setAttribute("transform","translate(180 "+(step*72-Math.abs(cycle)*4)+") scale("+k+") translate(-180 0)");
+          legs.forEach(({leg,side,i})=>{
+            const f=cycle*side*(i?-1:1);
+            leg.setAttribute("transform","translate("+(-f*3)+" "+(-Math.max(0,f)*11)+") rotate("+(f*4)+" 0 -85)");
+          });
+          if(t<1)requestAnimationFrame(frame);
+          else sh.later(()=>{outTheDoor=true;finish(rideAfter&&!weather.wet);},300);
+        }
+        requestAnimationFrame(frame);
+      }
     }
     function fit(){
       const ratio=field.clientWidth/field.clientHeight;
@@ -28289,16 +28830,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const observer=window.ResizeObserver&&new ResizeObserver(fit);
     const previous=sh.onClose;
     sh.onClose=()=>{
-      cancelDrag();clearPour();clearTimeout(clickTimer);
+      cancelDrag();clearPour();clearTimeout(clickTimer);clearTimeout(biteTimer);
       observer?.disconnect();window.removeEventListener("resize",fit);
       if(!ctx.preview && !finished && routine && school && canLeave())hkSchool.start();
       finished=true;previous?.();
     };
     document.body.appendChild(sh.back);
     observer?.observe(field);window.addEventListener("resize",fit);fit();
-    touch(by?"toast":"cakes"); lunchLabel();
+    touch("menu"); lunchLabel();
   }
-  return {show,readLunch,readPack,lunchLines,unfold,traySnacks};
+  return {show,discover,found,token,readLunch,readPack,lunchLines,unfold,traySnacks};
 };
 
 
@@ -39377,7 +39918,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if (patch.jig && !reduce) KEYS.forEach(k => [FIG[k].r1, FIG[k].r2].forEach(n => { try { n.animate([{ transform: "translateY(0)" }, { transform: "translateY(-4px)" }, { transform: "translateY(0)" }, { transform: "translateY(-2px)" }, { transform: "translateY(0)" }], { duration: 520, easing: "ease-out" }); } catch {} }));
       if (patch.hearts) puff(patch.hearts);
     };
-    let mi=0,bi=0,departing=false;
+    const kitchen=ctx.lib["morning-table"],finds=empty?[]:kitchen.discover();
+    let mi=0,bi=0,departing=false,keepsake=null;
+    function reveal(i){
+      keepsake?.remove();
+      const gift=kitchen.found(i);if(!gift)return;
+      keepsake=el("div","position:absolute;bottom:5%;left:"+(i?68:32)+"%;transform:translateX(-50%) rotate("+(i?5:-5)+"deg);padding:6px 12px;border:3px solid #eecc93;border-radius:13px;text-align:center;background:#fff2cf;color:#472e39;box-shadow:0 6px 16px #28162760;max-width:48%;font:italic 14px/1.2 Georgia;overflow-wrap:anywhere");
+      if(gift.text)keepsake.style.fontFamily='"Bradley Hand","Segoe Print",Georgia,serif';
+      ov.appendChild(keepsake);
+      const art=sv("svg",{viewBox:"-34 -34 68 68",width:64,height:64,style:"display:block;margin:auto"},keepsake);
+      kitchen.token(sv,art,gift.name);
+      keepsake.appendChild(document.createTextNode(gift.text||gift.name));
+    }
     const readTime=t=>Math.min(6200,1600+t.length*39);
     const depart=()=>{
       if(empty||leaving||departing)return;
@@ -39388,9 +39940,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const next=()=>{
       if(empty||departing||leaving)return;
       clearTimeout(tid);
-      const beats=HH_MOMENTS[mi].beats;
+      const beats=[...finds,...HH_MOMENTS[mi].beats];
+      if(bi===finds.length)keepsake?.remove();
       if(bi>=beats.length){depart();return;}
       const [who,text,patch]=beats[bi++];
+      if(patch?.gift!=null)reveal(patch.gift);
       setPose(patch||{});
       if(who==="n"){hideBubble();say(text);}else speak(who,text);
       tid=setTimeout(next,readTime(text));
@@ -39400,7 +39954,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       KEYS.forEach(k=>{PS[k]={...HH_BASE[k]};drawFig(k,PS[k]);});
       try{ctx.storage.setItem(HH_KEY,String(i));}catch{}
       say("One last stop at the lockers before class.");
-      tid=setTimeout(next,reduce?300:1000);
+      if(finds.length)next();else tid=setTimeout(next,reduce?300:1000);
     };
     sh.onClose = () => { leaving=true; clearTimeout(tid); hideBubble(); };
     let first = Math.floor(Math.random() * HH_MOMENTS.length);
@@ -40565,7 +41119,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     else {
       let first = Math.floor(Math.random() * HD_MOMENTS.length);
       try { const last = parseInt(ctx.storage.getItem(HD_KEY), 10); if (last >= 0 && last < HD_MOMENTS.length) first = (last + 1 + Math.floor(Math.random() * (HD_MOMENTS.length - 1))) % HD_MOMENTS.length; } catch {}
-      play(first);
+      const lunchTable=ctx.lib["morning-table"], packed=lunchTable.readPack();
+      play(first,packed?lunchTable.lunchLines(packed.boxes):null);
     }
   }
 
