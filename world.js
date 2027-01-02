@@ -47421,6 +47421,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   const mul=([x,y],s)=>[x*s,y*s], length=v=>Math.hypot(...v);
   const rotate=([x,y],a)=>[x*Math.cos(rad*a)-y*Math.sin(rad*a),x*Math.sin(rad*a)+y*Math.cos(rad*a)];
   const angle=v=>Math.atan2(v[1],v[0])/rad;
+  const signed=deg=>((deg+180)%360+360)%360-180;
   const mix=(a,b,t)=>a+(b-a)*t, lerp=(a,b,t)=>a.map((n,i)=>mix(n,b[i],t));
   const smooth=t=>(t=clamp(t,0,1),t*t*(3-2*t));
   const world=(root,p)=>add(root,mul(p,root[2]));
@@ -47506,6 +47507,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if(t<=0)return a;
     if(t>=1)return b;
     function tween(x,y,k){
+      if(k==="hand"&&finite(x)&&finite(y))return x+signed(y-x)*t;
       if(typeof x==="number"&&finite(y)&&!["armBend","legBend","layer","mirror","turn","z","bend"].includes(k))return mix(x,y,t);
       if(Array.isArray(x)&&Array.isArray(y)&&x.length===y.length)return x.map((v,i)=>tween(v,y[i],i));
       if(x&&y&&typeof x==="object"&&typeof y==="object"&&!Array.isArray(x)&&!Array.isArray(y)){
@@ -47603,8 +47605,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if(pin)pin.link.errors.push(length(sub(world(root,arm.end),add(pin.link.point,pin.offset))));
         const fore=angle(sub(arm.end,arm.mid));
         const grip=pin?angle(mul(pin.offset,-1)):fore;
-        const delta=((grip-fore+540)%360)-180;
-        const hand=w===1?grip:fore+mix(clamp(q.hand||0,-80,80),delta,w);
+        const free=fore+(q.hand||0);
+        const hand=w===1?grip:free+w*signed(grip-free);
         const curl=clamp(mix(q.curl||0,pin?.link.curl||0,w),0,1);
         limbs[side]={shoulder,elbow:arm.mid,wrist:arm.end,hip,knee:leg.mid,ankle:leg.end,
           hand,curl,error:arm.error,attachment:m[side].wrist,foot:clamp(q.foot||0,-40,40),layer:q.layer??30,sign,weight:w};
@@ -47673,7 +47675,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return {set(value){wanted=!!value;sync();},get active(){return active;},get wanted(){return wanted;},
       reserve(){const token={};locks.add(token);sync();return ()=>{locks.delete(token);sync();};}};
   }
-  return {anatomy,checkAnatomy,character:id=>definitions.get(id),characters:()=>Array.from(definitions.keys()),register,validate,parse,serialize,solve,blend,rotateLimb,motion,latch,chain,world,local,angle,sub,lerp,rotate,clamp,smooth,sides};
+  return {signed,anatomy,checkAnatomy,character:id=>definitions.get(id),characters:()=>Array.from(definitions.keys()),register,validate,parse,serialize,solve,blend,rotateLimb,motion,latch,chain,world,local,angle,sub,lerp,rotate,clamp,smooth,sides};
 };
 // ════════ lib/rig-cast.js ════════
 // Artwork and measurements are independent of scene roles. All sizes in local drawing units.
@@ -47839,7 +47841,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const hand=makeHand(group(palm),group(front),d);
         return (a,base,z)=>{
           const l=a.limbs[side],q=a.pose[side];
-          order(arm,l.layer+z);order(leg,20+z);
+          order(arm,l.layer+z+(l.weight && !q.under ? 0.1 : 0));order(leg,20+z);
           const depth=l.layer<10?l.layer-50:l.layer===30?0:l.layer-30;
           order(palm,(q.under?50:51)+z+depth);order(front,(q.under?53:52)+z+depth);
           for(const node of [arm,leg,palm,front])transform(node,base);
@@ -48355,7 +48357,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const f=rig.solve(out);
     for(const e of link.ends){
       const l=actor(f,e.actor).limbs[e.side],q=actor(out,e.actor).pose[e.side];
-      q.wrist=l.wrist;q.hand=rig.clamp(l.hand-rig.angle(rig.sub(l.wrist,l.elbow)),-80,80);q.curl=l.curl;
+      q.wrist=l.wrist;q.hand=rig.signed(l.hand-rig.angle(rig.sub(l.wrist,l.elbow)));q.curl=l.curl;
     }
     link.weight=link.curl=0;
     return out;
@@ -48417,6 +48419,36 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const t=a.pose.torso,p=a.d.pivot;
     return add(p,rotate(sub(sub(point,t),p),-a.tilt));
   }
+  // Screen-space direction of the fingers. A held hand turns around the shared
+  // contact. A free hand turns around its own wrist without moving the arm.
+  function orient(doc,id,side,degrees,flip=false){
+    const a=actor(doc,id),q=a.pose[side];
+    const end=doc.contacts.filter(c=>c.weight===1).flatMap(c=>c.ends)
+      .find(e=>e.actor===id&&e.side===side);
+    if(end){
+      const distance=Math.hypot(...end.offset)||(a.rig?.palm||r.character(a.character).palm)*a.root[2];
+      end.offset=rotate([-distance,0],degrees);
+    }else{
+      const l=actor(r.solve(doc),id).limbs[side];
+      q.hand=r.signed(degrees-angle(sub(l.wrist,l.elbow)));
+    }
+    if(flip)q.mirror=-(q.mirror??1);
+  }
+  function lap(doc,contactId){
+    const link=doc.contacts.find(c=>c.id===contactId);
+    if(link?.weight!==1||link.ends.length!==2)throw Error("Join two hands first.");
+    // The left sitter's hand rests on top, fingers pointing down and left.
+    const pair=link.ends.slice().sort((x,y)=>actor(doc,x.actor).root[0]-actor(doc,y.actor).root[0]);
+    const [left,right]=pair.map(e=>actor(doc,e.actor));
+    link.point=[left.root[0]+(right.root[0]-left.root[0])*.30,left.root[1]+47*left.root[2]];
+    link.curl=.86;
+    pair.forEach(({actor:id,side},i)=>{
+      orient(doc,id,side,i?147:105);
+      const q=actor(doc,id).pose[side];
+      q.mirror=i?1:-1;q.under=!!i;
+      q.armBend=i?-1:1;q.projection=[.54,i?2.5:1.6];delete q.elbow;
+    });
+  }
   function move(doc,id,key,delta,calibrate=false){
     const f=r.solve(doc),a=actor(f,id),item=actor(doc,id),p=item.pose;
     const [side,joint]=key.split("."),q=p[side];
@@ -48458,7 +48490,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(link&&joint==="hand"){
         const end=link.ends.find(e=>e.actor===id&&e.side===side);
         end.offset=rotate(end.offset,da);
-      }else q[joint]=clamp((q[joint]||0)+da,joint==="hand"?-80:-40,joint==="hand"?80:40);
+      }else q[joint]=joint==="hand"?r.signed((q.hand||0)+da):clamp((q.foot||0)+da,-40,40);
     }else q[joint]=v;
   }
   function reset(doc,base,id,key,calibrate){
@@ -48509,7 +48541,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     return a.joints[key];
   }
-  return {move,mirror,reset,position,add};
+  return {move,mirror,reset,position,add,orient,lap};
 };
 // Phone-first authoring surface. No live shell, world clock, activity or sync context.
 (window.__ao3WorldModules=window.__ao3WorldModules||{})["lib/pose-studio"]=function(ctx){
@@ -48658,14 +48690,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const keys=jointKeys().filter(n=>!n.endsWith(".anchor"));
           for(const n of keys){
             if(n==="group"&&key!=="group"||n==="root"&&key==="group")continue;
-            if(n.endsWith(".hand")&&n!==key||n.endsWith(".foot")&&n!==key)continue;
+            if(n.endsWith(".hand")||n.endsWith(".foot")&&n!==key)continue;
             if(n.endsWith(".wrist")&&tab==="Hands"&&!isRig()&&key!==n)continue;
             if(n===key&&a.id===id)continue;
             mark(a.id,n,tools.position(a,n,isRig()));
           }
         }
         if(!isRig())for(const c of frame.contacts)if(c.weight&&jointKeys().includes(c.id+".anchor"))mark(id,c.id+".anchor",c.point,true);
-        if(!key.endsWith(".anchor"))mark(id,key,tools.position(actor(frame,id),key,isRig()));
+        if(key.endsWith(".hand")){
+          const a=actor(frame,id),l=a.limbs[side];
+          const link=frame.contacts.find(c=>c.weight===1&&c.ends.some(e=>e.actor===id&&e.side===side));
+          const center=link?.point||a.joints[side+".wrist"],radius=53/k;
+          const point=tools.add(center,rotate([radius,0],l.hand));
+          sv("circle",{cx:center[0],cy:center[1],r:radius,fill:"none",stroke:"#fff1eb","stroke-opacity":.8,
+            "stroke-width":1.5/k,"stroke-dasharray":3/k+" "+3/k},handles);
+          sv("path",{d:"M"+tools.add(center,rotate([radius*.57,0],l.hand))+"L"+point,
+            fill:"none",stroke:"#ffb5ce","stroke-width":2.5/k},handles);
+          mark(id,key,point);
+          Object.assign(markers.at(-1),{pivot:center,degrees:l.hand});
+        }else if(!key.endsWith(".anchor"))mark(id,key,tools.position(actor(frame,id),key,isRig()));
       }
       status();
     }
@@ -48754,7 +48797,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         try{doc=valid(next);}catch(e){input.value=out.value;throw e;}
         out.value=input.value;draw();
       });
-      input.onchange=()=>{if(before){remember(before);before=null;status();}};
+      input.onchange=()=>{if(before){remember(before);before=null;status();if(title==="Direction °"||title==="Rotate clasp")refresh();}};
     }
     function startRig(){
       // Fork pose history. Saving a profile is the only way out that commits measurements.
@@ -48806,7 +48849,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       id=who;
       const connected=doc.contacts.flatMap(c=>c.ends).find(e=>e.actor===id);
       if(connected&&tab==="Hands")side=connected.side;
-      if(!isRig()&&(key.endsWith(".anchor")||tab==="Hands"))key=side+".elbow";
+      if(!isRig()&&(key.endsWith(".anchor")||tab==="Hands"))key=side+(tab==="Hands"?".hand":".elbow");
       ensureKey();if(solo)fit();refresh();
     }
     function castBar(){
@@ -48866,7 +48909,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       range("Head tilt",p.head[2],-24,24,1,(a,v)=>a.pose.head[2]=v,"head");
       range("Torso lean",p.torso[2],-28,28,1,(a,v)=>a.pose.torso[2]=v,"torso");
       const resets=row();
-      button(resets,"Mirror",()=>{
+      button(resets,"Mirror actor",()=>{
         if(doc.contacts.some(c=>c.weight&&c.ends.some(e=>e.actor===id)))return say("Release contact before mirroring.",true);
         edit((_,a)=>tools.mirror(a),"root");
       });
@@ -48876,6 +48919,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       button(resets,"Reset pose",()=>{if(!confirm("Return to the loaded pose?"))return;const old=doc;doc=copy(base);remember(old);locked.clear();pins.clear();compare=false;ensureKey();refresh();});
       hint("Drag a dot to edit. Drag empty space to pan. Pin keeps a joint in place. Tap ± to change precision.");
     }
+    function handControls(){
+      const s=side,hand=s+".hand",l=actor(frame,id).limbs[s];
+      const degrees=(l.hand%360+360)%360;
+      const controls=row();
+      function turn(deg,mirror=false){
+        key=hand;show=true;
+        edit(d=>tools.orient(d,id,s,deg,mirror),hand);
+      }
+      button(controls,"Mirror ↔",()=>turn(180-degrees,true),false,"Mirror hand left to right");
+      button(controls,"Flip palm",()=>edit((_,a)=>{
+        const q=a.pose[s];q.mirror=-(q.mirror??1);
+      },hand),false,"Flip palm");
+      button(controls,"Turn 180°",()=>turn(degrees+180));
+      range("Direction °",Math.round(degrees),0,360,1,(_,v,d)=>tools.orient(d,id,s,v),hand);
+      const fine=row();
+      for(const delta of [-15,-1,1,15])button(fine,(delta>0?"+":"")+delta+"°",()=>turn(degrees+delta));
+      hint(id+" · "+s+" hand. Tap Turn or choose a hand, then drag the white dot around the ring. 90° points down, 180° left.");
+    }
     function armControls(){
       const s=side,p=active().pose[s],a=actor(frame,id),link=doc.contacts.find(c=>c.weight&&c.ends.some(e=>e.actor===id&&e.side===s));
       const x=row();
@@ -48884,14 +48945,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       },s+".elbow"));
       select(x,"Sleeve depth",[[5,"Behind"],[30,"Normal"],[42,"Front"],[48,"Over prop"]].map(([n,l])=>[String(n),l]),String(p.layer??30),
         v=>edit((d,a)=>a.pose[s].layer=+v,s+".elbow"));
-      if(link){
-        const i=link.ends.findIndex(e=>e.actor===id&&e.side===s),e=link.ends[i],normal=s==="left"?[5.6,-3.95]:[-5.6,-3.95];
-        const diff=(r.angle(e.offset)-r.angle(normal)+540)%360-180;
-        range(s+" wrist",diff,-180,180,1,(a,v,d)=>{
-          d.contacts.find(c=>c.id===link.id).ends[i].offset=rotate(e.offset,v-diff);
-        },s+".wrist");
-      }else{
-        range(s+" hand",p.hand||0,-80,80,1,(a,v)=>a.pose[s].hand=v,s+".hand");
+      if(tab==="Pose")handControls();
+      if(!link){
         range("Finger curl",p.curl||0,0,1,.05,(a,v)=>a.pose[s].curl=v,s+".hand");
       }
       range("Elbow bow",p.projection?.[1]??api.projected(a.limbs[s]).projection[1],0,18,.1,
@@ -48899,8 +48954,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     function handsPanel(){
       castBar();
+      const direction=row();
+      button(direction,"Turn · "+side,()=>{key=side+".hand";show=true;pan=false;refresh();},key===side+".hand","Turn hand");
       const c=doc.contacts.find(c=>c.id===key.split(".")[0])||doc.contacts[0];
+      if(c?.weight===1&&c.ends.length===2)button(direction,"Lap clasp",()=>{
+        edit(d=>tools.lap(d,c.id),c.id+".anchor");
+      });
+      button(direction,"Reset hand",()=>edit(d=>tools.reset(d,base,id,side+".hand",false),side+".hand"));
+      handControls();
       if(!c){
+        precision();armControls();
         if(doc.actors.length<2){hint("Load a paired pose to create a clasp.");return;}
         const others=doc.actors.filter(a=>a.id!==id);
         let partner=others[0].id;
@@ -48935,7 +48998,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       precision();
       const x=row();
-      for(const e of c.ends)button(x,e.actor+" · "+e.side,()=>{side=e.side;id=e.actor;key=side+".elbow";if(solo)fit();refresh();},id===e.actor&&side===e.side);
+      for(const e of c.ends)button(x,e.actor+" · "+e.side,()=>{side=e.side;id=e.actor;key=side+".hand";show=true;pan=false;if(solo)fit();panel.scrollTop=0;refresh();},id===e.actor&&side===e.side);
       if(c.weight){
         const angle=(r.angle(c.ends[0].offset)-r.angle([-5.6,-3.95])+540)%360-180;
         range("Rotate clasp",angle,-180,180,1,(a,v,d)=>{
@@ -48955,6 +49018,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       button(x,"Save rig",()=>finishRig(true),true);
       button(x,"Cancel",()=>finishRig(false));
       button(x,"Defaults",()=>edit((_,a)=>a.rig=r.anatomy(a.character),"profile"));
+      if(key.endsWith(".wrist"))button(x,"Turn hand ↗",()=>{
+        const s=side,who=id;
+        if(changed()&&!confirm("Discard the rig draft and switch to hand editing?"))return;
+        finishRig(false);id=who;tab="Hands";side=s;key=s+".hand";show=true;pan=false;panel.scrollTop=0;refresh();
+      });
       castBar();precision();
       hint("Draft for "+id+". Save applies to new Studio drafts. Current pose overrides for shoulders, hips and bends are cleared on save.");
       const m=active().rig;
@@ -49158,7 +49226,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       safe(()=>{
         const d=sub(local(screen(e)),drag.point);
         const next=copy(drag.old);message="";warn=false;
-        tools.move(next,id,key,snap?d.map(Math.round):d,isRig());
+        if(drag.hit.pivot){
+          const {pivot,degrees}=drag.hit;
+          const current=sub(local(screen(e)),pivot);
+          if(Math.hypot(...current)*scale()<9)return;
+          const turn=degrees+r.angle(current)-r.angle(sub(drag.point,pivot));
+          tools.orient(next,id,side,snap?Math.round(turn/5)*5:turn);
+        }else tools.move(next,id,key,snap?d.map(Math.round):d,isRig());
         doc=valid(next);draw();
       });
     };
