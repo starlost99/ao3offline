@@ -30093,10 +30093,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     { const cp = P(0, 0.9, CZ); A("ellipse", { cx: cp[0], cy: cp[1], rx: 200, ry: 170, fill: "url(#dn-glow2)", opacity: 0.32, "pointer-events": "none" }); }
     A("rect", { x: 0, y: 0, width: W, height: H, fill: "url(#dn-vig)", "pointer-events": "none" });
 
-    if(!empty && !joyceMode && (morning || visit==="breakfast")) {
+    if(!empty && (morning || visit==="breakfast")) {
       return ctx.lib["morning-table"].show(sh,svg,false,morning);
     }
-    if(!empty && !joyceMode) pill("🍳 Breakfast","Sit down together for today’s breakfast",()=>{
+    if(!empty) pill("🍳 Breakfast","Sit down together for today’s breakfast",()=>{
       if(leaving)return;
       leaving=true; close(); openWheelersDining("breakfast");
     });
