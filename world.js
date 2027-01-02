@@ -15455,7 +15455,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["wheelers"] = function (ctx) {
   'use strict';
   const {
-    hkShell, hkSeason, hkTimeGet, hkWxGet, hkKnock, HK_WX, HK_TIMES, HK_SEASON_TAG, hkTimeSet, hkTimeNext, hkWxSet, hkWxNext, hkCrackle, hkThunder, hkAmbience, hkBike, hkSoundPill, hkSleep, hkWhere
+    hkShell, hkSeason, hkTimeGet, hkWxGet, hkKnock, HK_WX, HK_TIMES, HK_SEASON_TAG, hkTimeSet, hkTimeNext, hkWxSet, hkWxNext, hkCrackle, hkThunder, hkAmbience, hkBike, hkSoundPill, hkSleep, hkWhere, hkFindThem
   } = ctx.lib["hawkins-kit"];
   const { bellMuted } = ctx.lib["bell-audio"];
   const { bsKit } = ctx.lib["figures"];
@@ -15864,6 +15864,8 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
       sub.textContent = "hawkins \u00B7 " + t.name + " \u00B7 " + HK_SEASON_TAG[season].replace(/^\S+\s/, "");
       if (announce) say(cozy ? COZY[t.name] : kind === "clear" || kind === "leaves" ? t.say.house : wxLine());
     };
+    let finding = false;
+    pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (finding) return; finding = true; hkFindThem(sh, say); });
     const timeBtn = pill("", "Change the time of day (it goes back to the real time until you close the app)", () => { tI = hkTimeNext(tI); hkTimeSet(tI); applyTime(true); });
     const wxBtn = pill(HK_WX[wxI][1], "Change the weather (it goes back to the live weather until you close the app)", () => { wxI = hkWxNext(wxI); hkWxSet(wxI); paintWeather(); applyTime(false); say(wxLine()); });
     hkSoundPill(pill, amb);
@@ -30525,7 +30527,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 // Part of the keepsake world: see world.js for how the files fit together.
 (window.__ao3WorldModules = window.__ao3WorldModules || {})["willshouse"] = function (ctx) {
   'use strict';
-  const { hkShell, hkSeason, hkTimeGet, hkWxGet, HK_WX, HK_TIMES, HK_SEASON_TAG, hkTimeSet, hkTimeNext, hkWxSet, hkWxNext, hkThunder, hkAmbience, hkSoundPill, hkWxOverlay, hkEnvWatch, hkKnock, bfFade } = ctx.lib["hawkins-kit"];
+  const { hkShell, hkSeason, hkTimeGet, hkWxGet, HK_WX, HK_TIMES, HK_SEASON_TAG, hkTimeSet, hkTimeNext, hkWxSet, hkWxNext, hkThunder, hkAmbience, hkSoundPill, hkWxOverlay, hkEnvWatch, hkKnock, bfFade, hkFindThem } = ctx.lib["hawkins-kit"];
   // Other scenes are reached through the router, at call time.
   const world = ctx.world;
   const openHawkins = (...args) => world.openHawkins(...args);
@@ -31008,6 +31010,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       paintDyn();
       if (announce) say(cozy ? COZY[n] : kind === "clear" || kind === "leaves" ? BY_SAY[n] : wxLine());
     };
+    let finding = false;
+    pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (finding) return; finding = true; hkFindThem(sh, say); });
     const timeBtn = pill("", "Change the time of day (it goes back to the real time until you close the app)", () => { tI = hkTimeNext(tI); hkTimeSet(tI); applyTime(true); });
     const wxBtn = pill(HK_WX[wxI][1], "Change the weather (it goes back to the live weather until you close the app)", () => { wxI = hkWxNext(wxI); hkWxSet(wxI); paintWeather(); applyTime(false); say(wxLine()); });
     hkSoundPill(pill, amb);
