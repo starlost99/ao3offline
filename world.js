@@ -28595,6 +28595,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // Entryway uses the same SVG coordinates and pointer capture as the breakfast table.
     const porch=G();svg.insertBefore(porch,floating);
     const ready=new Set(),jacket=["#a54838","#355c83"],trim=["#63352e","#1d334c"];
+    // Their scarves keep the colours they wear on the ride to school (and arriving there): Will's brick red, Mike's pale grey.
+    // Each entry is [main, edge, highlight, fold]: the main colour is the later scenes' exactly, the rest is shading so the
+    // scarf reads as wrapped cloth sitting on the coat (Will's red is close to his rust jacket, so it needs the edge most).
+    const scarves=[["#a83a30","#73241f","#c65a4a","#9c342b"],["#c4c8d0","#8b94a3","#eef1f5","#b6bcc6"]];
     let outTheDoor=false,weather,rideAfter=false,walking=false;
     const hallActions=el("div",actions.style.cssText);
     const toolsRow=noteBtn.parentElement,heading=sub.previousElementSibling,roomLabel=heading.textContent;
@@ -28616,6 +28620,41 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       narr.textContent="There’s still time to check the bags.";
     });
     const go=action(hallActions,"Walk out",()=>{},true);
+    // A wrapped scarf, drawn the same way on the rack card, on the body and from behind: a loop tucked up under the chin
+    // with its sides disappearing toward the shoulders, a diagonal fold across the front, and one fringed tail hanging
+    // beside the zip (clear of the pull). The creases and the soft shadow underneath are what make it sit on the coat.
+    function scarfArt(g,i,mode){
+      const [main,edge,light,fold]=scarves[i];
+      const shape=(d,fill)=>{const p=P(g,d,fill);p.setAttribute("stroke",edge);p.setAttribute("stroke-width","1.6");p.setAttribute("stroke-linejoin","round");return p;};
+      const crease=(d,color,w,opacity)=>{const p=L(g,d,color,w);if(opacity)p.setAttribute("opacity",opacity);return p;};
+      if(mode==="icon"){
+        shape("M3 -1Q11 -5 16 0Q18 9 17 17Q17 21 12 21L7 20Q4 19 4 13Q4 5 3 -1Z",main);
+        for(const x of [7,11,15])crease("M"+x+" 21l-1 5",edge,2);
+        shape("M-17 -5Q-17 -14 -8 -16Q4 -18 12 -14Q18 -11 17 -4Q14 3 2 4Q-12 4 -17 -5Z",main);
+        shape("M-14 -3Q-4 2 8 3Q14 3 17 -1Q16 5 9 6Q-4 6 -12 2Q-15 0 -14 -3Z",fold);
+        crease("M-13 -11Q0 -7 12 -11",light,1.4,.55);
+        return;
+      }
+      if(mode==="back"){
+        shape("M-26 -1Q-26 -9 -17 -12Q0 -8 17 -12Q26 -9 26 -1Q23 6 12 8Q0 10 -12 8Q-23 6 -26 -1Z",main);
+        crease("M-21 2Q0 8 21 2",edge,1.5,.45);
+        crease("M-18 -8Q0 -4 18 -8",light,1.3,.5);
+        crease("M-14 -9Q-12 -3 -14 4M14 -9Q12 -3 14 4",edge,1.3,.4);
+        return;
+      }
+      const tail="M7 2Q15 -2 21 3Q23 20 22 37Q22 44 15 45L9 43Q6 42 6 33Q6 16 7 2Z";
+      const wrap="M-26 1Q-26 -8 -17 -12Q0 -8 17 -12Q26 -8 26 1Q22 7 11 9Q0 11 -11 9Q-22 7 -26 1Z";
+      for(const d of [tail,wrap]){const s=P(g,d,"#2a1418");s.setAttribute("transform","translate(1.5 3)");s.setAttribute("opacity",".16");}
+      shape(tail,main);
+      for(const x of [9,13,17,21])crease("M"+x+" 44l-1 6",edge,2);
+      crease("M7 36Q14 39 22 36",edge,3,.55);
+      crease("M18 9Q19 24 18 37",edge,1.4,.35);
+      shape(wrap,main);
+      shape("M-22 -3Q-6 2 10 5Q17 6 21 4Q22 10 15 12Q0 12 -15 7Q-22 3 -22 -3Z",fold);
+      crease("M-19 -9Q0 -5 19 -9",light,1.3,.5);
+      crease("M-16 -10Q-13 -4 -15 2M16 -10Q13 -4 15 1",edge,1.3,.4);
+      crease("M-14 5l2 3M-4 8l2 3M6 9l2 3",edge,1.1,.35);
+    }
     function gear(g,key,i){
       const c=jacket[i],d=trim[i];
       if(key==="coat"){
@@ -28623,8 +28662,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         L(g,"M0 -16V24M-16 21H16M-14 4l5 7M14 4l-5 7",d,3);
         P(g,"M-11 -26L0 -18L11 -26L14 -19L4 -11L0 -17L-5 -11L-15 -19Z","#f3c898");
       }else if(key==="scarf"){
-        L(g,"M-11 20L-8 -10Q0 -28 10 -12L14 17",berry,13);
-        L(g,"M-17 8l12 1M7 6l12 -1M-15 -5l11 1M5 -7l11 -2","#ffc675",4);
+        scarfArt(g,i,"icon");
       }else if(key==="umb"){
         L(g,"M0 26V-18q0 -13 10 -8q6 3 2 9",d,4);
         P(g,"M0 -14Q-9 -4 -10 19L0 23L10 19Q8 -4 0 -14",c);
@@ -28784,12 +28822,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               (_,dx,dy)=>flatten(dy),2);
           }
         }
+        // Mike's chin sits lower than Will's, so his wrap rides a little higher to tuck under it the same way.
+        if(has("scarf"+i))scarfArt(at(body,0,i?-4:0),i,"front");
         if(wear&&has("scarf"+i)&&i&&!has("collar")){
+          // Drawn over the scarf: the collar is poking out of it until it is tucked back down underneath.
           const flap=at(body,15,-2,1,-35);P(flap,"M0 -5L17 2L8 16L-5 5Z","#f8daa6");
           task("collar",x+17,y,45,46,"Straighten Mike’s collar","Tuck Mike’s collar down under his scarf.",(_,dx,dy)=>dy>10,
             (_,dx,dy)=>flap.setAttribute("transform","translate(15 "+Math.min(10,dy-2)+") rotate(-35)"),2);
         }
-        if(has("scarf"+i)){L(body,"M-21 1Q0 21 21 1M12 9L9 39",berry,14);L(body,"M4 28h12M3 34h12","#f2ac58",3);}
         (i?headB:headA)(at(body,0,0,1.61),{head:[0,0,d*2],look:d,eyes:"open",mood:joined?"grin":"smile",blush:joined});
   
         // Switch to the kitchen's rear view at the doorway. Keep the two
@@ -28802,7 +28842,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             R(body,-43,-4,86,i?105:100,c,12);
             R(body,-43,86+i*5,86,11,dark,4);
           }
-          if(has("scarf"+i))L(body,"M-21 -1Q0 10 21 -1",berry,14);
+          // Neck first, then the scarf wrapped over it, then the pack over the scarf's lower edge.
+          R(body,-10,-22,20,24,"#d8a580",5);
+          if(has("scarf"+i))scarfArt(at(body,0,i?-2:0),i,"back");
           const pack=at(body,0,9);
           L(pack,"M-13 6Q0 -13 13 6",bagDarks[i],5);
           R(pack,-38,3,76,82,bagDarks[i],19);R(pack,-35,4,70,78,bagColors[i],18);
@@ -28815,8 +28857,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             const slot=Math.floor(trims.indexOf(t)/2);
             token(sv,at(pack,[-14,10,26][slot],[32,33,57][slot],.4,-5),t);
           }
-          R(body,-10,-22,20,24,"#d8a580",5);
-          L(body,"M-18 -4Q0 3 18 -4",has("scarf"+i)?berry:dark,9);
+          if(!has("scarf"+i))L(body,"M-18 -4Q0 3 18 -4",dark,9);
           (i?headBackB:headBackA)(at(body,0,6,i?1.86:1.75),{head:[0,0,d*2],turn:0});
         });
         if(!i&&!has("hair")){
