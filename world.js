@@ -1106,6 +1106,49 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     up: () => hkSleep.at() === "wills" ? "at Will\u2019s" : "upstairs"                                         // for the empty rooms' captions: where everyone is asleep
   };
 
+  // The roll for tomorrow: at bedtime Will rolls his d20 once for the coming morning, and the
+  // entryway mentions it. The first roll of the night is the one that counts. Dates are Prague
+  // dates (the entryway's clock) with the usual 5 am boundary: a roll after 5 am is for tomorrow,
+  // a roll in the small hours before 5 am is still tonight's, for the morning just coming.
+  // It reads localStorage directly (not ctx.storage) so the dashboard school preview, whose own
+  // storage is a throwaway map, can still show a real roll made for today; previews never write.
+  // The dashboard bedtime tester keeps its own record, like its alarm and bedside shelf, so
+  // practising there never sets (or spoils) the real tomorrow.
+  const hkRoll = (() => {
+    const realPrague = () => {
+      const p = {};
+      try { new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Prague", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date()).forEach(x => { if (x.type !== "literal") p[x.type] = Number(x.value); }); } catch {}
+      if (!p.year) { const d = new Date(); return { date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, min: d.getHours() * 60 + d.getMinutes() }; }
+      return { date: `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`, min: p.hour * 60 + p.minute };
+    };
+    const shift = (date, n) => { const [y, m, d] = date.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+    // the morning a roll made right now would be for
+    const target = (now = realPrague()) => now.min < 5 * 60 ? now.date : shift(now.date, 1);
+    const store = key => {
+      const get = () => { try { const v = JSON.parse(localStorage.getItem(key) || "null"); return v && Number.isInteger(v.v) && v.v >= 1 && v.v <= 20 && typeof v.for === "string" ? v : null; } catch { return null; } };
+      const put = v => { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} };
+      return {
+        get,
+        // tonight's roll, if the die has already been rolled for the coming morning
+        tonight: () => { const v = get(); return v && v.for === target() ? v : null; },
+        // today's roll, for the entryway
+        today: () => { const v = get(); return v && v.for === realPrague().date ? v : null; },
+        // roll once: an existing roll for the coming morning stands, whatever is tapped after
+        roll: () => {
+          const had = store(key).tonight();
+          if (had) return { record: had, fresh: false };
+          const record = { v: 1 + Math.floor(Math.random() * 20), for: target(), seen: false, at: Date.now() };
+          put(record);
+          return { record, fresh: true };
+        },
+        markSeen: () => { const v = get(); if (v && !v.seen) put({ ...v, seen: true }); },
+        clear: () => { try { localStorage.removeItem(key); } catch {} }
+      };
+    };
+    const main = store("ao3-hk-tomorrow-roll");
+    return { ...main, target, shift, forDashboard: () => store("ao3-wr-dash-tomorrow-roll") };
+  })();
+
   // Where Will and Mike are while they are awake: ONE place at a time (Mike's room, the table in the basement, inside the blanket fort, or the kitchen; plus the split place "mom": Mike is in the kitchen with his mother and Will is alone in Mike's room; "byers": the sofa in the Byers' living room; "byerskitchen": the Byers' kitchen across town; "wills": Will's room at the Byers'; and "castle": Castle Byers in the woods), and every other
   // scene is empty until you find them or call them over (the "call them here" pills). They move on by themselves every 12 to 40 minutes, never to the place
   // they just left (saved under "ao3-hk-where"). Asleep, they are in whichever bedroom they went to bed in (hkSleep.at()). A scene asks once, when it opens: hkWhere.here("basement").
@@ -1289,7 +1332,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
   }
   hkLiveRefresh();                                                                  // warm the cache as soon as the world loads
 
-  return { hkForecast, hkWxOverlay, hkEnvWatch, hkPrague, hkShell, hkTimeGet, HK_TIMES, hkTimeSet, hkTimeNext, hkSeason, hkSeasonChoice, hkChooseSeason, hkWxGet, hkWxNext, hkKnock, hkVoice, HK_WX, HK_SEASON_TAG, hkWxSet, hkCrackle, bfFade, hkWindowSky, hkThunder, hkAmbience, hkBike, hkSoundPill, hkPj, hkSleep, hkSleepSound, hkWhere, hkSchool, hkVisit, hkFindThem, hkArrow };
+  return { hkForecast, hkWxOverlay, hkEnvWatch, hkPrague, hkShell, hkTimeGet, HK_TIMES, hkTimeSet, hkTimeNext, hkSeason, hkSeasonChoice, hkChooseSeason, hkWxGet, hkWxNext, hkKnock, hkVoice, HK_WX, HK_SEASON_TAG, hkWxSet, hkCrackle, bfFade, hkWindowSky, hkThunder, hkAmbience, hkBike, hkSoundPill, hkPj, hkSleep, hkRoll, hkSleepSound, hkWhere, hkSchool, hkVisit, hkFindThem, hkArrow };
 };
 
 // ════════ lib/figures.js ════════
@@ -17988,7 +18031,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     const bedding=window.__ao3WillReady.bedding;
     const {plushArt,quilts}=bedding;
     const tableOnly = view === "table";      // opened by tapping the bedside furniture in a room
-    const onDash = view === "dash";          // only the dashboard routine has the bedside button
+    const onDash = view === "dash";          // the dashboard routine is the tester; its bedside is practice-only
     // box, its edge, wall, floor, buttons, their edge: blue at Mike's, pine and rug at Will's
     const [C_BOX, C_EDGE, C_WALL, C_FLOOR, C_BTN, C_BTNE] = room === "wills" ? ["#2b1d14", "#7a5630", "#8c6236", "#37415e", "#47301d", "#96703f"] : ["#1b2340", "#4a4f7a", "#35527e", "#5a2a30", "#262f52", "#5a5f8a"];
     if (document.getElementById("ao3-will-ready")) return;
@@ -19514,7 +19557,9 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
       smooch: () => { hiss("bandpass", 2400, 0.09, 0.08); note(1320, 0.03, 0.08, 0.07); },
       giggle: () => [880, 1175, 988, 1319, 1109].forEach((f, i) => note(f, 0.04, 0.09, i * 0.11)),
       cuddle: () => [392, 494, 587].forEach((f, i) => note(f, 0.07, 1.2, i * 0.18)),
-      ready: () => [659, 587, 523, 392].forEach((f, i) => note(f, 0.08, 0.6, i * 0.32))
+      ready: () => [659, 587, 523, 392].forEach((f, i) => note(f, 0.08, 0.6, i * 0.32)),
+      dice: () => [0, 0.13, 0.27, 0.43, 0.62].forEach(d => hiss("bandpass", 2400 + Math.random() * 1400, 0.07, 0.05, d, 0.012)),      // a soft clatter of the die settling
+      settle: v => { hiss("bandpass", 1800, 0.08, 0.07, 0, 0.02); if (v === 20) SFX.sparkle(); else if (v >= 14) note(880, 0.035, 0.35, 0.06); }
     };
     // the hair dryer hums for as long as you hold it on the screen
     const dryerOn = () => {
@@ -19924,6 +19969,16 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     musicArt();
     // the box sits BEHIND the picture, so Mike slides in in front of it; the picture lets taps through to it
     stage.insertBefore(music, art); art.style.pointerEvents = "none";
+    // ── the roll for tomorrow: Will's d20 lives in the bedside table drawer (see bedTable).
+    // Tap it (or shake it) once a night to roll for the coming morning; the first roll is the
+    // one that counts and the entryway mentions it. The dashboard tester rolls into its own
+    // record, like its alarm, so practising there never sets the real tomorrow.
+    const rollStore = onDash ? window.__ao3WillReady.environment?.hkRoll?.forDashboard() : window.__ao3WillReady.environment?.hkRoll;
+    const rollLine = v => v === 1 ? "A natural 1. Will stares at it. \u201cThat one doesn\u2019t count. It was sleepy.\u201d Tomorrow can still be good."
+      : v <= 6 ? "A " + v + ". \u201cOkay. A quiet sort of day, then.\u201d He sets it back in the drawer, gently."
+      : v <= 13 ? "A " + v + ". \u201cSolid. I can work with a " + v + ".\u201d"
+      : v <= 19 ? "A " + v + "! \u201cThat\u2019s a good one. Tomorrow\u2019s already behaving.\u201d"
+      : "Natural 20! Will\u2019s whole face lights up. \u201cTomorrow doesn\u2019t stand a chance.\u201d";
     let bite = 0;      // the cookie: 0 whole, then a bite smaller each time
     const point = e => {                                    // where the finger is, in the picture's own units
       const sv0 = art.querySelector("svg"), m = sv0 && sv0.getScreenCTM(); if (!m) return null;
@@ -22876,10 +22931,13 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
       key.dataset.bedside="1";return key;
     });
     let dashTitle,previewKey;
+    // The bedside button is in every routine now that the d20 lives in its drawer: in a bedroom
+    // it opens the real nightstand (the same one tapping the furniture opens), on the dashboard
+    // the tester copy, whose alarm/shelf/roll records are kept separate by the onDash branches.
+    const tableKey=action("bedside","🛏️ bedside",()=>{
+      const line=changeBed("table");bedKeys[0].focus({preventScroll:true});return line;
+    });
     if(onDash){
-      const tableKey=action("bedside","🛏️ bedside",()=>{
-        const line=changeBed("table");bedKeys[0].focus({preventScroll:true});return line;
-      });
       // Keep the 15 tiles and the full-height stage. The preview list sits
       // over the tester and opens the same interactive views as its buttons.
       heading.replaceChildren();
@@ -23516,12 +23574,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         sv("path",{d:"M0-6Q.7-.7 5 0Q.7.7 0 6Q-.7.7-5 0Q-.7-.7 0-6",transform:"translate("+x+" "+y+") scale("+a+")",fill:"#ffe5a1"},g);
     };
 
-    // Close-up of the nightstand: its objects open the matching activity, and the drawer holds one keepsake a night.
-    const KEEPSAKES=[
-      ["die",'<path d="M0-13L12-6V7L0 14L-12 7V-6Z" fill="#c4565d" stroke="#5c2a33"/><path d="M0-7L7 5H-7Z" fill="#e58a86"/><text y="3" font-size="7" text-anchor="middle" fill="#fff">20</text>',"His lucky die.","Will rolls it on his palm. \u201cStill lucky.\u201d"],
-      ["crayon",'<g transform="rotate(-28)"><rect x="-15" y="-4" width="23" height="8" rx="2" fill="#5f8fc4" stroke="#34527c"/><path d="M8-4L16 0L8 4Z" fill="#8fb8e4"/></g>',"A well-loved blue crayon.","\u201cThat one\u2019s for the sky.\u201d"],
-      ["note",'<rect x="-13" y="-10" width="26" height="20" rx="2" fill="#fbf0d4" stroke="#8d7457" transform="rotate(-6)"/><path d="M-8-4H8M-8 1H6M-8 6H2" stroke="#8d7457" transform="rotate(-6)"/>',"A folded note: \u201cSleep well. \u2014 Mike\u201d","Will reads it twice and tucks it close."]
-    ];
+    // Close-up of the nightstand: its objects open the matching activity, and the drawer holds
+    // Will's d20 — tap it to roll for tomorrow (the roll for tomorrow; see rollStore above).
+    // The old nightly keepsake is gone; any saved bits().keep is simply left unused.
     const bedTable=()=>{
       bedLayer.style.background="linear-gradient(155deg,"+C_WALL+","+C_BOX+")";
       const svg=sv("svg",{viewBox:"0 -40 240 240",style:"display:block;width:100%;height:100%;user-select:none;-webkit-user-select:none"},bedLayer);
@@ -23547,15 +23602,76 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         folded.detail(badge,fit);
         svg.querySelector("[data-fold]").parentNode.appendChild(badge);
       }
-      const k=bits().keep??(bits().keep=Math.floor(Math.random()*KEEPSAKES.length));saveBits();
-      const [,art,found,reply]=KEEPSAKES[k]||KEEPSAKES[0];
+      const tonight=()=>rollStore?.tonight();
       const drawer=sv("g",{"data-drawer":"",style:still?"":"transition:transform .46s cubic-bezier(.33,0,.2,1)"},svg);
       drawer.innerHTML='<rect x="50" y="102" width="140" height="40" rx="4" fill="#bc8560" stroke="#4d3030" stroke-width="1.5"/><circle cx="120" cy="122" r="5" fill="#e8c178" stroke="#6b493b"/>';
       const well=sv("g",{"clip-path":"url(#wr-drawer-clip)"});
       svg.insertBefore(well,drawer);
       well.innerHTML='<clipPath id="wr-drawer-clip"><rect x="40" y="102" width="160" height="90"/></clipPath>';
       const tray=sv("g",{style:"visibility:hidden"+(still?"":";transition:transform .46s cubic-bezier(.33,0,.2,1),visibility 0s linear .46s")},well);
-      tray.innerHTML='<path d="M54 70H186V104H54Z" fill="#8a5a43" stroke="#4d3030" stroke-width="1.5"/><rect x="60" y="73" width="120" height="29" fill="#4a2f2c"/><path d="M60 73H180V79H60Z" fill="#3b2425"/><g transform="translate(120 88) scale(.85)">'+art+'</g>';
+      tray.innerHTML='<path d="M54 70H186V104H54Z" fill="#8a5a43" stroke="#4d3030" stroke-width="1.5"/><rect x="60" y="73" width="120" height="29" fill="#4a2f2c"/><path d="M60 73H180V79H60Z" fill="#3b2425"/>';
+      // The die itself, small enough to live in the drawer well (24 units across, where the old
+      // stool die was 56px): a faceted red d20 whose face keeps showing tonight's roll.
+      const dieG=sv("g",{transform:"translate(120 88)","data-roll-drawer":""},tray);
+      const bounce=sv("g",{style:"transform-box:fill-box;transform-origin:center"},dieG);
+      const dieFace=face=>{
+        const shown=face ?? (tonight() ? tonight().v : 20);
+        dieG.setAttribute("aria-label",tonight() ? "Tomorrow's roll: "+tonight().v : "Roll for tomorrow");
+        bounce.innerHTML='<rect x="-24" y="-18" width="48" height="36" fill="transparent"/>'
+          +'<ellipse cy="13.5" rx="11" ry="2" fill="#0006"/>'
+          +'<g stroke="#4a1f28" stroke-width="1.1" stroke-linejoin="round">'
+          +'<path d="M0-13L12-6V7L0 14L-12 7V-6Z" fill="#a83a44"/>'
+          +'<path d="M0-13L12-6L0 1L-12-6Z" fill="#c4565d"/>'
+          +'<path d="M-12-6L0 1V14L-12 7Z" fill="#8f2f3a"/>'
+          +'<path d="M12-6L0 1V14L12 7Z" fill="#b5444f"/>'
+          +'<path d="M0-7.5L7.5 5.5H-7.5Z" fill="#e58a86" stroke="#7c2a34" stroke-width=".8"/></g>'
+          +'<text y="3.4" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="'+(shown>9?7.5:8.5)+'" fill="#fff6e8" stroke="#7c2a34" stroke-width=".3">'+shown+'</text>'
+          +'<path d="M-8-8L-3-11" stroke="#ffd9d2" stroke-width="1.2" stroke-linecap="round" opacity=".65"/>';
+      };
+      dieFace();
+      let rolling=false,shakeFrom=null,shakeMoved=0,suppressDieClick=false;
+      const doRoll=()=>{
+        if(rolling||!rollStore)return;
+        audio();giveSpace();
+        const {record,fresh}=rollStore.roll();
+        if(!fresh){
+          dieFace();
+          say.textContent="\u201cNo rerolls. Tomorrow\u2019s a "+record.v+" \u2014 that\u2019s the rule.\u201d He pats the die goodnight.";
+          if(!still)bounce.animate([{transform:"rotate(0deg)"},{transform:"rotate(-5deg)"},{transform:"rotate(4deg)"},{transform:"rotate(0deg)"}],{duration:380,easing:"ease-in-out"});
+          return;
+        }
+        rolling=true;markDone("roll");saveBits();
+        say.textContent="Will shakes the die in both hands\u2026";
+        SFX.dice();
+        const settle=()=>{
+          rolling=false;dieFace(record.v);SFX.settle(record.v);
+          say.textContent=rollLine(record.v);
+          try{
+            if(record.v===20){const stars=sv("g",{transform:"translate(120 88)","data-roll-stars":""},tray);svgStars(stars);if(!still)stars.animate([{opacity:0},{opacity:1,offset:.3},{opacity:0}],{duration:1600,fill:"forwards"});setTimeout(()=>stars.remove(),1700);hearts(100,185,4);}
+            else if(record.v>=14)hearts(100,185,2);
+          }catch{}
+        };
+        if(still){dieFace(record.v);setTimeout(settle,120);return;}
+        bounce.animate([{transform:"translateY(0) rotate(0deg)"},{transform:"translateY(-7px) rotate(-16deg)",offset:.3},{transform:"translateY(1px) rotate(10deg)",offset:.55},{transform:"translateY(-3px) rotate(-7deg)",offset:.75},{transform:"translateY(0) rotate(0deg)"}],{duration:920,easing:"ease-in-out"});
+        let ticks=0;
+        const cycle=setInterval(()=>{
+          if(!back.isConnected){clearInterval(cycle);rolling=false;return;}
+          dieFace(1+Math.floor(Math.random()*20));
+          if(++ticks>=11){clearInterval(cycle);settle();}
+        },80);
+      };
+      dieG.addEventListener("pointerdown",e=>{e.stopPropagation();shakeFrom=[e.clientX,e.clientY];shakeMoved=0;});
+      dieG.addEventListener("pointermove",e=>{
+        if(!shakeFrom)return;
+        shakeMoved+=Math.abs(e.clientX-shakeFrom[0])+Math.abs(e.clientY-shakeFrom[1]);
+        shakeFrom=[e.clientX,e.clientY];
+        if(shakeMoved>70&&!rolling){suppressDieClick=true;shakeMoved=0;doRoll();}
+      });
+      for(const type of ["pointerup","pointercancel"])dieG.addEventListener(type,()=>{shakeFrom=null;});
+      tap(dieG,tonight() ? "Tomorrow's roll: "+tonight().v : "Roll for tomorrow",()=>{
+        if(suppressDieClick){suppressDieClick=false;return;}
+        doRoll();
+      });
       let open=false,startY=null,dragged=false;
       const setOpen=on=>{
         if(on===open)return;
@@ -23564,30 +23680,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if(!still)tray.style.transition="transform .46s cubic-bezier(.33,0,.2,1),visibility 0s linear "+(on?"0s":".46s");
         tray.style.transform="translateY("+(on?32:0)+"px)";
         tray.style.visibility=on?"visible":"hidden";
-        svg.querySelector("[data-peek]")?.remove();
         drawer.setAttribute("aria-expanded",String(on));
-        say.textContent=on?found+" Tap it to show Will.":"You slide the drawer shut.";
+        if(on)dieFace();
+        say.textContent=on?(tonight()?"His d20, showing tonight\u2019s roll: "+tonight().v+". No rerolls \u2014 that\u2019s the rule.":"His d20, waiting in the drawer. Tap it to roll for tomorrow."):"You slide the drawer shut.";
       };
       tap(drawer,"Nightstand drawer",()=>{if(dragged){dragged=false;return;}setOpen(!open);});
       drawer.addEventListener("pointerdown",e=>{startY=e.clientY;dragged=false;drawer.setPointerCapture(e.pointerId);});
       drawer.addEventListener("pointermove",e=>{if(startY===null||Math.abs(e.clientY-startY)<18)return;dragged=true;setOpen(e.clientY>startY);});
       for(const type of ["pointerup","pointercancel"])drawer.addEventListener(type,()=>{startY=null;});
-      tap(tray,"Show Will what is in the drawer",()=>{
-        say.textContent=reply;
-        svg.querySelector("[data-peek]")?.remove();
-        const pic=art_();if(!pic)return;
-        // Will comes into view beside the table: a copy of the live scene, so his clothes and hair always match.
-        const peek=sv("g",{"data-peek":""},svg);
-
-        sv("rect",{x:30,y:-38,width:180,height:76,rx:10,fill:C_BOX,stroke:"#e8c178"},peek);
-        ink(peek,191,-18,"×",15);
-        const copy=pic.cloneNode(true);
-        for(const [a,v] of [["x",70],["y",-36],["width",100],["height",72],["viewBox","55 8 90 100"]])copy.setAttribute(a,v);
-        copy.removeAttribute("class");copy.removeAttribute("style");copy.setAttribute("aria-hidden","true");copy.style.pointerEvents="none";
-        peek.appendChild(copy);
-        const dismiss=sv("rect",{x:30,y:-38,width:180,height:76,rx:10,fill:"transparent"},peek);
-        tap(dismiss,"Return to the shelf",()=>peek.remove());
-      });
       if(!still){
         const timing={duration:420,delay:40,easing:"cubic-bezier(.22,.7,.25,1)",fill:"backwards"};
         // the layer stays solid so Will never shows through: only the drawing on it fades and settles
@@ -24520,6 +24620,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     action("ready", "🌙 all ready",completeReady);
     action("reset", "↺ start over", () => {
       if(!canRestart()){reset.remove();return;}
+      if(onDash)rollStore?.clear();      // the tester roll starts over too; the real one never does
       clothes.clear(); clothes.mike.clear(); cornerState=null; reassured = false; keepsake = false; nextWish = DRAWINGS.indexOf(TODAY); giveSpace(); Object.assign(st, { nightBits:{}, spaDone:{}, slippers: null, robe: null, robeFromTowel: false, plushie: null, plushPending: false, wantsToPick: null, surprises: {}, springs: 0, oddPair: false, hugRequested: false, lightRequested: false, sleepProtest: false, night: 0, bedtimeDone: {}, pj: 0, hair: 0, teeth: 0, face: 0, socks: 0, sockMask: null, sockColour: 0, hug: 0, towel: 0, showered: 0, wet: 0, fluffy: 0, milk: 0, cocoa: 0, knock: 0, knocked: 0, crooked: rollButtons(), fixed: 0, cut: rollCut(), visit: rollVisit(), comic: 0 }); blanket = false; clearTimeout(mikeT); mike = ""; st.night = 0; lampArt(); hold(""); stroked = scrubbed = rubbed = 0; return "Rumpled again, hair everywhere."; });
     const closer = btn("close", () => {
       dryerOff();
@@ -24540,7 +24641,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     box.insertBefore(reset,heading);
     // Bedtime button layout: keep every tile the same size. Fit the label inside
     // its tile, never resize one button to accommodate the text. Recheck on rotation.
-    const order = ["spa","pajamas","socks","teeth","share","cookie","cocoa","cuddle","plushie","hold",...(onDash?["bedside"]:[]),"blanket","goodnight","corner","ready"];
+    const order = ["spa","pajamas","socks","teeth","share","cookie","cocoa","cuddle","plushie","hold","bedside","blanket","goodnight","corner","ready"];
     const tiles = order.map(id => actions.get(id));
     row.append(...tiles,...bedKeys);
     initCare();
@@ -24562,7 +24663,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     });
     // The full 3 by 5 grid swaps to one row of bedside controls.
     for(const tile of tiles)tile.style.gridColumn="span 2";
-    if(!onDash)actions.get("blanket").style.gridColumn="2 / span 2";      // centres the last row of four
     for (const tile of bedKeys) tile.style.gridColumn="span 2";
     for(const [node,name] of [[heading,"title"],[spaBar,"bar"],[stage,"stage"],[tray,"tray"],[spaStage,"detail"],[spaMenu,"detail-menu"],[spaFooter,"detail-footer"],[robeGrid,"rack"],[slipperGrid,"rack"],[toyGrid,"rack"],[shelves,"shelves"]])node.classList.add("wr-"+name);
     row.id="wr-bed-controls";
@@ -27272,7 +27372,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 // ════════ lib/morning-table.js ════════
 (window.__ao3WorldModules=window.__ao3WorldModules||{})["lib/morning-table"]=function(ctx){
   "use strict";
-  const {hkPrague,hkSchool,hkWhere,hkSleep}=ctx.lib["hawkins-kit"];
+  const {hkPrague,hkSchool,hkWhere,hkSleep,hkRoll}=ctx.lib["hawkins-kit"];
   const day=()=>Math.floor(Date.parse(hkPrague().date+"T00:00:00Z")/86400000);
   // Each folded slip has a drawing, a handwritten line and its own exchange.
   // The Prague date fixes it for the morning, even if breakfast is reopened.
@@ -28175,15 +28275,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       return lines;
     }
-    function pair(lines){
+    function pair(lines,small=false){
       talk.replaceChildren();
       lines.forEach((text,i)=>{
-        const x=i?264:96, y=i?87:80, g=at(talk,x,y);
-        const row=wrap(text,18),h=19*row.length+19;
-        R(g,-78,-h+3,156,h,ink,15).setAttribute("opacity",.27);
-        P(g,i?"M-6 -4L-16 12L-24 -4Z":"M6 -4L16 12L24 -4Z",paper);
-        R(g,-78,-h,156,h,paper,15);
-        row.forEach((s,j)=>T(g,0,-h+22+j*19,s,15,ink).setAttribute("font-style","italic"));
+        // The entryway roll mention uses small bubbles that sit above their hair (bottom edge
+        // at y=82, tails pointing at each boy) so neither face is covered; breakfast keeps
+        // the big ones.
+        const x=small?(i?270:90):(i?264:96), y=small?82:(i?87:80), g=at(talk,x,y);
+        const w=small?132:156, row=wrap(text,small?21:18);
+        const lineH=small?12.5:19, h=lineH*row.length+(small?9.5:19), r=small?11:15;
+        R(g,-w/2,-h+3,w,h,ink,r).setAttribute("opacity",.27);
+        P(g,small?(i?"M-24 -3L-18 8L-11 -3Z":"M11 -3L18 8L24 -3Z"):(i?"M-6 -4L-16 12L-24 -4Z":"M6 -4L16 12L24 -4Z"),paper);
+        R(g,-w/2,-h,w,h,paper,r);
+        row.forEach((s,j)=>T(g,0,-h+(small?16:22)+j*lineH,s,small?11.5:15,ink).setAttribute("font-style","italic"));
         if(!reduce)g.animate?.([{opacity:0},{opacity:1}],{duration:200,delay:i*280,fill:"backwards"});
       });
     }
@@ -29105,12 +29209,39 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       toolsRow.style.display="none";caption.replaceChildren(narr,hallActions);
       heading.textContent="The entryway";sub.textContent=home+" · before school";
       porch.style.display="";dress();
+          rollMention();
+    }
+    // Last night's roll for today, mentioned once as they come into the entryway. The speech
+    // bubbles are the breakfast pair(), so the talk layer comes back for them; dress() keeps
+    // owning the caption hints underneath, and the pocket check is untouched. In the dashboard
+    // school preview nothing is marked seen: it shows today's real roll if there is one, and
+    // otherwise the tester roll, so both halves can be rehearsed there.
+    function rollMention(){
+      talk.replaceChildren();
+      let record=null;
+      try{
+        if(ctx.preview)record=hkRoll.today()||hkRoll.forDashboard().tonight()||hkRoll.forDashboard().today();
+        else{record=hkRoll.today();if(record&&record.seen)record=null;}
+      }catch{}
+      if(!record)return;
+      const v=record.v;
+      porch.after(talk);      // the bubbles sit over the hall, not behind it
+      talk.removeAttribute("transform");
+      talk.style.display="";
+      pair(v===1?["I rolled a natural 1 for today.","Doesn’t count. You were half asleep. Today’s ours anyway."]
+        :v<=6?["Last night’s roll was a "+v+".","Then we take it slow. I’ve got you."]
+        :v<=13?["A "+v+" for today. Solid, right?","Solid. We’ve done more with less."]
+        :v<=19?["I rolled a "+v+" last night!","See? Today’s already on our side."]
+        :["Natural 20 last night!","Then nothing today stands a chance. Come on."],true);
+      narr.textContent="Will remembers last night’s roll for today.";
+      if(!ctx.preview)hkRoll.markSeen();
     }
     action(hallActions,"Back to kitchen",()=>{
       if(walking)return;
       cancelDrag();porch.style.display="none";toolsRow.style.display="";
       for(const layer of breakfastLayers)layer.style.display="";
       heading.textContent=roomLabel;sub.textContent=home+" · before school";caption.replaceChildren(narr,actions);
+      talk.replaceChildren();talk.removeAttribute("transform");front.before(talk);
       narr.textContent="There’s still time to check the bags.";
     });
     const go=action(hallActions,"Walk out",()=>{},true);
@@ -29688,7 +29819,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         walk();
       };
       function walk(){
-        walking=true;cancelDrag();hits.replaceChildren();rack.replaceChildren();
+        walking=true;cancelDrag();hits.replaceChildren();rack.replaceChildren();talk.replaceChildren();talk.removeAttribute("transform");
         // Record what they actually put on, so the ride and the arrival keep the same jackets and scarves.
         schoolOutfit=[0,1].map(i=>({jacket:has("coat"+i),scarf:has("scarf"+i)}));
         narr.textContent="One last squeeze and they’re out the door together.";
