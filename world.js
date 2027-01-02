@@ -1113,7 +1113,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
   // The daily house still alternates as before. Either house can lead to a trip to the backyard, the lake, the arcade or Family Video.
   const HK_HANGOUTS = {
     mike: ["room", "basement", "fort", "kitchen", "mom", "dining"],
-    will: ["byers", "byerskitchen", "wills", "castle"]
+    will: ["byers", "byerskitchen", "wills", "castle", "joyce"]
   };
   // These outings are possible from either home, after dismissal and all weekend.
   const HK_OUTINGS = ["lake", "arcade", "video", "backyard", "melvalds", "cinema"];
@@ -1134,7 +1134,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     try { ctx.storage.setItem(HOUSE_KEY, JSON.stringify([...log, { d: day, h }].slice(-7))); } catch {}
     return h;
   }
-  const HK_HINTS = { cinema: "Two bikes are chained up under the marquee at The Hawk.", melvalds: "Two bikes lean against the striped awning at Melvald’s.", backyard: "Behind the Wheelers’ kitchen, a swing creaks and two voices count down from three.", video: "Two bikes are parked under the green awning at Family Video.", arcade: "Two bikes are leaning against the brick wall outside the Palace Arcade.", lake: "Down at Lover’s Lake, two pairs of sneakers swing over the water.", castle: "Out in the woods behind Will’s house, two voices are debating the password.", room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, the school bell rings." };
+  const HK_HINTS = { cinema: "Two bikes are chained up under the marquee at The Hawk.", melvalds: "Two bikes lean against the striped awning at Melvald’s.", backyard: "Behind the Wheelers’ kitchen, a swing creaks and two voices count down from three.", video: "Two bikes are parked under the green awning at Family Video.", arcade: "Two bikes are leaning against the brick wall outside the Palace Arcade.", lake: "Down at Lover’s Lake, two pairs of sneakers swing over the water.", castle: "Out in the woods behind Will’s house, two voices are debating the password.", room: "Somewhere in the house, a floorboard creaks and somebody laughs.", basement: "Somewhere in the house, a die rattles across a table.", fort: "Somewhere in the house, two people are giggling under a blanket.", kitchen: "Somewhere in the house, a cupboard bangs and the fridge door sighs open.", mom: "Somewhere in the house, Mrs. Wheeler is asking a question in her Very Calm Voice, and a boy is answering far too quickly.", byers: "Somewhere in the house, an afghan rustles and somebody says, \u201cStop pulling.\u201d", byerskitchen: "Across town, in a kitchen under a stained-glass lamp, two voices are arguing happily about pancakes.", joyce: "Across town, in the Byers’ kitchen, Joyce is asking her son a question and getting a very honest answer. Down the hall, a boy is waiting very patiently.", wills: "Across town, a lamp is on in a pine-panelled room, and two boys are being very quiet about something.", willsAsleep: "Across town, a lamp has gone out in a pine-panelled room.", dining: "Somewhere in the house, a chandelier tinkles and someone is whispering about the good china.", school: "Across town, the school bell rings." };
   let offlineVisit = null;
   const hkWhere = {
     set(p, lo, hi) {
@@ -1226,6 +1226,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     castle: ["openCastleInside", "You follow two sets of bike tracks through the woods to Castle Byers…"],
     byers: ["openByersLivingRoom", "An afghan rustles. You follow the sound\u2026"],
     byerskitchen: ["openByersKitchen", "Across town, two voices arguing happily about pancakes. You follow them\u2026"],
+    joyce: ["openByersKitchen", "Across town, Joyce’s voice, warm and unhurried, from the kitchen. You follow it\u2026"],
     wills: ["openWillsRoom", "Across town, a lamp glows in a pine-panelled room. You follow the whispering\u2026"],
     dining: ["openWheelersDining", "A chandelier tinkles in the next room, and somebody giggles. You follow it\u2026"]
   };
@@ -6450,7 +6451,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
 
   // where they say they went (HK_PLACES in hawkins-kit)
   const PLACE = { room: "Mike’s room", basement: "the Wheelers’ basement", fort: "the blanket fort", kitchen: "the Wheelers’ kitchen", mom: "the Wheelers’ kitchen",
-    byers: "the Byers’ living room", byerskitchen: "the Byers’ kitchen", wills: "Will’s room", castle: "Castle Byers", melvalds: "Melvald’s General Store", video: "Family Video", arcade: "the Palace Arcade", lake: "Lover’s Lake", backyard: "Mike’s backyard", cinema: "The Hawk", dining: "the Wheelers’ dining room" };
+    byers: "the Byers’ living room", byerskitchen: "the Byers’ kitchen", joyce: "the Byers’ kitchen", wills: "Will’s room", castle: "Castle Byers", melvalds: "Melvald’s General Store", video: "Family Video", arcade: "the Palace Arcade", lake: "Lover’s Lake", backyard: "Mike’s backyard", cinema: "The Hawk", dining: "the Wheelers’ dining room" };
   // three goodbyes: Mike (m) and Will (w) each say a line; a = Will, b = Mike in the pose patches
   const BYE = [
     [["m", "Okay. We should get back before somebody starts looking for us.", { b: { mood: "smile" } }],
@@ -30092,10 +30093,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     { const cp = P(0, 0.9, CZ); A("ellipse", { cx: cp[0], cy: cp[1], rx: 200, ry: 170, fill: "url(#dn-glow2)", opacity: 0.32, "pointer-events": "none" }); }
     A("rect", { x: 0, y: 0, width: W, height: H, fill: "url(#dn-vig)", "pointer-events": "none" });
 
-    if(!empty && (morning || visit==="breakfast")) {
+    if(!empty && !joyceMode && (morning || visit==="breakfast")) {
       return ctx.lib["morning-table"].show(sh,svg,false,morning);
     }
-    if(!empty) pill("🍳 Breakfast","Sit down together for today’s breakfast",()=>{
+    if(!empty && !joyceMode) pill("🍳 Breakfast","Sit down together for today’s breakfast",()=>{
       if(leaving)return;
       leaving=true; close(); openWheelersDining("breakfast");
     });
@@ -31408,6 +31409,44 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       ["n", "They don’t say anything else for a while. The lamp hums, the house creaks, and nobody minds.", { hearts: 3 }]] },
   ];
 
+  // ── Will and Joyce at the round table (the split place "joyce": Mike is down the hall in Will's room) ──
+  // Same beat format; who: "w" Will, "j" Joyce, "n" the caption. Patches: { a: Will's pose, j: Joyce's pose } — Joyce's pose is
+  // the benchmark rig's: mood, eyes, look, lookY, head [dx, dy, tilt], blush, open (mouth), wave 0..1, flick.
+  const BK_JOYCE = [
+    { name: "tea, properly", props: ["cups"], beats: [
+      ["n", "Joyce has made tea, properly, in the pot. Will is at the table with both hands around his cup. Down the hall, very faintly, a page turns."],
+      ["j", "You look tired, baby.", { j: { mood: "calm", head: [-1, 1, -4], look: -1 } }],
+      ["w", "I’m not tired. I’m… resting my face.", { a: { mood: "calm", look: 1 } }],
+      ["j", "Mm-hm. And Mike?", { j: { mood: "smirk" } }],
+      ["w", "He’s reading in my room. He said he’d wait.", { a: { mood: "smile", blush: true } }],
+      ["j", "He always waits. That boy would wait in a snowstorm.", { j: { mood: "smile", eyes: "happy" } }],
+      ["n", "Will looks down at his tea so she won’t see him smile. She sees it anyway. Mothers do.", { hearts: 2, a: { eyes: "happy", blush: true } }]] },
+    { name: "the flowery cup", props: ["jug", "cups"], beats: [
+      ["n", "There are two cups on the table. One of them is the flowery cup. Joyce put it in front of Will herself."],
+      ["w", "Mom. This is your cup.", { a: { mood: "o", R: [174, 284, "mug"] } }],
+      ["j", "It’s a cup, Will. Cups are for using.", { j: { mood: "smirk", look: -1 } }],
+      ["w", "Last week Mike was scared to touch it.", { a: { mood: "grin" } }],
+      ["j", "Mike is scared of a lot of things he doesn’t need to be. Tell him the cup says hello.", { j: { mood: "cheer", wave: 0.55, flick: -14 } }],
+      ["n", "She waves at the hallway, just in case. Down the hall, a page turns, and somebody is definitely smiling.", { j: { wave: 0 }, hearts: 2, a: { eyes: "happy", mood: "cheer" } }]] },
+    { name: "homework", props: ["napkin", "cups"], beats: [
+      ["n", "Will has a worksheet out and a pencil behind his ear. Joyce is pretending not to help."],
+      ["w", "I don’t get this one.", { a: { mood: "calm", look: 0, lookY: 1, R: [176, 286, "pad"] } }],
+      ["j", "Read it out loud. Slowly. Like it owes you money.", { j: { mood: "smile", head: [-1, 1, -3] } }],
+      ["w", "…Oh. Oh, that’s easy.", { a: { mood: "o", look: 1, lookY: 0 } }],
+      ["j", "See? You knew it. You just needed a witness.", { j: { mood: "grin", eyes: "happy" } }],
+      ["w", "Mike says the same thing.", { a: { mood: "smile", blush: true } }],
+      ["j", "Mike is a very smart boy. Don’t tell him I said so, it’ll go to his head.", { j: { mood: "smirk", wink: 1 } }],
+      ["n", "The pencil comes out from behind Will’s ear. The worksheet doesn’t stand a chance.", { hearts: 1, a: { eyes: "happy" } }]] },
+    { name: "the lamp hums", props: ["cups"], beats: [
+      ["n", "The stained-glass lamp is humming, very faintly. Joyce looks up at it the way other people look at the sky."],
+      ["j", "Storm coming. That lamp always knows.", { j: { mood: "calm", lookY: -0.8 } }],
+      ["w", "Mike says it’s just old wiring.", { a: { mood: "smirk", lookY: -0.6 } }],
+      ["j", "Mike can say that from inside, where it’s dry.", { j: { mood: "smirk", lookY: 0 } }],
+      ["w", "Should I go get him? Before it starts?", { a: { mood: "smile", look: 1 } }],
+      ["j", "In a minute. Finish your cocoa. He’s not going anywhere, baby. Neither are you.", { j: { mood: "smile", eyes: "happy", head: [-1, 2, -5] } }],
+      ["n", "Outside, the first drops hit the window. Inside, the lamp glows amber over two cups, and down the hall a boy turns another page, in no hurry at all.", { hearts: 3, a: { eyes: "happy", blush: true } }]] },
+  ];
+
   // ── THE BYERS' KITCHEN ──
   // Drawn after the reference photo (399 x 501): a flat ceiling with a dark beam and a cream crown, olive-green walls, a brick
   // chimney on the left, dark upper cupboards, two windows with gathered curtains, oak lower cupboards, a white stove and hood on
@@ -31422,7 +31461,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const { box, sub, field, caption, pill, close, later } = sh;
     sub.textContent = "the byers’ · lamp on";
     const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const asleep = hkSleep.get(), away = !ctx.preview && !asleep && !hkWhere.here("byerskitchen"), empty = asleep || away;      // asleep or elsewhere: the table is empty
+    const asleep = hkSleep.get(), joyceMode = !asleep && hkWhere.here("joyce"), away = !ctx.preview && !asleep && !hkWhere.here("byerskitchen") && !joyceMode, empty = asleep || away;   // the split place "joyce": Will is here with his mother, Mike is down the hall      // asleep or elsewhere: the table is empty
     const say = t => { caption.textContent = t; };
     let leaving = false, tid = 0;
     say("The Byers’ kitchen. The lamp over the table is on.");
@@ -31702,7 +31741,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       F.g1 = sv("g", {}, bodyL); F.g2 = sv("g", {}, armL); F.r1 = sv("g", {}, F.g1); F.r2 = sv("g", {}, F.g2);
       F.b1 = anim(sv("g", {}, F.r1), `animation:hkBreathe ${br}s ease-in-out infinite;`); F.b2 = anim(sv("g", {}, F.r2), `animation:hkBreathe ${br}s ease-in-out infinite;`);
     });
-    const { drawArm, torsoA, torsoB, headA, headB, headShift, torsoBackA, torsoBackB, headBackA, headBackB } = bsKit(sv, anim, FIG);
+    const { drawArm, torsoA, torsoB, headA, headB, headShift, torsoBackA, torsoBackB, headBackA, headBackB, joyceRig } = bsKit(sv, anim, FIG);
+    const joyceG = sv("g", { transform: "translate(292 256) scale(0.82)" }, bodyL);
+    const joyce = joyceMode ? joyceRig(anim(sv("g", {}, joyceG), "animation:hkBreathe 5.2s ease-in-out infinite;")) : null;
+    if (!joyceMode) joyceG.setAttribute("display", "none");
     const SEAT = { a: { cx: 128, sy: 257, s: 0.8 }, b: { cx: 292, sy: 256, s: 0.82 } }, COUNTER = { a: { cx: 190, sy: 214, s: 0.95 }, b: { cx: 330, sy: 213, s: 0.98 } }, FLOOR_Y = 352;   // where each stands: at the table, or at the counter and stove (back view)
     let counter = false;
     // table props (the place settings are always there)
@@ -31778,34 +31820,36 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const hideBubble = () => { if (bub) { bub.remove(); bub = null; } };
     const speak = (who, text) => {                                                                                  // the bubble sits over whoever speaks; the picture is cropped to fill the phone, so ask the browser where the head is on screen
       hideBubble();
-      const pt = svg.createSVGPoint(); pt.x = who === "m" ? FIG.b.cx : FIG.a.cx; pt.y = counter ? 160 : 206;
+      const pt = svg.createSVGPoint(); pt.x = (who === "m" || who === "j") ? FIG.b.cx : FIG.a.cx; pt.y = counter ? 160 : 206;
       const m = svg.getScreenCTM(), r = ov.getBoundingClientRect(), s = m ? pt.matrixTransform(m) : { x: r.left + r.width / 2, y: r.top + r.height * 0.4 };
       const rawX = s.x - r.left, w = r.width || 360, lo = w * 0.3, hi = w * 0.7, ax = Math.max(lo, Math.min(hi, rawX));
       bub = el("div", `position:absolute;left:${ax.toFixed(0)}px;top:${Math.max(40, s.y - r.top).toFixed(0)}px;transform:translate(-50%,-100%);max-width:56%;box-sizing:border-box;background:#fff6e0;color:#3a2630;border-radius:14px;padding:7px 12px;font:italic 13px/1.35 Georgia,'Times New Roman',serif;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,0.35);pointer-events:none;z-index:5;`, text);
       bub.appendChild(el("div", `position:absolute;bottom:-5px;left:calc(50% + ${(rawX - ax).toFixed(0)}px);width:10px;height:10px;margin-left:-5px;background:#fff6e0;transform:rotate(45deg);`));
       ov.appendChild(bub);
     };
-    const PS = { a: null, b: null }, KEYS = ["a", "b"];
+    const PS = { a: null, b: null, j: null }, KEYS = joyceMode ? ["a"] : ["a", "b"];
     let voice = null;
-    const NR = BK_MOMENTS.length;
+    const MOMENTS = joyceMode ? BK_JOYCE : BK_MOMENTS, NR = MOMENTS.length;
     const setPose = patch => {
       KEYS.forEach(k => { if (patch[k] && PS[k]) { PS[k] = Object.assign({}, PS[k], patch[k]); drawFig(k, PS[k]); } });
+      if (joyce && patch.j) { PS.j = Object.assign({}, PS.j, patch.j); joyce.set(PS.j); }
       if (patch.voice) { if (voice) voice.stop(); voice = hkVoice(patch.voice); }
       if (patch.jig && !reduce) KEYS.forEach(k => [FIG[k].r1, FIG[k].r2].forEach(n => { try { n.animate([{ transform: "translateY(0)" }, { transform: "translateY(-4px)" }, { transform: "translateY(0)" }, { transform: "translateY(-2px)" }, { transform: "translateY(0)" }], { duration: 520, easing: "ease-out" }); } catch {} }));
       if (patch.hearts) puff(patch.hearts);
     };
     const start = () => {
-      counter = BK_MOMENTS[mi].stage === "counter";
+      counter = MOMENTS[mi].stage === "counter";
       KEYS.forEach(k => { const Pz = (counter ? COUNTER : SEAT)[k]; FIG[k].cx = Pz.cx; FIG[k].sy = Pz.sy; FIG[k].s = Pz.s; (counter ? standL : bodyL).appendChild(FIG[k].g1); (counter ? standL : armL).appendChild(counter ? FIG[k].g2 : FIG[k].g2); });
       PS.a = Object.assign({}, BK_BASE.a, counter ? { busy: true, head: [0, 1, 0], turn: 0 } : {}); PS.b = Object.assign({}, BK_BASE.b, counter ? { busy: true, head: [0, 1, 0], turn: 0 } : {});
-      if (hitRect.Will) { hitRect.Will.setAttribute("x", counter ? COUNTER.a.cx - 31 : 98); hitRect.Will.setAttribute("y", counter ? 160 : 206); hitRect.Will.setAttribute("height", counter ? 130 : 78); hitRect.Mike.setAttribute("height", counter ? 130 : 78); hitRect.Mike.setAttribute("x", counter ? COUNTER.b.cx - 31 : 262); hitRect.Mike.setAttribute("y", counter ? 160 : 206); }
-      drawProps(BK_MOMENTS[mi].props || []); drawFig("a", PS.a); drawFig("b", PS.b);
+      if (joyceMode) { PS.j = { head: [-1, 1, -3], mood: "smile", look: -1, wave: 0 }; joyce.set(PS.j); clear(FIG.b.b1); clear(FIG.b.b2); }
+      if (hitRect.Will) { hitRect.Will.setAttribute("x", counter ? COUNTER.a.cx - 31 : 98); hitRect.Will.setAttribute("y", counter ? 160 : 206); hitRect.Will.setAttribute("height", counter ? 130 : 78); (hitRect.Mike || hitRect.Joyce).setAttribute("height", counter ? 130 : 78); (hitRect.Mike || hitRect.Joyce).setAttribute("x", counter ? COUNTER.b.cx - 31 : 262); (hitRect.Mike || hitRect.Joyce).setAttribute("y", counter ? 160 : 206); }
+      drawProps(MOMENTS[mi].props || []); drawFig("a", PS.a); if (!joyceMode) drawFig("b", PS.b);
     };
     let mi = 0, bi = 0, playing = false;
     const readTime = t => 2600 + t.length * 48;
     const step = () => {
       clearTimeout(tid);
-      const M = BK_MOMENTS[mi];
+      const M = MOMENTS[mi];
       if (bi >= M.beats.length) { playing=false; hideBubble(); say("The moment settles. Tap either of them for another."); return; }
       const [who, text, patch0] = M.beats[bi++];
       let patch = patch0 || {};
@@ -31818,7 +31862,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const ASLEEP_SAY = ["The kitchen is quiet, the lamp on low. Will and Mike are fast asleep " + (hkSleep.at() === "wills" ? "down the hall" : "across town") + ".", "Nobody is up. The chairs are tucked in, and the house is holding its breath."];
     const NOBODY = asleep ? ASLEEP_SAY : AWAY_SAY;
     let nEmpty = 0;
-    const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { ctx.storage.setItem(BK_KEY, String(mi)); } catch {} say(BK_MOMENTS[mi].intro || "The Byers’ kitchen: Will and Mike at the round table, with the whole house to themselves."); tid = setTimeout(step, reduce ? 300 : 1100); };
+    const play = i => { if (empty) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { ctx.storage.setItem(BK_KEY, String(mi)); } catch {} say(MOMENTS[mi].intro || (joyceMode ? "The Byers’ kitchen: Will and Joyce at the round table. Down the hall, Mike is waiting in Will’s room." : "The Byers’ kitchen: Will and Mike at the round table, with the whole house to themselves.")); tid = setTimeout(step, reduce ? 300 : 1100); };
     const another = () => {
       if(empty) { say(NOBODY[nEmpty++ % NOBODY.length]); return; }
       const n=Math.floor(Math.random()*(NR-1)); play(n>=mi?n+1:n);
@@ -31840,7 +31884,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const hits = [];
     const hit = (x, y, w, h, label, fn) => hits.push([x, y, w, h, label, fn]);
     hit(98, 206, 62, 78, "Will", next);
-    hit(262, 206, 62, 78, "Mike", next);
+    hit(262, 206, 62, 78, joyceMode ? "Joyce" : "Mike", next);
     hit(160, 14, 106, 80, "The lamp", tap("lamp"));
     hit(104, 126, 64, 104, "The window", tap("window"));
     hit(260, 136, 64, 94, "The window", tap("window"));
@@ -31855,7 +31899,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if(!empty && (morning || visit==="breakfast")) {
       return ctx.lib["morning-table"].show(sh,svg,true,morning);
     }
-    if(!empty) pill("🍳 Breakfast","Sit down together for today’s breakfast",()=>{
+    if(!empty && !joyceMode) pill("🍳 Breakfast","Sit down together for today’s breakfast",()=>{
       if(leaving)return;
       leaving=true; close(); openByersKitchen("breakfast");
     });
@@ -31870,6 +31914,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); }
     if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (leaving) return; leaving = true; hkFindThem(sh, say); });
     if (away && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike over to the Byers’ kitchen", () => { if (leaving) return; leaving = true; hkWhere.call("byerskitchen"); say("You knock on the door. Two voices: “It’s open!”"); bfFade(sh, () => ctx.world.openByersKitchen()); });
+    if (!asleep && !joyceMode && !hkWhere.school()) pill("👩 Will & Joyce", "Joyce comes home: Will stays in the kitchen with her, Mike waits in Will’s room", () => { if (leaving) return; leaving = true; hkWhere.call("joyce"); say("The front door opens. “Will? I’m home!” Down the hall, a page stops turning."); bfFade(sh, () => ctx.world.openByersKitchen()); });
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { if (leaving) return; leaving = true; close(); openHawkins(); });
     document.body.appendChild(sh.back);
     if (empty) {
@@ -31960,6 +32005,34 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       ["n", "Down the hall, a kettle starts to tick. The whole house settles around them, warm and safe.", { hearts: 2 }]] }
   ];
 
+  // Mike on his own in Will's room (the split place "joyce": Will is in the kitchen with his mother). Same beat format; only Mike (patch.b) changes, Will is not drawn.
+  const WR_SOLO = [
+    { name: "waiting, patiently", intro: "Will’s room, every lamp on. Mike is in Will’s bed with a comic, waiting like it’s his job.", beats: [
+      ["n", "Mike is sitting up in Will’s bed, comic open, not reading it. From the kitchen, faintly, Joyce’s voice and Will’s laugh."],
+      ["m", "…Page twelve. I’ve read page twelve four times.", { b: { mood: "calm", look: 0, lookY: 1 } }],
+      ["n", "He turns the page anyway. The tiger on the wall watches him. The shark approves."],
+      ["m", "Don’t look at me like that. I’m being patient. I’m famous for it.", { b: { mood: "smirk", look: 1 } }],
+      ["n", "A cupboard closes in the kitchen. Mike sits up a little straighter, then pretends he didn’t.", { b: { mood: "o", look: -1 } }],
+      ["m", "Take your time. Seriously. I’ve got the whole bed.", { b: { mood: "smile", eyes: "happy", lean: -4 } }],
+      ["n", "He spreads out exactly one inch, then moves back to his side. His side. In Will’s bed. He smiles at the ceiling.", { hearts: 2, b: { blush: true, lean: 0 } }]] },
+    { name: "the sketchpad, untouched", intro: "Will’s room, every lamp on. Mike is guarding a sketchpad with his whole heart.", beats: [
+      ["n", "Will’s sketchpad is on the pillow where he left it. Mike has not touched it. Mike is very proud of not touching it."],
+      ["m", "I’m not looking. See? Not looking.", { b: { mood: "calm", look: 1 } }],
+      ["n", "From the kitchen: “—and then Mike said—” and Joyce laughing. Mike goes very still."],
+      ["m", "…What did Mike say? Mike would like to know.", { b: { mood: "o", look: -1 } }],
+      ["n", "More laughter, too far away for words. Mike hugs the pillow and grins at nobody."],
+      ["m", "Fine. Keep your secrets. I’ll just be here. In the good bed. With the shark.", { b: { mood: "grin", eyes: "happy" } }],
+      ["n", "He settles back, sketchpad untouched, heart full. Waiting, it turns out, is easy when it’s Will you’re waiting for.", { hearts: 3, b: { blush: true, mood: "smile" } }]] },
+    { name: "three lamps", intro: "Will’s room, all three lamps on. Mike is keeping them company.", beats: [
+      ["n", "All three lamps are on. Mike has appointed himself their keeper until Will gets back."],
+      ["m", "Okay. Roll call. Reading lamp. Drawing lamp. Gourd.", { b: { mood: "smirk", look: 1, lookY: -0.5 } }],
+      ["n", "The green lamp glows, unbothered. Somewhere in the kitchen a kettle ticks."],
+      ["m", "Sorry. You’re a very handsome gourd.", { b: { mood: "grin" } }],
+      ["n", "He listens to the house: pipes, floorboards, Joyce’s voice rising and falling like a radio in another room."],
+      ["m", "He’ll be back in a minute. He always comes back.", { b: { mood: "smile", eyes: "happy", look: -1 } }],
+      ["n", "Mike pulls the afghan up and waits, warm and patient, in the middle of all that lamplight.", { hearts: 2, b: { blush: true } }]] },
+  ];
+
   // ── WILL'S ROOM: THE ROOM ONLY ──
   // The same view of the bed as Mike's room (a 360 x 540 picture, the back wall with the bed centred in front of it, its foot
   // towards you, the floor in front), dressed after the reference photo: knotty-pine panelling the colour of honey, a cream
@@ -31983,7 +32056,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const say = t => { caption.textContent = t; };
     const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const sleepAt = hkSleep.at(), sleptElsewhere = sleepAt === "room";                                    // asleep in Mike's room: this room is empty
-    const away = sleptElsewhere || (!sleepAt && !hkWhere.here("wills"));                                 // nobody here: the lamps are on and the bed is rumpled
+    const soloMike = !sleepAt && hkWhere.here("joyce");   // Mike waits here alone while Will is in the kitchen with Joyce
+    const away = sleptElsewhere || (!sleepAt && !hkWhere.here("wills") && !soloMike);                                 // nobody here: the lamps are on and the bed is rumpled
     let asleep = sleepAt === "wills", scene = false, leaving = false, headingDown = false, tid = 0, nAsleep = 0, nAway = 0, nHand = 0, nLampTap = 0;
     box.style.background = "#1a0f08";
 
@@ -32534,16 +32608,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if (patch.voice) { if (voice) voice.stop(); voice = hkVoice(patch.voice); }
       if ("pad" in patch) padG.setAttribute("display", patch.pad ? "" : "none");
       ["a", "b"].forEach(k => { if (patch[k]) PS[k] = Object.assign({}, PS[k], patch[k]); });
-      ["a", "b"].forEach(k => { if (patch[k]) drawFig(k, PS[k]); });
+      (soloMike ? ["b"] : ["a", "b"]).forEach(k => { if (patch[k]) drawFig(k, PS[k]); });
       if (patch.jig && !reduce) ["a", "b"].forEach(k => [FIG[k].r1, FIG[k].r2].forEach(n => { try { n.animate([{ transform: "translateY(0)" }, { transform: "translateY(-3px)" }, { transform: "translateY(0)" }, { transform: "translateY(-1.5px)" }, { transform: "translateY(0)" }], { duration: 520, easing: "ease-out" }); } catch {} }));
       if (patch.hearts) puff(patch.hearts);
     };
 
     // ── the moments ──
-    const MOMS = WR_MOMENTS, MKEY = "ao3-wr-moment";
+    const MOMS = soloMike ? WR_SOLO : WR_MOMENTS, MKEY = "ao3-wr-moment";
     let mi = 0, bi = 0, playing = false;
     const readTime = t => 2600 + t.length * 48;
-    const start = () => { PS.a = Object.assign({}, WR_BASE.a); PS.b = Object.assign({}, WR_BASE.b); padG.setAttribute("display", "none"); drawFig("a", PS.a); drawFig("b", PS.b); };
+    const start = () => { PS.a = Object.assign({}, WR_BASE.a); PS.b = Object.assign({}, WR_BASE.b); padG.setAttribute("display", "none"); if (soloMike) { clear(FIG.a.b1); clear(FIG.a.b2); } else drawFig("a", PS.a); drawFig("b", PS.b); };
     const step = () => {
       clearTimeout(tid);
       const M = MOMS[mi];
@@ -32553,7 +32627,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if (who === "n") { hideBubble(); say(text); } else speak(who, text);
       tid = setTimeout(step, readTime(text));
     };
-    const play = i => { if (asleep || away || scene || headingDown) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(MKEY, String(mi)); } catch {} say(MOMS[mi].intro || "Will’s bed, every lamp on, and two people lying very close."); tid = setTimeout(step, reduce ? 300 : 1100); };
+    const play = i => { if (asleep || away || scene || headingDown) return; clearTimeout(tid); mi = i; bi = 0; playing = true; hideBubble(); start(); try { localStorage.setItem(MKEY, String(mi)); } catch {} say(MOMS[mi].intro || (soloMike ? "Will’s room, every lamp on. Mike is waiting." : "Will’s bed, every lamp on, and two people lying very close.")); tid = setTimeout(step, reduce ? 300 : 1100); };
     const another = () => { let n = Math.floor(Math.random() * (MOMS.length - 1)); n = n >= mi ? n + 1 : n; play(n); };
     const next = () => {
       if (leaving || headingDown) return;                                                                              // dressed and heading down to breakfast: taps must not start a moment (that cancelled the brief and the walk down)
@@ -32898,7 +32972,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if (!settling && !carried && !asleep && !away) tid = setTimeout(() => play(first), reduce ? 400 : 1800);
 
     sub.textContent = "the byers’ · will’s room";
-    say(asleep ? "Will’s room in the dark. Every lamp is off, and the two of them are fast asleep." : sleptElsewhere ? "Will’s room, every lamp on, a rumpled bed and nobody home. Wherever they are, they are asleep." : away ? "Will’s room: pine walls, a shark on the wall, every lamp left on and nobody home." + hkWhere.hint() : "Will’s room: pine walls, a shark on the wall, and every lamp left on.");
+    say(asleep ? "Will’s room in the dark. Every lamp is off, and the two of them are fast asleep." : sleptElsewhere ? "Will’s room, every lamp on, a rumpled bed and nobody home. Wherever they are, they are asleep." : away ? "Will’s room: pine walls, a shark on the wall, every lamp left on and nobody home." + hkWhere.hint() : soloMike ? "Will’s room: pine walls, a shark on the wall, every lamp left on — and Mike, waiting. Will is in the kitchen with Joyce." : "Will’s room: pine walls, a shark on the wall, and every lamp left on.");
     skipBtn = pill("⏭ skip", "Skip ahead through the bedtime or waking scene (or tap them for the next line)", skipScene); skipBtn.style.display = "none";
     sndBtn = pill("☾ sleep sound", "A sound for the night: rain, a fan, soft snoring or crickets", tapSound);
     tmBtn = pill("◷ timer", "Sleep timer: fades the sound out after 15, 30 or 60 minutes", tapTimer);
@@ -34658,9 +34732,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     function fixtures(){
       // Slanted tiers of farm produce.
-      const farm=G(display,46,325);
+      const farm=G(display,40,329);
+      O(farm,-52,72,104,9,"#3a1f2a55");O(farm,-52,70,88,6,"#522b3540");   // a real shadow on the floorboards, so the stand sits in the shop
       P(farm,"M-150 -36H45L58 35V61H-150Z","#754f40");
-      O(farm,0,60,78,8,"#522b3533");
+      R(farm,-150,61,208,7,"#5d3d31");R(farm,-150,61,208,2,"#8a5f45");   // a plinth along the bottom
+      for(const lx of [-138,-58,22,44]){R(farm,lx,68,9,10,"#4a3028");R(farm,lx,68,3,10,"#6d483b");}   // short sturdy legs
       for(let j=0;j<3;j++){
         const row=G(farm,0,j*26-38);
         R(row,-149,-9,187+j*6,28,"#4f3d37");
@@ -34674,10 +34750,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         for(let x=28;x>-90;x-=47)O(row,x,10,1,1,"#613f38");
       }
       placard(farm,17,45,68,"Groceries");
-      leafPot(display,34,267,1.12,true);
+      leafPot(display,26,271,1.12,true);
       // The wrapping station has paper rolls, twine, a finished parcel and spare boxes.
-      const wrapTable=G(display,309,332);
-      O(wrapTable,12,53,69,9,"#522b3533");
+      const wrapTable=G(display,326,336);
+      O(wrapTable,10,68,74,9,"#3a1f2a55");O(wrapTable,10,66,60,6,"#522b3540");
+      for(const lx of [-38,84]){R(wrapTable,lx,58,9,12,"#31463f");R(wrapTable,lx,58,3,12,"#425950");}
       R(wrapTable,-45,-6,146,64,teal,2);
       R(wrapTable,-38,3,121,50,"#667e6d",2);
       for(let j=0;j<7;j++)R(wrapTable,-36+j*16,3,1,50,"#425950");
@@ -34723,9 +34800,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       T(p,0,4,specials[season][0],10.6,cream,true);
       L(p,"M-18 12H18","#c7a781",.8);
       for(const d of [-1,1])O(p,21*d,12,1,1,"#efd8ae");
-      hit(shopHits,0,241,99,141,"Groceries",()=>start("list"));
-      hit(shopHits,251,219,75,47,"Gift wrap",()=>start("gift"));
-      const wrapHit=hit(shopHits,326,258,84,127,"Gift wrap",()=>start("gift"));wrapHit.removeAttribute("tabindex");wrapHit.setAttribute("aria-hidden","true");
+      hit(shopHits,0,245,99,141,"Groceries",()=>start("list"));
+      hit(shopHits,268,223,75,47,"Gift wrap",()=>start("gift"));
+      const wrapHit=hit(shopHits,340,262,70,127,"Gift wrap",()=>start("gift"));wrapHit.removeAttribute("tabindex");wrapHit.setAttribute("aria-hidden","true");
       hit(shopHits,249,270,77,119,"Say hello to Joyce",greetJoyce);
       hit(shopHits,0,388,110,152,"Candy",()=>start("candy"));
       hit(shopHits,250,391,110,149,"Register",()=>start("coins"));
