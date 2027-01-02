@@ -1715,6 +1715,132 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
       for(const {lid} of eyes)anim(lid,'transform-box:fill-box;transform-origin:center;animation:hkBlink '+blink+'s ease-in-out -'+delay+'s infinite;');
       return {set,root,rear};
     };
+    // Steve • traced in the 1199 × 1312 reference frame. The hair sits behind
+    // the collar, the face above the neck, and the watch travels with the arms.
+    function steveRig(parent){
+      const group=(g,transform)=>sv("g",transform?{transform}:{},g);
+      const art=group(parent,"scale(.06896551724) translate(-626 -793)");
+      const oval=(g,cx,cy,rx,ry,fill,r=0)=>sv("ellipse",{cx,cy,rx,ry,fill,transform:"rotate("+r+" "+cx+" "+cy+")"},g);
+      const line=(g,d,stroke,w)=>sv("path",{d,stroke,"stroke-width":w,"stroke-linecap":"round",fill:"none"},g);
+      const hair=group(art), h=jPaint(hair), deep="#392018",mid="#50291d",warm="#693723",lit="#89492d";
+      h(jShade(hair,["#512a1d","#412219","#39211a"]),"M437 714Q439 700 451 690Q420 700 408 679Q424 687 430 673Q397 655 410 615Q377 640 394 670C363 658 360 625 390 602Q361 604 352 582Q390 599 390 559Q354 540 359 499Q342 521 356 548Q311 530 342 477Q310 476 308 454Q348 470 339 435Q318 404 328 367Q308 380 319 420C287 400 289 342 331 319Q308 314 309 288Q333 310 351 282Q340 200 431 161Q405 151 407 120Q437 159 500 119C562 78 620 68 660 110C704 82 761 108 773 157Q838 151 866 204C886 239 850 268 894 283Q913 288 922 272Q926 300 899 309C928 322 943 381 912 406Q918 369 894 351Q918 401 890 431Q901 451 925 432Q924 457 898 461Q939 510 894 540Q909 510 885 491Q891 538 850 556Q848 589 883 575Q874 601 842 590Q859 614 881 603Q873 620 856 623Q892 656 856 685Q867 657 839 640Q853 690 786 716L739 684L594 674Z");
+      h(deep,"M373 423Q341 327 413 301Q383 356 443 268L557 165L737 191Q879 245 850 392L879 464C887 548 803 536 823 618Q794 600 793 570Q748 600 787 668L733 662L563 653L464 682Q486 647 451 629Q420 604 443 559Q373 547 373 423");
+      h(mid,"M410 617C452 559 390 543 419 485Q378 526 405 569Q422 599 381 619Q357 645 393 670Q376 643 410 617M456 554Q507 581 471 620Q437 656 453 694Q412 651 436 611ZM472 583Q458 627 527 647Q493 662 477 637Q503 678 454 707Q485 670 458 646ZM746 576Q719 645 774 655Q745 664 733 637ZM791 555Q764 601 810 615Q856 667 788 714Q825 662 782 627Q754 603 791 555M825 524Q810 594 877 611Q836 622 808 593Z");
+      h(warm,"M467 579Q451 613 464 639Q466 681 425 684Q450 669 436 635Q426 604 467 579M782 588Q780 606 808 628Q842 668 791 699Q820 673 785 640Q762 617 782 588M814 548Q811 589 859 611Q806 601 814 548M392 668Q347 632 423 582Q386 623 392 668");
+      h(lit,"M456 592Q420 616 441 647Q445 669 429 682Q463 667 452 631Q443 614 456 592M778 602Q771 624 800 648Q814 665 803 684Q828 647 795 627Z");
+      const body=group(art),p=jPaint(body);
+      const skin=jShade(body,["#e5946d","#f7ae85","#ffc49b"]);
+      p("#1c2822","M331 757Q333 740 347 737Q418 713 537 682L750 702L910 775Q925 781 919 801L855 1360H397Z");
+      p(jShade(body,["#28362e","#233028","#192823"]),"M343 744Q421 714 515 692L675 1104L776 717L916 783Q869 1032 842 1289L461 1331Q433 893 343 744");
+      p("#1a251f","M365 734Q435 783 441 944Q403 796 365 734M486 713Q466 805 472 832L549 811Q627 1019 619 1219L734 1196Q753 986 779 827L821 840Q840 830 783 724L639 900L519 699ZM899 775Q848 868 854 1111Q881 877 899 775M464 876Q489 1100 562 1135L484 1171ZM826 856Q887 1025 773 1175L746 1159Q829 1024 826 856");
+      p("#36443b","M375 736L492 708Q458 763 466 841L439 790L462 914Q422 787 375 736M810 746L890 772Q858 833 861 955Q838 873 816 845Z",.42);
+      const clip=(parent,d)=>{
+        const id="hk-steve-"+(++turnedHairId),mask=sv("clipPath",{id},parent);
+        sv("path",{d},mask);return sv("g",{"clip-path":"url(#"+id+")"},parent);
+      };
+      const placket="M563 733L749 747Q732 960 689 1228L647 1229Q640 982 563 733Z";
+      p(jShade(body,["#887167","#baa094","#ad9185"]),placket);
+      const front=clip(body,placket), stripes=["#465679","#913738","#445679"];
+      [840,930,1024,1119].forEach(y=>stripes.forEach((c,i)=>line(front,"M577 "+(y+i*15)+"l173 6",c,9)));
+      const fp=jPaint(front);
+      fp("#83695d","M680 778H745Q712 956 695 1193L638 1182L647 864Z");
+      fp("#ad958a","M682 790L704 819L697 999L684 1197L647 1188L655 854Z");
+      for(let j=0;j<3;j++){
+        const x=681-2*j,y=845+j*106;
+        oval(front,x-1,y+4,15,14,"#997e70");oval(front,x,y,13,13,"#e3cebb");
+      }
+      p("#7d665c","M480 813Q506 651 587 655L710 668Q785 665 817 825L739 786Q694 805 662 836Q621 804 566 777Z");
+      p(skin,"M590 539Q610 684 569 696Q615 774 668 813Q754 733 725 701Q696 684 704 540Z");
+      p("#c87b59","M593 581L596 632Q636 655 703 614L702 566Z",.69);
+      p(jShade(body,["#978175","#c2aa9e"]),"M576 657Q551 704 639 771Q656 788 665 817Q611 763 591 778L610 769Q600 759 562 779L489 812Q476 817 482 799Q500 666 576 657M714 668Q767 680 673 813Q708 788 729 776Q741 772 808 823Q821 831 815 810C799 746 783 674 714 668");
+      p("#d0b4a3","M519 695Q544 666 561 666Q544 698 610 759L487 808Q502 722 519 695M737 686Q761 695 787 731L813 818Q761 770 724 772Q751 721 737 686",.35);
+      // A separate mask for each short sleeve keeps the stripes on the cloth.
+      const sleeve=(left,d)=>{
+        p("#73574c",d);
+        const fabric=clip(body,d),q=jPaint(fabric);
+        q(jShade(fabric,["#bfa498","#c7aa9e","#b7988c"]),d);
+        const x=left?213:842;
+        for(const y of left?[839,918,999,1082]:[896,971,1048,1125]){
+          stripes.forEach((c,i)=>line(fabric,"M"+x+" "+(y+i*14)+"Q"+(x+100)+" "+(y-105+i*14)+" "+(x+268)+" "+(y-13+i*14),c,9));
+        }
+        q("#543f39",left?"M226 1151Q265 1083 393 1089Q451 1092 473 1118L472 1210H214Z":"M840 1141Q948 1098 1053 1165L1052 1222H835Z",.65);
+      };
+      sleeve(true,"M337 750C206 797 249 952 226 1135Q221 1179 353 1177Q460 1164 470 1117C417 855 399 764 337 750Z");
+      sleeve(false,"M918 793Q996 825 1014 961L1042 1157Q1051 1206 961 1206L849 1142Q872 958 918 793Z");
+      const badge=sv("g",{transform:"translate(533 996) rotate(-2.5)"},body);
+      sv("rect",{x:-68,y:-19,width:136,height:51,rx:11,fill:"#16221d",opacity:.54},badge);
+      sv("rect",{x:-67,y:-24,width:134,height:47,rx:10,fill:"#c85133"},badge);
+      oval(badge,-45,-5,13.7,13.7,"#f1ae37");
+      for(const x of [-49,-41])oval(badge,x,-8,1.4,2.4,"#69351e");
+      line(badge,"M-52 -3Q-46 6 -38 -3","#874421",1.7);
+      sv("text",{x:15,y:9,"font-family":"Arial,sans-serif","font-size":27,"font-weight":900,"text-anchor":"middle",fill:"#502116"},badge).textContent="Steve";
+      p("#d69324","M831 985L841 986L840 1002L848 1003L849 987L857 989L855 1014L831 1010ZM833 1015L855 1018L855 1024L851 1023L850 1036L843 1035L844 1022L833 1020Z");
+      const arms=group(art),a=jPaint(arms);
+      a("#bc7251","M461 1153Q514 1127 603 1144L818 1178Q864 1104 928 1106Q952 1104 948 1125L1014 1145Q1023 1315 949 1372L393 1401Q300 1290 277 1109Q368 1065 455 1111Z");
+      a(jShade(arms,["#f2a178","#ffc297","#f9ae83"]),"M462 1160Q504 1120 608 1149L815 1179Q879 1093 944 1135L1013 1146Q1023 1299 953 1363L786 1382L488 1224Z");
+      a("#ffc098","M816 1181Q849 1114 927 1107C950 1106 945 1124 926 1128Q953 1125 966 1137Q982 1148 963 1159Q985 1170 960 1184L924 1204Z");
+      for(const d of ["M856 1188Q889 1139 930 1131Q962 1126 972 1144Q976 1156 956 1159Q921 1161 889 1195","M962 1158Q986 1171 963 1185L924 1206","M815 1181Q896 1189 951 1215"])line(arms,d,"#dc8e68",7);
+      const watch=sv("g",{transform:"translate(570 1169) rotate(13)"},arms);
+      sv("rect",{x:-18,y:-34,width:38,height:110,rx:10,fill:"#562e1e"},watch);
+      oval(watch,0,1,31,26,"#b57b51");oval(watch,0,-1,24,21,"#efcfb3");
+      for(let i=0;i<12;i++)line(group(watch,"rotate("+i*30+")"),"M0 -20v4","#ba9278",2);
+      line(watch,"M0 -13V0L9 2","#ac846c",2.5);
+      a("#d88a64","M279 1111Q368 1067 457 1112L482 1193Q572 1215 808 1348L478 1424Q333 1370 279 1111");
+      a(jShade(arms,["#ffbd91","#ffc49c","#f6ae86"]),"M279 1111Q359 1074 453 1112L474 1200Q575 1222 751 1329L499 1433Q347 1421 279 1111");
+      a("#e89a70","M278 1111Q346 1076 450 1110Q353 1078 284 1145ZM568 1227Q621 1246 688 1322L750 1335Z");
+      // The temple curls follow the silhouette down to the ears.
+      const face=group(art),f=jPaint(face);
+      f(jShade(face,["#eb996e","#ffc199","#ffc49b"]),"M472 508L451 397Q430 218 591 215Q792 195 807 404L817 465Q822 437 851 455C880 483 851 539 812 521C763 639 531 631 479 548C451 584 387 552 403 506C418 477 450 481 472 508");
+      f("#e79a72","M418 512Q435 476 463 521Q435 501 418 512M816 478Q832 441 853 474Q839 463 816 478M467 352L476 419L489 393L490 342L516 352L540 341L496 317L535 287Q569 313 582 295L561 272L593 279Q609 354 657 344Q633 311 642 302Q763 236 801 403L796 248L466 215Z",.64);
+      f(deep,"M471 507L446 486Q440 431 416 401L416 289Q501 129 667 128L815 210L859 326L823 450L816 463C793 348 791 282 719 278Q670 265 628 287Q559 250 492 294Q470 318 461 356Z");
+      f(mid,"M366 307Q360 178 502 146Q626 48 662 121Q753 64 773 171Q875 137 871 258Q885 301 923 273Q917 322 865 298Q923 333 892 397Q877 457 925 432Q911 482 851 443L816 460C786 346 804 284 729 277Q672 265 634 285Q694 211 630 164C541 149 492 215 508 273L477 307Q454 343 470 390L455 445Q426 403 398 425Q422 480 380 483Q419 440 366 407Q347 350 366 307");
+      f(warm,"M352 281C360 197 397 179 473 148Q423 163 406 122Q442 158 505 118Q610 47 659 119Q623 79 554 108Q481 154 420 187Q369 220 352 281M309 291Q349 327 425 247Q417 302 341 323Q296 350 315 416Q282 362 335 317Q310 311 309 291M397 303C351 330 339 380 367 421Q370 458 318 467Q382 482 386 435Q422 449 384 484Q443 473 404 417Q370 385 431 336L453 243Z");
+      f(lit,"M331 308Q400 304 438 222Q435 283 393 303Q355 323 331 308M410 309Q443 280 444 242Q446 309 407 345Q363 388 394 432Q332 386 384 339Z");
+      f(warm,"M444 307C499 365 411 382 479 438Q399 409 444 351ZM494 287Q548 244 604 275Q575 231 530 245L554 204Q482 216 494 287M658 119Q745 72 770 166Q786 135 848 182Q796 152 761 227Q840 167 865 262Q872 309 916 289Q869 331 847 280Q811 214 735 258Q831 249 846 338Q848 374 861 394Q869 371 868 346Q905 368 881 414Q885 453 917 444Q892 462 868 435Q817 435 822 385Q778 276 730 277L686 273Q732 227 729 185Q727 113 658 119");
+      f(lit,"M766 210Q832 139 855 208Q812 165 766 210M745 232Q823 163 854 235Q856 305 899 296Q848 326 838 249Q810 198 745 232M798 267Q859 301 822 384Q824 435 869 430Q833 421 843 385Q889 302 798 267");
+      f(deep,"M458 259Q487 138 646 150Q690 99 723 160Q751 212 678 257L714 203Q703 264 621 279Q554 222 458 299ZM714 268Q818 175 837 279Q780 231 714 268M740 272Q848 255 820 365Q797 296 740 272M396 421Q385 380 430 345Q450 306 441 267Q482 366 396 421");
+      f(warm,"M465 405Q469 429 479 438Q437 425 452 388Q477 371 455 330Q431 263 475 212Q478 314 540 325Q529 356 473 322Q503 376 465 405M409 121Q424 166 515 121C595 73 638 111 655 141Q708 76 751 145C791 222 708 259 668 269Q748 209 725 158Q696 110 651 152Q607 99 527 164Q450 201 467 281Q405 186 515 134Q425 180 409 121");
+      f(lit,"M441 272Q415 195 508 152Q466 187 455 222Q476 179 528 157C429 223 465 342 540 325Q519 357 467 322Q450 302 441 272M652 146Q681 94 733 125C792 169 738 253 672 270Q744 222 734 171Q721 112 652 146");
+      f("#743c28","M551 270Q551 166 631 166C695 173 673 254 645 279Q738 191 640 151Q560 135 532 208Q515 288 583 295Q558 283 551 270M622 198C637 224 593 235 596 282Q608 353 661 333Q619 330 632 249Q641 223 622 198");
+      f("#945034","M583 295Q528 296 532 222Q536 176 599 149Q557 170 553 235Q551 275 583 295M622 201Q641 226 619 268Q614 315 650 336Q617 339 599 298Q588 263 622 225Z");
+      f("#a76342","M435 250Q431 183 496 160Q445 194 435 250M535 233Q530 201 577 166Q546 200 535 233M452 393Q466 376 458 349Q481 378 452 393");
+      const cheeks=group(face), gaze=group(face), eyes=[];
+      oval(cheeks,529,524,42,29,"#ed8579",-12);oval(cheeks,777,492,39,29,"#ed8579",-6);
+      const clock=(4.8+Math.random()*1.25).toFixed(2);
+      for(const side of [-1,1]){
+        const left=side<0,g=group(gaze,left?"translate(557 446) rotate(-13)":"translate(733 419) rotate(-11)");
+        const lid=group(g);
+        oval(lid,0,0,29,36,"#261710");oval(lid,10,-12,7,9,"#fdf1df",-15);
+        anim(lid,"transform-box:fill-box;transform-origin:center;animation:hkBlink "+clock+"s ease-in-out infinite;");
+        const shut=line(g,"M-26 7Q0 -22 26 7","#321c15",12);
+        const brow=f("#492418",left?"M498 399Q515 368 577 375Q590 378 584 390Q543 386 505 404Q495 407 498 399":"M687 362Q721 338 761 346Q775 356 767 360Q736 356 695 373Q683 376 687 362");
+        eyes.push({side,lid,shut,brow});
+      }
+      const lips=group(face),mouth=line(lips,"M-40 0Q0 16 40 0","#64271d",14);
+      const teeth=jPaint(lips)("#fff1d9","M0 0");
+      const set=({head=[0,0,0],look=0,lookY=0,mood="smile",wink=0,eyes:state="open",raise=0,open=0,blush=false,shrug=0}={})=>{
+        const [dx,dy]=headShift({head}),tf='translate('+dx*14.5+' '+dy*14.5+') rotate('+head[2]+' 648 645)';
+        hair.setAttribute("transform",tf);face.setAttribute("transform",tf);
+        arms.setAttribute("transform","translate(0 "+(-12*shrug)+")");
+        gaze.setAttribute("transform","translate("+look*11+" "+lookY*8+")");
+        cheeks.setAttribute("opacity",blush?1:.86);
+        for(const {side,lid,shut,brow} of eyes){
+          const closed=state!=="open"||wink===side;
+          lid.setAttribute("display",closed?"none":"inline");shut.setAttribute("display",closed?"inline":"none");
+          shut.setAttribute("d",state==="closed"?"M-26 0Q0 21 26 0":"M-26 7Q0 -22 26 7");
+          const up=raise+(mood==="o"?13:mood==="smirk"&&side>0?16:0);
+          brow.setAttribute("transform","translate("+look*4+" "+((closed?5:0)-up)+") rotate("+(mood==="sad"?side*18:0)+" "+(side>0?"727 358":"541 390")+")");
+        }
+        lips.setAttribute("transform","translate("+(661+look*4)+" 512) rotate(-13)");
+        const u=Math.max(open,mood==="grin"?.84:0);
+        mouth.setAttribute("fill",mood==="o"||u>0?"#67271c":"none");
+        mouth.setAttribute("d",mood==="o"?"M-13 6A13 16 0 1 0 13 6A13 16 0 1 0 -13 6":u>0?
+          "M-40 0Q0 "+(24-24*u)+" 40 0Q0 "+(24+59*u)+" -40 0Z":
+          mood==="smirk"?"M-34 4Q13 17 42 -7":mood==="sad"?"M-33 10Q0 -9 33 10":"M-40 0C-18 12 17 14 40 0");
+        teeth.setAttribute("d",u>.22&&mood!=="o"?"M-32 3Q0 "+(21-20*u)+" 32 3Q0 "+(21+10*u)+" -32 3Z":"M0 0");
+      };
+      set();return {set,face,hair};
+    }
     function joyceRig(parent){
       const body=torsoJ(parent,true), head=headJ(parent,{},body.back);
       const forearm=sv("g",{},jSpace(parent)), draw=jPaint(forearm);
@@ -1874,7 +2000,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
       ["base", "mid", "light"].forEach(tone => sv("path", { d: H.hair[tone], "fill-rule": "evenodd", stroke: fill, "stroke-width": 0.25, "stroke-linejoin": "round" }, hair));
       return { root, head };
     };
-    return { WPJ, pjPrint, solveArm, drawArm, face, torsoA, torsoB, torsoC, torsoJ, joyceRig, headA, headB, headC, headJ, torsoBackA, torsoBackB, headBackA, headBackB, headShift, silhouette, setPj: (v, o) => { pj = !!v; const n = o === true ? { w: 4, m: "green" } : o || {}; wPj = Number.isInteger(n.w) && WPJ[n.w] ? n.w : 1; mPj = n.m || "tee"; } };
+    return { WPJ, pjPrint, solveArm, drawArm, face, torsoA, torsoB, torsoC, torsoJ, joyceRig, steveRig, headA, headB, headC, headJ, torsoBackA, torsoBackB, headBackA, headBackB, headShift, silhouette, setPj: (v, o) => { pj = !!v; const n = o === true ? { w: 4, m: "green" } : o || {}; wPj = Number.isInteger(n.w) && WPJ[n.w] ? n.w : 1; mPj = n.m || "tee"; } };
   }
 
   return { bsKit };
@@ -33278,7 +33404,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     sv("rect",{width:360,height:550},crop);
     const room=shopLife.interior(sh,frameSVG,crop);
     const svg=sv("g",{"clip-path":"url(#fv-view)"},frameSVG);
-    sv("style",{},defs).textContent=".fv-tap:focus{outline:none}.fv-tap:focus-visible{stroke:#fff1b2;stroke-width:2;stroke-dasharray:4 3}";
+    sv("style",{},defs).textContent="@keyframes fvSteveTilt{0%,20%,100%{transform:rotate(0)}47%,58%{transform:rotate(2deg)}81%{transform:rotate(-1.3deg)}}.fv-tap:focus{outline:none}.fv-tap:focus-visible{stroke:#fff1b2;stroke-width:2;stroke-dasharray:4 3}";
     const G=(p=svg,transform="")=>sv("g",transform?{transform}:{},p);
     const at=(p,x,y,s=1,r=0)=>G(p,`translate(${x} ${y}) rotate(${r}) scale(${s})`);
     const R=(p,x,y,width,height,fill,rx=0)=>sv("rect",{x,y,width,height,fill,rx},p);
@@ -33376,7 +33502,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     tools.style.cssText+=";padding:6px 10px;display:flex;flex-flow:row nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;";
     let environment=()=>{},generation=0,onFloor=false;
     const updateLight=outside||movie?null:shopLife.inside(sh,frameSVG,svg);
+    let steveLine=0,steveFrame=0;
+    cleanup.push(()=>cancelAnimationFrame(steveFrame));
     function page(title){
+      cancelAnimationFrame(steveFrame);
       room.wide(false);
       onFloor=false;
       svg.replaceChildren();tools.replaceChildren();sub.textContent=title;
@@ -33733,8 +33862,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       L(ribbon,"M-63 14Q2 8 68 14","#d79a81",2);
       // Hangers and projecting display racks keep all six covers within thumb reach.
       for(const d of [-1,1]){
-        const x=180+d*120;
-        const rack=at(svg,x,0);
+        const x=d<0?60:289;
+        let rack=at(svg,x,0);
         const side=G(rack,"scale("+d+" 1)");
         P(side,"M-42 378L-69 274L-38 254H85V378Z","#30263046");
         P(side,"M-42 143L-69 168V274L-42 380Z","#51383b");
@@ -33751,6 +33880,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         for(const z of [-33,33])L(rack,"M"+z+" 98V117",edge,1.2);
         R(rack,-46,114,92,26,edge,4);R(rack,-44,115,88,22,pineGreen,3);
         T(rack,0,129,d<0?"NEW IN":"OUR PICKS",8.5,linen,.45);
+        if(d>0){
+          side.setAttribute("transform","translate(0 60) scale(1 .576)");
+          const upper=G(rack,"translate(0 60) scale(1 .576)");
+          rack=upper;
+        }
         O(rack,0,378,56,9,"#2b1f3655");
         R(rack,-44,141,88,238,walnut,3);R(rack,-40,145,80,221,"#453135");
         for(let j=0;j<3;j++){
@@ -33763,7 +33897,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               R(row,sx-1.6,-50,3,3,linen);R(row,sx-1.3,-9,2,6,"#ebd3a273");
             }
           }
-          cover(rack,i,0,y,.695);
+          cover(d<0?rack:G(rack,"translate(0 "+y+") scale(1 1.7361)"),i,0,d<0?y:0,d<0?.695:.408);
           if(card.rental===i){R(rack,-21,y-6,42,13,"#965462",1);T(rack,0,y+3,"OUT",9,linen,1.5);}
           R(rack,-45,y+32,90,9,slats,1);R(rack,-44,y+32,88,1.3,"#efc697");
           hit(rack,-42,y-36,84,76,tapes[i].title,()=>detail(i));
@@ -33812,6 +33946,48 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       pick(chosen);
       hit(svg,133,122,93,61,"On the preview TV",()=>detail(displayed));
+      // The counter hides the bottom edge of the portrait. Keep the arms
+      // together so a shrug never separates the watch from the wrist.
+      const staff=at(svg,285,348,1.43);
+      staff.setAttribute("data-fv","steve");
+      const breathe=anim(G(staff),"animation:hkBreathe 5.2s ease-in-out infinite;");
+      const steve=ctx.lib.figures.bsKit(sv,anim,{}).steveRig(breathe);
+      for(const node of [steve.hair,steve.face]){
+        const pivot=G(node.parentNode);
+        node.parentNode.insertBefore(pivot,node);pivot.appendChild(node);
+        anim(pivot,"transform-box:fill-box;transform-origin:56% 90%;animation:fvSteveTilt 8s ease-in-out infinite;");
+      }
+      const lines=[
+        ()=>here?"Steve grins. “You two picking a movie or moving in?”":"Steve grins. “Hey. Looking for something good?”",
+        ()=>"Steve nods at the TV. “"+tapes[displayed].title+"? Good choice. Trust me on this one.”",
+        ()=>"Steve raises an eyebrow. “Who put the horror tapes in the romance section again?”",
+        ()=>videoRental()?"Steve winks. “I didn’t see a late fee. Did you?”":"Steve winks. “Best part of working here? I get first pick.”"
+      ];
+      function greetSteve(){
+        const beat=steveLine++%lines.length;
+        say(lines[beat]());
+        cancelAnimationFrame(steveFrame);
+        const start=performance.now();
+        function update(now){
+          if(leaving||!staff.isConnected)return;
+          const t=Math.max(0,(now-start)/1000);
+          if(t>=2.7){steve.set();return;}
+          const ease=(a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u);};
+          const hold=ease(0,.42)-ease(2.15,2.7),peak=t>.58&&t<1.46;
+          const grin=beat===0&&t>1.47&&t<2.1;
+          const talking=(ease(.1,.32)-ease(1.62,2))*(.1+.63*Math.sin(t*9)**2);
+          steve.set({head:[-hold,hold*.55*Math.sin(5*t),[4,-3,6,3][beat]*hold],
+            look:beat===1?-hold:here?-.82*hold:0,lookY:beat===1?-hold:0,
+            mood:grin?"grin":beat===2&&t>.25&&t<.62?"o":beat>1&&t<2.12?"smirk":"smile",
+            eyes:grin?"happy":"open",wink:beat===3&&peak&&t>1?1:0,blush:grin,
+            raise:hold*(4+4*Math.sin(5*t)),open:beat===3&&peak?0:talking,
+            shrug:beat===2?ease(.22,.62)-ease(.94,1.57):0});
+          steveFrame=requestAnimationFrame(update);
+        }
+        if(reduce)steve.set({mood:["grin","smile","smirk","smile"][beat],look:beat===1?-1:0,wink:beat===3?1:0});
+        else steveFrame=requestAnimationFrame(update);
+      }
+      hit(svg,244,277,84,119,"Talk to Steve",greetSteve);
       // A low rental desk frames the foreground without obscuring the aisle.
       R(svg,-96,459,552,93,slats);
       for(let j=-12;j<=12;j++)R(svg,180+j*23,459,1.3,94,"#58373a85");
@@ -33819,7 +33995,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       for(let j=0;j<4;j++)L(svg,"M-96 "+(400+j*15)+"q135 3 271 -1t281 1","#78574b4d",1.1);
       R(svg,-96,454,552,13,edge);R(svg,-96,454,552,6,"#916448");R(svg,-96,453,552,2,"#e4bd91");
       cassette(svg,180,425,.78,6,videoRental()||"FAMILY VIDEO");
-      popcorn(svg,290,442,1.02);
+      popcorn(svg,290,449,.88);
       const phone=at(svg,68,424,.83,-6);
       L(phone,"M-28 -27q-24 0 -14 33t-15 18",edge,2.8);
       O(phone,0,22,49,11,shade);
@@ -33851,7 +34027,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       hit(svg,118,471,124,70,"Tape returns",ret);
       hit(svg,244,471,90,71,"Mystery pick",randomTape);
       hit(svg,125,396,113,60,"Check rental",rental);
-      hit(svg,254,380,78,76,"Popcorn",()=>{blip(325,670);say(here?"Will offers Mike the bucket. He’s already picked out all the burnt pieces for him.":"The popcorn is still warm. There’s a folded napkin tucked under the bucket.");});
+      hit(svg,254,397,78,59,"Popcorn",()=>{blip(325,670);say(here?"Will offers Mike the bucket. He’s already picked out all the burnt pieces for him.":"The popcorn is still warm. There’s a folded napkin tucked under the bucket.");});
       let n=0;
       function chat(){
         const i=[0,3,5,2,1,4][Math.floor(n/2)%6],will=n%2===0;
@@ -33876,6 +34052,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         });
         pill("🔍 find them","Follow Will and Mike",()=>{if(!leaving){leaving=true;hkFindThem(sh,say);}});
       }
+      pill("Steve","Talk to Steve",greetSteve);
       if(videoRental())pill("▶ my tape","Play or return your rental",rental);
       pill("☎ phone","Match a movie to a clue",challenge);
       pill("★ club card","See your movie stamps",membership);
