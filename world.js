@@ -29500,7 +29500,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       ["w", "Okay. I’m wishing.", { a: { eyes: "closed", mood: "smile", blush: true } }],
       ["m", "Don’t tell me what it is.", { b: { mood: "calm", eyes: "closed", blush: true } }],
       ["w", "I wasn’t going to.", { a: { mood: "smile" } }],
-      ["n", "Both of them wish. Neither of them says what for.", Object.assign({ hearts: 3 }, LV_HOLD)]] }
+      ["n", "Both of them wish. Neither of them says what for.", Object.assign({ hearts: 3 }, LV_HOLD)]] },
+    { name: "the kiss", beats: [
+      ["n", "The movie ended a while ago. Neither of them has gotten up to turn anything off. The coloured lights are doing all the work.", { a: { mood: "calm", look: 0, lookY: -1 }, b: { mood: "calm", look: -1 } }],
+      ["w", "You keep looking at me.", { a: { mood: "smirk", look: 1 } }],
+      ["m", "I’m looking at the wall. You’re in front of some of it.", { b: { mood: "o", blush: true }, jig: true }],
+      ["w", "Which letters?", { a: { mood: "grin", eyes: "happy" } }],
+      ["m", "…I don’t know. I wasn’t looking at the wall.", { b: { mood: "calm", blush: true, look: -1, lookY: 1 } }],
+      ["n", "Will stops smiling, not in a bad way. Under the afghan, his hand finds Mike’s.", Object.assign({ hearts: 1 }, { a: { mood: "calm", blush: true, look: 1 }, b: { L: LV_CL[1] } })],
+      ["m", "Can I…?", { b: { mood: "o", head: [-4, 2, -7] } }],
+      ["w", "Yeah.", { a: { mood: "smile", head: [4, 2, 7], look: 1 } }],
+      ["n", "It’s small and careful and over almost as soon as it starts.", { hearts: 4, front: "b", a: { sx: 11, lean: 3, head: [11, 1, 6], turn: 1, mood: "kiss", eyes: "closed", blush: true }, b: { sx: -9, dy: 12, lean: -3, head: [-11, 2, -6], turn: -1, mood: "kiss", eyes: "closed", blush: true } }],
+      ["n", "They stay close, foreheads nearly touching, both of them trying not to grin.", { a: { sx: 7, turn: 0, mood: "smile", head: [6, 3, 10] }, b: { sx: -5, dy: 3, turn: 0, mood: "smile", head: [-6, 3, -10] } }],
+      ["w", "Your ears are red.", { a: { mood: "grin", eyes: "happy" } }],
+      ["m", "That’s the Christmas lights.", { b: { mood: "smirk", eyes: "open", look: -1 } }],
+      ["n", "Will puts his head on Mike’s shoulder. Mike holds very, very still so he won’t move.", Object.assign({ hearts: 3 }, { front: "b", a: { sx: 8, lean: 4, head: [8, 4, 14], blush: true, eyes: "happy", mood: "smile" }, b: { sx: -4, dy: 0, lean: 0, head: [-1, 3, -4], mood: "smile", eyes: "happy" } })]] }
   ];
   const LV_KEY = "ao3-ly-moment";                       // the last moment played (the only thing saved here)
 
@@ -30006,7 +30020,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     let finding = false;
     if (empty) pill("\u{1F50D} find them", "Go to wherever Will and Mike are right now", () => { if (finding) return; finding = true; hkFindThem(sh, say); });
     if (away && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike to the sofa", () => { hkWhere.call("byers"); close(); openByersLivingRoom(); });
-    else if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); }
+    else if (!empty) { pill("\u{1F4AC} next", "Hear the next line sooner", next); pill("\u{1F501} another", "A different moment", another); pill("\u{1F90D} the kiss", "Play the sweet kiss scene", () => play(LV_MOMENTS.findIndex(m => m.name === "the kiss"))); }
     // ways through: a quiet arrow down the hall to Will's room (left) and one to the kitchen (right)
     let leaving = false;
     const go = (line, open) => { if (leaving) return; leaving = true; say(line); bfFade(sh, () => open()); };
