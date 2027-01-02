@@ -27308,7 +27308,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const spread=()=>["syrup","syrup","syrup","milk","pepper","jam","jam"][menu];
     const stain=()=>spread()==="jam"?berry:"#a84d1d";
     function radio(g){
-      L(g,"M15 0L42 -22","#f3dab6",2);
+      L(g,"M10 -12L22 -31","#f3dab6",2);
       R(g,-24,-14,48,34,"#513239",6);R(g,-24,-17,48,33,"#9f4235",6);
       R(g,-21,-14,42,18,paper,3);
       for(let j=-17;j<=-4;j+=3)L(g,"M"+j+" -10v10","#75503c",1.4);
@@ -27443,8 +27443,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       openBags();
     });
     bagBtn.setAttribute("aria-expanded","false");
+    let switchHouse,nextMenu;
+    function packingNav(active){
+      noteBtn.style.display=active?"none":"";
+      if(switchHouse)switchHouse.style.display=active?"none":"";
+      if(nextMenu)nextMenu.style.display=active?"none":"";
+      noteBtn.parentElement.scrollLeft=0;
+    }
     if(ctx.preview){
-      pill(by?"The Wheelers’":"The Byers’","Try breakfast at the other house",()=>{
+      switchHouse=pill(by?"The Wheelers’":"The Byers’","Try breakfast at the other house",()=>{
+        if(finished||packing||leaving)return;
         finished=true;close();ctx.preview.breakfast(!by);
       });
     }else pill("Room view","Return to the full room",()=>{finished=true;close();again();});
@@ -27500,7 +27508,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       for(const s of [-1,1])L(mat,`M-68 ${s*44}h136`,paper,1);
     }
     const rig={a:{sl:[-21,5],sr:[21,5]},b:{sl:[-24,5],sr:[24,5]}};
-    const {headA,headB,torsoA,torsoB,drawArm}=ctx.lib.figures.bsKit(sv,anim,rig);
+    const {headA,headB,headBackA,headBackB,torsoA,torsoB,drawArm}=ctx.lib.figures.bsKit(sv,anim,rig);
     function pose(feeling){
       people.replaceChildren();arms.replaceChildren();
       for(const will of [true,false]){
@@ -27621,12 +27629,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
     }
     function tumbler(x){
-      const g=at(mealLook,x,300);
-      E(g,0,4,14,4,ink,.5);
+      const g=at(mealLook,x,x>180?303:300);
+      if(x<180)E(g,0,4,14,4,ink,.5);
       if(x>180){
+        E(g,1,1,19,5,ink,.38);
+        E(g,0,-1,18,4.7,"#daaf79");
+        E(g,0,-2,15,3.8,"#9f704d");
         const full=(poured&2)&&bites.b<3;
         L(g,"M11 -22C29 -26 26 -6 11 -6","#f5d69f",4);
-        P(g,"M-15 -25H15L13 -5Q12 4 -12 -5Z","#304e74");
+        P(g,"M-15 -25H15L13 -4Q12 2 -12 -2Z","#304e74");
         R(g,-14,-19,28,3,"#efb45e",1);
         E(g,0,-25,15,4,paper);E(g,0,-25,12.7,2.9,full?"#49251b":"#b99779");
         if(full)L(g,"M-5 -32q-4 -4 0 -9M4 -32q4 -4 0 -9",paper,1.4);
@@ -27648,7 +27659,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     function stillLife(){
       mealLook.replaceChildren();
-      plate(true);plate(false);tumbler(26);tumbler(334);
+      plate(true);plate(false);tumbler(26);tumbler(330);
       E(mealLook,44,438,30,7,ink,.42);
       const jug=containers.juice=at(mealLook,44,428,.86,-6);
       L(jug,"M18 -33C51 -48 43 -2 23 -6","#f6d8b8",6);
@@ -27670,8 +27681,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       R(pot,-21,-48,42,10,"#302639",4);R(pot,-6,-53,12,6,"#302639",3);
       R(pot,-20,3,40,9,"#302639",4);
       E(mealLook,224,435,30,7,ink,.44);
-      radio(at(mealLook,30,229,1,-4));
-      napkin(at(mealLook,332,236,.93,9));
+      E(mealLook,180,302,23,4,ink,.33);
+      radio(at(mealLook,180,284,.90));
+      const fold=at(mealLook,180,342,1,3);
+      fold.setAttribute("transform","translate(180 342) rotate(3) scale(.72 1.16)");
+      R(fold,-20,-14,44,36,ink,3).setAttribute("opacity",.32);
+      napkin(fold);
       if(smudge){
         E(mealLook,99,193,4.2,3,stain());E(mealLook,95,191,2.4,2,stain());E(mealLook,98,192,1,1,"#ffcf94");
       }
@@ -27857,7 +27872,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         };
         const release=(e,aborted)=>{
           if(e && e.pointerId!==id)return;
-          for(const [type,fn] of hooks)hit.removeEventListener(type,fn);
+          for(const [type,fn] of hooks)target.removeEventListener(type,fn);
+          window.removeEventListener("blur",cancel);
           drag=null;hit.style.cursor="grab";
           if(hit.hasPointerCapture?.(id))hit.releasePointerCapture(id);
           if(!item)return;
@@ -27868,9 +27884,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if(p)finish(p,item);
         };
         const hooks=[["pointermove",move],["pointerup",e=>release(e,false)],["pointercancel",e=>release(e,true)],["lostpointercapture",e=>release(e,true)]];
-        try{hit.setPointerCapture(id);}catch{return;}
-        drag={cancel:()=>release(null,true)};
-        for(const [type,fn] of hooks)hit.addEventListener(type,fn);
+        let target=hit;
+        try{hit.setPointerCapture(id);}catch{target=window;}
+        const cancel=()=>release(null,true);
+        drag={cancel};
+        window.addEventListener("blur",cancel);
+        for(const [type,fn] of hooks)target.addEventListener(type,fn,{passive:false});
       });
     }
     function serveDrag(hit,key){
@@ -27906,7 +27925,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         touch(key,side);
         if(reduce)return;
         // Tip the spout toward the chosen setting, including the two edge glasses.
-        const x=juice?(side===1?26:334):(side===1?98:262),y=coffee?275:juice?268:321;
+        const x=juice?(side===1?26:330):(side===1?98:262),y=coffee?278:juice?268:321;
         const sign=side===1?1:-1;
         const stream=at(floating,x,y);
         const fluid=L(stream,"M0 -28Q-2 -18 0 0",coffee?"#54291c":juice?"#ffa624":jam?berry:key==="milk"?paper:key==="pepper"?ink:"#c26421",juice?5:3.5);
@@ -27945,7 +27964,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       for(const layer of breakfastLayers)layer.style.display="none";
       lunch.style.display="";
       sub.textContent=home+" · lunch for two";
-      noteBtn.style.display="none";
+      packingNav(true);
       caption.replaceChildren(narr,lunchActions);
       lunchLabel();drawLunch();
       narr.textContent=packed?"Lunch is packed. Tap a box to change it.":"Drag food into either box, or tap a name and pick the fillings.";
@@ -27955,7 +27974,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       packing=false;
       lunch.style.display="none";
       for(const layer of breakfastLayers)layer.style.display="";
-      noteBtn.style.display="";
+      packingNav(false);
       sub.textContent=home+" · "+(school?"before school":"slow morning");
       caption.replaceChildren(narr,actions);
       narr.textContent=savedCaption;
@@ -28322,7 +28341,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       z.seam.setAttribute("stroke-dasharray",z.len*t+" "+z.len);
       z.seam.style.display=t?"":"none";
       z.pull.setAttribute("transform",`translate(${at_.x} ${at_.y})`);
-      z.hit.setAttribute("x",xs[i]+at_.x-18);z.hit.setAttribute("y",at_.y-12);
+      // Neighbouring bags have only 36 units between their inner pulls.
+      const hx=Math.max(i?180:1,Math.min(i?317:138,xs[i]+at_.x-21));
+      z.hit.setAttribute("x",hx);z.hit.setAttribute("y",at_.y-15);
     }
     function sparkle(x,y,count,spread){
       if(reduce)return;
@@ -28346,11 +28367,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       let start=null;
       const done=()=>{
         zipT[i]=to;drawBags();
-        if(!closed){narr.textContent=peopleNames[i]+"’s bag is open.";return;}
-        sparkle(xs[i],125,14,80);
-        const left=missing(i);
-        narr.textContent=zipped[0]&&zipped[1]&&!missing(0).length&&!missing(1).length?"Zip, zip! Both bags are ready for school. ♡":
-          peopleNames[i]+"’s bag is zipped"+(left.length?", but still needs: "+left.join(", ")+".":" and ready for school!");
+        if(closed&&bagging)sparkle(xs[i],125,14,80);
       };
       drawBags();
       if(!time){done();return;}
@@ -28386,22 +28403,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       dragBagItem(hit,()=>name,(p,item)=>{const to=bagOf(p);if(to!==i)put(item.name,to,i);},()=>i);
       return hit;
     }));
-    const zipHits=xs.map((_,i)=>hotspot(bagHits,0,0,36,36,"Zip "+peopleNames[i]+"’s bag",()=>setZip(i,!zipped[i])));
+    const zipHits=xs.map((_,i)=>hotspot(bagHits,0,0,42,44,"Zip "+peopleNames[i]+"’s bag",()=>setZip(i,!zipped[i])));
     zipHits.forEach((hit,i)=>movable(hit,()=>{
       zipRun[i]++;
       const z=zipEls[i],start=zipT[i];
       let progress=start;
       return {move([x,y]){
         let best=Infinity,t=progress;
-        for(let j=0;j<=100;j++){
-          const q=z.path.getPointAtLength(j*z.len/100),d=Math.hypot(q.x+xs[i]-x,q.y+7-y);
+        for(let j=0;j<z.samples.length;j++){
+          const q=z.samples[j],d=Math.hypot(q.x+xs[i]-x,q.y+7-y);
           if(d<best){best=d;t=j/100;}
         }
-        if(best>55||Math.abs(t-progress)>.32)return;
+        if(best>56)return;
         zipT[i]=progress=t;paintZip(i);
-      },get value(){return progress;},reset(){zipT[i]=start;paintZip(i);}};
+      },get value(){return progress;},reset(){zipT[i]=+zipped[i];paintZip(i);}};
     },(_,item)=>{
-      const closed=item.value>.9?true:item.value<.1?false:zipped[i];
+      const closed=item.value>=.82?true:item.value<=.18?false:zipped[i];
       if(closed!==zipped[i]){zipT[i]=item.value;setZip(i,closed);}
       else{zipT[i]=+closed;paintZip(i);narr.textContent="Follow the stitched arch all the way around.";}
     }));
@@ -28437,8 +28454,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         P(g,"M-68 184V136Q-68 77 0 77T68 136V184Z","#2a1a2b");
         L(g,"M-68 184V136Q-68 77 0 77T68 136V184",dark,7);
         L(g,"M-68 184V136Q-68 77 0 77T68 136V184","#ffe09c",2).setAttribute("stroke-dasharray","3 3");
-        
-        if(!bagState[i].length&&!zipped[i])T(g,0,132,"Drag things in",13,"#f5d9b8");
         drawOrder.forEach((name,n)=>{
           const inside=bagState[i].includes(name),hit=packedHits[i][n];hit.style.display=inside&&(!zipped[i]||sideItems.includes(name))?"":"none";
           if(name==="Water bottle"){
@@ -28451,10 +28466,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             const cover=G(lid);cover.setAttribute("clip-path","url(#bag-zip-"+i+")");
             P(cover,"M-70 190V136Q-70 75 0 75T70 136V190Z",c);
             L(cover,"M-52 132Q0 104 52 132","#ffffff33",5);
-            const arch="M-68 184V136Q-68 77 0 77T68 136V184";
+            // End the working track above the two loaded side pockets.
+            const arch="M-68 139V136Q-68 77 0 77T68 136V139";
             const path=L(lid,arch,"none"),seam=L(lid,arch,"#f8e6bb",4);
-            const pull=G(lid);E(pull,0,0,6,6,"#f8e6bb");R(pull,-3.5,4,7,15,"#f8e6bb",3);E(pull,0,14,1.5,3,dark);
-            zipEls[i]={clip,path,seam,pull,len:path.getTotalLength(),hit:zipHits[i]};
+            const pull=G(lid);
+            E(pull,0,0,7,7,ink);E(pull,0,0,5.5,5.5,"#ffe5a7");
+            R(pull,-6,2,12,19,ink,5);R(pull,-4.5,3,9,16,"#fff0c1",4);
+            R(pull,-2,11,4,6,dark,2);
+            const len=path.getTotalLength();
+            const samples=Array.from({length:101},(_,j)=>path.getPointAtLength(len*j/100));
+            zipEls[i]={clip,path,seam,pull,len,samples,hit:zipHits[i]};
           }
           const [u,v,k,turn]=spot(i,name);
           if(inside)bagItem(at(bagArt,u,v,k,turn),name,true,i);
@@ -28478,6 +28499,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if(slot===2&&!reduce)sv("animateTransform",{attributeName:"transform",type:"rotate",additive:"sum",values:"-7 0 -23;7 0 -23;-7 0 -23",dur:"2.8s",repeatCount:"indefinite"},badge);
         }
         bagSelect[i].setAttribute("aria-pressed",String(i===bagWho));
+        // Draw last so packed items and badges can never cover the slider.
+        f.appendChild(zipEls[i].pull);
         paintZip(i);
         zipHits[i].setAttribute("aria-label",(zipped[i]?"Unzip ":"Zip up ")+peopleNames[i]+"’s bag");
         if(zipped[i]&&zipT[i]===1){
@@ -28508,6 +28531,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       });
     }
     const bagActions=el("div",actions.style.cssText);
+    bagActions.style.minHeight="49px";
     const zipButton=action(bagActions,"Zip up bags 🤐",()=>{
       const close_=!(zipped[0]&&zipped[1]);
       setZip(0,close_);setZip(1,close_);
@@ -28519,24 +28543,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       for(const layer of breakfastLayers)layer.style.display="none";
       bagView.style.display="";
       sub.textContent=home+" · packing for school";
-      noteBtn.style.display="none";
+      packingNav(true);
       bagBtn.textContent="Breakfast";bagBtn.setAttribute("aria-expanded","true");
-      caption.replaceChildren(narr,bagActions);
+      caption.replaceChildren(bagActions);
       drawBags();
       narr.textContent="★ marks what’s needed. Drag the zipper around the opening.";
     }
     function exitBags(){
       cancelDrag();
+      for(let i=0;i<2;i++){zipRun[i]++;zipT[i]=+zipped[i];}
       packing=bagging=false;
       bagView.style.display="none";
       for(const layer of breakfastLayers)layer.style.display="";
-      noteBtn.style.display="";
+      packingNav(false);
       sub.textContent=home+" · "+(school?"before school":"slow morning");
       bagBtn.textContent="🎒 School bags";bagBtn.setAttribute("aria-expanded","false");
       caption.replaceChildren(narr,actions);
       narr.textContent=savedCaption;
     }
-    action(bagActions,"Done packing",()=>{saveBags();exitBags();narr.textContent=[0,1].map(i=>peopleNames[i]+(missing(i).length?" is missing "+missing(i).join(", "):" has everything")).join(". ")+".";},true);
+    action(bagActions,"Done packing",()=>{saveBags();exitBags();},true);
     action(bagActions,"Empty this bag",()=>{bagState[bagWho]=[];surprises[bagWho]=null;store(giftKey,{date,pair:surprises});reopen(bagWho);saveBags();drawBags();});
     bagView.style.display="none";
 
@@ -28551,18 +28576,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       hit.addEventListener("focus",()=>{hit.style.outline=hit.matches(":focus-visible")?"":"none";});
       if(["juice","coffee",spread()].includes(key))serveDrag(hit,key);
     }
-    const clothHit=hotspot(controls,304,205,56,59,"Wipe Will’s cheek",wipe);
+    const clothHit=hotspot(controls,158,314,44,55,"Wipe Will’s cheek",wipe);
     movable(clothHit,()=>{
       const cloth=G(floating);napkin(cloth);
       let touched=false;
       return {move([x,y]){cloth.setAttribute("transform","translate("+x+" "+y+") rotate(-12)");if(Math.hypot(x-100,y-196)<25)touched=true;},
         get touched(){return touched;},reset(){cloth.remove();}};
     },(p,o)=>{if(o.touched||Math.hypot(p[0]-100,p[1]-196)<26)wipe();else narr.textContent="Sweep the napkin across Will’s cheek.";});
-    const fm=hotspot(controls,0,193,60,67,"Tune the weather radio",broadcast);
-    movable(fm,()=>{const dial=at(floating,30,227);E(dial,0,0,18,18,ink);L(dial,"M0 -14V-5",paper,3);
-      return {move([x,y]){dial.setAttribute("transform","translate(30 227) rotate("+(Math.atan2(y-227,x-30)*180/Math.PI+90)+")");},reset(){dial.remove();}};
+    const fm=hotspot(controls,155,257,50,53,"Tune the weather radio",broadcast);
+    movable(fm,()=>{const dial=at(floating,180,284);E(dial,0,0,18,18,ink);L(dial,"M0 -14V-5",paper,3);
+      return {move([x,y]){dial.setAttribute("transform","translate(180 284) rotate("+(Math.atan2(y-284,x-180)*180/Math.PI+90)+")");},reset(){dial.remove();}};
     },broadcast);
-    if(ctx.preview)pill("Next menu","Preview another breakfast",()=>{
+    if(ctx.preview)nextMenu=pill("Next menu","Preview another breakfast",()=>{
+      if(finished||packing||leaving)return;
       ctx.preview.menu=((ctx.preview.menu??today)+1)%menus.length;
       finished=true;close();ctx.preview.breakfast(by);
     });
@@ -28638,7 +28664,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         else E(art,x,y,2,2,"#fff");
       }
       if(!weather.wet)for(const i of [0,1])if(has("bike"+i)){
-        gear(at(art,i?282:78,292,1.15),"bike",i);
+        gear(at(art,i?285:75,292,1.02),"bike",i);
       }
       const doors=[];
       for(let i=0;i<2;i++){
@@ -28663,7 +28689,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         movable(hnd,()=>({move(p,dx,dy){update?.(p,dx,dy);},reset(){if(drag===null)update?.([x,y],0,0);}}),
           p=>{if(test(p,p[0]-x,p[1]-y))complete();else{dress();narr.textContent=advice;}});
       }
-      const joined=has("hands");
+      const joined=has("hands"),turnAway=[];
       const wrists=[];
       for(let i=0;i<2;i++){
         const [x,y]=positions[i],d=i?-1:1,wear=has("coat"+i),bag=has("bag"+i),c=wear?jacket[i]:i?"url(#bs-knit)":"url(#bs-plaid)",dark=trim[i];
@@ -28676,9 +28702,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           R(leg,-18,-h,36,h+2,denim,7);L(leg,"M"+side*14+" "+(-h+13)+"v"+(h-20),"#9bb2bb77",1.5);
           R(leg,-19,-13,38,10,"#8294a8",2);
           R(leg,-19,1,38,16,"#f7ddbc",7);R(leg,-18,-5,36,17,i?"#352d37":"#993e33",7);
-          L(leg,"M-9 -3h18M-9 2h18",paper,2);
+          const laces=G(leg);L(laces,"M-9 -3h18M-9 2h18",paper,2);
+          turnAway.push(()=>{laces.replaceChildren();L(leg,"M-10 5h20",paper,2);});
           const k="tie"+side;
-          if(i||has(k))L(leg,"M0 0C-22 -13 -14 11 0 0C19 -14 18 10 0 0M-6 8L0 0L6 8",paper,2.4);
+          if(i||has(k))L(laces,"M0 0C-22 -13 -14 11 0 0C19 -14 18 10 0 0M-6 8L0 0L6 8",paper,2.4);
           else{
             const lace=L(leg,"M0 0q"+side*22+" 3 "+side*25+" 18",paper,2.7);
             task(k,x+side*25,369,46,51,"Tie Will’s "+(side<0?"left":"right")+" shoe","Pull each loose lace across Will’s shoe.",(_,dx,dy)=>Math.abs(dx)>15||dy< -14,
@@ -28744,6 +28771,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if(has("scarf"+i)){L(body,"M-21 1Q0 21 21 1M12 9L9 39",berry,14);L(body,"M4 28h12M3 34h12","#f2ac58",3);}
         (i?headB:headA)(at(body,0,0,1.61),{head:[0,0,d*2],look:d,eyes:"open",mood:joined?"grin":"smile",blush:joined});
   
+        // Switch to the kitchen's rear view at the doorway. Keep the two
+        // inside arms and shared handhold in the same coordinate system.
+        turnAway.push(()=>{
+          body.replaceChildren();
+          R(body,-37,78,74,30,i?"#3c475f":"#55728b",9);
+          R(body,-43,-4,86,i?105:100,c,12);
+          R(body,-43,86+i*5,86,11,dark,4);
+          if(has("scarf"+i))L(body,"M-21 -1Q0 10 21 -1",berry,14);
+          const pack=at(body,0,9);
+          L(pack,"M-13 6Q0 -13 13 6",bagDarks[i],5);
+          R(pack,-38,3,76,82,bagDarks[i],19);R(pack,-35,4,70,78,bagColors[i],18);
+          L(pack,"M-29 34Q-29 9 0 9T29 34",bagDarks[i],2);
+          L(pack,"M-29 34Q-29 9 0 9T29 34",paper,1.3).setAttribute("stroke-dasharray","2 2");
+          R(pack,-30,45,60,32,bagDarks[i],9);
+          R(pack,-28,47,56,28,bagColors[i],8);L(pack,"M-24 50H24",paper,2);
+          R(pack,-18,55,36,15,paper,4);T(pack,0,66,names[i],11,ink);
+          for(const t of style[i]){
+            const slot=Math.floor(trims.indexOf(t)/2);
+            token(sv,at(pack,[-14,10,26][slot],[32,33,57][slot],.4,-5),t);
+          }
+          R(body,-10,-22,20,24,"#d8a580",5);
+          L(body,"M-18 -4Q0 3 18 -4",has("scarf"+i)?berry:dark,9);
+          (i?headBackB:headBackA)(at(body,0,6,i?1.86:1.75),{head:[0,0,d*2],turn:0});
+        });
         if(!i&&!has("hair")){
           const tuft=at(body,-7,-75);
           P(tuft,"M-8 7Q-12 -9 -25 -15Q-7 -16 0 -4Q-4 -21 9 -23Q3 -9 11 7Z","#41281f");
@@ -28803,19 +28854,32 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function walk(){
         walking=true;cancelDrag();hits.replaceChildren();rack.replaceChildren();
         narr.textContent="One last squeeze and they’re out the door together.";
+        go.disabled=true;
         const start=performance.now();
+        let facingOut=false;
         function frame(now){
           if(finished)return;
-          const t=reduce?1:Math.min(1,(now-start)/2250),step=Math.max(0,(t-.22)/.78);
-          doors.forEach((g,i)=>{const a=i?322:38;g.setAttribute("transform","translate("+a+" 0) scale("+Math.max(.03,1-t*3)+" 1) translate("+(-a)+" 0)");});
-          const cycle=Math.sin(step*Math.PI*4),k=1+step*.18;
-          pairG.setAttribute("transform","translate(180 "+(step*72-Math.abs(cycle)*4)+") scale("+k+") translate(-180 0)");
+          const t=reduce?1:Math.min(1,(now-start)/2800);
+          // Open the door, cut to the rear pose, then follow the path toward
+          // its vanishing point. Shoes cross the threshold at y=333.
+          const open=Math.min(1,t/.27),step=Math.max(0,(t-.23)/.77);
+          doors.forEach((g,i)=>{
+            const a=i?322:38;
+            g.setAttribute("transform","translate("+a+" 0) scale("+Math.max(.018,Math.cos(open*Math.PI/2))+" 1) translate("+(-a)+" 0)");
+          });
+          if(!facingOut&&t>=.13){
+            turnAway.forEach(fn=>fn());
+            facingOut=true;
+          }
+          const cycle=Math.sin(step*Math.PI*6),k=1/(1+step*1.52);
+          const floor=215+(381-215)*k;
+          pairG.setAttribute("transform","translate(180 "+(floor-Math.abs(cycle)*3*k)+") scale("+k+") translate(-180 -381)");
           legs.forEach(({leg,side,i})=>{
             const f=cycle*side*(i?-1:1);
-            leg.setAttribute("transform","translate("+(-f*3)+" "+(-Math.max(0,f)*11)+") rotate("+(f*4)+" 0 -85)");
+            leg.setAttribute("transform","translate("+(-f*2)+" "+(-Math.max(0,f)*11)+") rotate("+(f*3)+" 0 -85)");
           });
           if(t<1)requestAnimationFrame(frame);
-          else sh.later(()=>{outTheDoor=true;finish(rideAfter&&!weather.wet);},300);
+          else sh.later(()=>{outTheDoor=true;finish(rideAfter&&!weather.wet);},400);
         }
         requestAnimationFrame(frame);
       }
