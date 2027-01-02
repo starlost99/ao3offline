@@ -27282,27 +27282,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     function openSchoolBags(){
       if(finished||packing)return;
       const shade=el("div","position:absolute;inset:0;z-index:70;display:flex;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;background:#130b20d9;padding:12px 10px 24px;");
-      const card=el("section","margin:auto;width:min(100%,430px);max-height:100%;overflow-y:auto;box-sizing:border-box;padding:17px 14px;background:#fff2d6;color:#392737;border:2px solid #d5a56c;border-radius:18px;box-shadow:0 12px 32px #0008;font:14px/1.35 system-ui,sans-serif;");
-      card.setAttribute("role","dialog");card.setAttribute("aria-modal","true");card.setAttribute("aria-label","Pack Will and Mike's school bags");shade.appendChild(card);sh.back.appendChild(shade);
-      sh.box.inert=true;
-      let who=0;
-      const heading=el("div","text-align:center;font:bold 21px Georgia,serif;margin:0 0 5px;","🎒 Pack for school");card.appendChild(heading);
-      const intro=el("div","text-align:center;color:#795553;margin-bottom:12px;","Choose what goes into each bag. You can pack different things for Will and Mike.");card.appendChild(intro);
-      const people=el("div","display:flex;gap:8px;margin-bottom:12px;");card.appendChild(people);
+      const card=el("section","margin:auto;width:min(100%,440px);max-height:100%;overflow-y:auto;box-sizing:border-box;padding:14px 12px 13px;background:linear-gradient(145deg,#a85c37,#743b2b 62%,#54291f);color:#fff2d6;border:2px solid #e4b77c;border-radius:17px;box-shadow:0 12px 32px #0009;font:14px/1.35 system-ui,sans-serif;");
+      card.setAttribute("role","dialog");card.setAttribute("aria-modal","true");card.setAttribute("aria-label","Pack Will and Mike's school bags");shade.appendChild(card);sh.back.appendChild(shade);sh.box.inert=true;
+      let who=0,category=0;
+      const groups=[ ["Books",["Math textbook","English book","Science book","History book","Library book"]], ["Supplies",["Notebooks","Pencil case","Homework folder","Sketchbook"]], ["Extras",["Walkie-talkie","Spare sweater"]], ["Lunch & drink",["Lunchbox","Water bottle"]] ];
+      const heading=el("div","text-align:center;font:bold 22px Georgia,serif;margin:1px 0 3px;color:#fff0d0;","🎒 School bags");card.appendChild(heading);
+      const intro=el("div","text-align:center;color:#f5d9b8;font:italic 13px Georgia,serif;margin-bottom:10px;","Choose what each of them takes to school.");card.appendChild(intro);
+      const bags=el("div","display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px;");card.appendChild(bags);
+      const bagButtons=["Will","Mike"].map((n,i)=>{const b=el("button","min-height:84px;border:1px solid #f1c78f;border-radius:13px;background:#fff0d2;color:#493047;padding:7px 5px;font:600 13px system-ui;cursor:pointer;touch-action:manipulation;",(i===0?"🎒":"🎒")+"\n"+n+"’s bag");b.type="button";b.style.whiteSpace="pre-line";b.onclick=()=>{who=i;render();};bags.appendChild(b);return b;});
+      const tabs=el("div","display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:9px;");card.appendChild(tabs);
       const list=el("div","display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;");card.appendChild(list);
-      const count=el("div","text-align:center;color:#795553;font-size:12px;margin:12px 0;");card.appendChild(count);
-      const commands=el("div","display:flex;gap:8px;");card.appendChild(commands);
-      const makeButton=(parent,label,fn,primary=false)=>{const b=el("button","min-height:42px;flex:1;padding:8px 10px;border:1px solid #d7b78e;border-radius:12px;background:"+(primary?"#963c50":"#fff9e8")+";color:"+(primary?"#fff4df":"#493349")+";font:600 13px system-ui;cursor:pointer;touch-action:manipulation;",label);b.type="button";b.onclick=fn;parent.appendChild(b);return b;};
-      const personButtons=["Will","Mike"].map((n,i)=>makeButton(people,n+"’s bag",()=>{who=i;render();}));
+      const count=el("div","text-align:center;color:#ffe4bd;font-size:12px;margin:10px 0 9px;");card.appendChild(count);
+      const commands=el("div","display:flex;gap:7px;");card.appendChild(commands);
+      const makeButton=(parent,label,fn,primary=false)=>{const b=el("button","min-height:42px;flex:1;padding:8px 7px;border:1px solid #dcb987;border-radius:12px;background:"+(primary?"#f8d58e":"#fff2d8")+";color:"+(primary?"#392638":"#493349")+";font:650 12px system-ui;cursor:pointer;touch-action:manipulation;",label);b.type="button";b.onclick=fn;parent.appendChild(b);return b;};
+      const tabButtons=groups.map((g,i)=>makeButton(tabs,g[0],()=>{category=i;render();}));
       function render(){
-        personButtons.forEach((b,i)=>{b.style.background=i===who?"#24716c":"#fff9e8";b.style.color=i===who?"#fff4df":"#493349";b.setAttribute("aria-pressed",String(i===who));});
+        bagButtons.forEach((b,i)=>{b.style.background=i===who?"#f8d58e":"#fff0d2";b.style.border=i===who?"2px solid #fff0c4":"1px solid #f1c78f";b.setAttribute("aria-pressed",String(i===who));});
+        tabButtons.forEach((b,i)=>{b.style.background=i===category?"#24716c":"#fff0d2";b.style.color=i===category?"#fff4df":"#493349";b.setAttribute("aria-pressed",String(i===category));});
         list.replaceChildren();
-        bagChoices.forEach(item=>{const on=bagState[who].includes(item);const b=makeButton(list,(on?"✓  ":"＋  ")+item,()=>{const at=bagState[who].indexOf(item);if(at>=0)bagState[who].splice(at,1);else bagState[who].push(item);render();});b.style.textAlign="left";b.style.background=on?"#f4d9a8":"#fffaf0";b.style.borderColor=on?"#b77a48":"#e2d0b6";b.setAttribute("aria-pressed",String(on));});
-        count.textContent=bagState[who].length+" items in "+["Will’s","Mike’s"][who]+" bag";
+        groups[category][1].forEach(item=>{const on=bagState[who].includes(item);const b=makeButton(list,(on?"✓  ":"＋  ")+item,()=>{const at=bagState[who].indexOf(item);if(at>=0)bagState[who].splice(at,1);else bagState[who].push(item);render();});b.style.textAlign="left";b.style.background=on?"#f6d69d":"#fff2d8";b.style.borderColor=on?"#fff0bc":"#d8b98f";b.setAttribute("aria-pressed",String(on));});
+        count.textContent=bagState[who].length+" items packed in "+["Will’s","Mike’s"][who]+" bag";
       }
       const close=()=>{window.removeEventListener("keydown",key,true);shade.remove();sh.box.inert=false;sh.back.removeEventListener("ao3-hk-closed",close);};
       const key=e=>{if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();close();}};
-      makeButton(commands,"Clear this bag",()=>{bagState[who]=[];render();});
+      makeButton(commands,"Empty this bag",()=>{bagState[who]=[];render();});
       makeButton(commands,"Done packing",()=>{try{ctx.storage.setItem(bagKey,JSON.stringify({date,bags:bagState}));}catch{}close();narr.textContent="Both school bags are packed: Will has "+bagState[0].length+" things, and Mike has "+bagState[1].length+".";},true);
       sh.back.addEventListener("ao3-hk-closed",close);window.addEventListener("keydown",key,true);render();
     }
