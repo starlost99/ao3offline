@@ -91,11 +91,33 @@ window.__ao3AppSrc = (document.currentScript && document.currentScript.src) || "
     "ao3_mood_quiz_results_v1", "ao3_cycle_day_titles_v1", "ao3_cycle_shift_v1",
     "ao3_cycle_letters_v1", "ao3_tracker_bg_checked"
   ]);
-  const wanted = k => typeof k === "string" && k.indexOf("ao3_") === 0 && !COVERED.has(k);
+  const POSES = "hawkins.pose-studio.v1";
+  const wanted = k => typeof k === "string" && (/^ao3[_-]/.test(k) || k === POSES) && !/^ao3(-ks-|_keepsakes_sync)/.test(k) && !COVERED.has(k);
   const parse = s => { try { return JSON.parse(s); } catch (e) { return undefined; } };
   const idOf = x => (x && typeof x === "object")
     ? (x.id != null ? x.id : x.key != null ? x.key : x.workId != null ? x.workId : x.date != null ? x.date : JSON.stringify(x))
     : String(x);
+  // Collections nested inside one saved value: keep what either side collected.
+  // out = the ordinary merge result, a and b = the two sides (all parsed).
+  window.__ao3Combine = (k, out, a, b) => {
+    const union = (x, y) => [...new Set([...(x || []), ...(y || [])])];
+    const max = (x, y) => Math.max(Number(x) || 0, Number(y) || 0);
+    try {
+      if (k === "ao3-castle-keepsakes") {
+        const ids = v => Array.isArray(v) ? v : v.ids;
+        return { ids: union(ids(a), ids(b)), dates: { ...b.dates, ...a.dates }, stars: union(a.stars, b.stars) };
+      }
+      if (k === "ao3-family-video-card-1")
+        return { ...out, best: max(a.best, b.best), stamps: Array.from({ length: max(a.stamps.length, b.stamps.length) }, (_, i) => a.stamps[i] | b.stamps[i]) };
+      if (k.startsWith("ao3-palace-best-") || k === "ao3-lake-best") return max(a, b);
+      if (k === "ao3-hawk-score") return { won: max(a.won, b.won), played: max(a.played, b.played) };
+      if (k === POSES) {
+        const items = new Map([...b.items, ...a.items, ...out.items].map(x => [x.id, x]));
+        return { ...out, items: [...items.values()] };
+      }
+    } catch (e) { console.warn("[AO3] combine", k, e); }
+    return out;
+  };
   window.__ao3Bundle.register("extras", {
     label: "Other saved data",
     collect() {
@@ -114,6 +136,11 @@ window.__ao3AppSrc = (document.currentScript && document.currentScript.src) || "
         const inRaw = p.extraKeys[k], cur = localStorage.getItem(k);
         if (cur === null) { localStorage.setItem(k, inRaw); added++; return; }
         const a = parse(cur), b = parse(inRaw);
+        const both = a && b ? window.__ao3Combine(k, a, a, b) : a;
+        if (both !== a) {
+          if (JSON.stringify(both) !== cur) { localStorage.setItem(k, JSON.stringify(both)); merged++; }
+          return;
+        }
         if (Array.isArray(a) && Array.isArray(b)) {
           const seen = new Set(a.map(idOf)), out = a.slice(); let n = 0;
           b.forEach(x => { const id = idOf(x); if (!seen.has(id)) { seen.add(id); out.push(x); n++; } });
@@ -721,10 +748,10 @@ window.__ao3AppSrc = (document.currentScript && document.currentScript.src) || "
   const ITEMS_K = "ao3sync_items";      // local only: per-key item fingerprints + pending edit times
   const TIMES_ROW = "ao3sync_times";    // one extra cloud row: when each item was last edited or deleted
   const KEEP_MS = 60 * 86400000;        // edit/delete times are remembered for 60 days
-  const SKIP = new Set(["ao3_tracker_bg_checked", "ao3-gg-prefs"]);   // gg-prefs: this device only (its shared half is ao3_gg_sync_v1)
+  const SKIP = new Set(["ao3_tracker_bg_checked", "ao3-gg-prefs", "ao3-ks-meta", "ao3-ks-backup", "ao3_keepsakes_sync_v1"]);   // gg-prefs: this device only (its shared half is ao3_gg_sync_v1)
   const ATOMIC = /_today|restock/;      // small "record" keys that must always travel as one piece
   const DEVICE = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "device";
-  const eligible = k => typeof k === "string" && /^ao3[_-]/.test(k) && !SKIP.has(k);
+  const eligible = k => typeof k === "string" && (/^ao3[_-]/.test(k) || k === "hawkins.pose-studio.v1") && !SKIP.has(k);
   const ls = window.localStorage;
   const rawSet = Storage.prototype.setItem;
   const jget = (k, d) => { try { const v = JSON.parse(ls.getItem(k)); return v == null ? d : v; } catch { return d; } };
@@ -845,6 +872,13 @@ window.__ao3AppSrc = (document.currentScript && document.currentScript.src) || "
     if (this === ls && eligible(k) && !same) { markDirty(k); saveMeta(); schedule(4000); clearTimeout(stampTimer); stampTimer = setTimeout(flushStamps, 1500); }
   };
 
+  // The sync has no "key deleted" message, so a removed keepsake setting is saved as empty instead.
+  const rawRemove = Storage.prototype.removeItem;
+  Storage.prototype.removeItem = function (k) {
+    if (this === ls && /^ao3-/.test(k) && eligible(k)) { if (ls.getItem(k) !== null) ls.setItem(k, ""); return; }
+    rawRemove.call(this, k);
+  };
+
   // ---- sign-in ----
   async function authCall(path, body) {
     const r = await fetch(SB_URL + "/auth/v1/" + path, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -933,6 +967,7 @@ window.__ao3AppSrc = (document.currentScript && document.currentScript.src) || "
             const localVal = enc(ls.getItem(k));
             const out = mergeValues(localVal, r.value, { atomic, base: S.base ? own(S.base) : null, lt: own(S.t), rt: own(times[k]),
               lKey: m.lw || 0, rKey: Date.parse(r.updated_at) || 0 });
+            if (window.__ao3Combine) out.value = window.__ao3Combine(k, out.value, localVal, r.value);
             rawSet.call(ls, k, dec(out.value));
             // our own pending edit times only stay if our side won that item
             if (S.t) {

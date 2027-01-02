@@ -7822,7 +7822,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     const PKEY = "ao3-gg-prefs", SKEY = "ao3_gg_sync_v1";
     // wisps (found, spent, carried, keeper count) and everything about Bram (hats, lanterns, flowers,
     // story) go in SKEY, which the cloud sync picks up because it starts with ao3_. Time of day, weather etc. stay on this device.
-    const SYNCED = ["wm", "wi", "wg", "wc", "wf", "keeper", "bt", "hw"];
+    const SYNCED = ["wm", "wi", "wg", "wc", "wf", "keeper", "bt", "hw", "wishes"];
     let prefs = {};
     try { prefs = JSON.parse(localStorage.getItem(PKEY) || "{}") || {}; } catch { prefs = {}; }
     try { const sp = JSON.parse(localStorage.getItem(SKEY) || "null"); if (sp && typeof sp === "object") SYNCED.forEach(k => { if (k in sp) prefs[k] = sp[k]; }); } catch {}
