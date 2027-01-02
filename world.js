@@ -29028,7 +29028,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const [x,y]=positions[i],d=i?-1:1,wear=has("coat"+i),bag=has("bag"+i),c=wear?jacket[i]:i?"url(#bs-knit)":"url(#bs-plaid)",dark=trim[i];
         const person=at(pairG,x,y),body=G(person);
         E(person,0,195+i*11,46,7,ink,.24);
-        if(bag){R(body,-53,-3,106,99,bagDarks[i],22);R(body,-50,0,100,95,bagColors[i],20);}
+        if(bag){
+          // The shoulder loops turn behind the coat and join the top of the pack.
+          R(body,-47,0,94,86,bagDarks[i],19);R(body,-45,3,90,81,bagColors[i],17);
+          for(const side of [-1,1]){
+            const anchor=G(body,`scale(${side} 1)`);
+            L(anchor,"M19 11Q16 -10 24 -12",bagDarks[i],12);
+          }
+        }
         for(const side of [-1,1]){
           const foot=at(person,side*20,365-y),leg=G(foot);legs.push({leg,side,i});
           const h=365-y-82,denim=i?"#3c475f":"#55728b";
@@ -29077,28 +29084,45 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           }
           bend(inner&&joined?1:0);if(inner)wrists.push(bend);
           if(bag){
-            const k="strap"+i+side,slack=has(k)?0:16;
-            // Lower run, behind the arm: from the chest curve out around the waist to the pack.
-            const lower="M"+side*30+" 62Q"+side*33+" 82 "+side*47+" 92";
-            L(body,lower,bagDarks[i],12);
-            L(body,lower,bagColors[i],8.5);
-            // Upper run, over the shoulder and sleeve: from behind the collar, across the
-            // shoulder slope, and down the chest to meet the lower run.
-            const strap=at(armsG,x,y);
-            const upper="M"+side*25+" -12Q"+side*34+" -9 "+side*32+" 4Q"+side*31+" 24 "+side*29+" 44Q"+side*28+" 56 "+side*30+" 66";
-            L(strap,upper,bagDarks[i],12);
-            L(strap,upper,bagColors[i],8.5);
-            L(strap,upper,paper,2.2).setAttribute("opacity",".22");
+            // Padded shoulder piece, brass adjuster and narrower webbing.
+            // Keep the side return behind the sleeve, even when hands meet.
+            const k="strap"+i+side,offset=i?3:0,top=wear?0:3;
+            const face=bagColors[i],edge=bagDarks[i],light=i?"#8ec1f0":"#ffdf78";
+            const lower=G(body,`scale(${side} 1) translate(${offset} 0)`);
+            const strap=G(armsG,`translate(${x} ${y}) scale(${side} 1) translate(${offset} 0)`);
             turnAway.push(()=>strap.remove());
-            const buckle=at(strap,side*29,30+slack);
-            R(buckle,-8,-5,16,12,ink,3);R(buckle,-5,-2,10,5,"#ffd588",1);
-            task(k,x+side*29,y+42,41,49,"Tighten "+names[i]+(side<0?"’s left":"’s right")+" strap","Slide the four gold buckles up toward their shoulders.",(_,dx,dy)=>dy< -12,
-              (_,dx,dy)=>buckle.setAttribute("transform","translate("+side*29+" "+Math.max(30,46+dy)+")"),4);
+            const under=L(lower,"",edge,8),web=L(lower,"",face,5);
+            // Turn into the side panel above the pocket, behind the upper arm.
+            for(const line of [under,web])line.setAttribute("stroke-linecap","butt");
+            const shadow=P(strap,"","#201527");shadow.setAttribute("opacity",".24");
+            shadow.setAttribute("transform","translate(.8 1.5)");
+            const pad=P(strap,"",face);pad.setAttribute("stroke",edge);pad.setAttribute("stroke-width",1.6);
+            const seam=L(strap,"",light,1.15);seam.setAttribute("opacity",".8");
+            const buckle=G(strap);
+            R(buckle,-7.7,-5.7,15.4,11.4,ink,2.7);
+            R(buckle,-5.6,-3.3,11.2,6.6,edge,1.3);
+            R(buckle,-5.8,-2,11.6,4,"#ffd588",1.1);
+            L(buckle,"M-4 -1H4",paper,.8);
+            function adjust(dy){
+              const t=has(k)?1:Math.max(0,Math.min(1,-dy/16));
+              const bx=26-2*t,by=40-14*t;
+              const outline=`M15 ${-10+top} Q20 ${-19+top} 29 ${-14+top}
+                C36 -10 31 4 30 13 Q29 20 ${bx+5} ${by-3}
+                L${bx-5} ${by-3} Q18 18 20 6 Q23 -9 15 ${-10+top}Z`;
+              for(const p of [pad,shadow])p.setAttribute("d",outline);
+              seam.setAttribute("d",`M20 ${-11+top} Q26 ${-14+top} 27 -9 C28 -4 21 5 23 15 L${bx-2} ${by-8}`);
+              const back=`M${bx} ${by} C${bx+1} ${by+12} 34 ${56-4*t} ${46-offset} ${60-3*t}`;
+              for(const p of [under,web])p.setAttribute("d",back);
+              buckle.setAttribute("transform",`translate(${bx} ${by}) rotate(-6)`);
+            }
+            adjust(0);
+            task(k,x+side*(26+offset),y+38,40,34,"Tighten "+names[i]+(side<0?"’s left":"’s right")+" strap","Slide the four gold buckles up toward their shoulders.",(_,dx,dy)=>dy< -12,
+              (_,dx,dy)=>adjust(dy),4);
           }
         }
         if(bag)style[i].forEach(t=>{
           const slot=Math.floor(trims.indexOf(t)/2);
-          const trimG=at(armsG,x+(slot===0?-30:30),y+(slot===2?60:16),.33);
+          const trimG=at(armsG,x+(slot===0?-1:1)*((slot===2?31:25)+(i?3:0)),y+(slot===2?59:15),.29);
           token(sv,trimG,t);turnAway.push(()=>trimG.remove());
         });
         if(wear&&!has("scarf"+i)){
@@ -29138,6 +29162,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           // Neck first, then the scarf wrapped over it, then the pack over the scarf's lower edge.
           R(body,-10,-22,20,24,"#d8a580",5);
           if(has("scarf"+i))scarfArt(at(body,0,i?-2:0),i,"back");
+          for(const side of [-1,1]){
+            const loop=G(body,`scale(${side} 1)`);
+            const bridge=P(loop,"M14 19Q20 4 20 -4Q20 -10 15 -11Q27 -22 31 -11Q33 -6 26 19Z",bagColors[i]);
+            bridge.setAttribute("stroke",bagDarks[i]);bridge.setAttribute("stroke-width",1.6);
+            L(loop,"M21 -11Q30 -15 24 6L22 14",paper,1.3).setAttribute("opacity",".45");
+            L(loop,"M31 77Q43 69 44 59",bagDarks[i],7).setAttribute("stroke-linecap","butt");
+          }
           const pack=at(body,0,9);
           L(pack,"M-13 6Q0 -13 13 6",bagDarks[i],5);
           R(pack,-38,3,76,82,bagDarks[i],19);R(pack,-35,4,70,78,bagColors[i],18);
@@ -29209,7 +29240,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if(!pocket.checked[i]){
           hints.push([3,"Pat "+name+"’s coat pockets — just in case."]);
           for(const side of [-1,1]){
-            hotspot(hits,x+side*25-23,y+40,46,44,"Check "+name+"’s coat pocket",()=>{
+            hotspot(hits,x+side*25-23,y+(has("bag"+i)?55:40),46,has("bag"+i)?34:44,"Check "+name+"’s coat pocket",()=>{
               pocket.checked[i]=true;
               dress();sparkle(x+side*25,y+62,7,26);
               narr.textContent=finder
