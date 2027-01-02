@@ -47481,6 +47481,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         check(q&&vector(q.wrist)&&vector(q.ankle),"limb targets");
         for(const k of ["shoulder","hip","elbow","knee"])if(k in q)check(vector(q[k]),k);
         for(const k of ["hand","foot","curl","layer"])if(k in q)check(finite(q[k]),k);
+        if("elbowEase" in q)check(finite(q.elbowEase)&&q.elbowEase>=0&&q.elbowEase<=1,"elbow ease");
         if("projection" in q)check(vector(q.projection)&&q.projection[0]>=0&&q.projection[0]<=1&&q.projection[1]>=0,"elbow projection");
         if("shoeScale" in q)check(finite(q.shoeScale)&&q.shoeScale>0,"shoe width");
         if("mirror" in q)check([-1,1].includes(q.mirror),"hand mirror");
@@ -47531,13 +47532,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     return {mid:add(start,add(mul(axis,along),mul(normal,bend*h))),end:add(start,mul(axis,d)),error:Math.abs(d-r)};
   }
-  // Project a 3D bend onto the page. The visible lengths may shorten but never exceed the bones.
-  function project(arm,start,[u,f],[fraction,bow],bend){
+  // Authored elbow drags get a small illustration allowance at full extension.
+  // Never change measured lengths, wrist reach, shoulders or contact constraints.
+  function project(arm,start,[u,f],[fraction,bow],bend,ease=0){
     const v=sub(arm.end,start),r=length(v);
     if(r<1e-6)return;
-    const axis=mul(v,1/r),maxHeight=Math.abs((arm.mid[0]-start[0])*axis[1]-(arm.mid[1]-start[1])*axis[0]);
+    const axis=mul(v,1/r);
+    const allowance=1+.14*ease;
+    u*=allowance;f*=allowance;
+    // The highest feasible elbow is at the intersection of the two reach
+    // circles or at the shorter link's vertical tangent for folded arms.
+    const center=clamp((r*r+u*u-f*f)/(2*r),0,r);
+    const maxHeight=Math.sqrt(Math.max(0,Math.min(u*u-center*center,f*f-(r-center)**2)));
     const h=Math.min(bow,maxHeight),lo=r-Math.sqrt(Math.max(0,f*f-h*h)),hi=Math.sqrt(Math.max(0,u*u-h*h));
     const x=clamp(r*fraction,Math.max(0,lo),Math.min(r,hi));
+    arm.elbowLimited=!!ease&&(bow-h>.02||Math.abs(r*fraction-x)>.02);
     arm.mid=add(start,add(mul(axis,x),mul([-axis[1],axis[0]],bend*h)));
   }
   function bodyOf(a){
@@ -47600,7 +47609,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const target=pin?lerp(q.wrist,local(root,add(pin.link.point,pin.offset)),w):q.wrist;
         const bend=q.armBend??m[side].bend;
         const arm=chain(shoulder,target,m.arm,bend,q.elbow,m.armLimits);
-        if(q.projection)project(arm,shoulder,m.arm,q.projection,bend);
+        if(q.projection)project(arm,shoulder,m.arm,q.projection,bend,q.elbowEase);
         const leg=chain(hip,q.ankle,m.leg,q.legBend??-sign,q.knee,m.legLimits);
         if(pin)pin.link.errors.push(length(sub(world(root,arm.end),add(pin.link.point,pin.offset))));
         const fore=angle(sub(arm.end,arm.mid));
@@ -47609,7 +47618,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const hand=w===1?grip:free+w*signed(grip-free);
         const curl=clamp(mix(q.curl||0,pin?.link.curl||0,w),0,1);
         limbs[side]={shoulder,elbow:arm.mid,wrist:arm.end,hip,knee:leg.mid,ankle:leg.end,
-          hand,curl,error:arm.error,attachment:m[side].wrist,foot:clamp(q.foot||0,-40,40),layer:q.layer??30,sign,weight:w};
+          hand,curl,error:arm.error,elbowLimited:!!arm.elbowLimited,attachment:m[side].wrist,foot:clamp(q.foot||0,-40,40),layer:q.layer??30,sign,weight:w};
         for(const key of ["shoulder","elbow","wrist","hip","knee","ankle"])joints[side+"."+key]=limbs[side][key];
         joints[side+".hand"]=add(arm.end,rotate(add([m.palm,0],m[side].wrist),hand));
         joints[side+".foot"]=add(leg.end,rotate([sign*9,10],limbs[side].foot));
@@ -47630,7 +47639,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const mid=add(start,rotate([u,0],degrees));
     const end=add(mid,rotate([f,0],degrees+bend*clamp(Math.abs(flex),...limits)));
     const copy=parse(serialize(doc)), q=copy.actors.find(actor=>actor.id===id).pose[side];
-    if(arm)delete q.projection;
+    if(arm){delete q.projection;delete q.elbowEase;}
     q[arm?"elbow":"knee"]=mid;
     q[arm?"wrist":"ankle"]=end;
     q[kind+"Bend"]=-bend;
@@ -47739,19 +47748,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const move=([x,y])=>"translate("+x+" "+y+")";
     const defs=sv("defs",{},stage);
     const nodes=[];
-    let reorder=false;
+    let reorder=false,overProp=Infinity;
     function layer(n,attrs){
       const g=group(stage,attrs);
       nodes.push(g);
       order(g,n);
       return g;
     }
-    function order(g,n){
-      if(g.depth!==n){g.depth=n;reorder=true;}
+    // Keep an entire arm on one side of a foreground prop, including its fingers.
+    // Actor z and part depths still determine order within each plane.
+    function foreground(attrs,overDepth=48){
+      overProp=overDepth;
+      const g=layer(0,attrs);
+      order(g,0,1);
+      return g;
+    }
+    function order(g,n,plane=0){
+      if(g.depth!==n||g.plane!==plane){g.depth=n;g.plane=plane;reorder=true;}
     }
     function sort(){
       if(!reorder)return;
-      for(const g of nodes.slice().sort((a,b)=>a.depth-b.depth))stage.appendChild(g);
+      for(const g of nodes.slice().sort((a,b)=>a.plane-b.plane||a.depth-b.depth))stage.appendChild(g);
       reorder=false;
     }
     function makeLeg(g,d,sign){
@@ -47841,9 +47858,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const hand=makeHand(group(palm),group(front),d);
         return (a,base,z)=>{
           const l=a.limbs[side],q=a.pose[side];
-          order(arm,l.layer+z+(l.weight && !q.under ? 0.1 : 0));order(leg,20+z);
+          const plane=l.layer>=overProp?2:0;
+          order(arm,l.layer+z+(l.weight && !q.under ? 0.1 : 0),plane);order(leg,20+z);
           const depth=l.layer<10?l.layer-50:l.layer===30?0:l.layer-30;
-          order(palm,(q.under?50:51)+z+depth);order(front,(q.under?53:52)+z+depth);
+          order(palm,(q.under?50:51)+z+depth,plane);order(front,(q.under?53:52)+z+depth,plane);
           for(const node of [arm,leg,palm,front])transform(node,base);
           legPaint(l,q);sleeve(l);hand(l,q,a.m);
         };
@@ -47877,7 +47895,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       return apply(solve(doc));
     }
     apply(first);
-    return {stage,paint,layer,dispose:()=>stage.remove()};
+    return {stage,paint,layer,foreground,dispose:()=>stage.remove()};
   }
   return {mount};
 };
@@ -47932,7 +47950,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     });
     return {version:1,tag:"hawk",actors,contacts};
   }
-  const bucketAt=hold=>lerp([180,365],[145,380],smooth(hold/.65));
+  // Studio scrubs contact weight, whereas the cinema also has a reach clock.
+  // Use only the solved contact for prop timing so either direction is identical.
+  const bucketAt=weight=>lerp([180,365],[145,380],smooth(weight/.65));
+  function mountBucket(view,popcorn){
+    const bucket=popcorn(view.foreground({"data-prop":"popcorn"}),180,365,.8);
+    let at=[180,365];
+    return {bucket,position:()=>at.slice(),paint(frame){
+      const xy=bucketAt(frame.contacts.find(c=>c.id==="clasp")?.weight||0);
+      if(xy[0]===at[0]&&xy[1]===at[1])return;
+      at=xy;
+      bucket.setAttribute("transform","translate("+xy.join(" ")+") scale(.8)");
+    }};
+  }
   const slots={seated:{},holding:{hold:1},leaning:{close:1}};
   function compatible(doc,slot){
     if(!Object.hasOwn(slots,slot)||doc.actors.length!==rest.actors.length||
@@ -47983,16 +48013,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     let notify=()=>{},point;
     let speaker=null,warm=false,timer=0;
     const view=ctx.lib["rig-svg"].mount(parent,kit,sample());
-    const bucket=popcorn(view.layer(45,{"data-prop":"popcorn"}),180,365,.8);
+    const prop=mountBucket(view,popcorn);
     let last=-1,lastLean=-1,grip;
     function paint(state){
       const pose=play({...state,speaker,warm});
-      point=view.paint(pose).contacts[0].point;
+      const frame=view.paint(pose);
+      prop.paint(frame);
+      point=frame.contacts[0].point;
       notify(point);
-      if(last!==state.hold){
-        last=state.hold;
-        bucket.setAttribute("transform","translate("+bucketAt(last).join(" ")+") scale(.8)");
-      }
+      last=state.hold;
       const phase=last===0?"rest":last===1?"held":last<.72?"reaching":"clasping";
       if(view.stage.dataset.phase!==phase)view.stage.dataset.phase=phase;
       if(lastLean!==state.close)view.stage.dataset.lean=String(lastLean=state.close);
@@ -48006,7 +48035,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       clock.to("hold",+on,Math.max(180,Math.abs(+on-clock.read("hold"))*850));
     });
     return {
-      onGripPoint(fn){notify=fn;fn(point);},bucket,grip,bucketPosition:()=>bucketAt(last),
+      onGripPoint(fn){notify=fn;fn(point);},bucket:prop.bucket,grip,bucketPosition:prop.position,
       react:()=>clock.to("reaction",[1,0],780),
       lean:on=>clock.to("close",+on,760),
       speak(id){if(speaker!==id){speaker=id;clock.refresh();}},
@@ -48024,7 +48053,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       dispose(){cool();clock.stop();view.dispose();}
     };
   }
-  return {seat,slots,compatible,playback,sample:options=>rig.parse(rig.serialize(sample(options))),bucketAt};
+  return {seat,mountBucket,slots,compatible,playback,sample:options=>rig.parse(rig.serialize(sample(options))),bucketAt};
 };
 // Auditorium artwork only. The caller owns actors, film, ambience and activity handlers.
 (window.__ao3WorldModules=window.__ao3WorldModules||{})["lib/hawk-set"]=function(ctx){
@@ -48231,7 +48260,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const p=a.pose;
       fields(p,"torso head gaze eyes mood blush turn turnAmt z left right");
       require(["open","closed","happy"].includes(p.eyes)&&["smile","grin","smirk","cheer","o","sad","calm","dream"].includes(p.mood),"Unsupported expression.");
-      for(const s of rig.sides)fields(p[s],"wrist ankle shoulder hip elbow knee hand foot curl layer shoeScale mirror under armBend legBend projection");
+      for(const s of rig.sides)fields(p[s],"wrist ankle shoulder hip elbow knee hand foot curl layer shoeScale mirror under armBend legBend projection elbowEase");
     }
     for(const c of doc.contacts){
       fields(c,"id point weight curl ends");
@@ -48383,7 +48412,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         for(const s of rig.sides){
           const q=p[s],m=x.rig[s];
           q.hip??=m.hip;q.shoulder??=m.shoulder;q.armBend??=m.bend;
-          q.hand??=0;q.foot??=0;q.curl??=0;q.layer??=30;
+          q.elbowEase??=0;q.hand??=0;q.foot??=0;q.curl??=0;q.layer??=30;
           if(!q.projection&&(d===a?b:a).actors[i].pose[s].projection)
             Object.assign(q,projected(f.actors[i].limbs[s]));
         }
@@ -48398,6 +48427,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   }
   function between(a,b,t){
     const d=rig.blend(a,b,t);
+    // Cross the shoulder-wrist axis continuously when the user has dragged
+    // an elbow to the opposite side. A discrete branch flip would pop.
+    if(t>0&&t<1)d.actors.forEach((v,i)=>{
+      for(const s of rig.sides){
+        const x=a.actors[i].pose[s],y=b.actors[i].pose[s];
+        if(!x.projection||!y.projection||x.armBend===y.armBend)continue;
+        const h=(1-t)*x.projection[1]*x.armBend+t*y.projection[1]*y.armBend;
+        v.pose[s].armBend=Math.sign(h)||1;
+        v.pose[s].projection[1]=Math.abs(h);
+      }
+    });
     if(t>0&&t<1)d.contacts.forEach((c,i)=>c.ends.forEach((e,j)=>{
       const x=a.contacts[i].ends[j].offset,y=b.contacts[i].ends[j].offset;
       const delta=(rig.angle(y)-rig.angle(x)+540)%360-180;
@@ -48478,7 +48518,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }else if(key==="torso")p.torso=[...sub(v,a.d.pivot),p.torso[2]];
     else if(joint==="shoulder")q.shoulder=inverse(a,v);
     else if(joint==="hip")q.hip=v;
-    else if(joint==="elbow"){delete q.elbow;Object.assign(q,api.projected(a.limbs[side],v));}
+    else if(joint==="elbow"){delete q.elbow;q.elbowEase=1;Object.assign(q,api.projected(a.limbs[side],v));}
     else if(joint==="knee"){
       const {hip,knee,ankle}=a.limbs[side],turn=angle(sub(v,hip))-angle(sub(knee,hip));
       q.ankle=add(hip,rotate(sub(ankle,hip),turn));
@@ -48512,7 +48552,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(orig){c.point=copy(orig.point);c.ends=copy(orig.ends);}
     }else if(!j)restore(a.pose,b.pose,key);
     else{
-      const names={elbow:["elbow","armBend","projection"],knee:["knee","ankle","legBend"],hand:["hand","mirror","curl"]};
+      const names={elbow:["elbow","armBend","projection","elbowEase"],knee:["knee","ankle","legBend"],hand:["hand","mirror","curl"]};
       for(const k of names[j]||[j])restore(a.pose[s],b.pose[s],k);
       if(j==="wrist"||j==="hand")for(const c of doc.contacts.filter(c=>c.weight)){
         const index=c.ends.findIndex(e=>e.actor===id&&e.side===s),orig=base.contacts.find(b=>b.id===c.id);
@@ -48645,8 +48685,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     function status(){
       const limited=frame?.contacts.some(c=>c.limited);
       const far=frame?.actors.find(a=>a.id===id)?.limbs[key.split(".")[0]]?.error>.01&&key.endsWith(".wrist");
-      const noteText=far?"Wrist at reach limit":limited?"Reach limit · clasp held at the nearest point":message;
-      note.classList.toggle("warn",!!limited||warn||far);
+      const atLimit=key.endsWith(".elbow")&&frame?.actors.find(a=>a.id===id)?.limbs[key.split(".")[0]]?.elbowLimited;
+      const noteText=atLimit?"Elbow at limit · bring the wrist closer to the shoulder":far?"Wrist at reach limit":limited?"Reach limit · clasp held at the nearest point":message;
+      note.classList.toggle("warn",!!limited||warn||far||atLimit);
       note.textContent=noteText||(compare?"Original · tap Compare to return":tab==="Play"?"Transition preview":(isRig()?"Rig draft · ":"")+id+" · "+key.replace("."," ")+" · "+Math.round(camera.z*100)+"%");
       undo.disabled=!history.length||compare||tab==="Play";redo.disabled=!future.length||compare||tab==="Play";
     }
@@ -48667,13 +48708,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(sig!==signature){
         view?.dispose();signature=sig;
         view=ctx.lib["rig-svg"].mount(stage,kit,d);
-        bucket=popcorn(view.layer(45,{"data-prop":"popcorn"}),180,365,.8);
+        bucket=hawk.mountBucket(view,popcorn);
         for(const node of view.stage.querySelectorAll("[data-actor]"))
           if(solo&&node.dataset.actor!==id)node.setAttribute("display","none");
       }
       frame=view.paint(d);
-      const hold=d.contacts.find(c=>c.id==="clasp")?.weight||0;
-      bucket.setAttribute("transform","translate("+hawk.bucketAt(hold).join(" ")+") scale(.8)");
+      bucket.paint(frame);
       handles.replaceChildren();markers=[];
       const mark=(who,name,point,anchor=false)=>{
         const chosen=(who===id||anchor)&&name===key;
@@ -48950,7 +48990,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         range("Finger curl",p.curl||0,0,1,.05,(a,v)=>a.pose[s].curl=v,s+".hand");
       }
       range("Elbow bow",p.projection?.[1]??api.projected(a.limbs[s]).projection[1],0,18,.1,
-        (a,v)=>{const q=a.pose[s];q.projection=[q.projection?.[0]??.52,v];delete q.elbow;},s+".elbow");
+        (a,v)=>{const q=a.pose[s];q.projection=[q.projection?.[0]??.52,v];q.elbowEase=1;delete q.elbow;},s+".elbow");
     }
     function handsPanel(){
       castBar();
