@@ -17474,7 +17474,6 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     if (away && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike into the fort", () => { if (leaving) return; leaving = true; hkWhere.call("fort"); say("You whisper through the blanket. Two shapes crawl in, giggling…"); bfFade(sh, () => ctx.world.openFortInside(true)); });
     pill("\u{1F4AC} next", "Hear the next line sooner", next);
     pill("\u{1F501} another", "A different moment", another);
-    if (!mom) pill("💗 just us", "Play the quiet Mike and Will kiss scene", () => play(KT_MOMENTS.findIndex(m => m.name === "just us")));
     pill("\u{1F4FB} station", "Change the radio station (paste a YouTube link)", station);
     pill("◀ outside", "Back out of the fort", out);
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { sh.close(); openHawkins(false); });
@@ -26833,6 +26832,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if (mom && !hkWhere.school()) pill("✦ call Will down", "Bring Will down to the kitchen so the two of them are together again", () => { if (leaving) return; leaving = true; hkWhere.call("kitchen"); say("Mike shouts up the stairs. Will comes down, fast…"); bfFade(sh, () => ctx.world.openKitchen()); });
     pill("\u{1F4AC} next", "Hear the next line sooner", next);
     pill("\u{1F501} another", "A different moment", another);
+    if (!mom && !empty) pill("💗 just us", "Play the quiet Mike and Will kiss scene", () => play(KT_MOMENTS.findIndex(m => m.name === "just us")));
     hkSoundPill(pill, amb);
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { close(); openHawkins(false); });
     document.body.appendChild(sh.back);
