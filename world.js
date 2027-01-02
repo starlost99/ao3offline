@@ -27277,8 +27277,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // One pair of school bags, shared by both homes.
     const bagKey="ao3-school-bags-v2";
     const bagChoices=["Math textbook","English book","Science book","History book","Notebooks","Pencil case","Homework folder","Library book","Sketchbook","Walkie-talkie","Lunchbox","Water bottle","Spare sweater"];
-    let bagState=[[],[]];
-    try{const saved=JSON.parse(ctx.storage.getItem(bagKey));if(saved?.date===date&&Array.isArray(saved.bags)&&saved.bags.length===2&&saved.bags.every(a=>Array.isArray(a)&&a.every(v=>bagChoices.includes(v))))bagState=saved.bags.map(a=>a.slice());}catch{}
+    let bagState=[[],[]], zipped=[false,false];
+    try{const saved=JSON.parse(ctx.storage.getItem(bagKey));if(saved?.date===date&&Array.isArray(saved.bags)&&saved.bags.length===2&&saved.bags.every(a=>Array.isArray(a)&&a.every(v=>bagChoices.includes(v)))){bagState=saved.bags.map(a=>a.slice());zipped=[0,1].map(i=>saved.zipped?.[i]===true);}}catch{}
     let bagging=false;
     const bagBtn=pill("🎒 School bags","Pack Will’s and Mike’s school bags",()=>{
       if(finished)return;
@@ -28070,8 +28070,61 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       return [x+off*gap,(high?121:m>4?149:153)+(c%2?-3:3),.9,off*3.5];
     }
     const shelfAt=n=>{const count=shelves[shelf][1].length,top=count<5?2:3,row=n<top?0:1,here=row?count-top:top;return [180+((row?n-top:n)-(here-1)/2)*112,350+row*90];};
-    function saveBags(){try{ctx.storage.setItem(bagKey,JSON.stringify({date,bags:bagState}));}catch{}}
+    function saveBags(){try{ctx.storage.setItem(bagKey,JSON.stringify({date,bags:bagState,zipped}));}catch{}}
+    // Zips: 0 is open, 1 is closed. zipEls is refilled by every redraw.
+    const zipT=[+zipped[0],+zipped[1]],zipEls=[],zipRun=[0,0],sideItems=["Water bottle","Walkie-talkie"];
+    function paintZip(i){
+      const z=zipEls[i];if(!z)return;
+      const t=zipT[i],at_=z.path.getPointAtLength(z.len*t);
+      z.clip.setAttribute("width",t===1?144:Math.max(0,at_.x+70));
+      z.seam.setAttribute("stroke-dasharray",z.len*t+" "+z.len);
+      z.seam.style.display=t?"":"none";
+      z.pull.setAttribute("transform",`translate(${at_.x} ${at_.y})`);
+      z.hit.setAttribute("x",xs[i]+at_.x-18);z.hit.setAttribute("y",at_.y-12);
+    }
+    function sparkle(x,y,count,spread){
+      if(reduce)return;
+      for(let n=0;n<count;n++){
+        const a=n/count*Math.PI*2+Math.random(),d=spread*(.5+Math.random()*.6);
+        const g=G(floating,`translate(${x} ${y})`),s=G(g);
+        if(n%4===3)T(s,0,4,"♡",13,"#ff9fb2");
+        else P(s,"M0 -8Q1 -1 8 0Q1 1 0 8Q-1 1 -8 0Q-1 -1 0 -8Z",["#fff4d6","#ffd270","#9fd8ff"][n%3]);
+        const fly=s.animate?.([
+          {transform:"translate(0px,0px) scale(.2) rotate(0deg)",opacity:0},
+          {transform:`translate(${Math.cos(a)*d*.6}px,${Math.sin(a)*d*.6}px) scale(1.3) rotate(90deg)`,opacity:1,offset:.4},
+          {transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d+14}px) scale(.3) rotate(180deg)`,opacity:0}
+        ],{duration:800+Math.random()*500,easing:"ease-out",fill:"both"});
+        if(fly)fly.onfinish=()=>g.remove();else g.remove();
+      }
+    }
+    function setZip(i,closed){
+      if(zipped[i]===closed)return;
+      zipped[i]=closed;saveBags();
+      const from=zipT[i],to=+closed,run=++zipRun[i],time=reduce?0:900*Math.abs(to-from);
+      let start=null;
+      const done=()=>{
+        zipT[i]=to;drawBags();
+        if(!closed){narr.textContent=peopleNames[i]+"’s bag is open.";return;}
+        sparkle(xs[i],125,14,80);
+        const left=missing(i);
+        narr.textContent=zipped[0]&&zipped[1]&&!missing(0).length&&!missing(1).length?"Zip, zip! Both bags are ready for school. ♡":
+          peopleNames[i]+"’s bag is zipped"+(left.length?", but still needs: "+left.join(", ")+".":" and ready for school!");
+      };
+      drawBags();
+      if(!time){done();return;}
+      const step=now=>{
+        if(run!==zipRun[i])return;
+        start??=now;
+        const k=Math.min(1,(now-start)/time),e=k<.5?2*k*k:1-(2-2*k)**2/2;
+        zipT[i]=from+(to-from)*e;paintZip(i);
+        if(k<1)requestAnimationFrame(step);else done();
+      };
+      requestAnimationFrame(step);
+    }
+    // Changing what is in the main pocket opens that bag again.
+    function reopen(i){zipped[i]=false;zipT[i]=0;zipRun[i]++;}
     function put(name,to,from){
+      if(!sideItems.includes(name)){if(to!=null)reopen(to);if(from!=null)reopen(from);}
       if(from!=null)bagState[from]=bagState[from].filter(v=>v!==name);
       if(to!=null){bagWho=to;if(!bagState[to].includes(name))bagState[to].push(name);}
       saveBags();drawBags();
@@ -28090,6 +28143,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       dragBagItem(hit,()=>name,(p,item)=>{const to=bagOf(p);if(to!==i)put(item.name,to,i);},()=>i);
       return hit;
     }));
+    const zipHits=xs.map((_,i)=>hotspot(bagHits,0,0,36,36,"Zip "+peopleNames[i]+"’s bag",()=>setZip(i,!zipped[i])));
     const shelfTabs=shelves.map(([title],j)=>hotspot(bagHits,14+j*113,268,106,40,title,()=>{shelf=j;drawBags();}));
     const shelfHits=[0,1,2,3,4].map(n=>{
       const hit=hotspot(bagHits,0,0,100,84,"School item",()=>{const name=shelves[shelf][1][n];if(bagState[bagWho].includes(name))put(name,null,bagWho);else put(name,bagWho);});
@@ -28122,15 +28176,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         P(g,"M-68 184V136Q-68 77 0 77T68 136V184Z","#2a1a2b");
         L(g,"M-68 184V136Q-68 77 0 77T68 136V184",dark,7);
         L(g,"M-68 184V136Q-68 77 0 77T68 136V184","#ffe09c",2).setAttribute("stroke-dasharray","3 3");
-        L(g,"M68 150q8 8 5 18","#f8e6bb",4);
-        if(!bagState[i].length)T(g,0,132,"Drag things in",13,"#f5d9b8");
+        
+        if(!bagState[i].length&&!zipped[i])T(g,0,132,"Drag things in",13,"#f5d9b8");
         drawOrder.forEach((name,n)=>{
-          const inside=bagState[i].includes(name),hit=packedHits[i][n];hit.style.display=inside?"":"none";
+          const inside=bagState[i].includes(name),hit=packedHits[i][n];hit.style.display=inside&&(!zipped[i]||sideItems.includes(name))?"":"none";
           if(name==="Water bottle"){
             // front panel goes on after the main compartment, before the side pockets
             const lip=at(bagArt,x,0);
             P(lip,"M-80 172Q0 188 80 172V244Q80 260 66 260H-66Q-80 260 -80 244Z",c);
             L(lip,"M-80 172Q0 188 80 172",dark,5);L(lip,"M-76 178Q0 194 76 178","#ffe0ae88",1.3).setAttribute("stroke-dasharray","4 3");
+            // the lid, revealed from left to right as the zip goes round
+            const lid=at(bagArt,x,0),cut=sv("clipPath",{id:"bag-zip-"+i},lid),clip=R(cut,-70,60,0,140,"#000");
+            const cover=G(lid);cover.setAttribute("clip-path","url(#bag-zip-"+i+")");
+            P(cover,"M-70 190V136Q-70 75 0 75T70 136V190Z",c);
+            L(cover,"M-52 132Q0 104 52 132","#ffffff33",5);
+            const arch="M-68 184V136Q-68 77 0 77T68 136V184";
+            const path=L(lid,arch,"none"),seam=L(lid,arch,"#f8e6bb",4);
+            const pull=G(lid);E(pull,0,0,6,6,"#f8e6bb");R(pull,-3.5,4,7,15,"#f8e6bb",3);E(pull,0,14,1.5,3,dark);
+            zipEls[i]={clip,path,seam,pull,len:path.getTotalLength(),hit:zipHits[i]};
           }
           const [u,v,k,turn]=spot(i,name);
           if(inside)bagItem(at(bagArt,u,v,k,turn),name,true,i);
@@ -28145,7 +28208,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         R(f,-33,217,66,26,paper,7);T(f,0,235,peopleNames[i],17,ink).setAttribute("font-weight","bold");
         if(i)P(f,"M38 225a7 7 0 1 0 8 9q-9 1 -8 -9","#ffdda0");else E(f,-42,231,6,6,"#fff4d6");
         bagSelect[i].setAttribute("aria-pressed",String(i===bagWho));
+        paintZip(i);
+        zipHits[i].setAttribute("aria-label",(zipped[i]?"Unzip ":"Zip up ")+peopleNames[i]+"’s bag");
+        if(zipped[i]&&zipT[i]===1){
+          const tag=at(bagArt,x,138,1,i?4:-4);
+          R(tag,-55,-15,110,30,missing(i).length?"#f3dcae":"#cfe3b4",15);
+          T(tag,0,5,missing(i).length?"Zipped up":"✨ Ready! ✨",14,ink).setAttribute("font-weight","bold");
+        }
       });
+      zipButton.textContent=zipped[0]&&zipped[1]?"Unzip bags":"Zip up bags 🤐";
       shelves.forEach(([title],j)=>{
         const g=at(bagArt,14+j*113,268),on=j===shelf;
         R(g,0,3,106,40,"#542523",11);R(g,0,0,106,40,on?bagColors[bagWho]:paper,11);
@@ -28167,6 +28238,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       });
     }
     const bagActions=el("div",actions.style.cssText);
+    const zipButton=action(bagActions,"Zip up bags 🤐",()=>{
+      const close_=!(zipped[0]&&zipped[1]);
+      setZip(0,close_);setZip(1,close_);
+    },true);
     function openBags(){
       cancelDrag();clearPour();
       packing=bagging=true;
@@ -28192,7 +28267,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       narr.textContent=savedCaption;
     }
     action(bagActions,"Done packing",()=>{saveBags();exitBags();narr.textContent=[0,1].map(i=>peopleNames[i]+(missing(i).length?" is missing "+missing(i).join(", "):" has everything")).join(". ")+".";},true);
-    action(bagActions,"Empty this bag",()=>{bagState[bagWho]=[];saveBags();drawBags();});
+    action(bagActions,"Empty this bag",()=>{bagState[bagWho]=[];reopen(bagWho);saveBags();drawBags();});
     bagView.style.display="none";
 
     for(const [x,y,w,h,title,key] of [
