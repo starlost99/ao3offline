@@ -28623,6 +28623,40 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     // Entryway uses the same SVG coordinates and pointer capture as the breakfast table.
     const porch=G();svg.insertBefore(porch,floating);
     const ready=new Set(),jacket=["#a54838","#355c83"],trim=["#63352e","#1d334c"];
+    // The pocket check: pat each coat pocket before walking out. One boy is carrying something that
+    // belongs in his bag today (it rotates by day and house); the other has some small pocket treasure.
+    const pocketItems=[
+      {key:"slip",label:"permission slip",
+        found:"Wait — a permission slip, folded twice, in {name}’s pocket. Drag it into {bag}.",
+        stowed:"Permission slip safe in {name}’s bag. No detention for forgotten forms."},
+      {key:"key",label:"house key",
+        found:"The house key! It was in {name}’s pocket all along. Drag it into {bag}.",
+        stowed:"Key tucked into {name}’s bag, ready to lock up behind them."},
+      {key:"battery",label:"walkie-talkie battery",
+        found:"A spare walkie-talkie battery in {name}’s pocket. Drag it into {bag}.",
+        stowed:"Battery safe in {name}’s bag. Over and out."},
+      {key:"card",label:"library card",
+        found:"{name}’s library card, hiding in his pocket. Drag it into {bag}.",
+        stowed:"Library card safe in {name}’s bag. The book can go back today."},
+      {key:"note",label:"folded note",
+        found:"A folded note in {name}’s pocket, with a heart on it. Drag it into {bag}.",
+        stowed:"Note tucked into {name}’s bag, to be found at just the right moment."},
+      {key:"seeds",label:"seed packet",
+        found:"A packet of seeds in {name}’s pocket, for the school garden. Drag it into {bag}.",
+        stowed:"Seeds safe in {name}’s bag. Something will grow from this morning."}
+    ];
+    const pocketSmalls=[
+      {key:"lint",line:"Just lint in {name}’s pocket, shaped almost like a heart."},
+      {key:"button",line:"A spare button in {name}’s pocket. He pats it back in for luck."},
+      {key:"acorn",line:"An acorn in {name}’s pocket, left over from some earlier adventure."},
+      {key:"clip",line:"A paperclip in {name}’s pocket, bent into almost a star."},
+      {key:"sticker",line:"A star sticker in {name}’s pocket, saving itself for something important."},
+      {key:"crumb",line:"One heroic crumb in {name}’s pocket. Breakfast, remembered."}
+    ];
+    const pocketFinder=(index+(by?1:0))%2;
+    const pocketItem=pocketItems[(index*2+(by?3:0))%pocketItems.length];
+    const pocketSmall=pocketSmalls[(index+(by?2:0))%pocketSmalls.length];
+    const pocket={checked:[false,false],side:[1,1],stowed:false};
     // Their scarves keep the colours they wear on the ride to school (and arriving there): Will's brick red, Mike's pale grey.
     // Each entry is [main, edge, highlight, fold]: the main colour is the later scenes' exactly, the rest is shading so the
     // scarf reads as wrapped cloth sitting on the coat (Will's red is close to his rust jacket, so it needs the edge most).
@@ -28703,6 +28737,58 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         R(g,-21,-21,42,46,bagColors[i],12);L(g,"M-8 -20q0 -10 16 0",bagDarks[i],4);
         R(g,-16,3,32,17,bagDarks[i],4);L(g,"M-13 6H13",paper,1.5);
         T(g,0,17,names[i],10,paper);
+      }
+    }
+    // The little things that turn up in coat pockets, drawn centred on 0,0.
+    function pocketArt(g,key){
+      if(key==="slip"){
+        const slip=at(g,0,0,1,-8);
+        R(slip,-15,-19,30,38,paper,2).setAttribute("stroke","#c9b18a");
+        L(slip,"M-15 0H15","#c9b18a",1.4);
+        for(const y of [-12,-6,7,13])L(slip,"M-10 "+y+"H10","#8a7a68",1.6);
+        E(slip,8,-12,5,5,"#b43a47",.85);T(slip,8,-9,"✓",8,paper);
+      }else if(key==="key"){
+        const ring=sv("circle",{cx:-11,cy:-9,r:8,fill:"none",stroke:"#d9a441","stroke-width":3.4},g);
+        L(g,"M-5 -3L15 15","#d9a441",4);
+        L(g,"M9 9l6 -2M13 13l6 -2","#d9a441",3.4);
+        E(g,-14,-12,2,2,"#ffe9b0");
+      }else if(key==="battery"){
+        R(g,-9,-17,18,34,"#2e6f6a",4);R(g,-5,-21,10,5,"#c9c9c9",2);
+        R(g,-9,-17,18,10,"#e8b13c",4);
+        P(g,"M2 -4L-4 6H0L-2 13L5 2H1Z","#fff4d6");
+      }else if(key==="card"){
+        const card=at(g,0,0,1,-6);
+        R(card,-19,-13,38,26,"#fdf6e0",3).setAttribute("stroke","#b8a888");
+        R(card,-19,-13,38,8,"#355c83",3);
+        for(const y of [0,6])L(card,"M-14 "+y+"H8","#8a7a68",1.8);
+        P(card,"M12 -1l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6Z","#e8b13c");
+      }else if(key==="note"){
+        const note=at(g,0,0,1,7);
+        R(note,-16,-13,32,26,"#fff8e6",2).setAttribute("stroke","#d8c4a0");
+        L(note,"M-16 -13L0 2L16 -13","#d8c4a0",1.6);
+        P(at(note,0,7,.9),heart,berry);
+      }else if(key==="seeds"){
+        const pack=at(g,0,0,1,-5);
+        R(pack,-14,-19,28,38,"#7fae5a",3).setAttribute("stroke","#55753c");
+        R(pack,-14,-19,28,9,"#5c874c",3);
+        E(pack,0,1,7,7,"#f2c94c");E(pack,0,1,3.4,3.4,"#c4642a");
+        L(pack,"M0 8v8M0 12q-6 -1 -8 -6M0 13q6 -1 8 -6","#3f612e",2);
+      }else if(key==="lint"){
+        E(g,-5,2,8,6,"#d8d2e8");E(g,4,0,9,7,"#e6e0f2");E(g,0,-5,7,5,"#efeaf8");
+      }else if(key==="button"){
+        E(g,0,0,11,11,"#8a5a3c");E(g,0,0,8,8,"#a8744c");
+        for(const [x,y] of [[-3,-3],[3,-3],[-3,3],[3,3]])E(g,x,y,1.4,1.4,"#4a2c1e");
+      }else if(key==="acorn"){
+        P(g,"M-8 -2Q0 16 8 -2Q0 3 -8 -2Z","#c98a4a");
+        P(g,"M-10 -2Q0 -13 10 -2Q0 2 -10 -2Z","#7a4a2c");
+        L(g,"M0 -10q3 -5 7 -6","#5c3a24",2.4);
+      }else if(key==="clip"){
+        L(g,"M-4 12V-8a5 5 0 0 1 10 0v14a7 7 0 0 1 -14 0V-6","#b8c4cc",2.6);
+      }else if(key==="sticker"){
+        P(g,"M0 -14l4 8.4 9.2 1.2-6.7 6.4 1.7 9.1L0 6.6l-8.2 4.5 1.7-9.1-6.7-6.4 9.2-1.2Z","#f2c94c").setAttribute("stroke","#d9a441");
+      }else{
+        P(g,"M-8 6Q-10 -4 -2 -7Q7 -9 9 -1Q11 7 2 9Q-6 10 -8 6Z","#d9a05a");
+        E(g,-2,-1,1.4,1.1,"#a8743c");E(g,4,3,1.2,1,"#a8743c");
       }
     }
     function dress(){
@@ -28895,6 +28981,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           L(body,"M1 6V"+(i?93:89),"#f6d290",1.6);
           R(body,-3,25,7,12,"#e3b661",2);
         }
+        if(wear){
+          // Coat pockets, ready for the pocket check: a flap and stitching on each side.
+          for(const side of [-1,1]){
+            P(body,"M"+side*16+" 64L"+side*38+" 58L"+side*38+" 82L"+side*16+" 86Z",dark).setAttribute("opacity",".38");
+            L(body,"M"+side*19+" 67L"+side*35+" 62",paper,1.4).setAttribute("stroke-dasharray","3 3");
+            if(pocket.checked[i]&&side===pocket.side[i]){
+              if(i!==pocketFinder)pocketArt(at(body,side*27,54,.62),pocketSmall.key);   // the small treasure, peeking back out
+              else if(pocket.stowed)P(at(body,side*27,58,.55),heart,berry);              // checked, found, and safely bagged
+            }
+          }
+        }
         for(const side of [-1,1]){
           const inner=side===d,arm=at(armsG,x,y);
           const sx=side*(i?39:35),sy=9,elx=side*(i?51:48),ely=49;
@@ -29025,6 +29122,57 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           });
         }
         T(rack,92+i*176,416,names[i]+(has("bike"+i)?" · bike ready":""),13,paper);
+      }
+      // The pocket check: once a coat is on, its pockets get patted before walking out. One boy is
+      // carrying today's find, which then has to be dragged into his bag (on his back or on the rack).
+      if(!walking)for(let i=0;i<2;i++){
+        if(!has("coat"+i))continue;
+        const [x,y]=positions[i],name=names[i];
+        if(!pocket.checked[i]){
+          hints.push([3,"Pat "+name+"’s coat pockets — just in case."]);
+          for(const side of [-1,1]){
+            hotspot(hits,x+side*27-23,y+50,46,44,"Check "+name+"’s coat pocket",()=>{
+              pocket.checked[i]=true;pocket.side[i]=side;
+              dress();sparkle(x+side*27,y+62,7,26);
+              narr.textContent=i===pocketFinder
+                ? pocketItem.found.replace("{name}",name).replace("{bag}",has("bag"+i)?"his bag":"his bag on the rack")
+                : pocketSmall.line.replace("{name}",name);
+            });
+          }
+        }else if(i===pocketFinder&&!pocket.stowed){
+          const outer=i?1:-1,ix=x+outer*64,iy=y+34;
+          hints.push([3,"Drag the "+pocketItem.label+" into "+name+"’s bag."]);
+          const itemG=at(art,ix,iy);
+          E(itemG,0,2,27,27,paper,.92);
+          sv("circle",{cx:0,cy:2,r:27,fill:"none",stroke:"#c99a5b","stroke-width":1.6,"stroke-dasharray":"4 4"},itemG);
+          const bob=G(itemG);pocketArt(bob,pocketItem.key);
+          if(!reduce)bob.animate?.([{transform:"translateY(0px)"},{transform:"translateY(-5px)"}],
+            {duration:900,direction:"alternate",iterations:Infinity,easing:"ease-in-out"});
+          const hit=hotspot(hits,ix-28,iy-28,56,56,"Drag the "+pocketItem.label+" into "+name+"’s bag",()=>{
+            narr.textContent="Drag the "+pocketItem.label+" into "+name+"’s bag.";
+          });
+          movable(hit,()=>{
+            const model=G(floating);
+            E(model,0,0,27,27,paper,.95);pocketArt(model,pocketItem.key);
+            itemG.style.opacity=".35";
+            return {move([u,v]){model.setAttribute("transform","translate("+u+" "+(v-10)+")");},
+              reset(){model.remove();itemG.style.opacity="1";}};
+          },([u,v])=>{
+            const bagOn=has("bag"+i);
+            const onBoy=Math.abs(u-x)<64&&v>y-24&&v<y+118;
+            const onRackBag=Math.abs(u-(114+176*i))<52&&v>402&&v<502;
+            const onOther=(Math.abs(u-positions[1-i][0])<64&&v>positions[1-i][1]-24&&v<positions[1-i][1]+118)
+              ||(Math.abs(u-(114+176*(1-i)))<52&&v>402&&v<502);
+            if((bagOn&&onBoy)||(!bagOn&&onRackBag)){
+              pocket.stowed=true;dress();sparkle(x,y+42,8,32);
+              narr.textContent=pocketItem.stowed.replace("{name}",name);
+            }else narr.textContent=onOther
+              ? "That’s "+names[1-i]+"’s bag — the "+pocketItem.label+" goes in "+name+"’s."
+              : onBoy&&!bagOn
+                ? name+"’s bag is still on the rack — drag the "+pocketItem.label+" down to it."
+                : "Drag the "+pocketItem.label+" into "+name+"’s bag.";
+          });
+        }
       }
       hints.sort((a,b)=>a[0]-b[0]);
       narr.textContent=hints[0]?.[1]||"Ready! They squeeze each other’s hands.";
