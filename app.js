@@ -2535,6 +2535,10 @@ try {
       keepsakeToast("Couldn\u2019t open that \u2014 the keepsakes need a connection the first time.");
     });
   });
+  keepsakes.openPoseStudio = () => loadWorldCode().then(() => window.__ao3OpenPoseStudio()).catch(err=>{
+    console.error("[Pose Studio]",err);
+    keepsakeToast("Couldn’t open Pose Studio. Refresh to load the latest world.js.");
+  });
   keepsakes.openSchoolPreview = () => loadWorldCode().then(() => window.__ao3OpenSchoolPreview()).catch(err=>{
     console.error("[School preview]",err);
     keepsakeToast("Couldn’t open School preview. Refresh to load the latest world.js.");
@@ -25395,6 +25399,14 @@ try {
     schoolPreviewBtn.onclick = () => window.__ao3Extras?.openSchoolPreview();
     schoolPreviewLi.appendChild(schoolPreviewBtn);
     homeLi.after(schoolPreviewLi);
+    if(window.__ao3WebApp){
+      const studioLi=document.createElement("li"), studio=document.createElement("a");
+      studio.textContent="Pose Studio";
+      studio.href="#pose-studio";
+      studio.onclick=e=>{e.preventDefault();window.__ao3Extras.openPoseStudio();};
+      studioLi.appendChild(studio);
+      homeLi.after(studioLi);
+    }
 
     // and the evening recap, any time (web app only: the card lives in world.js)
     if (window.__ao3WebApp) {

@@ -47438,12 +47438,36 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     check(typeof d.art==="function","art adapter missing");
     definitions.set(d.id,d);
   }
+  // Only measured fields may override trusted artwork. Coordinates are local to the front view.
+  function anatomy(id){
+    const d=definitions.get(id);
+    check(d,"unknown character");
+    const result={arm:[...d.arm],leg:[...d.leg],neck:[...(d.neckPoint||[0,-8])],
+      armLimits:[...(d.armLimits||[4,148])],legLimits:[...(d.legLimits||[4,148])],palm:d.palm||6};
+    for(const [i,side] of sides.entries()){
+      const sign=i?1:-1;
+      result[side]={shoulder:[sign*d.shoulder[0],d.shoulder[1]],hip:[sign*d.hip[0],d.hip[1]],bend:-sign,wrist:[0,0]};
+    }
+    return result;
+  }
+  function checkAnatomy(m){
+    for(const k of ["arm","leg"]) {
+      check(vector(m[k])&&m[k].every(n=>n>=4&&n<=80),"length");
+      const lim=m[k+"Limits"];
+      check(vector(lim)&&lim[0]>=0&&lim[0]<lim[1]&&lim[1]<=175,"flex limits");
+    }
+    check(vector(m.neck)&&finite(m.palm)&&m.palm>=3&&m.palm<=14,"neck or palm");
+    for(const s of sides)check(vector(m[s]?.shoulder)&&vector(m[s].hip)&&vector(m[s].wrist)&&[1,-1].includes(m[s].bend),"anchors");
+    return m;
+  }
   function validate(doc){
     check(doc?.version===1&&Array.isArray(doc.actors)&&Array.isArray(doc.contacts),"expected v1 pose");
     const ids=new Set(), pins=new Set(), links=new Set();
     for(const a of doc.actors){
       check(name(a.id)&&!ids.has(a.id)&&definitions.has(a.character),"actor or character");
       ids.add(a.id);
+      if(a.rig)checkAnatomy(a.rig);
+      check(!a.view||a.view==="front-seat","unsupported perspective");
       check(vector(a.root,3)&&a.root[2]>0,"root");
       const p=a.pose;
       check(p&&vector(p.torso,3)&&vector(p.head,3)&&vector(p.gaze),"body or gaze");
@@ -47456,6 +47480,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         check(q&&vector(q.wrist)&&vector(q.ankle),"limb targets");
         for(const k of ["shoulder","hip","elbow","knee"])if(k in q)check(vector(q[k]),k);
         for(const k of ["hand","foot","curl","layer"])if(k in q)check(finite(q[k]),k);
+        if("projection" in q)check(vector(q.projection)&&q.projection[0]>=0&&q.projection[0]<=1&&q.projection[1]>=0,"elbow projection");
         if("shoeScale" in q)check(finite(q.shoeScale)&&q.shoeScale>0,"shoe width");
         if("mirror" in q)check([-1,1].includes(q.mirror),"hand mirror");
         if("under" in q)check(typeof q.under==="boolean","palm layer");
@@ -47481,7 +47506,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if(t<=0)return a;
     if(t>=1)return b;
     function tween(x,y,k){
-      if(typeof x==="number"&&finite(y)&&!["armBend","legBend","layer","mirror","turn","z"].includes(k))return mix(x,y,t);
+      if(typeof x==="number"&&finite(y)&&!["armBend","legBend","layer","mirror","turn","z","bend"].includes(k))return mix(x,y,t);
       if(Array.isArray(x)&&Array.isArray(y)&&x.length===y.length)return x.map((v,i)=>tween(v,y[i],i));
       if(x&&y&&typeof x==="object"&&typeof y==="object"&&!Array.isArray(x)&&!Array.isArray(y)){
         return Object.fromEntries(Object.keys({...x,...y}).map(key=>[key,tween(x[key],y[key],key)]).filter(([,v])=>v!==undefined));
@@ -47504,43 +47529,90 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     return {mid:add(start,add(mul(axis,along),mul(normal,bend*h))),end:add(start,mul(axis,d)),error:Math.abs(d-r)};
   }
+  // Project a 3D bend onto the page. The visible lengths may shorten but never exceed the bones.
+  function project(arm,start,[u,f],[fraction,bow],bend){
+    const v=sub(arm.end,start),r=length(v);
+    if(r<1e-6)return;
+    const axis=mul(v,1/r),maxHeight=Math.abs((arm.mid[0]-start[0])*axis[1]-(arm.mid[1]-start[1])*axis[0]);
+    const h=Math.min(bow,maxHeight),lo=r-Math.sqrt(Math.max(0,f*f-h*h)),hi=Math.sqrt(Math.max(0,u*u-h*h));
+    const x=clamp(r*fraction,Math.max(0,lo),Math.min(r,hi));
+    arm.mid=add(start,add(mul(axis,x),mul([-axis[1],axis[0]],bend*h)));
+  }
+  function bodyOf(a){
+    const d=definitions.get(a.character),m=a.rig||anatomy(a.character);
+    const p=d.adjust?d.adjust(a.pose,a.tag):a.pose;
+    const [x,y,t]=p.torso,tilt=clamp(t,-28,28);
+    const body=q=>add([x,y],add(d.pivot,rotate(sub(q,d.pivot),tilt)));
+    const shoulder=s=>body(p[s].shoulder||m[s].shoulder);
+    return {d,m,p,tilt,body,shoulder};
+  }
+  // Nearest feasible shared anchor in the intersection of wrist reach annuli.
+  // Candidates are radial projections and intersections of boundary circles.
+  function constrain(link,bodies){
+    const rings=link.ends.map(e=>{
+      const {m,shoulder,root}=bodies.get(e.actor),[u,f]=m.arm;
+      const radius=deg=>root[2]*Math.sqrt(u*u+f*f+2*u*f*Math.cos(deg*rad));
+      return {c:sub(world(root,shoulder(e.side)),e.offset),min:radius(m.armLimits[1]),max:radius(m.armLimits[0])};
+    });
+    const ok=p=>rings.every(({c,min,max})=>{const r=length(sub(c,p));return r>=min-1e-6&&r<=max+1e-6;});
+    if(ok(link.point))return;
+    const circles=rings.flatMap(({c,min,max})=>[{c,r:min},{c,r:max}]);
+    let best=Infinity,solution;
+    const tryPoint=p=>{
+      const error=length(sub(p,link.point));
+      if(error<best&&ok(p)){solution=p;best=error;}
+    };
+    circles.forEach(({c,r},i)=>{
+      const v=sub(link.point,c);
+      tryPoint(add(c,length(v)?mul(v,r/length(v)):[0,r]));
+      for(const b of circles.slice(i+1)){
+        const delta=sub(b.c,c),l=length(delta);
+        if(l<1e-8||l>r+b.r||l<Math.abs(r-b.r))continue;
+        const axis=mul(delta,1/l),x=(l*l+r*r-b.r*b.r)/(2*l),y=Math.sqrt(Math.max(0,r*r-x*x));
+        for(const sign of [-1,1])tryPoint(add(c,add(mul(axis,x),mul([-axis[1],axis[0]],sign*y))));
+      }
+    });
+    link.limited=true;
+    if(solution)link.point=solution;
+    else link.impossible=true;
+  }
   function solve(doc){
+    const bodies=new Map(doc.actors.map(a=>[a.id,{...bodyOf({...a,tag:doc.tag}),root:a.root}]));
     const pins=new Map(), contacts=[];
     for(const c of doc.contacts){
       const link={...c,errors:[]};
+      if(c.weight===1)constrain(link,bodies);
       contacts.push(link);
       for(const e of c.ends)pins.set(e.actor+"."+e.side,{link,offset:e.offset});
     }
     const actors=doc.actors.map(actor=>{
-      const {id,root,character}=actor, d=definitions.get(character);
-      const p=d.adjust?d.adjust(actor.pose,doc.tag):actor.pose;
-      const [x,y,a]=p.torso, tilt=clamp(a,-28,28);
-      const body=q=>add([x,y],add(d.pivot,rotate(sub(q,d.pivot),tilt)));
+      const {id,root}=actor,{d,m,p,tilt,body,shoulder:anchor}=bodies.get(id);
       const head=[clamp(p.head[0],-4,4),clamp(p.head[1],-2,3),clamp(p.head[2],-24,24)];
-      const neck=body([0,-8]);
-      const joints={neck,head:body(add([0,-8],head)),torso:body(d.pivot)};
+      const neck=body(m.neck);
+      const joints={neck,head:body(add(m.neck,head)),torso:body(d.pivot)};
       const limbs={};
       for(const side of sides){
         const q=p[side], sign=side==="left"?-1:1;
-        const mirror=v=>[sign*v[0],v[1]];
-        const shoulder=body(q.shoulder||mirror(d.shoulder)), hip=q.hip||mirror(d.hip);
+        const shoulder=anchor(side),hip=q.hip||m[side].hip;
         const pin=pins.get(id+"."+side), w=pin?.link.weight||0;
         const target=pin?lerp(q.wrist,local(root,add(pin.link.point,pin.offset)),w):q.wrist;
-        const arm=chain(shoulder,target,d.arm,q.armBend??-sign,q.elbow,d.armLimits);
-        const leg=chain(hip,q.ankle,d.leg,q.legBend??-sign,q.knee,d.legLimits);
+        const bend=q.armBend??m[side].bend;
+        const arm=chain(shoulder,target,m.arm,bend,q.elbow,m.armLimits);
+        if(q.projection)project(arm,shoulder,m.arm,q.projection,bend);
+        const leg=chain(hip,q.ankle,m.leg,q.legBend??-sign,q.knee,m.legLimits);
         if(pin)pin.link.errors.push(length(sub(world(root,arm.end),add(pin.link.point,pin.offset))));
         const fore=angle(sub(arm.end,arm.mid));
         const grip=pin?angle(mul(pin.offset,-1)):fore;
         const delta=((grip-fore+540)%360)-180;
-        const hand=fore+clamp(mix(q.hand||0,delta,w),-65,65);
+        const hand=w===1?grip:fore+mix(clamp(q.hand||0,-80,80),delta,w);
         const curl=clamp(mix(q.curl||0,pin?.link.curl||0,w),0,1);
         limbs[side]={shoulder,elbow:arm.mid,wrist:arm.end,hip,knee:leg.mid,ankle:leg.end,
-          hand,curl,foot:clamp(q.foot||0,-40,40),layer:q.layer??30,sign,weight:w};
+          hand,curl,error:arm.error,attachment:m[side].wrist,foot:clamp(q.foot||0,-40,40),layer:q.layer??30,sign,weight:w};
         for(const key of ["shoulder","elbow","wrist","hip","knee","ankle"])joints[side+"."+key]=limbs[side][key];
-        joints[side+".hand"]=add(arm.end,rotate([d.palm||6,0],hand));
+        joints[side+".hand"]=add(arm.end,rotate(add([m.palm,0],m[side].wrist),hand));
         joints[side+".foot"]=add(leg.end,rotate([sign*9,10],limbs[side].foot));
       }
-      return {id,d,root,pose:p,head,tilt,limbs,joints:Object.fromEntries(Object.entries(joints).map(([k,v])=>[k,world(root,v)]))};
+      return {id,d,m,root,pose:p,head,tilt,limbs,joints:Object.fromEntries(Object.entries(joints).map(([k,v])=>[k,world(root,v)]))};
     });
     return {actors,contacts};
   }
@@ -47551,11 +47623,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const a=solve(doc).actors.find(actor=>actor.id===id);
     check(a,"actor");
     const arm=kind==="arm", start=a.limbs[side][arm?"shoulder":"hip"];
-    const [u,f]=a.d[kind],limits=a.d[kind+"Limits"]||[4,148];
+    const [u,f]=a.m[kind],limits=a.m[kind+"Limits"]||[4,148];
     const bend=Math.sign(flex)||1;
     const mid=add(start,rotate([u,0],degrees));
     const end=add(mid,rotate([f,0],degrees+bend*clamp(Math.abs(flex),...limits)));
     const copy=parse(serialize(doc)), q=copy.actors.find(actor=>actor.id===id).pose[side];
+    if(arm)delete q.projection;
     q[arm?"elbow":"knee"]=mid;
     q[arm?"wrist":"ankle"]=end;
     q[kind+"Bend"]=-bend;
@@ -47600,7 +47673,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return {set(value){wanted=!!value;sync();},get active(){return active;},get wanted(){return wanted;},
       reserve(){const token={};locks.add(token);sync();return ()=>{locks.delete(token);sync();};}};
   }
-  return {register,validate,parse,serialize,solve,blend,rotateLimb,motion,latch,chain,world,local,angle,sub,lerp,rotate,clamp,smooth,sides};
+  return {anatomy,checkAnatomy,character:id=>definitions.get(id),characters:()=>Array.from(definitions.keys()),register,validate,parse,serialize,solve,blend,rotateLimb,motion,latch,chain,world,local,angle,sub,lerp,rotate,clamp,smooth,sides};
 };
 // ════════ lib/rig-cast.js ════════
 // Artwork and measurements are independent of scene roles. All sizes in local drawing units.
@@ -47625,23 +47698,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           kit["head"+key](face,{head:[0,0,0],turn:p.turn,turnAmt:p.turnAmt,turnW:.94,
             look:p.gaze[0],lookY:p.gaze[1],mood:p.mood,eyes:p.eyes,blush:p.blush});
         }
-        const position=frame.head.join("/");
+        const [nx,ny]=frame.m.neck;
+        const position=[nx,ny,...frame.head].join("/");
         if(position===lastHead)return;
         lastHead=position;
         const w=d.neckWidth;
         const top=side=>{
           const v=rig.rotate([side*w,-9],a);
-          return [v[0]+x,v[1]+y-8].join(" ");
+          return [v[0]+x+nx,v[1]+y+ny].join(" ");
         };
         bridge.setAttribute("d","M"+(-w)+" -8H"+w+"L"+top(1)+" "+top(-1)+"Z");
-        face.setAttribute("transform","translate("+x+" "+y+") rotate("+a+" 0 -8)");
+        face.setAttribute("transform","translate("+(x+nx)+" "+(y+ny+8)+") rotate("+a+" 0 -8)");
       };
     };
   }
-  rig.register({id:"will",art:figure("A"),shoulder:[20,5],arm:[23,21],hip:[10,39],leg:[11,42],
+  rig.register({id:"will",art:figure("A"),shoulder:[19,3],arm:[23,21],hip:[10,39],leg:[11,42],
     pivot:[0,43],palm:7.78,skin:"#ecc6a6",neck:"#d9ae8e",neckWidth:4.5,breath:4.7,
     sleeve:"url(#bs-plaid)",width:10.6,watch:"left",trousers:"#445d82",shoe:"#ededda",laces:"#8e7c7b"});
-  rig.register({id:"mike",art:figure("B"),shoulder:[23,5],arm:[24,22],hip:[11,42],leg:[11,42],
+  rig.register({id:"mike",art:figure("B"),shoulder:[22,3],arm:[24,22],hip:[11,42],leg:[11,42],
     pivot:[0,47],palm:7.78,skin:"#eec4a2",neck:"#dcb090",neckWidth:4.9,breath:5.2,
     sleeve:"url(#bs-knit)",width:11.8,cuff:"#1f2331",trousers:"#343a54",shoe:"#1a1b30",laces:"#c7babb"});
   return rig;
@@ -47690,16 +47764,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       line(shoe,"M1 4L9 3M4 7L12 6",d.laces,1);
       return ({hip,knee,ankle,foot},q)=>{
         put(thigh,"d","M"+hip+"L"+knee);
-        transform(shin,move(knee)+" rotate("+(angle(sub(ankle,knee))-90)+") scale("+sign+" 1)");
+        transform(shin,move(knee)+" rotate("+(angle(sub(ankle,knee))-90)+") scale("+sign+" "+Math.hypot(...sub(ankle,knee))/h+")");
         transform(shoe,move(ankle)+" rotate("+foot+") scale("+sign*(q.shoeScale||1)+" 1)");
       };
     }
     function makeSleeve(g,d,side){
       const w=d.width;
-      const shadow=line(g,"","#1b1320",w+1.1);
-      shadow.setAttribute("opacity",.3);
-      const upper=line(g,"M0 0V"+d.arm[0],d.sleeve,w);
-      const lower=line(g,"M0 0V"+(d.arm[1]*.79),d.sleeve,w-1.6);
+      const shadow=line(g,"","#1b1320",w+1.45);
+      shadow.setAttribute("opacity",.4);
+      const fabric=line(g,"",d.sleeve,w);
       const fold=line(g,"M-3 -1Q0 .6 3 -1","#251629",.7);
       fold.setAttribute("opacity",.28);
       const cuff=line(g,"",d.cuff||d.sleeve,w-.6);
@@ -47712,9 +47785,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       return ({shoulder:S,elbow:E,wrist:W})=>{
         const end=lerp(E,W,.91);
         put(shadow,"d","M"+S+"L"+E+" "+end);
-        transform(upper,move(S)+" rotate("+(angle(sub(E,S))-90)+")");
+        // A single continuous path keeps stripes and checks aligned across the elbow.
+        put(fabric,"d","M"+S+"L"+E+" "+lerp(E,W,.71));
         const direction=" rotate("+(angle(sub(W,E))-90)+")";
-        transform(lower,move(E)+direction);
         transform(fold,move(lerp(E,W,.12))+direction);
         put(cuff,"d","M"+lerp(E,W,.72)+"L"+W);
         if(watch)transform(watch,move(lerp(E,W,.77))+" rotate("+angle(sub(W,E))+")");
@@ -47729,9 +47802,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const thumb=path(front,"",skin,edge,.6);
       const fingers=group(front);
       const pads=[0,1,2].map(()=>path(fingers,"",skin,edge,.54));
-      return ({wrist,hand,curl:c,weight:w},q)=>{
+      return ({wrist,hand,curl:c,weight:w,attachment},q,m)=>{
         const mirror=q.mirror??1;
-        const tf=move(wrist)+" rotate("+hand+") scale(1 "+mirror+")";
+        const tf=move(wrist)+" rotate("+hand+") "+move(attachment)+" scale("+(m.palm/7.78)+" "+mirror+")";
         transform(g,tf);transform(front,tf);
         const far=q.under===true, fold=c*w;
         const reach=8.5+2*w-1.3*c;
@@ -47767,9 +47840,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return (a,base,z)=>{
           const l=a.limbs[side],q=a.pose[side];
           order(arm,l.layer+z);order(leg,20+z);
-          order(palm,(q.under?50:51)+z);order(front,(q.under?53:52)+z);
+          const depth=l.layer<10?l.layer-50:l.layer===30?0:l.layer-30;
+          order(palm,(q.under?50:51)+z+depth);order(front,(q.under?53:52)+z+depth);
           for(const node of [arm,leg,palm,front])transform(node,base);
-          legPaint(l,q);sleeve(l);hand(l,q);
+          legPaint(l,q);sleeve(l);hand(l,q,a.m);
         };
       });
       return a=>{
@@ -47821,11 +47895,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       left:{wrist:[-14,49],armBend:1,ankle:[-13,94.9],hand:14,mirror:-1,shoeScale:.82},
       right:{wrist:[14,47],armBend:-1,ankle:[13,94.9],hand:-3,mirror:-1,curl:.75}
     }}
-  ],contacts:[{id:"clasp",point:[180,356.3],weight:0,curl:0,ends:[
-    {actor:"will",side:"right",offset:[-6,-3.3]},
-    {actor:"mike",side:"left",offset:[6,-3.3]}
+  ],contacts:[{id:"clasp",point:[180,353.6],weight:0,curl:0,ends:[
+    {actor:"will",side:"right",offset:[-5.6,-3.95]},
+    {actor:"mike",side:"left",offset:[5.6,-3.95]}
   ]}]};
-  const measurements=rig.solve(rest).actors.map(a=>a.d);
   const lean=[
     {torso:[0,6,13],head:[4,2,14]},
     {torso:[1,0,-6],head:[-3,1,-4]}
@@ -47833,7 +47906,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   // Reach first, then close the fingers. Reversing this channel uncurls before separating.
   function sample({hold=0,close=0,pulse=0,reaction=0,speaker=null,warm=false}={}){
     const c=rest.contacts[0], weight=smooth((hold-.13)/.59), curl=smooth((hold-.72)/.28);
-    const point=[180+.7*close,356.3+1.7*close-.58*pulse*curl];
+    const point=[180+.7*close,353.6+1.7*close-.58*pulse*curl];
     const contacts=[{...c,point,weight,curl:curl*(.78+.22*pulse)}];
     const actors=rest.actors.map((a,i)=>{
       const p=a.pose, dir=p.turn, talking=a.id===speaker;
@@ -47846,35 +47919,74 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         gaze:talking||warm?[dir*1.15,0]:p.gaze,turnAmt:talking?.13:.05,
         blush:talking||warm||hold>.58||close>.6,mood:talking||warm?"grin":reaction>.6?"o":"smile",
         eyes:warm&&!talking?"happy":"open"};
-      // Screen-left bends +1, screen-right -1. No moving pole may override
-      // that branch. Keep a sleeve-width of space between the inner elbows.
-      const k=i?"left":"right", pin=c.ends[i], scale=a.root[2];
-      const wrist=rig.local(a.root,point.map((v,j)=>v+pin.offset[j]));
-      const {arm:[upper,lower],pivot}=measurements[i];
-      // Derive the projected shoulder from the gripped wrist, then undo
-      // the torso transform. The ordinary two-link solver still owns the
-      // elbow throughout the reach, even while the wrist is unbound.
-      const outward=k==="right"?1:-1;
-      const dx=outward*.6/scale, sx=outward*(14+close*.9);
-      const sy=wrist[1]-Math.sqrt(lower**2-dx**2)-Math.sqrt(upper**2-(wrist[0]+dx-sx)**2);
-      const [tx,ty,tilt]=pose.torso;
-      const shoulder=rig.rotate([sx-tx-pivot[0],sy-ty-pivot[1]],-tilt).map((v,j)=>v+pivot[j]);
+      // Inner arms recede toward the lap. Foreshorten at the elbow without
+      // relocating either shoulder to make a wrist target fit.
+      const k=i?"left":"right";
       const lift=Math.sin(Math.PI*weight)*.25;
-      pose[k]={...p[k],shoulder,wrist:[p[k].wrist[0],p[k].wrist[1]-lift+close*1.5]};
+      pose[k]={...p[k],projection:[.52,1.35-.95*close],
+        wrist:[p[k].wrist[0],p[k].wrist[1]-lift+close*1.5]};
       if(!i)pose.left={...p.left,wrist:lerp(p.left.wrist,[-23,47],smooth(hold/.65))};
       return {...a,pose};
     });
     return {version:1,tag:"hawk",actors,contacts};
   }
   const bucketAt=hold=>lerp([180,365],[145,380],smooth(hold/.65));
+  const slots={seated:{},holding:{hold:1},leaning:{close:1}};
+  function compatible(doc,slot){
+    if(!Object.hasOwn(slots,slot)||doc.actors.length!==rest.actors.length||
+      rest.actors.some((a,i)=>doc.actors[i].id!==a.id||doc.actors[i].character!==a.character))return false;
+    const c=doc.contacts[0];
+    return doc.contacts.length===1&&c.id==="clasp"&&c.weight===(slot==="holding"?1:0)&&
+      c.ends.length===2&&rest.contacts[0].ends.every((e,i)=>c.ends[i].side===e.side&&c.ends[i].actor===e.actor)&&
+      !rig.solve(doc).contacts[0].impossible;
+  }
+  // An assignment is a snapshot. Later saves and deletes cannot silently change the cinema.
+  function playback(overrides){
+    const api=ctx.lib.poses;
+    const valid=Object.entries(overrides).filter(([k,v])=>compatible(v.doc,k));
+    if(!valid.length)return sample;
+    const poses=Object.fromEntries(valid.map(([k,v])=>[k,v.doc]));
+    const sit=poses.seated||sample(),leaning=poses.leaning||sample({close:1}),held=poses.holding||sample({hold:1});
+    const together=api.copy(held);
+    together.actors.forEach((a,i)=>{
+      const p=leaning.actors[i].pose;
+      a.pose.torso=p.torso;
+      a.pose.head=p.head;
+    });
+    if(!poses.holding)together.contacts=sample({hold:1,close:1}).contacts;
+    const seatedTrack=api.transition(sit,leaning),heldTrack=api.transition(held,together);
+    return state=>{
+      const {hold,close,speaker,warm,pulse,reaction}=state;
+      const seated=seatedTrack(close);
+      const grip=heldTrack(close);
+      const result=api.copy(api.between(seated,grip,smooth((hold-.13)/.59)));
+      const c=result.contacts[0];
+      c.curl=grip.contacts[0].curl*smooth((hold-.72)/.28);
+      c.point[1]-=.58*pulse*c.weight;
+      c.curl+=pulse*(1-c.curl)*c.weight;
+      if(speaker||warm||reaction||pulse){
+        const beat=sample(state),base=sample({hold,close});
+        result.actors.forEach(({id,pose:p},i)=>{
+          const cue=beat.actors[i].pose;
+          p.head=p.head.map((v,j)=>v+cue.head[j]-base.actors[i].pose.head[j]);
+          if(speaker===id||warm)for(const k of ["mood","eyes","blush","gaze","turnAmt"])p[k]=cue[k];
+          if(reaction>.6)p.mood=cue.mood;
+        });
+      }
+      return result;
+    };
+  }
   function seat(parent,kit,popcorn,reduce,alive){
+    const play=playback(ctx.lib.poses.assignments());
+    let notify=()=>{},point;
     let speaker=null,warm=false,timer=0;
     const view=ctx.lib["rig-svg"].mount(parent,kit,sample());
     const bucket=popcorn(view.layer(45,{"data-prop":"popcorn"}),180,365,.8);
     let last=-1,lastLean=-1,grip;
     function paint(state){
-      const pose=sample({...state,speaker,warm});
-      view.paint(pose);
+      const pose=play({...state,speaker,warm});
+      point=view.paint(pose).contacts[0].point;
+      notify(point);
       if(last!==state.hold){
         last=state.hold;
         bucket.setAttribute("transform","translate("+bucketAt(last).join(" ")+") scale(.8)");
@@ -47892,7 +48004,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       clock.to("hold",+on,Math.max(180,Math.abs(+on-clock.read("hold"))*850));
     });
     return {
-      bucket,grip,bucketPosition:()=>bucketAt(last),
+      onGripPoint(fn){notify=fn;fn(point);},bucket,grip,bucketPosition:()=>bucketAt(last),
       react:()=>clock.to("reaction",[1,0],780),
       lean:on=>clock.to("close",+on,760),
       speak(id){if(speaker!==id){speaker=id;clock.refresh();}},
@@ -47910,7 +48022,1163 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       dispose(){cool();clock.stop();view.dispose();}
     };
   }
-  return {seat,sample:options=>rig.parse(rig.serialize(sample(options))),bucketAt};
+  return {seat,slots,compatible,playback,sample:options=>rig.parse(rig.serialize(sample(options))),bucketAt};
+};
+// Auditorium artwork only. The caller owns actors, film, ambience and activity handlers.
+(window.__ao3WorldModules=window.__ao3WorldModules||{})["lib/hawk-set"]=function(ctx){
+  "use strict";
+  function draw(svg,defs,{sv,anim,rnd},light,occupy){
+    const cream="#ffefc3",ink="#1b1423",red="#9b2f3f",here=!!occupy;
+    const G=(p=svg,transform="")=>sv("g",transform?{transform}:{},p);
+    const R=(p,x,y,width,height,fill,rx=0)=>sv("rect",{x,y,width,height,fill,rx},p);
+    const O=(p,cx,cy,rx,ry,fill)=>sv("ellipse",{cx,cy,rx,ry,fill},p);
+    const P=(p,d,fill,stroke="none",w=1)=>sv("path",{d,fill,stroke,"stroke-width":w},p);
+    const T=(p,x,y,t,n,fill=cream,spacing=0)=>{
+      const a=sv("text",{x,y,"font-family":"Georgia,serif","font-weight":700,"font-size":n,"letter-spacing":spacing,"text-anchor":"middle",fill},p);
+      a.textContent=t;return a;
+    };
+    function popcorn(p,x,y,s){
+      const g=G(p,`translate(${x} ${y}) scale(${s})`);
+      P(g,"M-18 -34H18L13 0H-13Z",cream,ink,1.5);
+      for(const a of [-11,0,11])P(g,`M${a-3} -33H${a+3}L${a*.72+2} -1H${a*.72-2}Z`,red);
+      for(let i=0;i<16;i++)O(g,-17+rnd("pc"+i)*34,-36-rnd("pd"+i)*9,5,4.5,i%3?"#ffe7a3":"#fff6d6");
+      return g;
+    }
+
+      const grad=(id,colors,radial=false)=>{
+        const g=sv(radial?"radialGradient":"linearGradient",radial?{id:"hci-"+id}:{id:"hci-"+id,x2:0,y2:1},defs);
+        colors.forEach(([c,a=1,o],i)=>sv("stop",{offset:o??i/(colors.length-1),"stop-color":c,"stop-opacity":a},g));
+        return "url(#hci-"+id+")";
+      };
+      const wall=grad("wall",[["#1d1028"],["#4a2140"],["#2c1530"]]);
+      const velvet=grad("velvet",[["#b84a5c"],["#8c2d45"],["#511a31"]]);
+      const brass=grad("brass",[["#ffe6a6"],["#d99a4e"],["#7c4a2e"]]);
+      const wood=grad("wood",[["#8a5546"],["#563139"],["#2e1a27"]]);
+      const carpet=grad("carpet",[["#241630"],["#38203c"],["#1b0f23"]]);
+      const honey=grad("honey",[["#fff4aa",.7],["#ffa53f",.24,.4],["#ff8221",0]],true);
+      const shade=grad("shade",[["#0c0612",0,.45],["#0c0612",.7]],true);
+      const L=(p,d,c,w=1)=>P(p,d,"none",c,w);
+      const at=(p,x,y,s=1,r=0)=>G(p,`translate(${x} ${y}) rotate(${r}) scale(${s})`);
+      const mirror=(p,d)=>G(p,`translate(180 0) scale(${d} 1)`);
+      R(svg,-96,0,552,550,wall);
+      // stepped ceiling with a sunburst over the booth
+      for(let i=-9;i<=9;i++)P(svg,`M180 92L${180+i*36-9} 0h18Z`,i%2?"#5b2c4a":"#72384f");
+      for(const [w,y,c] of [[300,0,"#140b1e"],[236,13,"#1d102a"],[170,26,"#271433"]]){
+        P(svg,`M${180-w} 0H${180+w}V${y+10}L${180+w-22} ${y+20}H${180-w+22}L${180-w} ${y+10}Z`,c).setAttribute("opacity",.82);
+        L(svg,`M${180-w} ${y+10}L${180-w+22} ${y+20}H${180+w-22}L${180+w} ${y+10}`,brass,1.4);
+      }
+      // side walls: fluted pilasters, sconces, drapes
+      for(const d of [-1,1]){
+        const g=mirror(svg,d);
+        for(const x of [112,165,222]){
+          R(g,x,48,24,190,"#2a1431");
+          for(let k=0;k<3;k++)R(g,x+4+k*7,62,2.4,172,"#80425a");
+          P(g,`M${x-4} 62V52h5v-6h22v6h5v10Z`,brass);
+        }
+        const x=151;
+        O(g,x,116,30,56,honey);
+        for(let k=-2;k<=2;k++)P(g,`M${x} 124L${x+k*8-3} ${99+Math.abs(k)*4}h6Z`,"#ffe2a0",brass,.8);
+        P(g,`M${x-9} 122H${x+9}L${x} 137Z`,brass,ink,.8);
+        P(g,"M190 40H280V330Q232 300 226 238Q214 130 190 40Z",velvet);
+        for(let k=0;k<4;k++)L(g,`M${204+k*18} 45Q${222+k*14} 180 ${240+k*12} 300`,"#3b1029",4);
+        L(g,"M222 207Q248 226 280 214",brass,4);
+      }
+      // projection booth
+      P(svg,"M126 118V64L138 52H222L234 64V118Z",brass,ink,1.5);
+      R(svg,134,60,92,52,ink,3);R(svg,139,65,82,42,"#3a2636",2);
+      for(const x of [153,207]){O(svg,x,80,11,11,"#15101c");for(let k=0;k<5;k++){const q=k*1.256;O(svg,x+6*Math.cos(q),80+6*Math.sin(q),2.3,2.3,"#7a6272");}}
+      R(svg,166,78,28,20,"#15101c",4);
+      const lens=O(svg,180,90,8,8,"#fff8dc");
+      O(svg,180,90,30,26,honey);
+      // balcony with a brass rail
+      R(svg,-96,140,552,30,wood);R(svg,-96,140,552,3,brass);R(svg,-96,167,552,4,brass);
+      for(let x=-90;x<456;x+=30)L(svg,`M${x} 164a12 14 0 0 1 24 0M${x+12} 164V150M${x+12} 164l-8 -11M${x+12} 164l8 -11`,"#d99a4e88",1.2);
+      // lit exit doors on both sides
+      for(const d of [-1,1]){
+        const g=mirror(svg,d);
+        P(g,"M112 250V200q17 -20 34 0v50Z",ink,brass,2);R(g,117,204,11,46,"#5a2a3c");R(g,130,204,11,46,"#5a2a3c");
+        O(g,122,214,3.5,3.5,"#ffd27a");O(g,136,214,3.5,3.5,"#ffd27a");
+        R(g,115,177,28,11,"#1f4a38",2);
+        const t=T(svg,180+d*129,185.5,"EXIT",7.5,"#b8ffd2",1);t.setAttribute("pointer-events","none");
+      }
+      // carpet, with brass stair lights down both aisles
+      R(svg,-96,250,552,300,carpet);
+      for(let i=0;i<120;i++){const x=-90+rnd("cx"+i)*540,y=256+rnd("cy"+i)*200;P(svg,`M${x} ${y}l3 -3 3 3 -3 3Z`,"#d99a4e33");}
+      for(const d of [-1,1]){
+        const g=mirror(svg,d);
+        L(g,"M112 252L176 466",brass,2);
+        for(let k=0;k<6;k++){const x=116+k*10,y=266+k*33;O(g,x,y,8,6,honey);O(g,x,y,1.8,1.4,"#fff3b0");}
+      }
+      // seats, each row gently curved toward the screen
+      const seat=(x,y,s)=>{
+        const g=at(svg,x,y,s);
+        O(g,0,66,31,7,"#0c061270");
+        R(g,-27,-1,54,68,ink,19);R(g,-25,1,50,64,velvet,17);
+        L(g,"M-17 12Q0 2 17 12","#f0909066",2);
+        L(g,"M-9 14V52M9 14V52","#3b102966",1.5);
+        R(g,-8,5,16,7,brass,2);
+        for(const a of [-31,23]){R(g,a,34,8,34,wood,3);R(g,a-1,31,10,6,brass,3);}
+      };
+      const row=(y,s,half)=>{
+        for(let i=-half;i<=half;i++)seat(180+i*57*s,y-i*i*1.1*s,s);
+        R(svg,-96,y+56*s,552,8*s,"#0f081666");
+      };
+      row(196,.5,3);row(219,.62,3);row(250,.76,2);
+      if(here){
+        // their row: the same seats as the rest of the house, six across, the boys in the middle two
+        row(302,.96,2.5);
+        const plaid=sv("pattern",{id:"bs-plaid",width:16,height:16,patternUnits:"userSpaceOnUse"},defs);
+        R(plaid,0,0,16,16,"#d8c9b0");R(plaid,0,0,16,1.1,"#8a2c44");R(plaid,0,2.1,16,3,"#2b3862");
+        if(!ctx.preview)window.__ao3WillClothes.style(plaid);
+        const knit=sv("pattern",{id:"bs-knit",width:30,height:30,patternUnits:"userSpaceOnUse"},defs);
+        R(knit,0,0,30,30,"#272d41");R(knit,2,3,13,10,"#6a2c3a");R(knit,17,15,11,12,"#6a2c3a");R(knit,17,2,9,9,"#1c2030");R(knit,3,18,10,8,"#1c2030");
+        if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
+        // seat cushions sit behind them
+        for(const x of [153,207]){R(svg,x-24,353,48,17,ink,7);R(svg,x-22,354,44,13,velvet,5);}
+        occupy(svg,popcorn);
+      }else row(302,.96,2.5);
+      // projector beam and dust
+      const beamWrap=G();beamWrap.setAttribute("opacity",.13);beamWrap.setAttribute("pointer-events","none");
+      const beam=P(beamWrap,"M173 90L-70 550H430L187 90Z",light);
+      anim(beam,"animation:hkFlicker 3.1s ease-in-out infinite;");
+      for(let i=0;i<34;i++){
+        const y=110+rnd("e"+i)*250,x=180+(rnd("d"+i)-.5)*(y-80);
+        if(here&&x>121&&x<239&&y>255)continue;
+        anim(O(svg,x,y,.9,.9,"#fff6d8"),`animation:hkTwinkle ${2+rnd(i)*3}s ease-in-out infinite;`);
+      }
+      const wash=G();wash.setAttribute("opacity",.07);wash.setAttribute("pointer-events","none");
+      const glow=R(wash,-96,190,552,270,light);
+      anim(glow,"animation:hkFlicker 2.3s ease-in-out infinite;");
+      // date night: a rose dim with little hearts drifting above the middle row
+      const mood=G();mood.setAttribute("pointer-events","none");
+      R(mood,-96,0,552,550,"#4a0f2c").setAttribute("opacity",.22);
+      O(mood,180,300,120,110,honey).setAttribute("opacity",.45);
+      for(let i=0;i<9;i++){
+        const h=G(mood,`translate(${112+rnd("hx"+i)*136} ${158+rnd("hy"+i)*70}) scale(${.6+rnd("hs"+i)*.6})`);
+        anim(P(h,"M0 5C-9 -1 -7 -9 0 -4C7 -9 9 -1 0 5Z","#ff8fa8"),`animation:hkTwinkle ${2.4+rnd("ht"+i)*2.5}s ease-in-out infinite;`);
+      }
+      const setMood=dateNight=>mood.setAttribute("display",dateNight?"inline":"none");
+      setMood(false);
+      // front row, popcorn, vignette
+      row(408,1.18,3);   // low enough to leave legroom for the row behind, occupied or not
+      R(svg,-96,0,552,550,shade).setAttribute("pointer-events","none");
+      // the front rail: ticket stubs, the programme card, drinks
+      R(svg,-96,470,552,80,wood);
+      for(let x=-90;x<456;x+=26)R(svg,x,482,2,68,"#1d0f1c88");
+      R(svg,-96,463,552,11,brass);R(svg,-96,465,552,2,"#fff3c8");R(svg,-96,474,552,4,"#160c18");
+      for(const [x,r] of [[70,-12],[87,9]]){
+        const g=at(svg,x,510,1,r);
+        P(g,"M-27 -15H27V-5a5 5 0 0 0 0 10V15H-27V5a5 5 0 0 0 0 -10Z","#f6dfb0",ink,1.2);
+        L(g,"M13 -14V14","#9b2f3f88",1).setAttribute("stroke-dasharray","2 2");
+        T(g,-6,-2,"THE HAWK",6,red,.5);T(g,-6,9,"ADMIT ONE",5.5,ink,.5);
+      }
+      const card=at(svg,180,511);
+      R(card,-66,-29,132,62,ink,5);R(card,-64,-31,128,60,brass,5);R(card,-60,-27,120,52,cream,3);
+      T(card,0,-14,"★  TONIGHT  ★",7,red,1.6);
+      const name=[T(card,0,3,"",10.5,ink,.4),T(card,0,17,"",10.5,ink,.4)];
+      const drink=(x,c)=>{
+        const g=at(svg,x,506);
+        O(g,0,27,19,4,"#0c061288");
+        L(g,"M3 -24L12 -44",cream,3);
+        P(g,"M-15 -22H15L10 27H-10Z",c,ink,1.4);R(g,-17,-26,34,6,cream,2);
+        P(g,"M-13 -5H13L12 7H-12Z",cream);T(g,0,4,"COLA",6.5,red,.3);
+      };
+      drink(272,red);drink(302,"#31586a");
+      L(svg,"M240 530q14 -12 24 -2t26 -3","#c0334a",4);
+    return {at,L,beam,lens,glow,name,setMood};
+  }
+  return {draw};
+};
+// Named snapshots, partial pose layers and a local-only library. No scene startup.
+(window.__ao3WorldModules=window.__ao3WorldModules||{})["lib/poses"]=function(ctx){
+  "use strict";
+  const rig=ctx.lib["rig-cast"],hawk=ctx.lib["hawk-pair"];
+  const key="hawkins.pose-studio.v1",copy=value=>JSON.parse(JSON.stringify(value));
+  const require=(ok,msg)=>{if(!ok)throw new Error(msg);};
+  const titles={seated:"Seated",holding:"Holding hands",leaning:"Shoulder lean"};
+  const named=new Map(Object.entries(hawk.slots).map(([id,args])=>
+    [id,{id,name:titles[id],category:"The Hawk",doc:hawk.sample(args),builtin:true}]));
+  const empty=()=>({version:1,items:[],profiles:{},hawk:{}});
+  function fields(obj,list){
+    require(obj&&typeof obj==="object"&&!Array.isArray(obj)&&Object.keys(obj).every(k=>list.split(" ").includes(k)),"Unknown or missing pose fields.");
+  }
+  function bounds(value,depth=0){
+    require(depth<10&&value!=null,"Invalid pose structure.");
+    if(typeof value==="number")require(Number.isFinite(value)&&Math.abs(value)<=2000,"Value outside supported range.");
+    if(typeof value==="string")require(value.length<=80,"Name too long.");
+    if(typeof value==="object")Object.values(value).forEach(v=>bounds(v,depth+1));
+  }
+  function profile(m){
+    fields(m,"arm leg neck armLimits legLimits left right palm");
+    for(const s of rig.sides)fields(m[s],"shoulder hip bend wrist");
+    bounds(m);
+    return rig.checkAnatomy(m);
+  }
+  function check(doc){
+    fields(doc,"version tag actors contacts");
+    require(doc.version===1,"This editor reads version 1 poses.");
+    require(Array.isArray(doc.actors)&&doc.actors.length>0&&doc.actors.length<=12&&Array.isArray(doc.contacts)&&doc.contacts.length<=24,"Invalid cast or contacts.");
+    if("tag" in doc)require(typeof doc.tag==="string","Invalid pose tag.");
+    bounds(doc);
+    rig.validate(doc);
+    for(const a of doc.actors){
+      fields(a,"id character root pose rig view");
+      require(a.root[2]>=.2&&a.root[2]<=4,"Invalid actor scale.");
+      if("view" in a)require(a.view==="front-seat","Unsupported view.");
+      if("rig" in a)profile(a.rig);
+      const p=a.pose;
+      fields(p,"torso head gaze eyes mood blush turn turnAmt z left right");
+      require(["open","closed","happy"].includes(p.eyes)&&["smile","grin","smirk","cheer","o","sad","calm","dream"].includes(p.mood),"Unsupported expression.");
+      for(const s of rig.sides)fields(p[s],"wrist ankle shoulder hip elbow knee hand foot curl layer shoeScale mirror under armBend legBend projection");
+    }
+    for(const c of doc.contacts){
+      fields(c,"id point weight curl ends");
+      for(const e of c.ends)fields(e,"actor side offset");
+    }
+    return doc;
+  }
+  function label(v){
+    require(typeof v==="string"&&v.trim()&&v.length<=60,"Use a name of 1–60 characters.");
+    return v.trim();
+  }
+  function record(item){
+    fields(item,"id name category doc");
+    return {name:label(item.name),category:label(item.category),doc:check(item.doc)};
+  }
+  function read(){
+    const raw=ctx.storage.getItem(key);
+    if(!raw)return empty();
+    const db=JSON.parse(raw);
+    require(db.version===1&&Array.isArray(db.items)&&db.profiles&&db.hawk,"Unrecognized local library. No data changed.");
+    return db;
+  }
+  function write(db){
+    try{ctx.storage.setItem(key,JSON.stringify(db));}
+    catch{throw Error("Couldn’t save locally. Check free space and browser storage.");}
+  }
+  const uid=()=>"p-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+  function list(){
+    return [...named.values(),...read().items].map(({id,name,category,builtin})=>({id,name,category,builtin:!!builtin}));
+  }
+  function load(id){
+    const item=named.get(id)||read().items.find(x=>x.id===id);
+    require(item,"Pose no longer available.");
+    return copy(check(item.doc));
+  }
+  function register(id,doc,name=id,category="Scenes"){
+    require(/^[a-zA-Z][\w-]*$/.test(id)&&!list().some(p=>p.id===id),"Choose a unique pose ID.");
+    named.set(id,{id,...copy(record({doc,name,category})),builtin:true});
+  }
+  function save(name,category,doc,id){
+    const db=read(),item=record({name,category,doc});
+    if(id){
+      const old=db.items.find(v=>v.id===id);
+      require(old,"Only saved custom poses can be updated.");
+      Object.assign(old,item);
+    }else{
+      id=uid();db.items.push({id,...item});
+    }
+    write(db);return id;
+  }
+  function remove(id){
+    const db=read();db.items=db.items.filter(x=>x.id!==id);write(db);
+  }
+  function pack(id){
+    const db=read(),items=id?db.items.filter(x=>x.id===id):db.items;
+    if(id&&!items.length)return JSON.stringify(load(id),null,2);
+    return JSON.stringify({format:"hawkins-poses",version:1,items,profiles:id?{}:db.profiles},null,2);
+  }
+  function restore(text){
+    require(typeof text==="string"&&text.length<=4000000,"Import limit is 4 MB.");
+    const data=JSON.parse(text);
+    if(data.actors)return [save("Imported pose","Imports",check(data))];
+    fields(data,"format version items profiles");
+    require(data.format==="hawkins-poses"&&data.version===1&&Array.isArray(data.items)&&data.items.length<=1000,"Expected a version 1 pose or library.");
+    fields(data.profiles||{},rig.characters().join(" "));
+    const db=read(),items=data.items.map(x=>({...record(x),id:uid()}));
+    for(const [id,m] of Object.entries(data.profiles||{})){
+      require(rig.characters().includes(id),"Unknown character profile.");
+      if(!Object.hasOwn(db.profiles,id))db.profiles[id]=profile(m);
+    }
+    db.items.push(...items);write(db);return items.map(x=>x.id);
+  }
+  function setProfile(id,m){
+    const db=read();require(rig.characters().includes(id),"Unknown character.");
+    if(m)db.profiles[id]=profile(m);else delete db.profiles[id];
+    write(db);
+  }
+  function calibrated(doc){
+    const out=copy(doc),profiles=read().profiles;
+    for(const a of out.actors)if(profiles[a.character]){
+      a.rig=copy(profile(profiles[a.character]));
+      for(const s of rig.sides)for(const k of ["shoulder","hip","armBend"])delete a.pose[s][k];
+    }
+    return out;
+  }
+  function assign(slot,id){
+    const db=read();require(Object.hasOwn(hawk.slots,slot),"Unknown activity.");
+    if(!id)delete db.hawk[slot];
+    else{
+      const item=db.items.find(x=>x.id===id);
+      require(item&&hawk.compatible(check(item.doc),slot),slot==="holding"?"Save both actors with their inside hands locked.":"Save both actors with their hands released.");
+      db.hawk[slot]=item;
+    }
+    write(db);
+  }
+  function assignments(){
+    try{
+      const data=read().hawk;
+      return Object.fromEntries(Object.entries(data).filter(([k,v])=>hawk.compatible(check(v.doc),k)));
+    }catch{return {};}
+  }
+  function actor(doc,id){
+    const a=doc.actors.find(x=>x.id===id);
+    require(a,"Actor missing from pose.");return a;
+  }
+  function patch(doc,id,changes){
+    const out=copy(doc),p=actor(out,id).pose;
+    for(const [k,v] of Object.entries(copy(changes))){
+      if(rig.sides.includes(k))Object.assign(p[k],v);
+      else p[k]=v;
+    }
+    return check(out);
+  }
+  function contact(doc,c){
+    const out=copy(doc);
+    out.contacts=out.contacts.filter(x=>x.id!==c.id);
+    out.contacts.push(copy({weight:1,curl:.8,...c}));
+    return check(out);
+  }
+  function release(doc,id){
+    const out=copy(doc),link=out.contacts.find(v=>v.id===id);
+    require(link,"Unknown contact.");
+    const f=rig.solve(out);
+    for(const e of link.ends){
+      const l=actor(f,e.actor).limbs[e.side],q=actor(out,e.actor).pose[e.side];
+      q.wrist=l.wrist;q.hand=rig.clamp(l.hand-rig.angle(rig.sub(l.wrist,l.elbow)),-80,80);q.curl=l.curl;
+    }
+    link.weight=link.curl=0;
+    return out;
+  }
+  // Build once per preview. Align optional channels and rotate offsets along the short arc.
+  function transition(start,end){
+    const a=copy(check(start)),b=copy(check(end));
+    require(a.actors.length===b.actors.length,"Choose poses with the same cast.");
+    b.actors=a.actors.map(x=>actor(b,x.id));
+    const links=[...new Set([...a.contacts,...b.contacts].map(c=>c.id))];
+    for(const d of [a,b])d.contacts=links.map(id=>d.contacts.find(c=>c.id===id)||
+      {...(d===a?b:a).contacts.find(c=>c.id===id),weight:0,curl:0});
+    a.contacts.forEach((c,i)=>{
+      const signature=x=>x.ends.map(e=>e.actor+"."+e.side).join("|");
+      require(signature(c)===signature(b.contacts[i]),"Choose compatible contact endpoints.");
+    });
+    for(const d of [a,b]){
+      const f=rig.solve(check(d));
+      d.actors.forEach((x,i)=>{
+        require(x.character===b.actors[i].character,"Choose matching characters.");
+        x.rig??=rig.anatomy(x.character);
+        const p=x.pose;p.z??=0;p.turn??=0;p.turnAmt??=0;
+        for(const s of rig.sides){
+          const q=p[s],m=x.rig[s];
+          q.hip??=m.hip;q.shoulder??=m.shoulder;q.armBend??=m.bend;
+          q.hand??=0;q.foot??=0;q.curl??=0;q.layer??=30;
+          if(!q.projection&&(d===a?b:a).actors[i].pose[s].projection)
+            Object.assign(q,projected(f.actors[i].limbs[s]));
+        }
+      });
+    }
+    return t=>between(a,b,t);
+  }
+  function projected(l,point=l.elbow){
+    const v=rig.sub(l.wrist,l.shoulder),u=rig.sub(point,l.shoulder),r=Math.hypot(...v)||1;
+    const h=(v[0]*u[1]-v[1]*u[0])/r;
+    return {armBend:Math.sign(h)||1,projection:[rig.clamp((v[0]*u[0]+v[1]*u[1])/(r*r),0,1),Math.abs(h)]};
+  }
+  function between(a,b,t){
+    const d=rig.blend(a,b,t);
+    if(t>0&&t<1)d.contacts.forEach((c,i)=>c.ends.forEach((e,j)=>{
+      const x=a.contacts[i].ends[j].offset,y=b.contacts[i].ends[j].offset;
+      const delta=(rig.angle(y)-rig.angle(x)+540)%360-180;
+      e.offset=rig.rotate([Math.hypot(...x)*(1-t)+Math.hypot(...y)*t,0],rig.angle(x)+delta*t);
+    }));
+    return d;
+  }
+  return {list,load,save,remove,pack,restore,register,assign,assignments,calibrated,setProfile,actor,
+    check,patch,contact,release,transition,between,projected,copy,character:rig.character,solve:rig.solve,
+    rest:()=>load("seated"),motion:rig.motion};
+};
+// Stateless editing operations. Every drag starts from a snapshot, in stage coordinates.
+(window.__ao3WorldModules=window.__ao3WorldModules||{})["lib/pose-tools"]=function(ctx){
+  "use strict";
+  const r=ctx.lib["rig-cast"],api=ctx.lib.poses;
+  const {sub,rotate,clamp,local,angle,world}=r,{actor,copy}=api;
+  const add=([x,y],[u,v])=>[x+u,y+v];
+  function inverse(a,point){
+    const t=a.pose.torso,p=a.d.pivot;
+    return add(p,rotate(sub(sub(point,t),p),-a.tilt));
+  }
+  function move(doc,id,key,delta,calibrate=false){
+    const f=r.solve(doc),a=actor(f,id),item=actor(doc,id),p=item.pose;
+    const [side,joint]=key.split("."),q=p[side];
+    const m=item.rig;
+    if(key==="group"||key==="root"){
+      for(const b of doc.actors)if(key==="group"||b===item)b.root=[...add(b.root,delta),b.root[2]];
+      if(key==="group")for(const c of doc.contacts)c.point=add(c.point,delta);
+      return;
+    }
+    const c=doc.contacts.find(c=>c.id===side&&joint==="anchor");
+    if(c){c.point=add(c.point,delta);return;}
+    const link=doc.contacts.find(c=>c.weight&&c.ends.some(e=>e.actor===id&&e.side===side));
+    const point=add(a.joints[key],delta),v=local(a.root,point);
+    if(calibrate){
+      if(key==="neck")m.neck=inverse(a,v);
+      if(joint==="shoulder")m[side].shoulder=inverse(a,v);
+      if(joint==="hip")m[side].hip=v;
+      if(joint==="wrist"){
+        const d=rotate(delta.map(n=>n/a.root[2]),-a.limbs[side].hand);
+        m[side].wrist=add(m[side].wrist,d).map(n=>clamp(n,-2,2));
+      }
+      return;
+    }
+    if(key==="head"){
+      const d=sub(inverse(a,v),a.m.neck);
+      p.head=[clamp(d[0],-4,4),clamp(d[1],-2,3),p.head[2]];
+    }else if(key==="torso")p.torso=[...sub(v,a.d.pivot),p.torso[2]];
+    else if(joint==="shoulder")q.shoulder=inverse(a,v);
+    else if(joint==="hip")q.hip=v;
+    else if(joint==="elbow"){delete q.elbow;Object.assign(q,api.projected(a.limbs[side],v));}
+    else if(joint==="knee"){
+      const {hip,knee,ankle}=a.limbs[side],turn=angle(sub(v,hip))-angle(sub(knee,hip));
+      q.ankle=add(hip,rotate(sub(ankle,hip),turn));
+      q.knee=v;
+    }else if(joint==="wrist"&&link)link.point=add(link.point,delta);
+    else if(joint==="hand"||joint==="foot"){
+      const l=a.limbs[side],origin=joint==="hand"?l.wrist:l.ankle;
+      const da=(angle(sub(v,origin))-angle(sub(local(a.root,a.joints[key]),origin))+540)%360-180;
+      if(link&&joint==="hand"){
+        const end=link.ends.find(e=>e.actor===id&&e.side===side);
+        end.offset=rotate(end.offset,da);
+      }else q[joint]=clamp((q[joint]||0)+da,joint==="hand"?-80:-40,joint==="hand"?80:40);
+    }else q[joint]=v;
+  }
+  function reset(doc,base,id,key,calibrate){
+    const a=actor(doc,id),b=actor(base,id),[s,j]=key.split(".");
+    const restore=(o,ref,k)=>{if(Object.hasOwn(ref,k))o[k]=copy(ref[k]);else delete o[k];};
+    if(calibrate){
+      if(j)restore(a.rig[s],b.rig[s],j);
+      else restore(a.rig,b.rig,key);
+    }else if(key==="root")restore(a,b,"root");
+    else if(key==="group"){
+      doc.actors.forEach(x=>restore(x,actor(base,x.id),"root"));
+      for(const c of doc.contacts){
+        const original=base.contacts.find(x=>x.id===c.id);
+        if(original)c.point=copy(original.point);
+      }
+    }
+    else if(j==="anchor"){
+      const c=doc.contacts.find(c=>c.id===s),orig=base.contacts.find(c=>c.id===s);
+      if(orig){c.point=copy(orig.point);c.ends=copy(orig.ends);}
+    }else if(!j)restore(a.pose,b.pose,key);
+    else{
+      const names={elbow:["elbow","armBend","projection"],knee:["knee","ankle","legBend"],hand:["hand","mirror","curl"]};
+      for(const k of names[j]||[j])restore(a.pose[s],b.pose[s],k);
+      if(j==="wrist"||j==="hand")for(const c of doc.contacts.filter(c=>c.weight)){
+        const index=c.ends.findIndex(e=>e.actor===id&&e.side===s),orig=base.contacts.find(b=>b.id===c.id);
+        if(index!==-1&&orig){if(j==="wrist")c.point=copy(orig.point);else c.ends[index].offset=copy(orig.ends[index].offset);}
+      }
+    }
+  }
+  function mirror(a){
+    const p=a.pose;
+    [p.left,p.right]=[p.right,p.left];
+    for(const s of r.sides){
+      const q=p[s];
+      for(const k of ["shoulder","hip","elbow","knee","wrist","ankle"])if(q[k])q[k][0]*=-1;
+      for(const k of ["hand","foot","armBend","legBend"])if(q[k])q[k]*=-1;
+      q.mirror=-(q.mirror??1);
+    }
+    for(const k of ["torso","head"]){p[k][0]*=-1;p[k][2]*=-1;}
+    p.gaze[0]*=-1;p.turn=-(p.turn||0);
+  }
+  function position(a,key,calibrate){
+    if(["group","root"].includes(key))return a.root.slice(0,2);
+    const [s,j]=key.split(".");
+    if(calibrate&&j==="wrist"){
+      const l=a.limbs[s];
+      return world(a.root,add(l.wrist,rotate(l.attachment,l.hand)));
+    }
+    return a.joints[key];
+  }
+  return {move,mirror,reset,position,add};
+};
+// Phone-first authoring surface. No live shell, world clock, activity or sync context.
+(window.__ao3WorldModules=window.__ao3WorldModules||{})["lib/pose-studio"]=function(ctx){
+  "use strict";
+  const r=ctx.lib["rig-cast"],api=ctx.lib.poses,tools=ctx.lib["pose-tools"],hawk=ctx.lib["hawk-pair"];
+  const {actor,copy}=api,{clamp,sub,rotate}=r;
+  const css=`
+#hk-studio{position:fixed;inset:0;z-index:2147483600;background:#fcf5f2;color:#452f3c;display:flex;flex-direction:column;font:14px/1.3 system-ui,sans-serif;overscroll-behavior:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);isolation:isolate;color-scheme:light}
+#hk-studio *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+#hk-studio :is(button,input,select){min-height:42px;font:600 14px system-ui;color:inherit;background:#fffafb;border:1px solid #e8d5d9;border-radius:13px;margin:0;padding:6px 10px;max-width:100%;min-width:0;box-shadow:none;text-transform:none;touch-action:manipulation;cursor:pointer;white-space:nowrap;letter-spacing:normal}
+#hk-studio input,#hk-studio select{font-size:16px;font-weight:450}
+#hk-studio :is(button,select):active{background:#e8c1cb}
+#hk-studio button.on{background:#8c435d;color:white;border-color:#8c435d}
+#hk-studio button:disabled{opacity:.42}
+#hk-studio .row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;width:100%;min-width:0}
+#hk-studio .row>*{flex:1 1 auto}
+#hk-studio .bar,#hk-studio .tabs{display:flex;align-items:center;gap:4px;padding:5px 8px;flex:none}
+#hk-studio .bar b{font: bold 20px Georgia,serif;letter-spacing:-.6px;flex:1;color:#823e57;padding-left:4px}
+#hk-studio .bar button{font-size:18px;min-width:41px;padding:4px}
+#hk-studio .bar button.word{font-size:13px;padding:5px 8px}
+#hk-studio .work{flex:1;display:flex;flex-direction:column;min-height:0}
+#hk-studio .canvas{position:relative;flex:1;min-height:0;min-width:0;overflow:hidden;background:#261326;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#hk-studio .canvas svg{position:absolute;inset:0;width:100%;height:100%;max-width:none;overflow:hidden;touch-action:none}
+#hk-studio .float{position:absolute;display:flex;gap:4px;top:7px;right:7px}
+#hk-studio .float button{background:#261829d9;border-color:#ffffff36;color:white;border-radius:16px;padding:5px 10px}
+#hk-studio .float button.on{background:#a45272}
+#hk-studio .note{position:absolute;left:50%;transform:translateX(-50%);bottom:7px;max-width:96%;width:max-content;background:#281728e8;color:#fff4f5;border-radius:14px;padding:6px 12px;font-size:12px;pointer-events:none;text-align:center}
+#hk-studio .note.warn{background:#903749}
+#hk-studio .tabs{background:#f1dfe2;gap:1px;padding:4px}
+#hk-studio .tabs button{flex:1;border:0;background:transparent;padding:4px;font-size:13px}
+#hk-studio .tabs button.on{background:#fffaf8;color:#8c435d;box-shadow:0 2px 6px #56203414}
+#hk-studio .dock{display:flex;flex-direction:column;flex:none;min-height:0}
+#hk-studio .panel{height:clamp(158px,29dvh,268px);padding:9px 10px 24px;overflow:auto;overscroll-behavior:contain}
+#hk-studio .panel>*+*{margin-top:7px}
+#hk-studio .panel label{display:flex;align-items:center;gap:7px;min-height:42px;color:#75465a}
+#hk-studio label span{width:105px;flex:none;font-weight:550}
+#hk-studio input[type=range]{appearance:auto;flex:1;accent-color:#974965;width:0;min-width:30px;padding:0;touch-action:pan-y}
+#hk-studio output{text-align:right;font-size:13px;min-width:38px;font-variant-numeric:tabular-nums}
+#hk-studio .hint{font-size:13px;color:#815868;line-height:1.45}
+#hk-studio .panel strong{display:block;color:#833f59;font-size:13px;padding-top:5px}
+#hk-studio .panel select{flex:1 1 0%;max-width:100%;text-overflow:ellipsis}
+#hk-studio .panel .row:has(select) button{flex:0 0 auto}
+#hk-studio .panel .row select:only-child{width:100%}
+#hk-studio .bar b{white-space:nowrap;font-size:clamp(16px,5vw,20px)}
+#hk-studio .panel .row:has(select[aria-label="Cinema activity"]){display:grid;grid-template-columns:1fr 1fr}
+#hk-studio .panel [aria-label="Cinema activity"]{grid-column:span 2;width:100%}
+#hk-studio .nudge button{font-size:18px;padding:5px;min-width:38px}
+#hk-studio .nudge button:last-child{font-size:13px}
+#hk-studio [hidden],#hk-studio.clean :is(.bar,.dock,.float,.note),#hk-studio.focus .dock{display:none!important}
+@media (orientation:landscape) and (min-width:530px){
+#hk-studio .work{flex-direction:row}
+#hk-studio .dock{width:clamp(290px,40vw,398px)}
+#hk-studio .panel{height:auto;flex:1}
+}
+@media (max-width:355px){#hk-studio .bar b{font-size:17px}#hk-studio .bar{gap:2px;padding:4px}#hk-studio .bar button{min-width:36px}#hk-studio .tabs button{font-size:12px}}
+`;
+  function open(){
+    let doc=api.calibrated(api.load("holding")),base=copy(doc),source="holding",id=doc.actors[0].id;
+    let key="clasp.anchor",tab="Pose",solo=false,show=true,snap=false,pan=false,clean=false,compare=false;
+    let view,stage,bucket,signature="",frame,markers=[],message="",warn=false;
+    let calibration=null,history=[],future=[],locked=new Set(),pins=new Set();
+    let start="seated",end="holding",duration=1.2,time=0,raf=0,tween=null,slot="holding",selected=source;
+    let gone=false,step=.25,side="right",group="Arms",camera={x:180,y:336,z:1};
+    const root=document.createElement("section");
+    root.id="hk-studio";root.setAttribute("role","dialog");root.setAttribute("aria-label","Pose Studio");
+    root.innerHTML='<header class="bar"><b>Pose Studio</b></header><div class="work"><div class="canvas"><svg xmlns="http://www.w3.org/2000/svg" stroke-linecap="round" stroke-linejoin="round"><defs/><g class="world"/></svg><div class="float"></div><div class="note" role="status"></div></div><div class="dock"><div class="tabs"></div><div class="panel"></div></div></div>';
+    const $=s=>root.querySelector(s),bar=$(".bar"),panel=$(".panel"),tabs=$(".tabs"),canvas=$(".canvas"),float=$(".float"),note=$(".note"),svg=$("svg"),scene=$(".world");
+    const el=(p,tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;p.append(e);return e;};
+    el(root,"style",css);
+    const sv=(tag,attrs,p)=>{const e=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);p.append(e);return e;};
+    const kit={sv,anim:n=>n,rnd:seed=>{const x=Math.sin(ctx.shared.gyHash(String(seed))*12.9898)*43758.5453;return x-Math.floor(x);}};
+    let popcorn;
+    ctx.lib["hawk-set"].draw(scene,$("defs"),kit,"#7fb6ff",(g,draw)=>{stage=sv("g",{},g);popcorn=draw;});
+    const handles=sv("g",{"pointer-events":"none"},scene);
+    // The dashboard scales its entire document. Compensate only inside the editor.
+    const zoom=Number.parseFloat(getComputedStyle(document.documentElement).zoom);
+    if(zoom>0)root.style.zoom=String(1/zoom);
+    const overflow=document.body.style.overflow;
+    document.body.append(root);document.body.style.overflow="hidden";
+    const say=(text,bad=false)=>{message=text;warn=bad;status();};
+    function safe(fn){try{return fn();}catch(e){say(e.message||"Unable to apply change.",true);}}
+    function button(p,label,fn,on=false,title=label){
+      const b=el(p,"button",label);b.type="button";b.title=title;b.setAttribute("aria-label",title);
+      if(on)b.classList.add("on");
+      b.onclick=()=>safe(()=>{message="";warn=false;fn();status();});return b;
+    }
+    const row=(p=panel)=>{const x=el(p,"div");x.className="row";return x;};
+    const hint=t=>el(panel,"div",t).className="hint";
+    const heading=t=>el(panel,"strong",t);
+    function select(p,title,options,value,fn){
+      const x=el(p,"select");x.setAttribute("aria-label",title);
+      for(const opt of options){
+        const [v,label]=Array.isArray(opt)?opt:[opt,opt];
+        const node=el(x,"option",label);node.value=v;node.selected=v===value;
+      }
+      x.onchange=()=>safe(()=>fn(x.value));return x;
+    }
+    const active=(d=doc)=>actor(d,id),isRig=()=>!!calibration;
+    const changed=()=>JSON.stringify(doc)!==JSON.stringify(base);
+    const pinKey=(who,k)=>(k.endsWith(".anchor")?"*":who)+"/"+k;
+    function status(){
+      const limited=frame?.contacts.some(c=>c.limited);
+      const far=frame?.actors.find(a=>a.id===id)?.limbs[key.split(".")[0]]?.error>.01&&key.endsWith(".wrist");
+      const noteText=far?"Wrist at reach limit":limited?"Reach limit · clasp held at the nearest point":message;
+      note.classList.toggle("warn",!!limited||warn||far);
+      note.textContent=noteText||(compare?"Original · tap Compare to return":tab==="Play"?"Transition preview":(isRig()?"Rig draft · ":"")+id+" · "+key.replace("."," ")+" · "+Math.round(camera.z*100)+"%");
+      undo.disabled=!history.length||compare||tab==="Play";redo.disabled=!future.length||compare||tab==="Play";
+    }
+    function scale(){return Math.min(canvas.clientWidth/131,(canvas.clientHeight-(clean?0:80))/150)*camera.z||1;}
+    function fit(){
+      const cast=solo?[active()]:doc.actors;
+      const center=j=>cast.reduce((sum,a)=>sum+a.root[j],0)/cast.length;
+      camera={x:center(0),y:center(1)+25,z:1};draw();
+    }
+    function draw(){
+      if(gone)return;
+      const k=scale(),w=canvas.clientWidth,h=canvas.clientHeight;
+      scene.setAttribute("transform","translate("+w/2+" "+(h/2+(clean?0:10))+") scale("+k+") translate("+(-camera.x)+" "+(-camera.y)+")");
+      const d=compare?base:tween?tween(time):doc;
+      const cast=solo?d.actors.filter(a=>a.id===id):d.actors;
+      // Preserve actual IK even when hiding an actor for a close-up.
+      const sig=d.actors.map(x=>x.id+"/"+x.character).join(",")+":"+cast.map(a=>a.id+"/"+a.character).join("|");
+      if(sig!==signature){
+        view?.dispose();signature=sig;
+        view=ctx.lib["rig-svg"].mount(stage,kit,d);
+        bucket=popcorn(view.layer(45,{"data-prop":"popcorn"}),180,365,.8);
+        for(const node of view.stage.querySelectorAll("[data-actor]"))
+          if(solo&&node.dataset.actor!==id)node.setAttribute("display","none");
+      }
+      frame=view.paint(d);
+      const hold=d.contacts.find(c=>c.id==="clasp")?.weight||0;
+      bucket.setAttribute("transform","translate("+hawk.bucketAt(hold).join(" ")+") scale(.8)");
+      handles.replaceChildren();markers=[];
+      const mark=(who,name,point,anchor=false)=>{
+        const chosen=(who===id||anchor)&&name===key;
+        const frozen=locked.has(who)||pins.has(pinKey(who,name));
+        const color=frozen?"#aaa0ab":anchor?"#ffdb8e":chosen?"#fff1f4":who===id?"#e6a0b7":"#b9dbe4";
+        const [cx,cy]=point,radius=(chosen?9:anchor?8:5.5)/k;
+        sv("circle",{cx,cy,r:radius,fill:color,stroke:"#502b42","stroke-width":1.6/k,"data-joint":name,"data-id":who},handles);
+        if(chosen||anchor)sv("circle",{cx,cy,r:3/k,fill:"#8c435d"},handles);
+        markers.push({who,name,point,chosen,anchor});
+      };
+      if(show&&!compare&&!clean&&!tween&&tab!=="Library"){
+        for(const a of frame.actors){
+          if(solo&&a.id!==id||isRig()&&a.id!==id)continue;
+          const keys=jointKeys().filter(n=>!n.endsWith(".anchor"));
+          for(const n of keys){
+            if(n==="group"&&key!=="group"||n==="root"&&key==="group")continue;
+            if(n.endsWith(".hand")&&n!==key||n.endsWith(".foot")&&n!==key)continue;
+            if(n.endsWith(".wrist")&&tab==="Hands"&&!isRig()&&key!==n)continue;
+            if(n===key&&a.id===id)continue;
+            mark(a.id,n,tools.position(a,n,isRig()));
+          }
+        }
+        if(!isRig())for(const c of frame.contacts)if(c.weight&&jointKeys().includes(c.id+".anchor"))mark(id,c.id+".anchor",c.point,true);
+        if(!key.endsWith(".anchor"))mark(id,key,tools.position(actor(frame,id),key,isRig()));
+      }
+      status();
+    }
+    function blocked(who,k){
+      if(compare||tween)return true;
+      if(k==="group")return !!(locked.size||pins.size);
+      if(locked.has(who)||pins.has(pinKey(who,k)))return true;
+      const contact=doc.contacts.find(c=>c.weight&&(k===c.id+".anchor"||c.ends.some(e=>e.actor===who&&k===e.side+".wrist")));
+      return contact&&(pins.has(pinKey(id,contact.id+".anchor"))||contact.ends.some(e=>locked.has(e.actor)||pins.has(pinKey(e.actor,e.side+".wrist"))));
+    }
+    function remember(old){
+      if(JSON.stringify(old)===JSON.stringify(doc))return;
+      history.push(old);if(history.length>80)history.shift();future=[];
+    }
+    function valid(next){
+      const f=r.solve(api.check(next));
+      // An IK recalculation must not move pinned joints or a locked partner indirectly.
+      if(locked.size||pins.size){
+        const old=r.solve(doc);
+        const moved=(x,y)=>Math.hypot(...sub(x,y))>.00001;
+        for(const a of f.actors){
+          const b=actor(old,a.id);
+          for(const k of [...Object.keys(a.joints),"root"]){
+            if((locked.has(a.id)||pins.has(pinKey(a.id,k)))&&moved(tools.position(a,k,isRig()),tools.position(b,k,isRig())))
+              throw Error("Unlock "+a.id+" or unpin "+k+" first.");
+          }
+        }
+        for(const c of f.contacts)if(pins.has(pinKey(id,c.id+".anchor"))){
+          const link=old.contacts.find(x=>x.id===c.id);
+          if(link&&moved(c.point,link.point))throw Error("Unpin the clasp first.");
+        }
+      }
+      if(f.contacts.some(c=>c.impossible))throw Error("Too far apart. Move the actors closer or release the clasp.");
+      for(const c of f.contacts)if(c.limited){
+        next.contacts.find(x=>x.id===c.id).point=c.point;
+        say("Reach limit · clasp moved to the nearest point",true);
+      }
+      return next;
+    }
+    function edit(fn,guard=key){
+      if(blocked(id,guard))return say("Unlock the selection or leave preview first.",true);
+      const before=doc,next=copy(doc);
+      fn(next,active(next));
+      doc=valid(next);remember(before);refresh();
+    }
+    function travel(from,to){
+      if(!from.length)return;
+      to.push(doc);doc=from.pop();ensureKey();refresh();
+    }
+    const undo=button(bar,"↶",()=>travel(history,future),false,"Undo");
+    const redo=button(bar,"↷",()=>travel(future,history),false,"Redo");
+    button(bar,"Preview",()=>{clean=true;root.classList.add("clean");draw();}).className="word";
+    const focus=button(bar,"⛶",()=>{root.classList.toggle("focus");focus.classList.toggle("on");draw();},false,"Expand editor");
+    button(bar,"×",close,false,"Close Pose Studio");
+    function close(){
+      if((changed()||calibration?.dirty)&&!confirm("Discard unsaved edits and close Pose Studio?"))return;
+      gone=true;pause();observer.disconnect();view?.dispose();root.remove();
+      document.body.style.overflow=overflow;document.removeEventListener("keydown",escape,true);
+    }
+    function escape(e){if(e.key==="Escape"){e.stopImmediatePropagation();if(clean)exitClean();else close();}}
+    function exitClean(){clean=false;root.classList.remove("clean");draw();}
+    function jointKeys(){
+      const sides=names=>r.sides.flatMap(s=>names.map(n=>s+"."+n));
+      if(isRig())return ["neck",...sides(["shoulder","wrist","hip"])];
+      const links=doc.contacts.filter(c=>c.weight).map(c=>c.id+".anchor");
+      if(tab==="Hands")return [...links,...sides(["elbow","wrist","hand"])];
+      if(group==="Legs")return ["root",...sides(["hip","knee","ankle","foot"])];
+      if(group==="Face")return ["head","torso","root"];
+      return ["root","group","head","torso",...sides(["shoulder","elbow","wrist","hand"]),...links];
+    }
+    function ensureKey(){
+      if(!jointKeys().includes(key))key=jointKeys()[0];
+      if(r.sides.includes(key.split(".")[0]))side=key.split(".")[0];
+    }
+    function range(title,value,min,max,inc,fn,guard=key){
+      const box=el(panel,"label");el(box,"span",title);
+      const input=el(box,"input"),out=el(box,"output",+value.toFixed(2));
+      Object.assign(input,{type:"range",min,max,step:inc,value});
+      input.setAttribute("aria-label",title);
+      input.disabled=!!blocked(id,guard);
+      let before;
+      input.oninput=()=>safe(()=>{
+        before??=copy(doc);
+        const next=copy(before);message="";warn=false;
+        fn(active(next),+input.value,next);
+        try{doc=valid(next);}catch(e){input.value=out.value;throw e;}
+        out.value=input.value;draw();
+      });
+      input.onchange=()=>{if(before){remember(before);before=null;status();}};
+    }
+    function startRig(){
+      // Fork pose history. Saving a profile is the only way out that commits measurements.
+      calibration={doc,base,history,future,key,id,dirty:changed()};
+      doc=copy(doc);
+      for(const a of doc.actors){
+        a.rig??=r.anatomy(a.character);
+        for(const s of r.sides)for(const k of ["shoulder","hip","armBend"])delete a.pose[s][k];
+      }
+      base=copy(doc);history=[];future=[];key=side+".shoulder";compare=false;
+    }
+    function finishRig(save){
+      const old=calibration,m=copy(active().rig),who=id;
+      if(save){
+        const next=copy(old.doc),a=actor(next,who);
+        a.rig=m;
+        for(const s of r.sides)for(const k of ["shoulder","hip","armBend"])delete a.pose[s][k];
+        valid(next);
+        api.setProfile(a.character,m);old.next=next;
+      }
+      ({doc,base,history,future,key,id}=old);
+      calibration=null;compare=false;tab="Pose";
+      if(save){doc=old.next;remember(old.doc);say("Profile saved · save a pose to use it in The Hawk");}
+      ensureKey();refresh();
+    }
+    function chooseTab(next){
+      if(isRig()&&next!=="Rig"){
+        if(changed()&&!confirm("Discard the calibration draft?"))return;
+        finishRig(false);
+      }
+      compare=false;pause();tween=null;
+      if(next==="Rig"&&!isRig())startRig();
+      if(next==="Play"&&!api.list().some(x=>x.id===end))end="holding";
+      if(next==="Play"&&!api.list().some(x=>x.id===start))start="seated";
+      tab=next;
+      if(tab==="Hands"){
+        const link=doc.contacts.find(c=>c.weight);
+        side=link?.ends.find(e=>e.actor===id)?.side||side;
+        key=link?link.id+".anchor":side+".wrist";
+      }
+      if(tab==="Play"){time=0;solo=false;prepare();}
+      ensureKey();panel.scrollTop=0;refresh();
+    }
+    function pick(who){
+      if(isRig()&&id!==who){
+        if(changed()&&!confirm("Discard the calibration draft before switching characters?"))return;
+        finishRig(false);id=who;startRig();tab="Rig";
+      }
+      id=who;
+      const connected=doc.contacts.flatMap(c=>c.ends).find(e=>e.actor===id);
+      if(connected&&tab==="Hands")side=connected.side;
+      if(!isRig()&&(key.endsWith(".anchor")||tab==="Hands"))key=side+".elbow";
+      ensureKey();if(solo)fit();refresh();
+    }
+    function castBar(){
+      const x=row();
+      for(const a of doc.actors)button(x,a.id[0].toUpperCase()+a.id.slice(1),()=>pick(a.id),a.id===id);
+      if(doc.actors.length>1)button(x,solo?"Show all":"Solo",()=>{solo=!solo;fit();refresh();},solo);
+      button(x,locked.has(id)?"Unlock":"Lock",()=>{
+        locked.has(id)?locked.delete(id):locked.add(id);refresh();
+      },locked.has(id),"Lock character");
+    }
+    function nudge(delta){
+      edit(d=>tools.move(d,id,key,delta,isRig()));
+    }
+    function precision(){
+      const x=row();
+      select(x,"Joint",jointKeys().map(k=>[k,k==="group"?"Move together":k==="root"?"Position":k.replace("."," ")]),key,k=>{key=k;ensureKey();show=true;refresh();});
+      const pin=pinKey(id,key);
+      button(x,pins.has(pin)?"Unpin":"Pin",()=>{
+        pins.has(pin)?pins.delete(pin):pins.add(pin);refresh();
+      },pins.has(pin),"Lock selected joint");
+      button(x,"Reset",()=>edit(d=>tools.reset(d,base,id,key,isRig())),false,"Reset selected joint");
+      const y=row();y.classList.add("nudge");
+      for(const [text,x,y0] of [["←",-1,0],["↑",0,-1],["↓",0,1],["→",1,0]])
+        button(y,text,()=>nudge([x*step,y0*step]),false,"Nudge "+text);
+      button(y,"± "+step,()=>{step=step===.25?1:step===1?.05:.25;refresh();},false,"Change step");
+    }
+    function posePanel(){
+      castBar();
+      const modes=row();
+      for(const name of ["Arms","Face","Legs"])button(modes,name,()=>{
+        group=name;key=name==="Face"?"head":side+(name==="Legs"?".ankle":".elbow");refresh();
+      },name===group);
+      precision();
+      const a=active(),p=a.pose,q=p[side],s=side;
+      const controls=row();
+      button(controls,"Compare",()=>{compare=!compare;refresh();},compare);
+      button(controls,"Snap",()=>{snap=!snap;refresh();},snap);
+      button(controls,"Move all",()=>{key="group";group="Arms";refresh();},key==="group");
+      if(group==="Face"){
+        const x=row();
+        select(x,"Expression",["smile","grin","smirk","cheer","o","sad","calm","dream"],p.mood,v=>edit((d,a)=>a.pose.mood=v,"face"));
+        select(x,"Eyes",["open","happy","closed"],p.eyes,v=>edit((d,a)=>a.pose.eyes=v,"face"));
+        button(x,"Blush",()=>edit((d,a)=>a.pose.blush=!a.pose.blush,"face"),p.blush);
+        range("Look across",p.gaze[0],-1.6,1.6,.1,(a,v)=>a.pose.gaze[0]=v,"face");
+        range("Look up/down",p.gaze[1],-1,2,.1,(a,v)=>a.pose.gaze[1]=v,"face");
+        range("Face turn",(p.turn||0)*(p.turnAmt??0),-.35,.35,.01,(a,v)=>{a.pose.turn=Math.sign(v);a.pose.turnAmt=Math.abs(v);},"head");
+        hint("Front-facing artwork only. Drag the chin to adjust the head.");
+      }else if(group==="Legs"){
+        range(s+" shoe",q.foot||0,-40,40,1,(a,v)=>a.pose[s].foot=v,s+".foot");
+        button(panel,"Reverse knee",()=>edit((_,a)=>{const l=a.pose[s];delete l.knee;l.legBend=-(l.legBend??(s==="right"?-1:1));},s+".knee"));
+        hint("Seated projection only. Knee drags swing the leg. The ankle controls reach.");
+      }else{
+        armControls();
+        range("Actor depth",p.z||0,-60,60,1,(a,v)=>a.pose.z=v,"root");
+        range("Scale",a.root[2],.5,1.4,.01,(a,v)=>a.root[2]=v,"root");
+      }
+      range("Head tilt",p.head[2],-24,24,1,(a,v)=>a.pose.head[2]=v,"head");
+      range("Torso lean",p.torso[2],-28,28,1,(a,v)=>a.pose.torso[2]=v,"torso");
+      const resets=row();
+      button(resets,"Mirror",()=>{
+        if(doc.contacts.some(c=>c.weight&&c.ends.some(e=>e.actor===id)))return say("Release contact before mirroring.",true);
+        edit((_,a)=>tools.mirror(a),"root");
+      });
+      button(resets,"Reset actor",()=>edit(d=>{
+        d.actors[d.actors.findIndex(a=>a.id===id)]=copy(actor(base,id));
+      },"root"));
+      button(resets,"Reset pose",()=>{if(!confirm("Return to the loaded pose?"))return;const old=doc;doc=copy(base);remember(old);locked.clear();pins.clear();compare=false;ensureKey();refresh();});
+      hint("Drag a dot to edit. Drag empty space to pan. Pin keeps a joint in place. Tap ± to change precision.");
+    }
+    function armControls(){
+      const s=side,p=active().pose[s],a=actor(frame,id),link=doc.contacts.find(c=>c.weight&&c.ends.some(e=>e.actor===id&&e.side===s));
+      const x=row();
+      button(x,"Flip "+s+" elbow",()=>edit((_,a)=>{
+        const q=a.pose[s];delete q.elbow;q.armBend=-(q.armBend??a.rig?.[s].bend??(s==="left"?1:-1));
+      },s+".elbow"));
+      select(x,"Sleeve depth",[[5,"Behind"],[30,"Normal"],[42,"Front"],[48,"Over prop"]].map(([n,l])=>[String(n),l]),String(p.layer??30),
+        v=>edit((d,a)=>a.pose[s].layer=+v,s+".elbow"));
+      if(link){
+        const i=link.ends.findIndex(e=>e.actor===id&&e.side===s),e=link.ends[i],normal=s==="left"?[5.6,-3.95]:[-5.6,-3.95];
+        const diff=(r.angle(e.offset)-r.angle(normal)+540)%360-180;
+        range(s+" wrist",diff,-180,180,1,(a,v,d)=>{
+          d.contacts.find(c=>c.id===link.id).ends[i].offset=rotate(e.offset,v-diff);
+        },s+".wrist");
+      }else{
+        range(s+" hand",p.hand||0,-80,80,1,(a,v)=>a.pose[s].hand=v,s+".hand");
+        range("Finger curl",p.curl||0,0,1,.05,(a,v)=>a.pose[s].curl=v,s+".hand");
+      }
+      range("Elbow bow",p.projection?.[1]??api.projected(a.limbs[s]).projection[1],0,18,.1,
+        (a,v)=>{const q=a.pose[s];q.projection=[q.projection?.[0]??.52,v];delete q.elbow;},s+".elbow");
+    }
+    function handsPanel(){
+      castBar();
+      const c=doc.contacts.find(c=>c.id===key.split(".")[0])||doc.contacts[0];
+      if(!c){
+        if(doc.actors.length<2){hint("Load a paired pose to create a clasp.");return;}
+        const others=doc.actors.filter(a=>a.id!==id);
+        let partner=others[0].id;
+        select(row(),"Partner",others.map(a=>a.id),partner,v=>partner=v);
+        button(panel,"Create clasp",()=>{
+          const pair=[active(),actor(doc,partner)].sort((a,b)=>a.root[0]-b.root[0]);
+          const [a,b]=pair.map(x=>x.root);
+          const next=api.contact(doc,{id:"clasp",point:[(a[0]+b[0])/2,(a[1]+b[1])/2+42.6],
+            ends:pair.map((x,i)=>({actor:x.id,side:i?"left":"right",offset:[i?5.6:-5.6,-3.95]}))});
+          if(locked.size)return say("Unlock both actors.",true);
+          const old=doc;doc=valid(next);remember(old);key="clasp.anchor";refresh();
+        });return;
+      }
+      const anchor=c.id+".anchor",row1=row();
+      button(row1,c.weight?"Release":"Join hands",()=>{
+        if(locked.size)return say("Unlock the actors first.",true);
+        if(c.weight){
+          if(blocked(id,anchor))return say("Unpin the clasp first.",true);
+          const old=doc;doc=valid(api.release(doc,c.id));remember(old);key=side+".wrist";refresh();
+        }else{
+          edit(d=>{const link=d.contacts.find(x=>x.id===c.id);link.weight=1;link.curl=.78;},anchor);
+          ensureKey();if(doc.contacts.some(l=>l.id===c.id&&l.weight))key=anchor;refresh();
+        }
+      },!!c.weight);
+      if(c.weight){
+        button(row1,"Clasp",()=>{key=anchor;show=true;refresh();},key===anchor);
+        button(row1,"Recenter",()=>edit(d=>{
+          const link=d.contacts.find(x=>x.id===c.id);
+          const points=link.ends.map(e=>actor(d,e.actor).root);
+          link.point=[0,1].map(j=>points.reduce((sum,p)=>sum+p[j],0)/points.length+(j?42.6:0));
+        },anchor));
+      }
+      precision();
+      const x=row();
+      for(const e of c.ends)button(x,e.actor+" · "+e.side,()=>{side=e.side;id=e.actor;key=side+".elbow";if(solo)fit();refresh();},id===e.actor&&side===e.side);
+      if(c.weight){
+        const angle=(r.angle(c.ends[0].offset)-r.angle([-5.6,-3.95])+540)%360-180;
+        range("Rotate clasp",angle,-180,180,1,(a,v,d)=>{
+          const link=d.contacts.find(x=>x.id===c.id);
+          link.ends.forEach((e,i)=>e.offset=rotate(c.ends[i].offset,v-angle));
+        },anchor);
+        range("Grip",c.curl,0,1,.02,(a,v,d)=>d.contacts.find(x=>x.id===c.id).curl=v,anchor);
+        button(panel,"Swap top hand",()=>edit(d=>c.ends.forEach(e=>{
+          const q=actor(d,e.actor).pose[e.side];q.under=!q.under;
+        }),anchor));
+      }
+      armControls();
+      hint("The gold dot moves both wrists. Select a connected arm for wrist rotation or drag its elbow. Release keeps the last wrist positions.");
+    }
+    function rigPanel(){
+      const x=row();
+      button(x,"Save rig",()=>finishRig(true),true);
+      button(x,"Cancel",()=>finishRig(false));
+      button(x,"Defaults",()=>edit((_,a)=>a.rig=r.anatomy(a.character),"profile"));
+      castBar();precision();
+      hint("Draft for "+id+". Save applies to new Studio drafts. Current pose overrides for shoulders, hips and bends are cleared on save.");
+      const m=active().rig;
+      const y=row();
+      for(const s of r.sides)button(y,s+" bend "+(m[s].bend>0?"+":"−"),()=>edit((_,a)=>a.rig[s].bend*=-1,s+".shoulder"));
+      for(const [k,n] of [["arm",["Upper arm","Forearm"]],["leg",["Thigh","Shin"]]]){
+        n.forEach((name,i)=>range(name,m[k][i],k==="arm"?14:5,k==="arm"?36:55,.1,(a,v)=>a.rig[k][i]=v,"profile"));
+        [0,1].forEach(i=>range(k+(i?" max flex":" min flex"),m[k+"Limits"][i],i?90:0,i?175:80,1,(a,v)=>a.rig[k+"Limits"][i]=v,"profile"));
+      }
+      range("Palm length",m.palm,4,11,.05,(a,v)=>a.rig.palm=v,"profile");
+      hint("Wrist dots shift the palm attachment by up to two local units. Pose mode handles wrist position. Artwork stays front-facing.");
+    }
+    function download(all){
+      const blob=new Blob([api.pack(all?null:selected)],{type:"application/json"});
+      const a=el(root,"a");a.href=URL.createObjectURL(blob);a.download=all?"Hawkins-poses.json":"Hawkins-pose.json";
+      a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+    }
+    function loadPose(value){
+      if(changed()&&!confirm("Discard unsaved pose edits and load the selection?"))return;
+      const next=api.load(value);
+      source=selected=value;doc=next;base=copy(next);history=[];future=[];
+      locked.clear();pins.clear();solo=false;id=doc.actors[0].id;
+      if(Object.hasOwn(hawk.slots,value))slot=value;
+      key=doc.contacts.find(c=>c.weight)?.id+".anchor";group="Arms";ensureKey();
+      signature="";fit();chooseTab("Pose");say("Pose loaded");
+    }
+    const poseOptions=()=>api.list().map(p=>[p.id,p.category+" · "+p.name]);
+    function library(){
+      const items=api.list(),cur=items.find(p=>p.id===source),options=poseOptions();
+      if(!items.some(x=>x.id===selected))selected=items[0].id;
+      const pick=items.find(p=>p.id===selected);
+      heading("Editing "+(cur?.name||"a draft")+(changed()?" · unsaved":""));
+      const x=row();
+      function store(update){
+        const name=update?cur.name:prompt("Pose name",cur?.builtin?"":(cur?.name||"")+" copy");if(!name)return;
+        const category=update?cur.category:prompt("Category",cur?.builtin?"Cinema":cur?.category||"My poses");if(!category)return;
+        source=selected=api.save(name,category,valid(copy(doc)),update?source:null);
+        base=copy(doc);refresh();say("Saved locally · assign below to use in The Hawk");
+      }
+      button(x,"Save as new",()=>store(false),true);
+      if(cur&&!cur.builtin)button(x,"Update saved",()=>store(true));
+      button(x,"Cancel edits",()=>loadPose(source||"holding"));
+      button(x,"Use saved rigs",()=>edit(d=>{d.actors=api.calibrated(d).actors;},"profile"));
+      heading("Pose library");
+      const y=row();
+      select(y,"Saved pose",options,selected,v=>{selected=v;refresh();});
+      button(y,"Load",()=>loadPose(selected),true);
+      const z=row();
+      button(z,"Duplicate",()=>{
+        const name=prompt("Name for copy",pick.name+" copy");
+        if(name){selected=api.save(name,pick.category,api.load(selected));refresh();say("Copy added to the library");}
+      });
+      if(!pick.builtin){
+        button(z,"Rename",()=>{
+          const name=prompt("Pose name",pick.name);if(!name)return;
+          const cat=prompt("Category",pick.category);if(!cat)return;
+          api.save(name,cat,api.load(selected),selected);refresh();
+        });
+        button(z,"Delete",()=>{
+          if(confirm("Delete "+pick.name+" from the library? Assigned snapshots stay in The Hawk.")){
+            api.remove(selected);if(source===selected)source="";selected="holding";refresh();
+          }
+        });
+      }
+      heading("The Hawk · next visit");
+      const assignments=api.assignments(),w=row();
+      select(w,"Cinema activity",Object.keys(hawk.slots).map(k=>[k,items.find(x=>x.id===k).name]),slot,v=>{slot=v;refresh();});
+      button(w,"Assign",()=>{
+        if(pick.builtin)return say("Save a custom pose, then select that copy.",true);
+        if(selected===source&&changed())return say("Update the saved pose first.",true);
+        api.assign(slot,selected);refresh();say("Assigned "+pick.name+" to The Hawk");
+      },true);
+      button(w,"Restore",()=>{api.assign(slot,null);refresh();say("Original cinema pose restored");});
+      hint("Using "+(assignments[slot]?.name||"the original")+". Assign uses the saved selection above. The holding slot needs joined hands. Release them for seated or leaning.");
+      heading("Portable JSON");
+      const files=row(),input=el(panel,"input");
+      input.type="file";input.hidden=true;input.accept=".json,application/json";
+      input.onchange=async()=>{
+        const file=input.files[0];if(!file)return;
+        try{
+          if(file.size>4000000)throw Error("Choose a JSON file under 4 MB.");
+          const text=await file.text();if(gone)return;
+          const ids=api.restore(text);selected=ids[0]||selected;refresh();say(ids.length+" poses imported as copies");
+        }catch(e){say("Import failed · "+e.message,true);input.value="";}
+      };
+      button(files,"Export",()=>download(false));
+      button(files,"Import",()=>input.click());
+      button(files,"Backup all",()=>download(true));
+      hint("Built-ins always load their original measurements. Use saved rigs to apply profiles. Solo changes visibility only.");
+    }
+    function pause(){
+      cancelAnimationFrame(raf);raf=0;
+      const b=$("#ps-play");if(b)b.textContent="Play";
+    }
+    function prepare(){
+      pause();tween=null;
+      try{tween=api.transition(api.load(start),api.load(end));}
+      catch(e){say(e.message,true);}
+    }
+    function play(){
+      if(raf)return pause();
+      if(!tween)return;
+      if(time>=1)time=0;
+      const from=performance.now()-duration*time*1000;
+      $("#ps-play").textContent="Pause";
+      function tick(now){
+        if(gone||!root.isConnected)return pause();
+        time=clamp((now-from)/duration/1000,0,1);
+        $("#ps-time").value=time;draw();
+        if(time===1)pause();else raf=requestAnimationFrame(tick);
+      }
+      raf=requestAnimationFrame(tick);
+    }
+    function animation(){
+      for(const [label,v] of [["From",start],["To",end]]){
+        const x=row();el(x,"span",label);
+        select(x,label,poseOptions(),v,next=>{if(label==="From")start=next;else end=next;time=0;prepare();refresh();});
+      }
+      const x=row();
+      button(x,raf?"Pause":"Play",play,true,"Play or pause").id="ps-play";
+      button(x,"Replay",()=>{pause();time=0;play();});
+      const box=el(panel,"label");el(box,"span","Timeline");
+      const t=el(box,"input");Object.assign(t,{type:"range",id:"ps-time",min:0,max:1,step:.001,value:time});
+      t.setAttribute("aria-label","Timeline");t.oninput=()=>{pause();time=+t.value;draw();};
+      const durationRow=el(panel,"label");el(durationRow,"span","Duration");
+      const slider=el(durationRow,"input"),out=el(durationRow,"output",duration+" s");
+      Object.assign(slider,{type:"range",min:.2,max:6,step:.1,value:duration});
+      slider.setAttribute("aria-label","Duration");
+      slider.oninput=()=>{pause();duration=+slider.value;out.value=duration+" s";};
+      hint("Preview only. Your current pose stays untouched.");
+    }
+    function refresh(){
+      ensureKey();
+      const y=panel.scrollTop;panel.replaceChildren();tabs.replaceChildren();float.replaceChildren();
+      for(const name of ["Pose","Hands","Rig","Library","Play"])button(tabs,name,()=>chooseTab(name),name===tab);
+      button(float,"Fit",fit);
+      button(float,"−",()=>{camera.z=clamp(camera.z/1.35,.55,8);draw();},false,"Zoom out");
+      button(float,"+",()=>{camera.z=clamp(camera.z*1.35,.55,8);draw();},false,"Zoom in");
+      button(float,"Pan",()=>{pan=!pan;refresh();},pan);
+      button(float,"Dots",()=>{show=!show;refresh();},show,"Toggle joints");
+      draw();
+      ({Pose:posePanel,Hands:handsPanel,Rig:rigPanel,Library:library,Play:animation})[tab]();
+      panel.scrollTop=y;
+    }
+    // Camera is applied once to the scene group. Invert the live SVG transform, including
+    // CSS, safe areas and landscape changes. A second touch rolls back the pending drag.
+    const pointers=new Map();
+    const local=([x,y])=>{
+      const v=new DOMPoint(x,y).matrixTransform(scene.getScreenCTM().inverse());
+      return [v.x,v.y];
+    };
+    const screen=e=>[e.clientX,e.clientY];
+    const distance=(a,b)=>Math.hypot(...sub(a,b));
+    function pair(){
+      const [a,b]=Array.from(pointers.values());
+      return {mid:r.lerp(a,b,.5),span:Math.max(distance(a,b),1)};
+    }
+    let drag;
+    function rollback(){
+      if(drag?.old){doc=drag.old;id=drag.id;key=drag.key;side=drag.side;}
+    }
+    svg.onpointerdown=e=>{
+      if(e.button!==0)return;
+      e.preventDefault();svg.setPointerCapture(e.pointerId);
+      const xy=screen(e);pointers.set(e.pointerId,xy);
+      if(pointers.size===2){
+        rollback();const p=pair();
+        drag={pinch:true,...p,point:local(p.mid),cam:{...camera}};draw();return;
+      }
+      if(pointers.size>2)return;
+      const point=local(xy);
+      const hit=!pan&&!clean&&!compare&&show&&tab!=="Play"&&tab!=="Library"&&markers
+        .map(m=>({...m,d:distance(point,m.point)*scale()}))
+        .filter(m=>m.d<22).sort((a,b)=>(a.d-(a.chosen?3:0))-(b.d-(b.chosen?3:0)))[0];
+      drag={xy,point,old:doc,id,key,side,hit,cam:{...camera}};
+      if(hit){
+        id=hit.who;key=hit.name;ensureKey();
+        if(blocked(id,key)){drag.readonly=true;say("Locked · select Unlock or Unpin");}
+        else {message="";warn=false;}
+        draw();
+      }
+    };
+    svg.onpointermove=e=>{
+      if(!drag||!pointers.has(e.pointerId))return;
+      pointers.set(e.pointerId,screen(e));
+      if(drag.pinch){
+        if(pointers.size!==2)return;
+        const p=pair();
+        camera.z=clamp(drag.cam.z*p.span/drag.span,.55,8);
+        const pt=new DOMPoint(...p.mid).matrixTransform(svg.getScreenCTM().inverse());
+        camera.x=drag.point[0]-(pt.x-canvas.clientWidth/2)/scale();
+        camera.y=drag.point[1]-(pt.y-canvas.clientHeight/2-(clean?0:10))/scale();
+        draw();return;
+      }
+      if(drag.readonly||(!drag.moved&&distance(screen(e),drag.xy)<3))return;
+      drag.moved=true;
+      if(!drag.hit){
+        const d=sub(local(screen(e)),drag.point);
+        camera.x-=d[0];camera.y-=d[1];draw();return;
+      }
+      safe(()=>{
+        const d=sub(local(screen(e)),drag.point);
+        const next=copy(drag.old);message="";warn=false;
+        tools.move(next,id,key,snap?d.map(Math.round):d,isRig());
+        doc=valid(next);draw();
+      });
+    };
+    function up(e,cancel){
+      if(!pointers.delete(e.pointerId)||!drag)return;
+      if(drag.pinch&&pointers.size)return;
+      if(cancel)rollback();
+      else if(clean&&!drag.pinch&&!drag.moved)exitClean();
+      else if(drag.hit&&drag.moved)remember(drag.old);
+      const redraw=drag.hit||drag.pinch;drag=null;
+      if(redraw)refresh();else draw();
+    }
+    svg.onpointercancel=e=>up(e,true);
+    svg.onpointerup=e=>up(e,false);
+    svg.onlostpointercapture=e=>up(e,true);
+    const observer=new ResizeObserver(()=>draw());observer.observe(canvas);
+    document.addEventListener("keydown",escape,true);
+    try{refresh();}catch(e){gone=true;observer.disconnect();document.removeEventListener("keydown",escape,true);root.remove();document.body.style.overflow=overflow;throw e;}
+  }
+  return {open};
 };
 // ════════ hawk-cinema.js ════════
 // The Hawk, on the town map. Mike and Will can be here after school and at weekends (it is one of HK_OUTINGS).
@@ -48009,14 +49277,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();if(!e.repeat)activate(e);}};
       return b;
     };
-    function popcorn(p,x,y,s){
-      const g=G(p,`translate(${x} ${y}) scale(${s})`);
-      P(g,"M-18 -34H18L13 0H-13Z",cream,ink,1.5);
-      for(const a of [-11,0,11])P(g,`M${a-3} -33H${a+3}L${a*.72+2} -1H${a*.72-2}Z`,red);
-      for(let i=0;i<16;i++)O(g,-17+rnd("pc"+i)*34,-36-rnd("pd"+i)*9,5,4.5,i%3?"#ffe7a3":"#fff6d6");
-      return g;
-    }
-
     let environment=()=>{},lightUp=()=>{},talk=null;
 
     function outside(){
@@ -48212,155 +49472,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     function inside_(){
       // Art deco auditorium, seen from the screen: balcony and booth behind, the boys in the middle row, a brass rail in front.
       room.wide(true);
-      const grad=(id,colors,radial=false)=>{
-        const g=sv(radial?"radialGradient":"linearGradient",radial?{id:"hci-"+id}:{id:"hci-"+id,x2:0,y2:1},defs);
-        colors.forEach(([c,a=1,o],i)=>sv("stop",{offset:o??i/(colors.length-1),"stop-color":c,"stop-opacity":a},g));
-        return "url(#hci-"+id+")";
-      };
-      const wall=grad("wall",[["#1d1028"],["#4a2140"],["#2c1530"]]);
-      const velvet=grad("velvet",[["#b84a5c"],["#8c2d45"],["#511a31"]]);
-      const brass=grad("brass",[["#ffe6a6"],["#d99a4e"],["#7c4a2e"]]);
-      const wood=grad("wood",[["#8a5546"],["#563139"],["#2e1a27"]]);
-      const carpet=grad("carpet",[["#241630"],["#38203c"],["#1b0f23"]]);
-      const honey=grad("honey",[["#fff4aa",.7],["#ffa53f",.24,.4],["#ff8221",0]],true);
-      const shade=grad("shade",[["#0c0612",0,.45],["#0c0612",.7]],true);
-      const L=(p,d,c,w=1)=>P(p,d,"none",c,w);
-      const at=(p,x,y,s=1,r=0)=>G(p,`translate(${x} ${y}) rotate(${r}) scale(${s})`);
-      const mirror=(p,d)=>G(p,`translate(180 0) scale(${d} 1)`);
-      R(svg,-96,0,552,550,wall);
-      // stepped ceiling with a sunburst over the booth
-      for(let i=-9;i<=9;i++)P(svg,`M180 92L${180+i*36-9} 0h18Z`,i%2?"#5b2c4a":"#72384f");
-      for(const [w,y,c] of [[300,0,"#140b1e"],[236,13,"#1d102a"],[170,26,"#271433"]]){
-        P(svg,`M${180-w} 0H${180+w}V${y+10}L${180+w-22} ${y+20}H${180-w+22}L${180-w} ${y+10}Z`,c).setAttribute("opacity",.82);
-        L(svg,`M${180-w} ${y+10}L${180-w+22} ${y+20}H${180+w-22}L${180+w} ${y+10}`,brass,1.4);
-      }
-      // side walls: fluted pilasters, sconces, drapes
-      for(const d of [-1,1]){
-        const g=mirror(svg,d);
-        for(const x of [112,165,222]){
-          R(g,x,48,24,190,"#2a1431");
-          for(let k=0;k<3;k++)R(g,x+4+k*7,62,2.4,172,"#80425a");
-          P(g,`M${x-4} 62V52h5v-6h22v6h5v10Z`,brass);
-        }
-        const x=151;
-        O(g,x,116,30,56,honey);
-        for(let k=-2;k<=2;k++)P(g,`M${x} 124L${x+k*8-3} ${99+Math.abs(k)*4}h6Z`,"#ffe2a0",brass,.8);
-        P(g,`M${x-9} 122H${x+9}L${x} 137Z`,brass,ink,.8);
-        P(g,"M190 40H280V330Q232 300 226 238Q214 130 190 40Z",velvet);
-        for(let k=0;k<4;k++)L(g,`M${204+k*18} 45Q${222+k*14} 180 ${240+k*12} 300`,"#3b1029",4);
-        L(g,"M222 207Q248 226 280 214",brass,4);
-      }
-      // projection booth
-      P(svg,"M126 118V64L138 52H222L234 64V118Z",brass,ink,1.5);
-      R(svg,134,60,92,52,ink,3);R(svg,139,65,82,42,"#3a2636",2);
-      for(const x of [153,207]){O(svg,x,80,11,11,"#15101c");for(let k=0;k<5;k++){const q=k*1.256;O(svg,x+6*Math.cos(q),80+6*Math.sin(q),2.3,2.3,"#7a6272");}}
-      R(svg,166,78,28,20,"#15101c",4);
-      const lens=O(svg,180,90,8,8,"#fff8dc");
-      O(svg,180,90,30,26,honey);
-      // balcony with a brass rail
-      R(svg,-96,140,552,30,wood);R(svg,-96,140,552,3,brass);R(svg,-96,167,552,4,brass);
-      for(let x=-90;x<456;x+=30)L(svg,`M${x} 164a12 14 0 0 1 24 0M${x+12} 164V150M${x+12} 164l-8 -11M${x+12} 164l8 -11`,"#d99a4e88",1.2);
-      // lit exit doors on both sides
-      for(const d of [-1,1]){
-        const g=mirror(svg,d);
-        P(g,"M112 250V200q17 -20 34 0v50Z",ink,brass,2);R(g,117,204,11,46,"#5a2a3c");R(g,130,204,11,46,"#5a2a3c");
-        O(g,122,214,3.5,3.5,"#ffd27a");O(g,136,214,3.5,3.5,"#ffd27a");
-        R(g,115,177,28,11,"#1f4a38",2);
-        const t=T(svg,180+d*129,185.5,"EXIT",7.5,"#b8ffd2",1);t.setAttribute("pointer-events","none");
-      }
-      // carpet, with brass stair lights down both aisles
-      R(svg,-96,250,552,300,carpet);
-      for(let i=0;i<120;i++){const x=-90+rnd("cx"+i)*540,y=256+rnd("cy"+i)*200;P(svg,`M${x} ${y}l3 -3 3 3 -3 3Z`,"#d99a4e33");}
-      for(const d of [-1,1]){
-        const g=mirror(svg,d);
-        L(g,"M112 252L176 466",brass,2);
-        for(let k=0;k<6;k++){const x=116+k*10,y=266+k*33;O(g,x,y,8,6,honey);O(g,x,y,1.8,1.4,"#fff3b0");}
-      }
-      // seats, each row gently curved toward the screen
-      const seat=(x,y,s)=>{
-        const g=at(svg,x,y,s);
-        O(g,0,66,31,7,"#0c061270");
-        R(g,-27,-1,54,68,ink,19);R(g,-25,1,50,64,velvet,17);
-        L(g,"M-17 12Q0 2 17 12","#f0909066",2);
-        L(g,"M-9 14V52M9 14V52","#3b102966",1.5);
-        R(g,-8,5,16,7,brass,2);
-        for(const a of [-31,23]){R(g,a,34,8,34,wood,3);R(g,a-1,31,10,6,brass,3);}
-      };
-      const row=(y,s,half)=>{
-        for(let i=-half;i<=half;i++)seat(180+i*57*s,y-i*i*1.1*s,s);
-        R(svg,-96,y+56*s,552,8*s,"#0f081666");
-      };
-      row(196,.5,3);row(219,.62,3);row(250,.76,2);
       let pair,held=false,leaning=false,kernels=[];
       const squeeze=()=>{
         if(!held)return;
         pair.squeeze();
         say("Mike squeezes once. Will squeezes back.");
       };
-      if(here){
-        // their row: the same seats as the rest of the house, six across, the boys in the middle two
-        row(302,.96,2.5);
-        const plaid=sv("pattern",{id:"bs-plaid",width:16,height:16,patternUnits:"userSpaceOnUse"},defs);
-        R(plaid,0,0,16,16,"#d8c9b0");R(plaid,0,0,16,1.1,"#8a2c44");R(plaid,0,2.1,16,3,"#2b3862");
-        if(!ctx.preview)window.__ao3WillClothes.style(plaid);
-        const knit=sv("pattern",{id:"bs-knit",width:30,height:30,patternUnits:"userSpaceOnUse"},defs);
-        R(knit,0,0,30,30,"#272d41");R(knit,2,3,13,10,"#6a2c3a");R(knit,17,15,11,12,"#6a2c3a");R(knit,17,2,9,9,"#1c2030");R(knit,3,18,10,8,"#1c2030");
-        if(!ctx.preview)window.__ao3WillClothes.mike.style(knit);
-        // seat cushions sit behind them
-        for(const x of [153,207]){R(svg,x-24,353,48,17,ink,7);R(svg,x-22,354,44,13,velvet,5);}
+      const {at,L,beam,lens,glow,name,setMood}=ctx.lib["hawk-set"].draw(svg,defs,sh.kit,FILMS[film].light,here?(svg,popcorn)=>{
         pair=ctx.lib["hawk-pair"].seat(svg,sh.kit,popcorn,reduce,()=>!leaving&&sh.back.isConnected);
         cleanup.push(()=>pair.dispose());
         stopSpeaking=()=>pair.speak(null);
         kernels=[...pair.bucket.querySelectorAll("ellipse")];
-      }else row(302,.96,2.5);
-      // projector beam and dust
-      const beamWrap=G();beamWrap.setAttribute("opacity",.13);beamWrap.setAttribute("pointer-events","none");
-      const beam=P(beamWrap,"M173 90L-70 550H430L187 90Z",FILMS[film].light);
-      anim(beam,"animation:hkFlicker 3.1s ease-in-out infinite;");
-      for(let i=0;i<34;i++){
-        const y=110+rnd("e"+i)*250,x=180+(rnd("d"+i)-.5)*(y-80);
-        if(here&&x>121&&x<239&&y>255)continue;
-        anim(O(svg,x,y,.9,.9,"#fff6d8"),`animation:hkTwinkle ${2+rnd(i)*3}s ease-in-out infinite;`);
-      }
-      const wash=G();wash.setAttribute("opacity",.07);wash.setAttribute("pointer-events","none");
-      const glow=R(wash,-96,190,552,270,FILMS[film].light);
-      anim(glow,"animation:hkFlicker 2.3s ease-in-out infinite;");
-      // date night: a rose dim with little hearts drifting above the middle row
-      const mood=G();mood.setAttribute("pointer-events","none");
-      R(mood,-96,0,552,550,"#4a0f2c").setAttribute("opacity",.22);
-      O(mood,180,300,120,110,honey).setAttribute("opacity",.45);
-      for(let i=0;i<9;i++){
-        const h=G(mood,`translate(${112+rnd("hx"+i)*136} ${158+rnd("hy"+i)*70}) scale(${.6+rnd("hs"+i)*.6})`);
-        anim(P(h,"M0 5C-9 -1 -7 -9 0 -4C7 -9 9 -1 0 5Z","#ff8fa8"),`animation:hkTwinkle ${2.4+rnd("ht"+i)*2.5}s ease-in-out infinite;`);
-      }
-      const setMood=()=>mood.setAttribute("display",dateNight?"inline":"none");
-      setMood();
-      // front row, popcorn, vignette
-      row(408,1.18,3);   // low enough to leave legroom for the row behind, occupied or not
-      R(svg,-96,0,552,550,shade).setAttribute("pointer-events","none");
-      // the front rail: ticket stubs, the programme card, drinks
-      R(svg,-96,470,552,80,wood);
-      for(let x=-90;x<456;x+=26)R(svg,x,482,2,68,"#1d0f1c88");
-      R(svg,-96,463,552,11,brass);R(svg,-96,465,552,2,"#fff3c8");R(svg,-96,474,552,4,"#160c18");
-      for(const [x,r] of [[70,-12],[87,9]]){
-        const g=at(svg,x,510,1,r);
-        P(g,"M-27 -15H27V-5a5 5 0 0 0 0 10V15H-27V5a5 5 0 0 0 0 -10Z","#f6dfb0",ink,1.2);
-        L(g,"M13 -14V14","#9b2f3f88",1).setAttribute("stroke-dasharray","2 2");
-        T(g,-6,-2,"THE HAWK",6,red,.5);T(g,-6,9,"ADMIT ONE",5.5,ink,.5);
-      }
-      const card=at(svg,180,511);
-      R(card,-66,-29,132,62,ink,5);R(card,-64,-31,128,60,brass,5);R(card,-60,-27,120,52,cream,3);
-      T(card,0,-14,"★  TONIGHT  ★",7,red,1.6);
-      const name=[T(card,0,3,"",10.5,ink,.4),T(card,0,17,"",10.5,ink,.4)];
-      const drink=(x,c)=>{
-        const g=at(svg,x,506);
-        O(g,0,27,19,4,"#0c061288");
-        L(g,"M3 -24L12 -44",cream,3);
-        P(g,"M-15 -22H15L10 27H-10Z",c,ink,1.4);R(g,-17,-26,34,6,cream,2);
-        P(g,"M-13 -5H13L12 7H-12Z",cream);T(g,0,4,"COLA",6.5,red,.3);
-      };
-      drink(272,red);drink(302,"#31586a");
-      L(svg,"M240 530q14 -12 24 -2t26 -3","#c0334a",4);
+      }:null);
+      setMood(dateNight);
       lightUp=()=>{
         const f=FILMS[film],words=f.title.toUpperCase().split(" ");
         const cut=Math.ceil(words.length/2);
@@ -48497,8 +49621,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           T(g,180,327,"clear",12,red);hit(g,150,312,60,22,"Clear the drawing",()=>{art=[];save("art",art);ink2.replaceChildren();showMini();});
         };
         hit(svg,164,316,32,28,"Throw a piece of popcorn",toss);
-        hit(svg,164,344,32,32,"Hold or squeeze hands",()=>held?squeeze():hands());
+        const touchGrip=hit(svg,164,344,32,32,"Hold or squeeze hands",()=>held?squeeze():hands());
         hit(svg,129,350,34,36,"Share popcorn from the moved bucket",()=>{if(held&&take())say("They share the popcorn with their free hands.");else if(!held)toss();});
+        pair.onGripPoint(([x,y])=>{
+          touchGrip.setAttribute("x",x-14);
+          touchGrip.setAttribute("y",y-14);
+          touchGrip.setAttribute("width",28);
+          touchGrip.setAttribute("height",28);
+        });
+        svg.append(touchGrip);
         hit(svg,128,430,40,30,"Your ticket doodle",draw);
         pill("talk ▸","Listen to them whisper",talk);
         holdButton=pill("🤝 hold hands","Hold or release hands",hands);
@@ -48519,7 +49650,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         pill("✎ doodle","Draw on your ticket stub",draw);
         pill("↻ refill","Refill the popcorn and sweep up",refill);
         pill("💞 date night","Turn the date night mood on or off",()=>{
-          dateNight=!dateNight;setMood();if(dateNight&&!held)hands();
+          dateNight=!dateNight;setMood(dateNight);if(dateNight&&!held)hands();
           say(dateNight?"The house lights sink to rose. Neither of them calls it a date out loud. It is one.":"The ordinary dark comes back. They stay just as close.");
         });
       }else{
@@ -48582,6 +49713,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 //   ctx.lib     the shared lib/ modules, started the first time something asks for them
 //   ctx.world   the router: every scene's opener. The scenes open each other, so a scene must look an opener up when it is
 //               called (world.openChapel()), never when it starts.
+window.__ao3OpenPoseStudio = () => {
+  if(!document.getElementById("hk-studio"))return window.__ao3WorldInit({}, {studio:true});
+};
 window.__ao3OpenSchoolPreview = function () {
   if (document.getElementById("ao3-school-preview")) return;
   const values = new Map();
@@ -48634,6 +49768,11 @@ window.__ao3WorldInit = function (core, preview) {
       return libs[name];
     } });
   });
+  if(preview?.studio){
+    // Use standard wardrobe readers, never start the live environment or scene factories.
+    ctx.preview=null;
+    return ctx.lib["pose-studio"].open();
+  }
   if(preview){
     // No dashboard helpers, live environment, map or ordinary house routes.
     for(const key of ["wheelers-dining","byers-kitchen","bike-ride","hawkins-high",
@@ -48661,7 +49800,7 @@ window.__ao3WorldInit = function (core, preview) {
   const missing = PUBLIC.filter(n => typeof world[n] !== "function");
   if (missing.length) throw new Error("world: missing " + missing.join(", ") + ". Load every file listed in manifest.json before calling __ao3WorldInit.");
   try { window.__ao3WillReady.environment = ctx.lib["hawkins-kit"]; } catch (e) {}      // start the shared environment now so the real Rožnov weather is fetched before any scene opens
-  const api = {};
+  const api = {get poses(){return ctx.lib.poses;}};
   PUBLIC.forEach(n => { api[n] = world[n]; });
   // the evening recap on its own, for the "Tonight" button
   // getting Will ready for bed from the home page: just the screen, nothing in Hawkins changes (no one moves, no school or bedtime check)
