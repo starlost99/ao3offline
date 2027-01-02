@@ -27274,6 +27274,39 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     noteBtn.style.cssText+=";background:#ffda9d;color:#302037;font-weight:650;";
     const boxBtn=pill("🥪 Lunchbox","Prepare sandwiches and pack both lunches",()=>packing?exitLunch():openLunch());
     boxBtn.setAttribute("aria-expanded","false");
+    // A separate, interactive school-bag activity for the Wheelers' before-school routine.
+    const bagKey="ao3-wheelers-school-bags-v1";
+    const bagChoices=["Math textbook","English book","Science book","History book","Notebooks","Pencil case","Homework folder","Library book","Sketchbook","Walkie-talkie","Lunchbox","Water bottle","Spare sweater"];
+    let bagState=[ ["Math textbook","English book","Notebooks","Pencil case","Homework folder","Lunchbox","Water bottle"], ["Math textbook","Science book","Notebooks","Pencil case","Homework folder","Lunchbox","Water bottle"] ];
+    try{const saved=JSON.parse(ctx.storage.getItem(bagKey));if(saved?.date===date&&Array.isArray(saved.bags)&&saved.bags.length===2&&saved.bags.every(a=>Array.isArray(a)&&a.every(v=>bagChoices.includes(v))))bagState=saved.bags.map(a=>a.slice());}catch{}
+    function openSchoolBags(){
+      if(finished||packing)return;
+      const shade=el("div","position:absolute;inset:0;z-index:70;display:flex;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;background:#130b20d9;padding:12px 10px 24px;");
+      const card=el("section","margin:auto;width:min(100%,430px);max-height:100%;overflow-y:auto;box-sizing:border-box;padding:17px 14px;background:#fff2d6;color:#392737;border:2px solid #d5a56c;border-radius:18px;box-shadow:0 12px 32px #0008;font:14px/1.35 system-ui,sans-serif;");
+      card.setAttribute("role","dialog");card.setAttribute("aria-modal","true");card.setAttribute("aria-label","Pack Will and Mike's school bags");shade.appendChild(card);sh.back.appendChild(shade);
+      sh.box.inert=true;
+      let who=0;
+      const heading=el("div","text-align:center;font:bold 21px Georgia,serif;margin:0 0 5px;","🎒 Pack for school");card.appendChild(heading);
+      const intro=el("div","text-align:center;color:#795553;margin-bottom:12px;","Choose what goes into each bag. You can pack different things for Will and Mike.");card.appendChild(intro);
+      const people=el("div","display:flex;gap:8px;margin-bottom:12px;");card.appendChild(people);
+      const list=el("div","display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;");card.appendChild(list);
+      const count=el("div","text-align:center;color:#795553;font-size:12px;margin:12px 0;");card.appendChild(count);
+      const commands=el("div","display:flex;gap:8px;");card.appendChild(commands);
+      const makeButton=(parent,label,fn,primary=false)=>{const b=el("button","min-height:42px;flex:1;padding:8px 10px;border:1px solid #d7b78e;border-radius:12px;background:"+(primary?"#963c50":"#fff9e8")+";color:"+(primary?"#fff4df":"#493349")+";font:600 13px system-ui;cursor:pointer;touch-action:manipulation;",label);b.type="button";b.onclick=fn;parent.appendChild(b);return b;};
+      const personButtons=["Will","Mike"].map((n,i)=>makeButton(people,n+"’s bag",()=>{who=i;render();}));
+      function render(){
+        personButtons.forEach((b,i)=>{b.style.background=i===who?"#24716c":"#fff9e8";b.style.color=i===who?"#fff4df":"#493349";b.setAttribute("aria-pressed",String(i===who));});
+        list.replaceChildren();
+        bagChoices.forEach(item=>{const on=bagState[who].includes(item);const b=makeButton(list,(on?"✓  ":"＋  ")+item,()=>{const at=bagState[who].indexOf(item);if(at>=0)bagState[who].splice(at,1);else bagState[who].push(item);render();});b.style.textAlign="left";b.style.background=on?"#f4d9a8":"#fffaf0";b.style.borderColor=on?"#b77a48":"#e2d0b6";b.setAttribute("aria-pressed",String(on));});
+        count.textContent=bagState[who].length+" items in "+["Will’s","Mike’s"][who]+" bag";
+      }
+      const close=()=>{window.removeEventListener("keydown",key,true);shade.remove();sh.box.inert=false;sh.back.removeEventListener("ao3-hk-closed",close);};
+      const key=e=>{if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();close();}};
+      makeButton(commands,"Clear this bag",()=>{bagState[who]=[];render();});
+      makeButton(commands,"Done packing",()=>{try{ctx.storage.setItem(bagKey,JSON.stringify({date,bags:bagState}));}catch{}close();narr.textContent="Both school bags are packed: Will has "+bagState[0].length+" things, and Mike has "+bagState[1].length+".";},true);
+      sh.back.addEventListener("ao3-hk-closed",close);window.addEventListener("keydown",key,true);render();
+    }
+    if(!by&&school)pill("🎒 School bags","Choose what Will and Mike bring to school",openSchoolBags);
     if(ctx.preview){
       pill(by?"The Wheelers’":"The Byers’","Try breakfast at the other house",()=>{
         finished=true;close();ctx.preview.breakfast(!by);
