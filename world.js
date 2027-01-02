@@ -17474,6 +17474,7 @@ window.__ao3WillClothes = (function clothesFor(key,mike=false) {
     if (away && !hkWhere.school()) pill("✦ call them here", "Call Will and Mike into the fort", () => { if (leaving) return; leaving = true; hkWhere.call("fort"); say("You whisper through the blanket. Two shapes crawl in, giggling…"); bfFade(sh, () => ctx.world.openFortInside(true)); });
     pill("\u{1F4AC} next", "Hear the next line sooner", next);
     pill("\u{1F501} another", "A different moment", another);
+    if (!mom) pill("💗 just us", "Play the quiet Mike and Will kiss scene", () => play(KT_MOMENTS.findIndex(m => m.name === "just us")));
     pill("\u{1F4FB} station", "Change the radio station (paste a YouTube link)", station);
     pill("◀ outside", "Back out of the fort", out);
     pill("\u{1F5FA}️ map", "Back to the map of Hawkins", () => { sh.close(); openHawkins(false); });
@@ -26285,7 +26286,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       ["w", "That’s not green.", { a: { mood: "smirk" } }],
       ["m", "There are green ones. I’ve seen them. At Christmas.", { b: { mood: "o" } }],
       ["w", "…Writing it down. ‘Chocolate chips, the green kind, for emergencies.’", { a: { mood: "smile", blush: true } }],
-      ["n", "Mike reads it over Will’s shoulder, his chin very nearly on it. Neither of them says a word about how close that is.", { hearts: 2, a: { eyes: "happy", mood: "smile", blush: true }, b: { mood: "calm", blush: true } }]] }
+      ["n", "Mike reads it over Will’s shoulder, his chin very nearly on it. Neither of them says a word about how close that is.", { hearts: 2, a: { eyes: "happy", mood: "smile", blush: true }, b: { mood: "calm", blush: true } }]] },
+    { name: "just us", props: [], intro: "The kitchen is quiet. Mike and Will have finished tidying up, and neither of them is in a hurry to leave.", beats: [
+      ["n", "The last plate is dry. Will sets it down, and Mike stays beside him instead of reaching for the next one."],
+      ["w", "You know we could go upstairs.", { a: { mood: "smile", look: 1, blush: true }, b: { mood: "smile", look: -1, blush: true } }],
+      ["m", "I know. I just… like being here with you.", { b: { mood: "smile", blush: true, head: [-1, 1, -4] } }],
+      ["n", "Will’s smile goes small and shy. They turn toward each other, close enough that their shoulders touch.", { glide: 900, a: { sx: 20, head: [0, 2, 8], mood: "smile", eyes: "happy", look: 1, blush: true }, b: { sx: -20, head: [0, 2, -8], mood: "smile", eyes: "happy", look: -1, blush: true } }],
+      ["w", "Hi.", { a: { mood: "smile", eyes: "happy", blush: true } }],
+      ["m", "Hi.", { b: { mood: "smile", eyes: "happy", blush: true } }],
+      ["n", "Mike leans in slowly, giving Will every chance to change his mind. Will meets him halfway. Their lips touch in a soft, brief kiss, and the kitchen seems to go very still.", { hearts: 3, a: { sx: 20, head: [0, 2, 10], mood: "smile", eyes: "happy", look: 1, blush: true }, b: { sx: -20, head: [0, 2, -10], mood: "smile", eyes: "happy", look: -1, blush: true } }],
+      ["n", "When they part, they stay close, foreheads nearly touching. Will’s hand finds Mike’s, and Mike gives it a little squeeze.", { hearts: 2, a: { L: [216, 236], mood: "smile", eyes: "happy", blush: true }, b: { R: [216, 236], mood: "smile", eyes: "happy", blush: true } }],
+      ["w", "We should probably finish the dishes.", { a: { mood: "grin", eyes: "happy", blush: true } }],
+      ["m", "Probably.", { b: { mood: "grin", eyes: "happy", blush: true } }],
+      ["n", "Neither of them moves for another moment. The dishes can wait.", { hearts: 2, a: { mood: "smile", eyes: "happy", blush: true }, b: { mood: "smile", eyes: "happy", blush: true } }]] }
   ];
 
   // ── the Wheelers' kitchen: the ROOM ONLY (nothing to tap, nobody in it, no sound; the way in is the "kitchen" pill in Mike's room) ──
